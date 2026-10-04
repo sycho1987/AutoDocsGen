@@ -21,7 +21,12 @@ import uuid
 
 import openpyxl
 
-BASE = "http://localhost:3001"
+import os
+
+# 대상 서버와 계정은 환경변수로 바꿀 수 있다(개발 계정의 비밀번호를 바꿨다면 SMOKE_PASSWORD로 지정).
+BASE = os.environ.get("SMOKE_BASE", "http://localhost:3001")
+EMAIL = os.environ.get("SMOKE_EMAIL", "dev@autodocsgen.local")
+PASSWORD = os.environ.get("SMOKE_PASSWORD", "dev1234")
 TOKEN = None
 
 
@@ -71,7 +76,7 @@ def main():
     global TOKEN
 
     section("Auth")
-    login = call("POST", "/api/v1/auth/login", {"email": "dev@autodocsgen.local", "password": "dev1234"}, expect=200)
+    login = call("POST", "/api/v1/auth/login", {"email": EMAIL, "password": PASSWORD}, expect=200)
     TOKEN = login["accessToken"]
     me = call("GET", "/api/v1/auth/me", expect=200)
     print("logged in as", me["email"], me["role"])

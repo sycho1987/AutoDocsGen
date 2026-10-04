@@ -286,6 +286,7 @@ th { padding-top: var(--space-2); padding-bottom: var(--space-2); font: var(--fo
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--color-bg-surface-sunken); }
 td > .input, td > .select { width: 100%; }
+td > .select { min-width: 15rem; } /* "위원회 위원" 같은 긴 항목이 잘리지 않게 */
 
 /* ---------- Image preview ---------- */
 

@@ -14,6 +14,8 @@
 - **제개정·검토:** 버전 확정, 서명, 작성 규칙 점검(오류는 승인 차단).
 - **계정 관리:** 관리자 전용 사용자 관리(추가·역할·비활성화·비밀번호 초기화), 본인 비밀번호 변경.
 - **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX).
+- **화면:** 정부 디자인 시스템(KRDS)을 따르고, 모든 화면에 도움 패널(화면별 도움말·따라하기)과 선명한 화면(고대비) 모드가 있습니다.
+- **보안:** 역할별 권한과 프로젝트 참여자 접근 통제, 로그인 잠금, 감사 로그, 업로드 파일 검증과 인증된 제공. 점검 결과는 [docs/security-review.md](docs/security-review.md).
 
 자세한 사용법은 [사용자 매뉴얼](docs/manual/manual.md)을, 진행 현황과 남은 일은 [docs/progress.md](docs/progress.md)를 보세요.
 
@@ -40,11 +42,11 @@ psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기
 ./run-dev.sh                    # SQLite로 시험하려면: DB=sqlite ./run-dev.sh
 ```
 
-개발용 계정: `dev@autodocsgen.local` / `dev1234` — **개발 전용**입니다. 운영에 쓰기 전에 반드시 바꾸세요.
+개발용 관리자 계정: `dev@autodocsgen.local` / `dev1234` — **개발 전용**입니다. 운영에 쓰기 전에 반드시 바꾸세요. 운영은 HTTPS 뒤에 두고 `NODE_ENV=production`, `JWT_SECRET`을 설정해야 합니다.
 
 ### 데모 프로젝트
 
-서버를 켠 상태에서 기능 시연·검증용 프로젝트("산출물 검증용")를 만들 수 있습니다.
+서버를 켠 상태에서 기능 시연·검증용 프로젝트("산출물 검증용")를 만들 수 있습니다. 11종 산출물, CSCI 3×CSC 3×CSU 3, 추적성 데이터와 함께 **역할별 데모 사용자 6명**(작성자·검토자·승인자·위원·요청자)이 참여자로 등록됩니다(비밀번호 `demo-pass-1234`, 목록은 명령 출력과 매뉴얼 부록 C).
 
 ```bash
 cd server && npm run seed:demo        # 버전 확정 생략: -- --no-versions

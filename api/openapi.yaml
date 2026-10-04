@@ -833,6 +833,27 @@ paths:
       summary: 참여자 제거(마지막 소유자는 409)
       responses: { "204": { description: 제거됨 } }
 
+  /assets/{name}:
+    parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Content]
+      summary: 업로드 이미지(로그인 + 그 이미지가 쓰인 프로젝트 참여자/관리자만). 응답은 nosniff·CSP로 내려간다.
+      responses: { "200": { description: 이미지 }, "404": { description: 없거나 접근 권한 없음 } }
+
+  /exports/{jobId}:
+    parameters: [{ name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Content]
+      summary: PDF 내보내기 작업 상태(요청한 본인 또는 관리자)
+      responses: { "200": { description: OK }, "404": { description: 없거나 본인의 작업이 아님 } }
+
+  /exports/{jobId}/file:
+    parameters: [{ name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Content]
+      summary: 완료된 PDF 내려받기(요청한 본인 또는 관리자, 24시간 뒤 삭제)
+      responses: { "200": { description: application/pdf }, "404": { description: 없거나 본인의 작업이 아님 } }
+
   /audit-logs:
     get:
       tags: [Users]

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { pool } from "../src/db";
 import { CHROME_PATH } from "../src/services/chrome";
-import { createValidationProject, DEMO_PROJECT_NAME, DemoApi, fillPlaceholders } from "../src/demo/validationProject";
+import { createValidationProject, DEMO_PROJECT_NAME, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi, fillPlaceholders } from "../src/demo/validationProject";
 import { loginClient } from "./helpers";
 
 describe("양식 예시 채우기 (순수 함수)", () => {
@@ -18,6 +18,7 @@ describe("양식 예시 채우기 (순수 함수)", () => {
 describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
   let result: Awaited<ReturnType<typeof createValidationProject>>;
   let api: Awaited<ReturnType<typeof loginClient>>;
+  let demoApi: DemoApi;
 
   beforeAll(async () => {
     api = await loginClient();
@@ -25,14 +26,14 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
       if (res.status >= 400) throw new Error(`${res.req.method} ${res.req.path} → ${res.status} ${JSON.stringify(res.body)}`);
       return res.body;
     });
-    const demo: DemoApi = {
+    demoApi = {
       get: (p) => wrap(api.get(p)),
       post: (p, b) => wrap(api.post(p, b)),
       put: (p, b) => wrap(api.put(p, b)),
       delete: (p) => wrap(api.delete(p)),
       upload: (p, filename, data, mime) => wrap(request(testServer).post(`/api/v1${p}`).set("Authorization", `Bearer ${api.token}`).attach("file", data, { filename, contentType: mime })),
     };
-    result = await createValidationProject(demo);
+    result = await createValidationProject(demoApi);
   }, 600_000);
 
   it("CSCI 3 × CSC 3 × CSU 3 구성과 장비 계층이 만들어진다", async () => {
@@ -59,9 +60,12 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
     for (const d of docs) {
       const versions = (await api.get(`/documents/${d.id}/versions`).expect(200)).body as { id: string }[];
       expect(versions.length, d.documentTypeCode).toBeGreaterThan(0);
-      const signers = (await api.get(`/document-versions/${versions[0].id}/signers`).expect(200)).body as { signedDate: string | null }[];
+      const signers = (await api.get(`/document-versions/${versions[0].id}/signers`).expect(200)).body as { signedDate: string | null; name: string; org: string; dept: string; title: string; role: string }[];
       expect(signers.length).toBe(4);
       expect(signers.every((s) => s.signedDate)).toBe(true);
+      // 서명자는 데모 사용자의 프로필(소속·부서·직책/직급)이다
+      const approver = signers.find((s) => s.role === "APPROVER")!;
+      expect(approver).toMatchObject({ name: "박승인", org: "방위사업청", dept: "사업관리팀", title: "팀장" });
     }
   });
 
@@ -101,8 +105,27 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
     expect(project).toMatchObject({ name: DEMO_PROJECT_NAME, modelNo: "VCS-100" });
   });
 
-  it("다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다(중복 없음)", async () => {
+  it("역할별 데모 사용자가 참여자로 등록되고, 해당 역할의 권한대로 동작한다", async () => {
+    expect(result.members).toBe(DEMO_USERS.length + 1); // 데모 사용자 + 만든 관리자
+    const members = (await api.get(`/projects/${result.projectId}/members`).expect(200)).body as { email: string; defaultRole: string; isOwner: boolean; affiliation: string | null }[];
+    for (const u of DEMO_USERS) expect(members.find((m) => m.email === u.email), u.email).toMatchObject({ defaultRole: u.role, affiliation: u.affiliation, isOwner: false });
+    const login = async (email: string) => (await request(testServer).post("/api/v1/auth/login").send({ email, password: DEMO_USER_PASSWORD }).expect(200)).body.accessToken as string;
+    const get = (token: string, path: string) => request(testServer).get(`/api/v1${path}`).set("Authorization", `Bearer ${token}`);
+    const requester = await login("demo.requester@example.com");
+    await get(requester, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toEqual(["READ", "CR_CREATE"]));
+    const author = await login("demo.author@example.com");
+    await get(author, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toContain("EDIT"));
+    // 같은 사용자는 다시 만들지 않고 재사용한다(다시 실행해도 409가 나지 않는다)
+    expect((await get(author, "/auth/me").expect(200)).body).toMatchObject({ name: "김작성", jobTitle: "책임연구원" });
+  });
+
+  it("다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다(중복 없음, 데모 사용자는 재사용)", async () => {
     const before = (await api.get("/projects").expect(200)).body as { name: string }[];
     expect(before.filter((p) => p.name === DEMO_PROJECT_NAME)).toHaveLength(1);
+    const again = await createValidationProject(demoApi, { confirmVersions: false });
+    expect(again.createdUsers).toBe(0); // 이미 있는 데모 사용자는 다시 만들지 않는다
+    expect(again.projectId).not.toBe(result.projectId);
+    const after = (await api.get("/projects").expect(200)).body as { name: string }[];
+    expect(after.filter((p) => p.name === DEMO_PROJECT_NAME)).toHaveLength(1);
   });
 });

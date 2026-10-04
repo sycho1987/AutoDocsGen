@@ -3,6 +3,7 @@ import { closeDiagramRenderer, renderMermaid, svgToPng } from "../services/diagr
 // 기능 검증·시연용 샘플 프로젝트 "산출물 검증용"을 만든다.
 //  - 모든 산출물(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)을 작성 대상으로 선택하고 CSCI별 SDD·SRS도 만든다.
 //  - CSCI 3개 × CSC 3개 × CSU 3개를 만들고, 요구사항·설계·시험·추적 연결, 용어집, 개념도, 인터페이스·조직·일정 표를 채운다.
+//  - 역할별 데모 사용자(작성자·검토자 2·승인자·위원·요청자)를 만들고 프로젝트 참여자로 등록한다. 서명자는 이들의 소속·부서·직책 프로필로 채운다.
 //  - 나머지 양식 예시의 [자리표시자]는 가상 체계의 맥락에 맞는 값으로 채운다(fillPlaceholders).
 //  - HTTP로 서버 API를 호출하는 방식이라 서버의 모든 규칙(자동 생성 도식, 추적표 등)을 그대로 거친다.
 //  - 다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다.
@@ -30,7 +31,34 @@ export interface DemoResult {
   devices: number;
   units: number;
   filledBlocks: number;
+  /** 프로젝트 참여자 수(관리자 포함) */
+  members: number;
+  /** 이번에 새로 만든 데모 사용자 수(이미 있으면 다시 만들지 않는다) */
+  createdUsers: number;
 }
+
+/** 데모 사용자의 초기 비밀번호(개발·시연 전용 — 첫 로그인 뒤 바꾸도록 안내된다). */
+export const DEMO_USER_PASSWORD = "demo-pass-1234";
+
+// 역할별 데모 사용자. 소속·부서·직책/직급은 서명란(작성자·검토자·승인자)에 그대로 쓰인다.
+interface DemoUser {
+  email: string;
+  name: string;
+  role: "AUTHOR" | "REVIEWER" | "APPROVER" | "COMMITTEE_MEMBER" | "REQUESTER";
+  affiliation: string;
+  department: string;
+  jobTitle: string;
+  /** 서명자로 등록할 역할(없으면 서명하지 않는다) */
+  signs?: "AUTHOR" | "REVIEWER" | "APPROVER";
+}
+export const DEMO_USERS: DemoUser[] = [
+  { email: "demo.author@example.com", name: "김작성", role: "AUTHOR", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "책임연구원", signs: "AUTHOR" },
+  { email: "demo.reviewer1@example.com", name: "이검토", role: "REVIEWER", affiliation: "(주)가상전자", department: "품질보증팀", jobTitle: "선임연구원", signs: "REVIEWER" },
+  { email: "demo.reviewer2@example.com", name: "한검토", role: "REVIEWER", affiliation: "방위사업청", department: "사업관리팀", jobTitle: "사무관", signs: "REVIEWER" },
+  { email: "demo.approver@example.com", name: "박승인", role: "APPROVER", affiliation: "방위사업청", department: "사업관리팀", jobTitle: "팀장", signs: "APPROVER" },
+  { email: "demo.committee@example.com", name: "최위원", role: "COMMITTEE_MEMBER", affiliation: "국방과학연구소", department: "소프트웨어연구부", jobTitle: "책임연구원" },
+  { email: "demo.requester@example.com", name: "정요청", role: "REQUESTER", affiliation: "합동참모본부", department: "지휘통제체계과", jobTitle: "중령" },
+];
 
 // ---------------- 가상 체계 구성 ----------------
 const SYSTEM = {
@@ -176,6 +204,22 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   const P = project.id as string;
   log(`프로젝트 생성: ${P}`);
 
+  // 0) 역할별 데모 사용자와 프로젝트 참여자 — 이미 있는 사용자는 다시 만들지 않고 그대로 쓴다.
+  const existingUsers = (await api.get("/users")) as { id: string; email: string }[];
+  const userIds = new Map<string, string>();
+  let createdUsers = 0;
+  for (const u of DEMO_USERS) {
+    const found = existingUsers.find((e) => e.email === u.email);
+    if (found) userIds.set(u.email, found.id);
+    else {
+      const created = await api.post("/users", { name: u.name, email: u.email, role: u.role, password: DEMO_USER_PASSWORD, affiliation: u.affiliation, department: u.department, jobTitle: u.jobTitle });
+      userIds.set(u.email, created.id);
+      createdUsers += 1;
+    }
+    await api.post(`/projects/${P}/members`, { userId: userIds.get(u.email) });
+  }
+  log(`참여자: 데모 사용자 ${DEMO_USERS.length}명(새로 만든 ${createdUsers}명)`);
+
   // 1) 구성: CSCI → CSC → CSU (설계식별자 D-VCS-001…)
   let seq = 0;
   const csuIds = new Map<string, string>(); // CSU 이름 → 설계식별자
@@ -312,13 +356,9 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   if (confirmVersions) {
     for (const doc of docs) {
       const version = await api.post(`/documents/${doc.id}/versions`, { changeSummary: "검증용 신규 제정" });
-      for (const [role, org, title, name] of [
-        ["AUTHOR", "(주)가상전자", "기술문서 작성자", "홍길동"],
-        ["REVIEWER", "(주)가상전자", "품질보증 담당자", "김철수"],
-        ["REVIEWER", "방위사업청", "사업관리 담당자", "이영희"],
-        ["APPROVER", "방위사업청", "사업관리팀장", "박민수"],
-      ]) {
-        const signer = await api.post(`/document-versions/${version.id}/signers`, { role, org, title, name });
+      // 서명자는 데모 사용자의 프로필(소속·부서·직책/직급)을 그대로 쓴다.
+      for (const u of DEMO_USERS.filter((x) => x.signs)) {
+        const signer = await api.post(`/document-versions/${version.id}/signers`, { role: u.signs, org: u.affiliation, dept: u.department, title: u.jobTitle, name: u.name });
         await api.post(`/signers/${signer.id}/sign`);
       }
     }
@@ -326,5 +366,6 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   }
 
   await closeDiagramRenderer();
-  return { projectId: P, documents: docs.length, devices: CSCIS.length, units: unitCount, filledBlocks: filled };
+  const members = ((await api.get(`/projects/${P}/members`)) as unknown[]).length;
+  return { projectId: P, documents: docs.length, devices: CSCIS.length, units: unitCount, filledBlocks: filled, members, createdUsers };
 }

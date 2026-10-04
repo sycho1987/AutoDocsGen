@@ -29,6 +29,7 @@
   + `test/api.test.ts` API 통합 테스트(supertest), `test/render.test.ts` PDF/미리보기 조립 단위 테스트,
     `test/pdf.test.ts` 실제 Chrome으로 PDF를 만들어 쪽번호·목차 쪽번호·머리말/꼬리말·삭제한 문구를 확인(Chrome이 없으면 건너뜀).
   + `python3 scripts/smoke_test.py`는 실행 중인 서버(PostgreSQL/SQLite 모두)를 대상으로 하는 기존 스모크 테스트.
+- 시험·e2e·매뉴얼 캡처는 임시 DB와 임시 업로드 폴더(`UPLOAD_DIR`)를 써서 개발 DB·`server/uploads`를 건드리지 않는다.
 - 테스트의 HTTP 요청은 `test/server.ts`의 단일 서버(127.0.0.1)를 쓴다. `request(app)`처럼 app을 직접 넘기면 요청마다 임시 서버가 뜨고, macOS에서 Chrome 디버깅 포트와 번호가 겹치면 "본문 없는 404"가 간헐적으로 난다.
 - 웹 (`web/`): `npm run test:e2e` — Playwright. 웹·서버를 먼저 빌드한 뒤 별도 포트(3101)에 임시 DB로 서버를 띄워 실제 화면 흐름을 확인한다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
@@ -43,6 +44,7 @@
 
 ## 검증·시연용 샘플 프로젝트
 - "산출물 검증용" 프로젝트(전 산출물 11종 + CSCI별 SDD·SRS, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터, 확정 버전·서명 포함)를 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략). 다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
+- 역할별 데모 사용자 6명(작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`). 이미 있는 사용자는 재사용한다.
 - 구현: `server/src/demo/validationProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
 
 ## 사용자 · 권한

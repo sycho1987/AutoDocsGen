@@ -24,7 +24,7 @@
 - 화면: 제개정·검토 관리 창에 점검 결과(절로 이동 링크)와 오류 시 승인 차단/관리자 예외 승인, 미리보기·내보내기 창에 점검 요약.
 
 ### 검증
-- 서버 `npm test` 85개(`test/tailoring.test.ts`, `test/checks.test.ts` 포함), 웹 `npm run test:e2e` 11개, 기존 `scripts/smoke_test.py`는 새 규칙에 맞게 갱신.
+- 테스트: 서버 `npm test`(`test/tailoring.test.ts`, `test/checks.test.ts` 포함), 웹 `npm run test:e2e`, `scripts/smoke_test.py`. 현재 수량은 `docs/progress.md` 참고.
 - 승인 단계가 있는 기존 테스트/스모크는 `overrideReason`(테스트용 예외 승인)을 사용한다.
 
 ## 2. 문서별 규칙 검토 결과

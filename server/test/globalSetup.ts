@@ -18,4 +18,6 @@ export function setup() {
 export function teardown() {
   const dbPath = process.env.AUTODOCSGEN_TEST_DB;
   if (dbPath && fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
+  const uploads = process.env.AUTODOCSGEN_TEST_UPLOADS;
+  if (uploads) fs.rmSync(uploads, { recursive: true, force: true });
 }

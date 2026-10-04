@@ -15,6 +15,7 @@ const outDir = path.resolve(here, "..", "..", "docs", "manual", "images");
 const PORT = 3102;
 const BASE = `http://localhost:${PORT}`;
 const dbPath = path.join(os.tmpdir(), `autodocsgen-manual-${process.pid}.sqlite3`);
+const uploadDir = path.join(os.tmpdir(), `autodocsgen-manual-uploads-${process.pid}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const must = (args, env = {}) => {
@@ -26,11 +27,12 @@ must(["-r", "ts-node/register/transpile-only", "src/seed.ts"], { DB_DRIVER: "sql
 const server = spawn("node", ["dist/app.js"], {
   cwd: serverDir,
   stdio: "ignore",
-  env: { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
+  env: { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, UPLOAD_DIR: uploadDir, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
 });
 const cleanup = () => {
   server.kill("SIGKILL");
   try { fs.unlinkSync(dbPath); } catch {}
+  try { fs.rmSync(uploadDir, { recursive: true, force: true }); } catch {}
 };
 process.on("exit", cleanup);
 
@@ -156,8 +158,6 @@ await shot("16-traceability", { fullPage: true });
 
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
-await post("/users", { name: "김작성", email: "author@example.com", role: "AUTHOR", password: "sample-pass-1", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "책임연구원" });
-await post("/users", { name: "이검토", email: "reviewer@example.com", role: "REVIEWER", password: "sample-pass-2", affiliation: "(주)가상전자", department: "품질보증팀", jobTitle: "선임연구원" });
 const retired = await post("/users", { name: "박퇴직", email: "retired@example.com", role: "AUTHOR", password: "sample-pass-3", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "연구원" });
 await fetch(`${BASE}/api/v1/users/${retired.id}`, { method: "PATCH", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ active: false }) });
 await page.goto(`${BASE}/admin/users`);

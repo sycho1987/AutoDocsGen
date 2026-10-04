@@ -11,7 +11,8 @@ import { unprocessable } from "../http";
 //  - 엑셀: 임시 폴더에 받아 읽은 뒤 바로 지운다(예전에는 uploads에 그대로 남았다).
 //  - 어느 파일도 정적으로 공개하지 않는다. 이미지는 로그인·프로젝트 참여 확인을 거치는 /api/v1/assets/:name 으로만 내려간다(routes/assets.ts).
 
-export const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
+// 업로드 폴더. 시험·화면 시험·매뉴얼 캡처는 UPLOAD_DIR 환경변수로 임시 폴더를 쓴다(실제 업로드 폴더에 시험 파일이 쌓이지 않도록).
+export const UPLOAD_DIR = process.env.UPLOAD_DIR ?? path.join(__dirname, "..", "..", "uploads");
 export const ASSET_DIR = path.join(UPLOAD_DIR, "assets");
 export const EXPORT_DIR = path.join(UPLOAD_DIR, "exports");
 const TMP_DIR = path.join(os.tmpdir(), "autodocsgen-uploads");

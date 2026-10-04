@@ -10,6 +10,7 @@ const serverDir = path.resolve(here, "..", "..", "server");
 const webDist = path.resolve(here, "..", "dist");
 const port = process.env.E2E_PORT ?? "3101";
 const dbPath = path.join(os.tmpdir(), `autodocsgen-e2e-${process.pid}.sqlite3`);
+const uploadDir = path.join(os.tmpdir(), `autodocsgen-e2e-uploads-${process.pid}`);
 
 function must(cmd, args, env = {}) {
   const r = spawnSync(cmd, args, { cwd: serverDir, env: { ...process.env, ...env }, encoding: "utf-8" });
@@ -38,6 +39,7 @@ const child = spawn("node", ["dist/app.js"], {
     ...process.env,
     DB_DRIVER: "sqlite",
     SQLITE_PATH: dbPath,
+    UPLOAD_DIR: uploadDir,
     WEB_DIST_DIR: webDist,
     PORT: port,
     JWT_SECRET: "e2e-secret",
@@ -48,6 +50,7 @@ const child = spawn("node", ["dist/app.js"], {
 function shutdown() {
   child.kill("SIGTERM");
   try { fs.unlinkSync(dbPath); } catch {}
+  try { fs.rmSync(uploadDir, { recursive: true, force: true }); } catch {}
 }
 process.on("SIGTERM", () => { shutdown(); process.exit(0); });
 process.on("SIGINT", () => { shutdown(); process.exit(0); });
