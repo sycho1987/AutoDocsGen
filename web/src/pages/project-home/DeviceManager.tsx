@@ -1,0 +1,169 @@
+import { useState } from "react";
+import type { Device, SoftwareUnit, SoftwareUnitLevel } from "../../api/types";
+import { MermaidDiagram } from "../../components/MermaidDiagram";
+import { buildWbsMermaidSource } from "../../lib/wbs";
+import { SoftwareUnitTree } from "./SoftwareUnitTree";
+
+export function DeviceManager({
+  devices,
+  busy,
+  expandedDeviceId,
+  unitsByDevice,
+  onAdd,
+  onSetParent,
+  onDelete,
+  onUpdate,
+  onToggleExpand,
+  onAddUnit,
+  onDeleteUnit,
+  onUpdateUnit,
+}: {
+  devices: Device[];
+  busy: boolean;
+  expandedDeviceId: string | null;
+  unitsByDevice: Record<string, SoftwareUnit[]>;
+  onAdd: (id: string, name: string, parentDeviceId?: string) => void;
+  onSetParent: (deviceId: string, parentDeviceId: string | null) => void;
+  onDelete: (deviceId: string, name: string) => void;
+  onUpdate: (deviceId: string, patch: { id?: string; name?: string }) => void;
+  onToggleExpand: (deviceId: string) => void;
+  onAddUnit: (deviceId: string, level: SoftwareUnitLevel, name: string, designIdentifier: string, parentUnitId?: string) => void;
+  onDeleteUnit: (unitId: string) => void;
+  onUpdateUnit: (unitId: string, patch: { name?: string; designIdentifier?: string }) => void;
+}) {
+  const [editing, setEditing] = useState<{ id: string; newId: string; name: string } | null>(null);
+  const [id, setId] = useState("");
+  const [name, setName] = useState("");
+  const [parentId, setParentId] = useState("");
+
+  function submit() {
+    if (!id || !name) return;
+    onAdd(id, name, parentId || undefined);
+    setId("");
+    setName("");
+    setParentId("");
+  }
+
+  return (
+    <div className="stack">
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>식별자</th>
+              <th>이름</th>
+              <th>상위 장비</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {devices.map((d) => (
+              <>
+                <tr key={d.id}>
+                  {editing?.id === d.id ? (
+                    <>
+                      <td>
+                        <input className="input" aria-label={`${d.id} 식별자 수정`} value={editing.newId} onChange={(e) => setEditing({ ...editing, newId: e.target.value })} />
+                      </td>
+                      <td>
+                        <input className="input" aria-label={`${d.id} 이름 수정`} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td>{d.id}</td>
+                      <td>{d.name}</td>
+                    </>
+                  )}
+                  <td>
+                    <select
+                      className="select"
+                      aria-label={`${d.id} 상위 장비`}
+                      value={d.parentDeviceId ?? ""}
+                      disabled={busy}
+                      onChange={(e) => onSetParent(d.id, e.target.value || null)}
+                    >
+                      <option value="">(최상위)</option>
+                      {devices
+                        .filter((o) => o.id !== d.id)
+                        .map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.id} {o.name}
+                          </option>
+                        ))}
+                    </select>
+                  </td>
+                  <td>
+                    <button className="btn btn-ghost" onClick={() => onToggleExpand(d.id)}>
+                      {expandedDeviceId === d.id ? "CSC/CSU 접기" : "CSC/CSU 구성"}
+                    </button>
+                    {editing?.id === d.id ? (
+                      <>
+                        <button
+                          className="btn btn-primary"
+                          disabled={busy || !editing.newId.trim() || !editing.name.trim()}
+                          onClick={() => {
+                            const patch: { id?: string; name?: string } = {};
+                            if (editing.newId.trim() !== d.id) patch.id = editing.newId.trim();
+                            if (editing.name.trim() !== d.name) patch.name = editing.name.trim();
+                            if (Object.keys(patch).length) onUpdate(d.id, patch);
+                            setEditing(null);
+                          }}
+                        >
+                          저장
+                        </button>
+                        <button className="btn btn-ghost" onClick={() => setEditing(null)}>
+                          취소
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn btn-ghost" disabled={busy} aria-label={`${d.id} 수정`} onClick={() => setEditing({ id: d.id, newId: d.id, name: d.name })}>
+                        수정
+                      </button>
+                    )}
+                    <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${d.id} 삭제`} onClick={() => onDelete(d.id, d.name)}>
+                      삭제
+                    </button>
+                  </td>
+                </tr>
+                {expandedDeviceId === d.id && (
+                  <tr key={`${d.id}-tree`}>
+                    <td colSpan={4}>
+                      <div className="stack gap-2">
+                        <MermaidDiagram source={buildWbsMermaidSource(d.id, d.name, unitsByDevice[d.id] ?? [])} />
+                        <SoftwareUnitTree
+                          deviceId={d.id}
+                          units={unitsByDevice[d.id] ?? []}
+                          busy={busy}
+                          onAddUnit={onAddUnit}
+                          onDeleteUnit={onDeleteUnit}
+                          onUpdateUnit={onUpdateUnit}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </>
+            ))}
+          </tbody>
+        </table>
+        {devices.length === 0 && <div className="empty-state">등록된 CSCI/장비가 없습니다.</div>}
+      </div>
+      <div className="row">
+        <input className="input" placeholder="식별자 (예: HDEV-001)" value={id} onChange={(e) => setId(e.target.value)} />
+        <input className="input flex-1" placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} />
+        <select className="select" aria-label="새 장비의 상위 장비" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+          <option value="">상위 장비 없음</option>
+          {devices.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.id} {o.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-primary" disabled={busy || !id || !name} onClick={submit}>
+          + 추가
+        </button>
+      </div>
+    </div>
+  );
+}

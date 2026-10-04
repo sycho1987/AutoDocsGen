@@ -1,0 +1,1030 @@
+{
+ "_comment": "절 단위 작성 규칙(초안). 기본값은 REQUIRED(필수, 삭제 불가)이며, 여기 적힌 절만 예외다. 근거는 별첨 양식의 작성 가이드 문구이고 사업관리부서 협의 결과에 따라 프로젝트에서 조정한다. 검토 결과는 docs/tailoring-rules-review.md 참고.",
+ "sections": [
+  {
+   "doc": "SDP",
+   "chapterNo": "4",
+   "title": "소프트웨어 개발 계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.1",
+   "title": "소프트웨어 개발과정",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2",
+   "title": "소프트웨어 개발계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.1",
+   "title": "소프트웨어 개발방법",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.2",
+   "title": "소프트웨어 산출물 관련 표준규격사항",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.2.1",
+   "title": "개발과정별 표준 표현방법",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.2.2",
+   "title": "표준관련 계약조항",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.2.3",
+   "title": "분류체계 식별자부여 활동",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.2.4",
+   "title": "코딩 규칙",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.3",
+   "title": "재사용 가능한 소프트웨어 산출물",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.3.1",
+   "title": "재사용 가능한 소프트웨어 산출물의 통합",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.3.2",
+   "title": "재사용 가능한 소프트웨어 산출물의 개발",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.4",
+   "title": "소프트웨어의 신뢰성/보안성 시험 계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.4.1",
+   "title": "정적 신뢰성 시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.4.2",
+   "title": "동적 신뢰성 시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.4.3",
+   "title": "보안성 시험(전장관리정보체계)",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.5",
+   "title": "중요 요구사항의 취급",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.5.1",
+   "title": "안전성 보증계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.5.2",
+   "title": "보안성 보증계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.5.3",
+   "title": "개별적 기밀 보증계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.5.4",
+   "title": "기타 중요 요구사항에 대한 보증계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.6",
+   "title": "유지보수를 위한 소프트웨어 제공",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.6.1",
+   "title": "상용 및 국외도입 소프트웨어 식별 계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.6.2",
+   "title": "상용 및 국외도입 소프트웨어 전이 계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.7",
+   "title": "공개 SW 적용 계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.8",
+   "title": "컴퓨터 하드웨어 자원활용",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.9",
+   "title": "중요 결정사항의 근거",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "4.2.10",
+   "title": "소프트웨어 개발내역 검토를 위한 접근방법",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5",
+   "title": "소프트웨어 개발 세부계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1",
+   "title": "사업계획과 감독",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1.1",
+   "title": "소프트웨어 개발계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1.2",
+   "title": "소프트웨어 형상항목 시험계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1.3",
+   "title": "체계 시험계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1.4",
+   "title": "소프트웨어 설치계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.1.5",
+   "title": "소프트웨어 전이계획",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2",
+   "title": "소프트웨어 개발환경의 구축",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.1",
+   "title": "소프트웨어 공학환경",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.2",
+   "title": "소프트웨어 시험환경",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.2.1",
+   "title": "소프트웨어 품목",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.2.2",
+   "title": "하드웨어 품목",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.3",
+   "title": "소프트웨어 개발 라이브러리",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.4",
+   "title": "소프트웨어 개발 파일",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.2.5",
+   "title": "인도되지 않는 소프트웨어",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.3",
+   "title": "운용개념, 체계 요구사항 및 설계에 대한 검토",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.4",
+   "title": "소프트웨어 요구사항분석",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.5",
+   "title": "소프트웨어 설계",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.5.1",
+   "title": "소프트웨어 설계시 고려사항",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.5.2",
+   "title": "소프트웨어 형상항목 구조설계",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.5.3",
+   "title": "소프트웨어 형상항목 상세설계",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6",
+   "title": "소프트웨어 구현",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6.1",
+   "title": "소프트웨어 구현",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6.2",
+   "title": "단위시험 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6.3",
+   "title": "단위시험 수행",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6.4",
+   "title": "수정 및 재시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.6.5",
+   "title": "단위시험 결과의 분석과 기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7",
+   "title": "소프트웨어 통합 및 시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.1",
+   "title": "소프트웨어 통합시험 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.2",
+   "title": "소프트웨어 통합",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.3",
+   "title": "소프트웨어 신뢰성/보안성 시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.4",
+   "title": "소프트웨어 통합시험 수행",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.5",
+   "title": "개정과 재시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.7.6",
+   "title": "소프트웨어 통합 및 시험 결과의 분석과 기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.8",
+   "title": "체계(CSCI/HWCI) 통합 및 시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.8.1",
+   "title": "체계 통합(CSCI/HWCI) 및 시험 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.8.2",
+   "title": "체계 통합(CSCI/HWCI) 및 시험수행",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.8.3",
+   "title": "개정과 재시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.8.4",
+   "title": "체계 통합(CSCI/HWCI) 및 시험결과의 분석과 기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9",
+   "title": "개발시험평가",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9.1",
+   "title": "개발시험평가 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9.2",
+   "title": "개발시험평가의 모의수행",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9.3",
+   "title": "개발시험평가 수행",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9.4",
+   "title": "수정 및 재시험",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.9.5",
+   "title": "개발시험평가 결과의 분석과 기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.10",
+   "title": "운용시험평가지원",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.11",
+   "title": "소프트웨어 사용준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.11.1",
+   "title": "실행 가능한 소프트웨어의 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.11.2",
+   "title": "사용자 사이트에 대한 버전기술 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.11.3",
+   "title": "사용자 매뉴얼의 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.11.4",
+   "title": "사용자 사이트에서의 설치",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12",
+   "title": "소프트웨어 전이준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.1",
+   "title": "실행 가능한 소프트웨어의 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.2",
+   "title": "소스 파일의 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.3",
+   "title": "지원사이트에 대한 버전기술 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.4",
+   "title": "주어진 소프트웨어 형상항목 설계 및 기타 소프트웨어 지원정보",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.5",
+   "title": "지원 메뉴얼의 준비",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.12.6",
+   "title": "지정된 지원 사이트에서의 설치",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13",
+   "title": "소프트웨어 형상관리",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.1",
+   "title": "형상 식별",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.2",
+   "title": "형상 통제",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.2.1",
+   "title": "변경통제",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.2.2",
+   "title": "버전 관리",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.3",
+   "title": "형상 확인",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.4",
+   "title": "형상 자료유지",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.13.5",
+   "title": "패키지화, 저장, 취급, 인도",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.14",
+   "title": "소프트웨어 산출물 평가",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.14.1",
+   "title": "공정 중 및 최종 소프트웨어 산출물 평가",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.14.2",
+   "title": "소프트웨어 산출물 평가기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.14.3",
+   "title": "소프트웨어 산출물 평가에서의 독립성",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.15",
+   "title": "소프트웨어 품질보증",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.15.1",
+   "title": "소프트웨어 품질보증 평가",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.15.2",
+   "title": "소프트웨어 품질보증 평가기록",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.16",
+   "title": "수정활동",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.16.1",
+   "title": "문제/변경 보고서",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.16.2",
+   "title": "수정활동 체계",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17",
+   "title": "기타 소프트웨어 개발활동",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.1",
+   "title": "위험관리",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.2",
+   "title": "소프트웨어 관리 식별",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.3",
+   "title": "보안과 개별적 기밀",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.4",
+   "title": "하부계약자 관리",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.5",
+   "title": "소프트웨어 독립적 검증 및 확인부서와의 인터페이스",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.6",
+   "title": "관련된 개발자와의 조정",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "5.17.7",
+   "title": "기타 활동들",
+   "naAllowed": true
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "7.2.4",
+   "title": "기타 필요자원",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "8.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SDP",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "1.2.3.1",
+   "title": "식별자 부여규칙",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "1.2.3.1.1",
+   "title": "식별자 부여 시 기능구분",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "2",
+   "title": "요구사항",
+   "naAllowed": true,
+   "contentFlexible": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "2.1",
+   "title": "상태와 모드",
+   "naAllowed": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "4.2",
+   "title": "기타 참고자료",
+   "naAllowed": true
+  },
+  {
+   "doc": "SRS",
+   "chapterNo": "부록A",
+   "title": "USE CASE 모델",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "1.2.3.1",
+   "title": "설계 식별자 부여 규칙",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "1.2.3.1.1",
+   "title": "설계식별자 부여 시 기능구분",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "1.2.3.2",
+   "title": "인터페이스 식별자 부여 규칙",
+   "level": "CONDITIONAL",
+   "ruleNote": "IDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "1.2.3.3",
+   "title": "데이터베이스 식별자 부여 규칙",
+   "level": "CONDITIONAL",
+   "ruleNote": "DBDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.4.1",
+   "title": "데이터베이스 보안",
+   "level": "CONDITIONAL",
+   "ruleNote": "DBDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.7.1",
+   "title": "소프트웨어 기능요구 결정사항",
+   "level": "OPTIONAL",
+   "ruleNote": "결정사항이 없는 항목은 생략할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.7.2",
+   "title": "내·외부 인터페이스 요구 결정사항",
+   "level": "CONDITIONAL",
+   "ruleNote": "IDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.7.3",
+   "title": "데이터 처리 요구 결정사항",
+   "level": "OPTIONAL",
+   "ruleNote": "결정사항이 없는 항목은 생략할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.7.4",
+   "title": "안전·보안 요구 결정사항",
+   "level": "OPTIONAL",
+   "ruleNote": "결정사항이 없는 항목은 생략할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.7.5",
+   "title": "환경·컴퓨터자원 요구 결정사항",
+   "level": "OPTIONAL",
+   "ruleNote": "결정사항이 없는 항목은 생략할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "2.8",
+   "title": "인터페이스 설계 결정사항",
+   "level": "CONDITIONAL",
+   "ruleNote": "IDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "3.3",
+   "title": "인터페이스간 연동개념",
+   "level": "CONDITIONAL",
+   "ruleNote": "IDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "3.4",
+   "title": "데이터베이스 개략설계",
+   "level": "CONDITIONAL",
+   "ruleNote": "DBDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "4.2",
+   "title": "인터페이스 연동 설계",
+   "level": "CONDITIONAL",
+   "ruleNote": "IDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "4.3",
+   "title": "데이터베이스 설계",
+   "level": "CONDITIONAL",
+   "ruleNote": "DBDD를 별도로 작성하는 경우 이 절을 삭제할 수 있다"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "부록A",
+   "title": "HDL로 구현되는 FPGA 기본구조 도면",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "IDD",
+   "chapterNo": "1.2.3",
+   "title": "식별자 부여 규칙",
+   "contentFlexible": true
+  },
+  {
+   "doc": "IDD",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서 예시에는 기재 없음)"
+  },
+  {
+   "doc": "IDD",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)"
+  },
+  {
+   "doc": "DBDD",
+   "chapterNo": "2.3.3",
+   "title": "데이터베이스 OS 파일의 보호",
+   "naAllowed": true
+  },
+  {
+   "doc": "DBDD",
+   "chapterNo": "4",
+   "title": "데이터베이스 상세설계",
+   "contentFlexible": true,
+   "ruleNote": "설계내역이 SDD·수정된 DBMS 문서·상용 DBMS 사용자지침서 등에 포함되어 있으면 해당 정보를 참조하도록 명시하고 본 문서에서는 생략할 수 있다",
+   "evidence": "가이드: 설계내역이 SDD·DBMS 문서 등에 포함되어 있으면 참조를 명시하고 본 문서에서는 생략할 수 있다"
+  },
+  {
+   "doc": "DBDD",
+   "chapterNo": "6.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "DBDD",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "STD",
+   "chapterNo": "1.2.3.1",
+   "title": "식별자 부여규칙",
+   "contentFlexible": true
+  },
+  {
+   "doc": "STD",
+   "chapterNo": "8.1.4",
+   "title": "기타 결함, 제한, 제약사항",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "STD",
+   "chapterNo": "10.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "STD",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SIP",
+   "chapterNo": "3.6",
+   "title": "자료 갱신절차",
+   "naAllowed": true,
+   "contentFlexible": true,
+   "ruleNote": "설치된 소프트웨어의 갱신이 필요한 경우에만 구체적인 절차를 기술한다",
+   "evidence": "가이드: \"갱신이 필요한 경우 구체적인 갱신 절차를 기술한다\""
+  },
+  {
+   "doc": "SIP",
+   "chapterNo": "4.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SIG",
+   "chapterNo": "1.2.3",
+   "title": "디바이스 식별자",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SIG",
+   "chapterNo": "3.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SIG",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SVD",
+   "chapterNo": "3.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SVD",
+   "chapterNo": "부록A",
+   "title": "부록A",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SPS",
+   "chapterNo": "1.2.3",
+   "title": "디바이스 식별자",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SPS",
+   "chapterNo": "2",
+   "title": "산출물 목록",
+   "level": "CONDITIONAL",
+   "ruleNote": "별도의 산출물 목록 양식(엑셀)을 활용하는 경우 워드 문서의 내용은 생략할 수 있다",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SPS",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SPS",
+   "chapterNo": "부록A",
+   "title": "내장형SW분류체계총괄자료목록",
+   "level": "OPTIONAL",
+   "ruleNote": "부록은 필요한 경우에만 작성한다(없으면 작성하지 않는다)",
+   "contentFlexible": true
+  },
+  {
+   "doc": "SCS",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "양식 예시 본문에 \"해당사항없음\"이 기재되어 있음"
+  },
+  {
+   "doc": "SCS",
+   "chapterNo": "부록A",
+   "title": "구매/공개 소프트웨어 획득 방법",
+   "level": "OPTIONAL",
+   "ruleNote": "구매/공개 소프트웨어가 있는 경우에 획득절차·설치절차를 부록으로 제공한다(없으면 작성하지 않는다)",
+   "evidence": "양식 PDF(SCS): \"구매소프트웨어가 있을 경우 획득절차 및 설치절차를 부록으로 제공한다\" — 시드 가이드 문구에는 없어 PDF 대조로 보완"
+  },
+  {
+   "doc": "SCS",
+   "chapterNo": "부록B",
+   "title": "구매/공개 소프트웨어 설치 절차",
+   "level": "OPTIONAL",
+   "ruleNote": "구매/공개 소프트웨어가 있는 경우에 획득절차·설치절차를 부록으로 제공한다(없으면 작성하지 않는다)",
+   "evidence": "양식 PDF(SCS): \"구매소프트웨어가 있을 경우 획득절차 및 설치절차를 부록으로 제공한다\" — 시드 가이드 문구에는 없어 PDF 대조로 보완"
+  }
+ ]
+}

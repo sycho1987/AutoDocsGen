@@ -1,0 +1,149 @@
+// 사용자 매뉴얼(docs/manual)에 들어가는 화면 캡처를 만든다.
+//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("산출물 검증용", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
+//  - 사용: (server, web 빌드 후) node scripts/manual-screenshots.mjs
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serverDir = path.resolve(here, "..", "..", "server");
+const webDist = path.resolve(here, "..", "dist");
+const outDir = path.resolve(here, "..", "..", "docs", "manual", "images");
+const PORT = 3102;
+const BASE = `http://localhost:${PORT}`;
+const dbPath = path.join(os.tmpdir(), `autodocsgen-manual-${process.pid}.sqlite3`);
+fs.mkdirSync(outDir, { recursive: true });
+
+const must = (args, env = {}) => {
+  const r = spawnSync("node", args, { cwd: serverDir, env: { ...process.env, ...env }, encoding: "utf-8" });
+  if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+};
+must(["scripts/init_sqlite.js", dbPath]);
+must(["-r", "ts-node/register/transpile-only", "src/seed.ts"], { DB_DRIVER: "sqlite", SQLITE_PATH: dbPath });
+const server = spawn("node", ["dist/app.js"], {
+  cwd: serverDir,
+  stdio: "ignore",
+  env: { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
+});
+const cleanup = () => {
+  server.kill("SIGTERM");
+  try { fs.unlinkSync(dbPath); } catch {}
+};
+process.on("exit", cleanup);
+
+for (let i = 0; i < 60; i++) {
+  try { if ((await fetch(`${BASE}/health`)).ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 500));
+}
+
+// ---- 데모 프로젝트 생성(서버의 seed:demo 스크립트를 이 임시 서버에 실행) ----
+const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "scripts/seed_demo_project.ts"], {
+  cwd: serverDir, env: { ...process.env, API_BASE: BASE }, encoding: "utf-8",
+});
+if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);
+const P = seed.stdout.match(/projects\/([0-9a-f-]{36})/)[1];
+const PROJECT_NAME = "산출물 검증용";
+
+const token = (await (await fetch(`${BASE}/api/v1/auth/login`, {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ email: "dev@autodocsgen.local", password: "dev1234" }),
+})).json()).accessToken;
+const api = async (p) => (await fetch(`${BASE}/api/v1${p}`, { headers: { authorization: `Bearer ${token}` } })).json();
+const docs = await api(`/projects/${P}/documents`);
+const docOf = (code, deviceId = null) => docs.find((d) => d.documentTypeCode === code && (d.deviceId ?? null) === deviceId);
+
+// ---- 화면 캡처 ----
+const browser = await chromium.launch({ channel: "chrome" });
+const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.5, locale: "ko-KR" });
+const page = await ctx.newPage();
+const shot = async (name, opts = {}) => {
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outDir, `${name}.png`), ...opts });
+  console.log("shot", name);
+};
+
+// 편집기에서 오른쪽 편집 영역만 캡처한다(왼쪽 목차가 길어 전체 화면 캡처는 너무 길어진다).
+const shotPanel = async (name) => {
+  await page.waitForTimeout(500);
+  await page.locator(".editor-layout > :not(nav)").first().screenshot({ path: path.join(outDir, `${name}.png`) });
+  console.log("shot", name);
+};
+
+await page.goto(`${BASE}/login`);
+await shot("01-login");
+await page.getByLabel("비밀번호").fill("dev1234");
+await page.getByRole("button", { name: "로그인" }).click();
+await page.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
+await shot("02-project-list");
+
+await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
+await page.getByLabel("사업명").fill("새 사업 이름");
+await shot("03-new-project");
+
+await page.goto(`${BASE}/projects/${P}`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+await shot("04-project-home", { fullPage: true });
+
+// CSCI/장비: 수정 입력 상태 + CSC/CSU 구성 펼침
+await page.locator("tr", { has: page.getByRole("button", { name: "VAL-HW-001 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
+await page.locator(".sunken").first().waitFor();
+await page.getByRole("button", { name: "VAL-HW-001 수정" }).click();
+await page.locator(".card", { has: page.getByRole("heading", { name: "CSCI/장비 목록" }) }).last().screenshot({ path: path.join(outDir, "17-devices.png") });
+console.log("shot 17-devices");
+await page.reload();
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+
+await page.getByRole("button", { name: "산출물 목록 편집" }).click();
+await page.getByLabel("SVD 적용").selectOption("EXCLUDE").catch(() => {});
+await page.locator(".card", { has: page.getByRole("heading", { name: "산출물 현황" }) }).last().screenshot({ path: path.join(outDir, "05-tailoring-edit.png") });
+console.log("shot 05-tailoring-edit");
+
+// 문서 편집기
+const open = async (doc, chapter) => {
+  await page.goto(`${BASE}/projects/${P}/documents/${doc.id}`);
+  await page.locator(".section-tree-item").first().waitFor();
+  if (chapter) await page.locator(".section-tree-item", { hasText: new RegExp(`^${chapter.replace(/\./g, "\\.")} `) }).click();
+};
+await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await shot("06-editor");
+await open(docOf("SDD", "VAL-HW-001"), "3.1");
+await shotPanel("07-editor-auto-structure");
+await open(docOf("IDD"), "3.1.1.1.2");
+await shot("08-editor-table");
+await open(docOf("IDD"), "3.1.1.1.1");
+await shotPanel("09-editor-interface-diagram");
+await open(docOf("STD"), "5.1");
+await shotPanel("10-editor-gantt");
+await open(docOf("SCS"), "3.1");
+await shotPanel("11-editor-hw-family");
+await open(docOf("SDP"), "1.2");
+await shotPanel("18-editor-concept-image");
+
+await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
+await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();
+await shot("12-version-panel");
+await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+await page.getByRole("button", { name: "작성자 · 검토자 · 승인자 관리" }).click();
+await page.locator(".signer-column").first().waitFor();
+await shot("13-signers");
+await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+await shot("14-export");
+await page.getByRole("button", { name: /HTML 미리보기/ }).click();
+await page.frameLocator("iframe.preview-frame").getByText("소프트웨어설계기술서").first().waitFor();
+await shot("15-preview");
+await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+await page.goto(`${BASE}/projects/${P}/traceability`);
+await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
+await shot("16-traceability", { fullPage: true });
+
+await browser.close();
+cleanup();
+console.log("done");
+process.exit(0);

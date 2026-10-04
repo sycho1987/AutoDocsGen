@@ -1,0 +1,194 @@
+// PostgreSQL 없이도(포터블 데모용) 같은 라우트 코드를 그대로 돌리기 위한 호환 계층.
+// server/src/routes/*.ts는 전부 `pool.query(text, params)` / `pool.connect()` 형태의 pg Pool API만 쓰므로,
+// 그 인터페이스를 그대로 흉내내면서 내부적으로 better-sqlite3에 맞게 SQL을 번역한다.
+//
+// 실제로 이 코드베이스가 쓰는 Postgres 전용 구문은 두 가지뿐이다:
+//   1. `$1,$2...` 위치 파라미터, ON CONFLICT ... DO UPDATE/NOTHING, RETURNING — SQLite(3.35+)가 그대로 지원.
+//   2. `gen_random_uuid()` / `now()` / `chapter_sort_key()` 함수 호출, `col = ANY($N)` 배열 비교,
+//      `count(*)::int` 캐스트, err.code(23505 등) — 아래에서 하나씩 번역/등록한다.
+import Database from "better-sqlite3";
+import crypto from "crypto";
+
+type Row = Record<string, unknown>;
+
+interface QueryResult {
+  rows: Row[];
+  rowCount: number;
+}
+
+// section_templates.sample_content / content_block_revisions.payload — 이 스키마의 JSONB 컬럼은 이 둘뿐이다.
+// pg는 jsonb 컬럼을 읽을 때 자동으로 파싱된 객체를 돌려주므로, SQLite(TEXT 저장)에서도 같은 모양을 맞춘다.
+const JSON_COLUMNS = new Set(["sample_content", "payload"]);
+
+// '1','1.1','4.2.2.3' 같은 장번호를 숫자 자릿수 기준으로 정렬하기 위한 키.
+// Postgres 쪽 schema.sql의 chapter_sort_key(unnest+string_agg, plpgsql) SQL 함수와 동일한 결과를 내는 JS 버전.
+function chapterSortKey(chapterNo: unknown): string {
+  return String(chapterNo)
+    .split(".")
+    .map((part) => part.padStart(6, "0"))
+    .join(".");
+}
+
+// Postgres 에러코드(23505 unique_violation 등)를 기대하는 라우트 코드(documents.ts/users.ts)가 그대로 동작하도록,
+// better-sqlite3의 SQLITE_CONSTRAINT_* 코드를 대응하는 Postgres 코드로 바꿔치기한다.
+function mapConstraintError(err: unknown): unknown {
+  const code = (err as { code?: string } | undefined)?.code;
+  if (!code || !code.startsWith("SQLITE_CONSTRAINT")) return err;
+  const message = err instanceof Error ? err.message : String(err);
+  const mapped = new Error(message) as Error & { code: string; original: unknown };
+  mapped.original = err;
+  if (code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT_PRIMARYKEY") mapped.code = "23505";
+  else if (code === "SQLITE_CONSTRAINT_FOREIGNKEY") mapped.code = "23503";
+  else if (code === "SQLITE_CONSTRAINT_NOTNULL") mapped.code = "23502";
+  else if (code === "SQLITE_CONSTRAINT_CHECK") mapped.code = "23514";
+  else mapped.code = code;
+  return mapped;
+}
+
+// pg는 객체/배열 파라미터를 자동으로 JSON 문자열로 직렬화해 jsonb 컬럼에 넣어준다(node-postgres 기본 동작).
+// better-sqlite3는 객체/배열을 바인딩하면 그냥 던지므로, 여기서 같은 자동 직렬화를 흉내낸다.
+function toBindable(value: unknown): unknown {
+  if (value === undefined) return null;
+  if (value === null) return value;
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (value instanceof Date) return value.toISOString();
+  if (Buffer.isBuffer(value)) return value;
+  if (typeof value === "object") return JSON.stringify(value);
+  return value;
+}
+
+function postprocessRow(row: Row): Row {
+  let out: Row | null = null;
+  for (const key of Object.keys(row)) {
+    if (JSON_COLUMNS.has(key) && typeof row[key] === "string") {
+      try {
+        const parsed = JSON.parse(row[key] as string);
+        if (!out) out = { ...row };
+        out[key] = parsed;
+      } catch {
+        // JSON이 아니면(있을 수 없지만) 원본 문자열을 그대로 둔다.
+      }
+    }
+  }
+  return out ?? row;
+}
+
+// `col = ANY($N)` (배열 파라미터) -> `col IN (?,?,...)`. 이 코드베이스에서 ANY(...)는 항상 그 쿼리의
+// 유일한 파라미터로만 쓰이므로(traceability.ts/configManagement.ts), 그 전제로 단순하게 치환한다.
+function expandAnyArrays(sql: string, params: unknown[]): { sql: string; params: unknown[] } {
+  const match = /=\s*ANY\(\$(\d+)\)/.exec(sql);
+  if (!match) return { sql, params };
+  const idx = Number(match[1]) - 1;
+  const arr = params[idx];
+  if (!Array.isArray(arr)) return { sql, params };
+  if (arr.length === 0) {
+    return { sql: sql.replace(/=\s*ANY\(\$\d+\)/, "IN (NULL)"), params: [] };
+  }
+  return {
+    sql: sql.replace(/=\s*ANY\(\$\d+\)/, `IN (${arr.map(() => "?").join(",")})`),
+    params: arr,
+  };
+}
+
+// better-sqlite3는 `?1,?2`(번호 있는 위치 파라미터)를 배열 바인딩과 함께 쓸 수 없으므로(파라미터 개수 계산 버그성 제약),
+// `$N`을 전부 `?`(번호 없는 위치 파라미터)로 바꾸고, 파라미터 배열도 SQL에 등장하는 순서(중복 참조 포함)로 다시 만든다.
+function translatePlaceholders(sql: string, params: unknown[]): { sql: string; params: unknown[] } {
+  // expandAnyArrays가 이미 $N을 전부 소비해 일반 `?`만 남은 경우(ANY(...) 확장), 여기서 다시 훑어봐도
+  // $N이 하나도 없으므로 params를 빈 배열로 덮어써 버리면 안 된다 — 그대로 통과시킨다.
+  if (!/\$\d+/.test(sql)) return { sql, params };
+  const ordered: unknown[] = [];
+  const newSql = sql.replace(/\$(\d+)/g, (_match, n: string) => {
+    ordered.push(params[Number(n) - 1]);
+    return "?";
+  });
+  return { sql: newSql, params: ordered };
+}
+
+// Postgres 전용 `::int` 등의 캐스트 표기(이 코드베이스에는 `count(*)::int` 두 곳뿐)를 제거한다.
+// SQLite는 count(*)를 캐스트 없이도 JS number로 돌려주므로 캐스트 자체가 필요 없다.
+function stripCasts(sql: string): string {
+  return sql.replace(/::\w+/g, "");
+}
+
+export interface SqliteQueryable {
+  query(text: string, params?: unknown[]): Promise<QueryResult>;
+}
+
+class SqliteClient implements SqliteQueryable {
+  constructor(private readonly runQueued: (text: string, params: unknown[]) => Promise<QueryResult>) {}
+
+  async query(text: string, params: unknown[] = []): Promise<QueryResult> {
+    return this.runQueued(text, params);
+  }
+
+  release(): void {
+    // 실제 커넥션 풀이 아니라 단일 파일 DB를 공유하므로 반환할 것이 없다.
+  }
+}
+
+// better-sqlite3는 동기 API라 실제 "동시 접속"이 없다. 다만 각 client.query()가 Promise를 리턴하는 async 함수라
+// BEGIN...COMMIT 사이에 다른 요청의 pool.query()가 이벤트루프 틈에 끼어들 수 있으므로, 모든 호출을 하나의
+// 큐로 직렬화해 트랜잭션이 항상 통째로 실행되도록 한다(포터블 데모는 단일 사용자 사용이 전제라 성능 영향은 없음).
+export class SqlitePool implements SqliteQueryable {
+  readonly db: Database.Database;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(filePath: string) {
+    this.db = new Database(filePath);
+    this.db.pragma("journal_mode = WAL");
+    this.db.pragma("foreign_keys = ON");
+    this.db.function("gen_random_uuid", () => crypto.randomUUID());
+    this.db.function("now", () => new Date().toISOString());
+    this.db.function("chapter_sort_key", (chapterNo: unknown) => chapterSortKey(chapterNo));
+  }
+
+  private runRaw = (text: string, params: unknown[]): QueryResult => {
+    const trimmed = text.trim();
+    const upper = trimmed.toUpperCase();
+    if (upper === "BEGIN" || upper === "COMMIT" || upper === "ROLLBACK") {
+      this.db.exec(upper);
+      return { rows: [], rowCount: 0 };
+    }
+
+    let sql = stripCasts(text);
+    let boundParams = params;
+    ({ sql, params: boundParams } = expandAnyArrays(sql, boundParams));
+    ({ sql, params: boundParams } = translatePlaceholders(sql, boundParams));
+    const finalParams = boundParams.map(toBindable);
+
+    try {
+      const stmt = this.db.prepare(sql);
+      if (stmt.reader) {
+        const rows = (stmt.all(...finalParams) as Row[]).map(postprocessRow);
+        return { rows, rowCount: rows.length };
+      }
+      const info = stmt.run(...finalParams);
+      return { rows: [], rowCount: info.changes };
+    } catch (err) {
+      throw mapConstraintError(err);
+    }
+  };
+
+  private enqueue<T>(fn: () => T): Promise<T> {
+    const result = this.queue.then(fn);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
+  }
+
+  async query(text: string, params: unknown[] = []): Promise<QueryResult> {
+    return this.enqueue(() => this.runRaw(text, params));
+  }
+
+  // pg Pool과 동일한 모양: client.query(...)도 같은 큐/같은 DB 핸들을 공유한다.
+  async connect(): Promise<SqliteClient> {
+    return new SqliteClient((text, params) => this.enqueue(() => this.runRaw(text, params)));
+  }
+
+  async end(): Promise<void> {
+    await this.queue;
+    this.db.close();
+  }
+}

@@ -1,0 +1,81 @@
+# AutoDocsGen
+
+국방 소프트웨어 산출문서(기술문서) 작성 도구. 문서의 **내용**만 쓰면 표지·목차·쪽번호·표/그림 번호 같은 **양식**은 도구가 맞춰 PDF로 내보냅니다.
+
+![프로젝트 홈](docs/manual/images/04-project-home.png)
+
+## 무엇을 해 주나
+
+- **산출물 선택(테일러링):** SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS 중 필요한 문서와 절을 고르고, 필수/조건부/선택 규칙과 사유를 기록합니다.
+- **공통 정보 한 번에:** 사업명·모델번호·개념도·용어집 등 1장 개요를 모든 문서가 공유합니다.
+- **편집:** 텍스트, 표(엑셀 업로드), 이미지, 다이어그램(Mermaid). 저장마다 리비전이 남습니다.
+- **자동 생성 표·도식:** CSCI/CSC/CSU 구성, 장비 계층, 인터페이스·일정·조직 표에서 구조도·간트·조직도를 자동으로 그립니다. 직접 고친 내용은 덮어쓰지 않습니다.
+- **요구사항 추적표:** 요구사항 ↔ 설계 ↔ 시험을 한곳에서 관리하고 문서별 추적표로 파생합니다.
+- **제개정·검토:** 버전 확정, 서명, 작성 규칙 점검(오류는 승인 차단).
+- **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX).
+
+자세한 사용법은 [사용자 매뉴얼](docs/manual/manual.md)을, 진행 현황과 남은 일은 [docs/progress.md](docs/progress.md)를 보세요.
+
+## 기술 스택
+
+Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLite · Mermaid 12.0.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
+
+## 빠른 시작
+
+필요한 것: Node.js(개발은 v26에서 확인), Google Chrome 또는 Edge, PostgreSQL 16 이상(SQLite로 대체 가능).
+
+```bash
+# 1) 의존성 설치
+cd server && npm install && cd ../web && npm install && cd ..
+
+# 2) DB 준비 — PostgreSQL을 쓰는 경우
+psql postgres -f db/bootstrap.sql    # 로컬 개발용 역할/DB 생성(비밀번호는 운영에서 반드시 변경)
+cp server/.env.example server/.env   # DATABASE_URL의 비밀번호를 bootstrap.sql과 맞춤
+psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql
+(cd server && npm run seed)          # 문서 양식·규칙 시드
+
+# 3) 빌드 후 실행 (웹을 서버가 함께 서빙, http://localhost:3001)
+(cd server && npm run build) && (cd web && npm run build)
+./run-dev.sh                    # SQLite로 시험하려면: DB=sqlite ./run-dev.sh
+```
+
+개발용 계정: `dev@autodocsgen.local` / `dev1234` — **개발 전용**입니다. 운영에 쓰기 전에 반드시 바꾸세요.
+
+### 데모 프로젝트
+
+서버를 켠 상태에서 기능 시연·검증용 프로젝트("산출물 검증용")를 만들 수 있습니다.
+
+```bash
+cd server && npm run seed:demo        # 버전 확정 생략: -- --no-versions
+```
+
+## 테스트
+
+```bash
+cd server && npm test                 # Vitest(임시 SQLite, PostgreSQL 불필요)
+cd web && npm run test:e2e            # Playwright(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
+python3 server/scripts/smoke_test.py  # 실행 중인 서버 대상 스모크 테스트
+```
+
+## 폴더 구조
+
+```
+server/   API 서버, 렌더링(PDF/HTML/PPTX), 자동 생성 규칙, 시드·테스트
+web/      React 웹 앱, e2e 테스트, 매뉴얼 화면 캡처 스크립트
+db/       스키마(PostgreSQL/SQLite)와 마이그레이션
+api/      OpenAPI 명세
+docs/     사용자 매뉴얼, 진행 현황, 테일러링 규칙, 다이어그램 가이드
+```
+
+문서 안내는 [docs/README.md](docs/README.md), 개발 규칙·명령 요약은 [CLAUDE.md](CLAUDE.md)에 있습니다.
+
+## 저장소에 포함하지 않은 것
+
+- 국방 기술문서 **양식 파일과 작성 가이드**(`Format/`, `Guide/`)와 기관 로고 원본(`ADD CI/`). 앱 실행에는 필요하지 않으며(양식 구조는 `server/src/seed-data`에 반영되어 있음), 보안 규정에 따라 별도로 관리하세요.
+- `.env`, 업로드 파일, SQLite 파일, 빌드 산출물, 휴대용 배포본.
+
+## 보안 · 주의
+
+- 이 저장소에는 비밀번호·토큰을 두지 않습니다. DB 접속 문자열은 `server/.env`에만 둡니다.
+- 문서 내용은 외부 서비스로 보내지 않고 로컬에서만 처리합니다(LLM 연동도 로컬 모델 전제).
+- 데모/시드의 계정과 값은 모두 개발용 가상 데이터입니다.

@@ -1,0 +1,50 @@
+{
+  "name": "autodocsgen-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p .",
+    "dev": "ts-node-dev --respawn --transpile-only src/app.ts",
+    "start": "node dist/app.js",
+    "seed": "ts-node src/seed.ts",
+    "test": "vitest run",
+    "smoke": "python3 scripts/smoke_test.py",
+    "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.3",
+    "markdown-it": "^15.0.2",
+    "mermaid": "12.0.0",
+    "multer": "^2.4.0",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.12.0",
+    "pptxgenjs": "4.0.1",
+    "puppeteer-core": "^25.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/markdown-it": "^14.2.0",
+    "@types/multer": "^2.2.0",
+    "@types/node": "^20.14.10",
+    "@types/pg": "^8.11.6",
+    "@types/supertest": "^7.2.1",
+    "pdfjs-dist": "^6.3.289",
+    "supertest": "^7.3.0",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.5.4",
+    "vitest": "^3.2.7"
+  }
+}

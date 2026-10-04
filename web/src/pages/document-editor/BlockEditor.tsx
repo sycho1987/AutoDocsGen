@@ -1,0 +1,480 @@
+import { useEffect, useState } from "react";
+import { UPLOADS_BASE_URL, downloadFile } from "../../api/client";
+import type { ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
+import { FileUploadButton } from "../../components/FileUploadButton";
+import { MermaidDiagram } from "../../components/MermaidDiagram";
+
+/** 자동 생성 표시(payload.generator.kind)에 따른 안내 문구 */
+const GENERATOR_SOURCE: Record<string, string> = {
+  "csci-structure": "CSCI/CSC/CSU 구성 기반",
+  "csci-structure-table": "CSCI/CSC/CSU 구성 기반",
+  "hw-family": "장비 계층 기반",
+  "hw-sw-link": "장비·CSC 구성 기반",
+  "interface-diagram": "인터페이스 목록 표 기반",
+  "organization-chart": "참가조직 표 기반",
+  "schedule-gantt": "시험 세부 일정 표 기반",
+};
+const sourceOf = (kind: string) => GENERATOR_SOURCE[kind] ?? "다른 데이터 기반";
+
+interface BlockActions {
+  onSaveText: (markdown: string) => void;
+  onUploadTable: (file: File, caption: string) => void;
+  onUploadImage: (file: File, caption: string) => void;
+  onSaveDiagram: (payload: DiagramPayload) => void;
+  onRequestSkeleton: (diagramType: string, prompt: string) => Promise<string | null>;
+  onRegenerateDiagram: () => void;
+  onSaveCaption: (caption: string) => void;
+  onSaveTable: (columns: string[], rows: string[][]) => void;
+  onDeleteBlock: () => void;
+}
+
+export function BlockEditor({
+  block,
+  busy,
+  diagramTypes,
+  ...actions
+}: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[] } & BlockActions) {
+  return (
+    <div className="block-card">
+      <div className="block-type row between">
+        <span>
+          {block.blockType}
+          {block.scope === "SHARED" ? " · 공유" : ""}
+        </span>
+        <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${block.blockType} 블록 삭제`} onClick={actions.onDeleteBlock}>
+          블록 삭제
+        </button>
+      </div>
+
+      {block.scope === "SHARED" && (
+        <div className="shared-warning">
+          이 블록은 {block.sharedByCount ?? 1}개 섹션에서 공유됩니다. 수정하면 전체에 반영됩니다.
+        </div>
+      )}
+
+      {block.blockType === "TEXT" && <TextBlockBody block={block} busy={busy} onSave={actions.onSaveText} />}
+      {block.blockType === "TABLE" && (
+        <TableBlockBody
+          block={block}
+          busy={busy}
+          onSaveTable={actions.onSaveTable}
+          onSaveCaption={actions.onSaveCaption}
+          onUpload={actions.onUploadTable}
+          onRegenerate={actions.onRegenerateDiagram}
+        />
+      )}
+      {block.blockType === "IMAGE" && (
+        <ImageBlockBody block={block} busy={busy} onSaveCaption={actions.onSaveCaption} onUpload={actions.onUploadImage} />
+      )}
+      {block.blockType === "DIAGRAM" && (
+        <DiagramBlockBody
+          // 저장·다시 생성 등으로 새 리비전이 생기면 입력 상태(코드·캡션)를 저장된 값으로 새로 시작한다.
+          key={block.latestRevision?.id ?? "new"}
+          block={block}
+          busy={busy}
+          diagramTypes={diagramTypes}
+          onSave={actions.onSaveDiagram}
+          onRequestSkeleton={actions.onRequestSkeleton}
+          onRegenerate={actions.onRegenerateDiagram}
+        />
+      )}
+    </div>
+  );
+}
+
+function TextBlockBody({
+  block,
+  busy,
+  onSave,
+}: {
+  block: ContentBlock;
+  busy: boolean;
+  onSave: (markdown: string) => void;
+}) {
+  const [markdown, setMarkdown] = useState((block.latestRevision?.payload as { markdown?: string })?.markdown ?? "");
+  return (
+    <div className="stack mt-2">
+      <textarea className="textarea" value={markdown} onChange={(e) => setMarkdown(e.target.value)} />
+      <div>
+        <button className="btn btn-primary" disabled={busy} onClick={() => onSave(markdown)}>
+          저장
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CaptionRow({
+  placeholder,
+  caption,
+  busy,
+  onChange,
+  onSave,
+}: {
+  placeholder: string;
+  caption: string;
+  busy: boolean;
+  onChange: (caption: string) => void;
+  onSave: (caption: string) => void;
+}) {
+  return (
+    <div className="row">
+      <input
+        className="input flex-1"
+        placeholder={placeholder}
+        value={caption}
+        onChange={(e) => onChange(e.target.value)}
+ />
+      <button className="btn btn-secondary" disabled={busy} onClick={() => onSave(caption)}>
+        캡션 저장
+      </button>
+    </div>
+  );
+}
+
+function TableBlockBody({
+  block,
+  busy,
+  onSaveTable,
+  onSaveCaption,
+  onUpload,
+  onRegenerate,
+}: {
+  block: ContentBlock;
+  busy: boolean;
+  onSaveTable: (columns: string[], rows: string[][]) => void;
+  onSaveCaption: (caption: string) => void;
+  onUpload: (file: File, caption: string) => void;
+  onRegenerate: () => void;
+}) {
+  const payload = (block.latestRevision?.payload ?? {}) as {
+    columns?: string[];
+    rows?: string[][];
+    caption?: string;
+    generator?: { kind: string };
+  };
+  const [caption, setCaption] = useState(payload.caption ?? "");
+  const [tableColumns, setTableColumns] = useState<string[]>(payload.columns ?? []);
+  const [tableRows, setTableRows] = useState<string[][]>(payload.rows ?? []);
+  const [tableDirty, setTableDirty] = useState(false);
+
+  useEffect(() => {
+    setTableColumns(payload.columns ?? []);
+    setTableRows(payload.rows ?? []);
+    setTableDirty(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [block.latestRevision?.id]);
+
+  function updateHeader(index: number, value: string) {
+    setTableColumns((prev) => prev.map((c, i) => (i === index ? value : c)));
+    setTableDirty(true);
+  }
+  function updateCell(rowIndex: number, colIndex: number, value: string) {
+    setTableRows((prev) =>
+      prev.map((row, i) => (i === rowIndex ? row.map((c, j) => (j === colIndex ? value : c)) : row))
+    );
+    setTableDirty(true);
+  }
+  function addColumn() {
+    setTableColumns((prev) => [...prev, `열${prev.length + 1}`]);
+    setTableRows((prev) => prev.map((row) => [...row, ""]));
+    setTableDirty(true);
+  }
+  function removeColumn(index: number) {
+    setTableColumns((prev) => prev.filter((_, i) => i !== index));
+    setTableRows((prev) => prev.map((row) => row.filter((_, i) => i !== index)));
+    setTableDirty(true);
+  }
+  function addTableRow() {
+    setTableRows((prev) => [...prev, tableColumns.map(() => "")]);
+    setTableDirty(true);
+  }
+  function removeTableRow(index: number) {
+    setTableRows((prev) => prev.filter((_, i) => i !== index));
+    setTableDirty(true);
+  }
+
+  return (
+    <div className="stack mt-2">
+      {payload.generator && (
+        <div className="row gap-1">
+          <span className="badge badge-info">자동 생성 · {sourceOf(payload.generator.kind)}</span>
+          <span className="hint">구성이 바뀌면 자동으로 갱신됩니다. 표를 직접 고쳐 저장하면 자동 갱신이 멈춥니다.</span>
+        </div>
+      )}
+      {!payload.generator && block.regenerable && <span className="hint">직접 수정한 표입니다(구성이 바뀌어도 자동으로 바뀌지 않음).</span>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {tableColumns.map((c, i) => (
+                <th key={i}>
+                  <div className="row gap-1">
+                    <input
+                      className="input flex-1"
+                      value={c}
+                      onChange={(e) => updateHeader(i, e.target.value)}
+ />
+                    <button className="btn btn-ghost" disabled={busy} onClick={() => removeColumn(i)}>
+                      ×
+                    </button>
+                  </div>
+                </th>
+              ))}
+              <th className="w-1pct"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {tableRows.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j}>
+                    <input className="input" value={cell} onChange={(e) => updateCell(i, j, e.target.value)} />
+                  </td>
+                ))}
+                <td>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => removeTableRow(i)}>
+                    삭제
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {tableColumns.length === 0 && <div className="empty-state">아직 열이 없습니다. "열 추가"로 시작하세요.</div>}
+      <div className="row">
+        <button className="btn btn-secondary" disabled={busy} onClick={addColumn}>
+          + 열 추가
+        </button>
+        <button className="btn btn-secondary" disabled={busy || tableColumns.length === 0} onClick={addTableRow}>
+          + 행 추가
+        </button>
+        <button
+          className="btn btn-primary"
+          disabled={busy || !tableDirty}
+          onClick={() => {
+            onSaveTable(tableColumns, tableRows);
+            setTableDirty(false);
+          }}
+        >
+          표 내용 저장
+        </button>
+        {block.regenerable && (
+          <button
+            className="btn btn-secondary"
+            disabled={busy}
+            title="구성 데이터에서 표를 다시 만듭니다"
+            onClick={() => {
+              if (!payload.generator && !window.confirm("직접 수정한 내용이 구성에서 만든 표로 대체됩니다(이전 리비전은 남습니다). 계속할까요?")) return;
+              onRegenerate();
+            }}
+          >
+            구성에서 다시 생성
+          </button>
+        )}
+      </div>
+      <CaptionRow
+        placeholder="표 캡션 (예: 소프트웨어 형상항목 목록)"
+        caption={caption}
+        busy={busy}
+        onChange={setCaption}
+        onSave={onSaveCaption}
+      />
+      <span className="hint">캡션은 "표 N. ○○○" 형태로 표 위에 자동 번호와 함께 표시됩니다.</span>
+      <div className="file-upload-row">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={tableColumns.length === 0}
+          onClick={() =>
+            downloadFile(
+              `/excel-template?columns=${encodeURIComponent(JSON.stringify(tableColumns))}&filename=${encodeURIComponent("표_샘플.xlsx")}`,
+              "표_샘플.xlsx"
+            )
+          }
+        >
+          샘플 엑셀 다운로드
+        </button>
+        <FileUploadButton
+          accept=".xlsx"
+          disabled={busy}
+          label="엑셀로 업로드"
+          onFile={(file) => onUpload(file, caption)}
+        />
+      </div>
+      <span className="hint">샘플 엑셀을 다운로드해 작업한 뒤 업로드하세요. 첫 행을 컬럼명으로 사용하며, 위 표 내용 전체를 대체합니다.</span>
+    </div>
+  );
+}
+
+function ImageBlockBody({
+  block,
+  busy,
+  onSaveCaption,
+  onUpload,
+}: {
+  block: ContentBlock;
+  busy: boolean;
+  onSaveCaption: (caption: string) => void;
+  onUpload: (file: File, caption: string) => void;
+}) {
+  const payload = (block.latestRevision?.payload ?? {}) as { assetUrl?: string; caption?: string };
+  const [caption, setCaption] = useState(payload.caption ?? "");
+  return (
+    <div className="stack mt-2">
+      {payload.assetUrl && (
+        <div className="image-frame">
+          <img src={`${UPLOADS_BASE_URL}${payload.assetUrl}`} alt={payload.caption ?? ""} />
+        </div>
+      )}
+      <CaptionRow
+        placeholder="그림 캡션 (예: 하드웨어/소프트웨어 연계 구조도)"
+        caption={caption}
+        busy={busy}
+        onChange={setCaption}
+        onSave={onSaveCaption}
+      />
+      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다.</span>
+      <FileUploadButton accept="image/*" disabled={busy} label="이미지 선택" onFile={(file) => onUpload(file, caption)} />
+    </div>
+  );
+}
+
+/** 입력이 멈춘 뒤에 값을 반영한다(코드를 칠 때마다 다이어그램을 다시 그리지 않도록). */
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return v;
+}
+
+function DiagramBlockBody({
+  block,
+  busy,
+  diagramTypes,
+  onSave,
+  onRequestSkeleton,
+  onRegenerate,
+}: {
+  block: ContentBlock;
+  busy: boolean;
+  diagramTypes: DiagramTypeInfo[];
+  onSave: (payload: DiagramPayload) => void;
+  onRequestSkeleton: (diagramType: string, prompt: string) => Promise<string | null>;
+  onRegenerate: () => void;
+}) {
+  const saved = (block.latestRevision?.payload ?? {}) as DiagramPayload;
+  const [diagramType, setDiagramType] = useState(saved.diagramType ?? "flowchart");
+  const [prompt, setPrompt] = useState(saved.prompt ?? "");
+  const [source, setSource] = useState(saved.mermaidSource ?? "");
+  const [caption, setCaption] = useState(saved.caption ?? "");
+  const draft = useDebounced(source, 500);
+
+  const info = diagramTypes.find((t) => t.id === diagramType);
+  const unchanged = !!saved.svg && source === saved.mermaidSource;
+
+  async function makeSkeleton() {
+    if (source.trim() && !window.confirm("입력한 코드를 시작 코드로 바꿀까요?")) return;
+    const next = await onRequestSkeleton(diagramType, prompt);
+    if (next) setSource(next);
+  }
+
+  const auto = saved.generator;
+
+  return (
+    <div className="stack mt-2">
+      {auto && (
+        <div className="row gap-1">
+          <span className="badge badge-info">자동 생성 · {sourceOf(auto.kind)}</span>
+          <span className="hint">
+            원천 데이터를 바꾸면 자동으로 갱신됩니다. 코드를 직접 고쳐 저장하면 자동 갱신이 멈춥니다.
+            {auto.detail === "csc" && " 노드가 많아 CSU는 CSC 안의 개수로 접어서 그렸습니다."}
+          </span>
+        </div>
+      )}
+      {!auto && block.regenerable && (
+        <span className="hint">직접 수정한 도식입니다(구성이 바뀌어도 자동으로 바뀌지 않음).</span>
+      )}
+      {unchanged ? (
+        // 저장된 도식: 서버가 렌더링해 저장한 SVG(인쇄본과 같은 결과)를 그대로 보여 준다.
+        <div className="diagram-view" dangerouslySetInnerHTML={{ __html: saved.svg! }} />
+      ) : (
+        draft.trim() && <MermaidDiagram source={draft} />
+      )}
+      <span className="hint">
+        {unchanged ? "저장된 도식입니다(인쇄·PDF와 같은 결과)." : "미리보기입니다. 저장하면 서버가 문법을 검증하고 인쇄용 이미지(SVG)로 저장합니다."}
+      </span>
+
+      <div className="row">
+        <select className="select" aria-label="도식 유형" value={diagramType} onChange={(e) => setDiagramType(e.target.value)}>
+          {diagramTypes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        <input
+          className="input flex-1"
+          placeholder="다이어그램으로 표현할 내용을 설명하세요"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+        <button className="btn btn-secondary" disabled={busy} onClick={makeSkeleton}>
+          시작 코드 생성
+        </button>
+      </div>
+      {info && <span className="hint">양식에서 쓰이는 곳: {info.usedIn}</span>}
+      {info?.approximation && <span className="hint text-danger">{info.approximation}</span>}
+
+      <textarea
+        className="textarea diagram-code"
+        aria-label="다이어그램 코드"
+        placeholder="Mermaid 코드를 직접 입력하거나 '시작 코드 생성'으로 뼈대를 만든 뒤 고치세요"
+        spellCheck={false}
+        value={source}
+        onChange={(e) => setSource(e.target.value)}
+      />
+      <div className="row">
+        <input
+          className="input flex-1"
+          placeholder="그림 캡션 (예: 장비 실행 개념도)"
+          value={caption}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+        {block.regenerable && (
+          <button
+            className="btn btn-secondary"
+            disabled={busy}
+            title="원천 데이터(구성·장비 계층·원천 표)에서 도식을 다시 만듭니다"
+            onClick={() => {
+              if (!auto && !window.confirm("직접 수정한 내용이 구성에서 만든 도식으로 대체됩니다(이전 리비전은 남습니다). 계속할까요?")) return;
+              onRegenerate();
+            }}
+          >
+            구성에서 다시 생성
+          </button>
+        )}
+        <button
+          className="btn btn-primary"
+          disabled={busy || !source.trim()}
+          onClick={() =>
+            onSave({
+              diagramType,
+              prompt,
+              mermaidSource: source,
+              caption,
+              // 코드를 그대로 두고 캡션만 바꾼 경우에는 자동 생성 표시를 유지한다(직접 수정하면 표시가 사라져 자동 갱신이 멈춘다).
+              ...(auto && source === saved.mermaidSource ? { generator: auto } : {}),
+            })
+          }
+        >
+          도식 저장
+        </button>
+      </div>
+      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. 현재는 뼈대만 생성하며, 로컬 LLM 연동 후 설명으로 도식을 생성할 예정입니다.</span>
+    </div>
+  );
+}

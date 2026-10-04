@@ -1,0 +1,43 @@
+import { useEffect, useId, useState } from "react";
+import mermaid from "mermaid";
+
+let initialized = false;
+function ensureInitialized() {
+  if (initialized) return;
+  mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict" });
+  initialized = true;
+}
+
+type RenderResult = { source: string; svg?: string; error?: string };
+
+export function MermaidDiagram({ source }: { source: string }) {
+  const id = useId().replace(/:/g, "-");
+  // 렌더 결과를 어떤 source에 대한 것인지와 함께 저장해, source가 바뀌면 이전 결과는 자동으로 무시된다(effect 안에서 동기 setState 없음).
+  const [result, setResult] = useState<RenderResult | null>(null);
+
+  useEffect(() => {
+    ensureInitialized();
+    let cancelled = false;
+    mermaid
+      .render(`mermaid-${id}`, source)
+      .then(({ svg }) => {
+        if (!cancelled) setResult({ source, svg });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ source, error: err instanceof Error ? err.message : String(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [source, id]);
+
+  const current = result?.source === source ? result : null;
+  if (current?.error) {
+    return <div className="banner banner-danger">다이어그램을 그리지 못했습니다: {current.error}</div>;
+  }
+  if (!current?.svg) {
+    return <div className="hint">다이어그램 그리는 중...</div>;
+  }
+  // eslint-disable-next-line react/no-danger
+  return <div className="mermaid-diagram" dangerouslySetInnerHTML={{ __html: current.svg }} />;
+}

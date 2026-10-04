@@ -1,0 +1,97 @@
+import { pool } from "../db";
+import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
+import { hardwareGenerators } from "./hardwareDiagrams";
+import { structureGenerators } from "./structureDiagrams";
+import { tableGenerators } from "./tableDiagrams";
+
+// 등록된 모든 자동 생성 규칙과 그것을 실행하는 진입점.
+//  - 문서를 만들 때: 그 문서 종류의 규칙 전부
+//  - 장비/CSC/CSU가 바뀔 때: trigger=structure 규칙
+//  - 원천 표를 저장할 때: 그 표를 근거로 하는 trigger=table 규칙
+//  - 사용자가 "다시 생성"을 누를 때: 그 블록의 kind 규칙(force)
+export const GENERATORS: GeneratorDef[] = [...structureGenerators, ...hardwareGenerators, ...tableGenerators];
+
+/** 문서에 규칙을 실행한다. 규칙 하나가 실패해도 다른 규칙과 호출한 요청은 계속한다(개별 실패는 로그만 남김). */
+export async function runGenerators(
+  db: Queryable,
+  doc: GeneratedDoc,
+  opts: { trigger?: GeneratorDef["trigger"]; kinds?: string[]; sourceChapterNo?: string; force?: boolean; blockId?: string } = {}
+): Promise<number> {
+  let written = 0;
+  for (const def of GENERATORS) {
+    if (def.docType !== doc.documentTypeCode) continue;
+    if (opts.trigger && def.trigger !== opts.trigger) continue;
+    if (opts.kinds && !opts.kinds.includes(def.kind)) continue;
+    if (opts.sourceChapterNo && def.sourceChapterNo !== opts.sourceChapterNo) continue;
+    try {
+      if (await upsertGeneratedBlock(db, doc, def, { force: opts.force, blockId: opts.blockId })) written += 1;
+    } catch (err) {
+      console.warn(`[generated] ${doc.documentTypeCode} ${def.chapterNo} (${def.kind}) 실패:`, err instanceof Error ? err.message : err);
+      if (opts.force) throw err;
+    }
+  }
+  return written;
+}
+
+const DOC_COLUMNS = `pd.id, pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode", pd.device_id AS "deviceId"`;
+
+/** 장비/CSC/CSU 구성이 바뀌었을 때 프로젝트 문서의 구성 기반 자동 생성물을 갱신한다. 실패해도 호출한 요청은 막지 않는다. */
+export async function refreshStructureBlocks(projectId: string): Promise<void> {
+  try {
+    const docTypes = [...new Set(GENERATORS.filter((g) => g.trigger === "structure").map((g) => g.docType))];
+    const docs = (
+      await pool.query(
+        `SELECT ${DOC_COLUMNS} FROM project_documents pd
+         WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN (${docTypes.map((_, i) => `$${i + 2}`).join(",")})`,
+        [projectId, ...docTypes]
+      )
+    ).rows as GeneratedDoc[];
+    for (const doc of docs) await runGenerators(pool, doc, { trigger: "structure" });
+  } catch (err) {
+    console.warn("[generated] 구성 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** 표 블록이 저장되었을 때, 그 표를 원천으로 하는 도식이 있으면 갱신한다. 실패해도 저장은 막지 않는다. */
+export async function refreshFromTable(blockId: string): Promise<void> {
+  try {
+    const row = (
+      await pool.query(
+        `SELECT ${DOC_COLUMNS}, ds.chapter_no AS "chapterNo"
+         FROM section_block_bindings sbb
+         JOIN document_sections ds ON ds.id = sbb.section_id
+         JOIN project_documents pd ON pd.id = ds.project_document_id
+         WHERE sbb.block_id = $1 AND pd.status <> 'TAILORED_OUT' LIMIT 1`,
+        [blockId]
+      )
+    ).rows[0] as (GeneratedDoc & { chapterNo: string }) | undefined;
+    if (!row || !GENERATORS.some((g) => g.docType === row.documentTypeCode && g.sourceChapterNo === row.chapterNo)) return;
+    await runGenerators(pool, row, { trigger: "table", sourceChapterNo: row.chapterNo });
+  } catch (err) {
+    console.warn("[generated] 표 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** 이 블록이 (어느 리비전에서든) 자동 생성된 적이 있으면 그 kind와 문서 정보를 돌려준다. */
+export async function findGeneratedContext(blockId: string): Promise<{ doc: GeneratedDoc; kind: string } | null> {
+  const revs = (await pool.query(`SELECT payload FROM content_block_revisions WHERE block_id = $1 ORDER BY revision_no DESC`, [blockId])).rows;
+  const kind = revs.map((r) => r.payload?.generator?.kind as string | undefined).find(Boolean);
+  if (!kind) return null;
+  const doc = (
+    await pool.query(
+      `SELECT ${DOC_COLUMNS} FROM section_block_bindings sbb
+       JOIN document_sections ds ON ds.id = sbb.section_id
+       JOIN project_documents pd ON pd.id = ds.project_document_id
+       WHERE sbb.block_id = $1 LIMIT 1`,
+      [blockId]
+    )
+  ).rows[0] as GeneratedDoc | undefined;
+  return doc ? { doc, kind } : null;
+}
+
+/** 사용자가 "다시 생성"을 누른 블록을 원천 데이터에서 다시 만든다. 만들 수 있었으면 true. */
+export async function regenerateBlock(blockId: string): Promise<boolean | "not-generated"> {
+  const ctx = await findGeneratedContext(blockId);
+  if (!ctx) return "not-generated";
+  return (await runGenerators(pool, ctx.doc, { kinds: [ctx.kind], force: true, blockId })) > 0;
+}

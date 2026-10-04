@@ -1,0 +1,141 @@
+/*
+  KRDS(대한민국 정부 디자인시스템, https://www.krds.go.kr) 공식 디자인 토큰을
+  krds-uiux 저장소(tokens/transformed_tokens.json)에서 그대로 옮긴 값이다.
+  글꼴은 KRDS 표준 서체 "Pretendard GOV" 대신, 그 기반이 된 오픈소스 "Pretendard"를 사용한다
+  (Pretendard GOV는 공개 CDN으로 배포되지 않는다).
+*/
+:root {
+  /* ---- Primitive: Primary (정부 청색) ---- */
+  --krds-primary-5: #ecf2fe;
+  --krds-primary-10: #d8e5fd;
+  --krds-primary-20: #b1cefb;
+  --krds-primary-30: #86aff9;
+  --krds-primary-40: #4c87f6;
+  --krds-primary-50: #256ef4;
+  --krds-primary-60: #0b50d0;
+  --krds-primary-70: #083891;
+  --krds-primary-80: #052561;
+  --krds-primary-90: #03163a;
+  --krds-primary-95: #020f27;
+
+  /* ---- Primitive: Secondary (테이블 헤더 등에 쓰이는 한랭 회청색 계열) ---- */
+  --krds-secondary-5: #eef2f7;
+  --krds-secondary-10: #d6e0eb;
+
+  /* ---- Primitive: Gray ---- */
+  --krds-gray-0: #ffffff;
+  --krds-gray-5: #f4f5f6;
+  --krds-gray-10: #e6e8ea;
+  --krds-gray-20: #cdd1d5;
+  --krds-gray-30: #b1b8be;
+  --krds-gray-40: #8a949e;
+  --krds-gray-50: #6d7882;
+  --krds-gray-60: #58616a;
+  --krds-gray-70: #464c53;
+  --krds-gray-80: #33363d;
+  --krds-gray-90: #1e2124;
+  --krds-gray-95: #131416;
+  --krds-gray-100: #000000;
+
+  /* ---- Primitive: Status ---- */
+  --krds-success-5: #eaf6ec;
+  --krds-success-10: #d8eedd;
+  --krds-success-50: #228738;
+  --krds-success-60: #267337;
+  --krds-warning-5: #fff3db;
+  --krds-warning-10: #ffe0a3;
+  --krds-warning-50: #9e6a00;
+  --krds-warning-60: #8a5c00;
+  --krds-danger-5: #fdefec;
+  --krds-danger-10: #fcdfd9;
+  --krds-danger-50: #de3412;
+  --krds-danger-60: #bd2c0f;
+  --krds-info-5: #e7f4fe;
+  --krds-info-10: #d3ebfd;
+  --krds-info-50: #0b78cb;
+  --krds-info-60: #096ab3;
+
+  /* ---- Semantic: surfaces / text / border ---- */
+  --color-bg-page: var(--krds-gray-5);
+  --color-bg-surface: var(--krds-gray-0);
+  --color-bg-surface-sunken: var(--krds-gray-5);
+  --color-text: var(--krds-gray-90);
+  --color-text-muted: var(--krds-gray-60);
+  --color-text-on-primary: var(--krds-gray-0);
+  --color-border: var(--krds-gray-20);
+  --color-border-strong: var(--krds-gray-40);
+
+  /* ---- Semantic: table (KRDS table 컴포넌트) ---- */
+  --color-table-header-bg: var(--krds-secondary-5);
+  --color-table-header-border: var(--krds-secondary-10);
+  --color-table-header-text: var(--krds-gray-95);
+
+  /* ---- Semantic: button / interactive ---- */
+  --color-primary: var(--krds-primary-50);
+  --color-primary-hover: var(--krds-primary-60);
+  --color-primary-active: var(--krds-primary-70);
+  --color-primary-subtle: var(--krds-primary-5);
+  --color-focus-ring: var(--krds-primary-50);
+
+  /* ---- Semantic: status ---- */
+  --color-success: var(--krds-success-50);
+  --color-success-bg: var(--krds-success-5);
+  --color-warning: var(--krds-warning-50);
+  --color-warning-bg: var(--krds-warning-5);
+  --color-danger: var(--krds-danger-50);
+  --color-danger-bg: var(--krds-danger-5);
+  --color-info: var(--krds-info-50);
+  --color-info-bg: var(--krds-info-5);
+
+  /* ---- Elevation ---- */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.08);
+  --shadow-3: 0 6px 16px rgba(0, 0, 0, 0.12);
+
+  /* ---- Radius ---- */
+  --radius-small: 0.4rem;
+  --radius-medium: 0.6rem;  /* KRDS radius-medium1/2, 6px */
+  --radius-max: 100rem;
+
+  /* ---- Controls: Button / Input / Select 공통 규격 ----
+     KRDS는 버튼과 입력필드가 동일한 사이즈 스케일(size-height-*, padding-*, radius-medium*)을 공유한다.
+     이 앱은 모든 컨트롤을 medium 단계로 통일한다 (krds-uiux _button.scss·_input.scss·_select.scss 의
+     size-height-7 / padding-6 / radius-medium2 그대로, 62.5% 루트 기준 1rem=10px). */
+  --control-height: 4.8rem;               /* KRDS size-height-7, 48px */
+  --control-padding-x: 1.6rem;            /* KRDS padding-6, 16px */
+  --control-radius: var(--radius-medium); /* KRDS radius-medium2, 6px */
+  --control-gap: 0.4rem;                  /* KRDS gap-2, 4px */
+
+  /* ---- Spacing (4px 기반) ---- */
+  --space-1: 0.4rem;
+  --space-2: 0.8rem;
+  --space-3: 1.2rem;
+  --space-4: 1.6rem;
+  --space-5: 2rem;
+  --space-6: 2.4rem;
+  --space-8: 3.2rem;
+  --space-10: 4rem;
+  --space-12: 4.8rem;
+
+  /* ---- Typography ---- */
+  --font-family: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+
+  /* 전반적으로 글씨가 작다는 피드백에 따라 읽기용 타이포(제목·본문·라벨)는 KRDS 기준 대비 키웠다가, 너무 크다는 피드백에 1px씩 다시 줄였다.
+     단, body-large(-bold)는 버튼/입력필드 크기에 그대로 쓰이는 KRDS 실제 규격값(19px)이라 건드리지 않았다 — 버튼을 같이 줄이고 싶으면 알려줄 것. */
+  --font-heading-xlarge: 700 4.3rem/150% var(--font-family);   /* 43px (KRDS 40px) */
+  --font-heading-large: 700 3.5rem/150% var(--font-family);    /* 35px (KRDS 32px) */
+  --font-heading-medium: 700 2.7rem/150% var(--font-family);   /* 27px (KRDS 24px) */
+  --font-heading-small: 700 2rem/150% var(--font-family);      /* 20px (KRDS 19px) */
+  --font-heading-xsmall: 700 1.8rem/150% var(--font-family);   /* 18px (KRDS 17px) */
+
+  --font-body-medium-bold: 700 1.8rem/150% var(--font-family);  /* 18px (KRDS 17px) */
+  --font-body-medium: 400 1.8rem/150% var(--font-family);       /* 18px (KRDS 17px) — 기본 본문 크기 */
+  --font-body-small-bold: 700 1.6rem/150% var(--font-family);   /* 16px (KRDS 15px) */
+  --font-body-small: 400 1.6rem/150% var(--font-family);        /* 16px (KRDS 15px) */
+  --font-body-xsmall: 400 1.4rem/150% var(--font-family);       /* 14px (KRDS 13px) */
+
+  /* 컨트롤(버튼/입력필드/셀렉트) 전용 — KRDS medium 단계의 실제 규격값(label-medium, 17px)에 고정한다.
+     위 --font-body-*는 가독성 피드백에 따라 KRDS 기준보다 키운 읽기용 폰트라 컨트롤에는 쓰지 않는다. */
+  --font-btn-medium: 700 1.7rem/150% var(--font-family);   /* label-medium, 17px, bold */
+  --font-input-medium: 400 1.7rem/150% var(--font-family); /* label-medium, 17px, regular */
+}

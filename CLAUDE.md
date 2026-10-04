@@ -1,0 +1,46 @@
+# 프로젝트
+국방 소프트웨어 산출문서 (기술문서) 작성 도구 제작
+
+## 문서 안내
+- 사용 매뉴얼·진행 현황·규칙·다이어그램 가이드는 `docs/README.md`에서 시작한다.
+
+## 파일 소개
+- "Format" 폴더에 있는 한글파일은 국방 사업에서 개발하는 소프트웨어와 관련한 산출물을 작성하기 위한 양식들이다.
+  + HWP 문서는 모두 PDF로 변환하였다.
+- 자세한 내용은 "Guide" 폴더에 있는 두 문서 (본문 및 부록) 참고할 것.
+
+## 목적
+- 해당 문서를 작성함에 있어 문서 자체를 작성하기보다 한글 포맷에 맞추는 과정에 많은 노력이 소모됨.
+- 이는 문서의 내용보다 문서의 양식(스타일, 포맷 등)을 맞추는 데 더 많은 시간을 소모함.
+- 그리고 문서는 목적에 따라 쓰거나 쓰지 않을 수 있으며, 문서의 구조 또한 테일러링할 수 있음.
+- 각종 산출물 뒤에 붙는 요구사항 추적표는 한 번에 관리할 필요성이 있음.
+- 모든 산출문서의 1장 개요 부분은 각 문서에 대한 설명을 제외하고는 공유됨. 하나의 내용이 바뀌면 모든 내용을 일일이 수정하여 반영해야 함.
+- 문서를 수정하면 문서의 버전을 남겨야 하는데, 이 또한 문서 내에서 관리하기 매우 어려움
+
+## 아이디어
+- 웹페이지를 이용하여 문서를 작성하고, 문서 작성 결과는 PDF 포맷으로 렌더링하여 배포 가능.
+- 프로젝트를 시작하면 프로젝트에서 어떤 산출물을 쓸 것인지 선택하고, 산출물을 선택하면 기본 템플릿을 불러옴.
+- 표의 경우는 엑셀 형태로 작성해서 업로드하면, 표의 내용이 반영될 수 있음.
+- 그림의 경우는 파일을 업로드하면 해당 위치에 그림의 크기가 적절히 반영되어 표현될 수 있도록 함.
+- 다이어그램을 넣을 경우, 프롬프트를 입력하면 로컬 LLM이 원하는 다이어그램 (예. 유스케이스 다이어그램, 시퀀스 다이어그램, 클래스 다이어그램 등)을 생성하여 넣을 수 있으면 좋겠음.
+
+## 테스트
+- 서버 (`server/`): `npm test` — Vitest. 임시 SQLite DB에서 돌아서 PostgreSQL이 필요 없다.
+  + `test/api.test.ts` API 통합 테스트(supertest), `test/render.test.ts` PDF/미리보기 조립 단위 테스트,
+    `test/pdf.test.ts` 실제 Chrome으로 PDF를 만들어 쪽번호·목차 쪽번호·머리말/꼬리말·삭제한 문구를 확인(Chrome이 없으면 건너뜀).
+  + `python3 scripts/smoke_test.py`는 실행 중인 서버(PostgreSQL/SQLite 모두)를 대상으로 하는 기존 스모크 테스트.
+- 테스트의 HTTP 요청은 `test/server.ts`의 단일 서버(127.0.0.1)를 쓴다. `request(app)`처럼 app을 직접 넘기면 요청마다 임시 서버가 뜨고, macOS에서 Chrome 디버깅 포트와 번호가 겹치면 "본문 없는 404"가 간헐적으로 난다.
+- 웹 (`web/`): `npm run test:e2e` — Playwright. 웹·서버를 먼저 빌드한 뒤 별도 포트(3101)에 임시 DB로 서버를 띄워 실제 화면 흐름을 확인한다.
+  설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
+
+## 테일러링 규칙 (필수/선택 · 엄격/유연)
+- 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/tailoring-rules.md` 참고.
+- 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서). 수정 후 `cd server && npm run seed`.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`을 순서대로 먼저 적용한다.
+
+## 자동 생성 표·도식
+- 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`). 보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
+
+## 검증·시연용 샘플 프로젝트
+- "산출물 검증용" 프로젝트(전 산출물 11종 + CSCI별 SDD·SRS, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터, 확정 버전·서명 포함)를 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략). 다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
+- 구현: `server/src/demo/validationProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.

@@ -1,0 +1,28 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthContext";
+import { AppShell } from "./components/AppShell";
+import { LoginPage } from "./pages/LoginPage";
+import { ProjectListPage } from "./pages/ProjectListPage";
+import { NewProjectPage } from "./pages/NewProjectPage";
+import { ProjectHomePage } from "./pages/ProjectHomePage";
+import { DocumentEditorPage } from "./pages/DocumentEditorPage";
+import { TraceabilityPage } from "./pages/TraceabilityPage";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<AppShell />}>
+            <Route path="/" element={<ProjectListPage />} />
+            <Route path="/projects/new" element={<NewProjectPage />} />
+            <Route path="/projects/:projectId" element={<ProjectHomePage />} />
+            <Route path="/projects/:projectId/traceability" element={<TraceabilityPage />} />
+            <Route path="/projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
+          </Route>
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
