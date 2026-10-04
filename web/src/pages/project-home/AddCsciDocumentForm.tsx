@@ -21,7 +21,7 @@ export function AddCsciDocumentForm({
 
   return (
     <div className="row">
-      <select className="select" value={documentTypeCode} onChange={(e) => setDocumentTypeCode(e.target.value)}>
+      <select className="select" aria-label="추가할 문서 종류" value={documentTypeCode} onChange={(e) => setDocumentTypeCode(e.target.value)}>
         <option value="">문서종류 선택</option>
         {docTypes.map((t) => (
           <option key={t.code} value={t.code}>
@@ -29,7 +29,7 @@ export function AddCsciDocumentForm({
           </option>
         ))}
       </select>
-      <select className="select" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+      <select className="select" aria-label="문서를 만들 CSCI/장비" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
         <option value="">CSCI/장비 선택</option>
         {devices.map((d) => (
           <option key={d.id} value={d.id}>

@@ -54,6 +54,14 @@ CREATE TABLE users (
   email         TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   role          user_role NOT NULL,
+  active        BOOLEAN NOT NULL DEFAULT true,  -- false면 로그인과 기존 토큰 모두 막힌다(삭제 대신 비활성화)
+  must_change_password BOOLEAN NOT NULL DEFAULT false, -- 관리자가 만들었거나 초기화한 비밀번호는 본인이 바꾸도록 안내
+  failed_login_count INT NOT NULL DEFAULT 0,          -- 연속 로그인 실패 횟수(성공하면 0)
+  locked_until       TIMESTAMPTZ,                      -- 이 시각까지 로그인 잠금(연속 실패 시)
+  token_version      INT NOT NULL DEFAULT 0,           -- 올리면 기존 로그인 토큰이 모두 무효(비밀번호 변경·초기화 시)
+  affiliation        TEXT,                              -- 소속(기관·업체명) — 서명란의 작성자·검토자·승인자 정보로 쓴다
+  department         TEXT,                              -- 부서
+  job_title          TEXT,                              -- 직책/직급
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -471,3 +479,34 @@ CREATE INDEX idx_traceability_links_requirement ON traceability_links(requiremen
 CREATE INDEX idx_traceability_links_design ON traceability_links(design_id);
 CREATE INDEX idx_traceability_links_test ON traceability_links(test_id);
 CREATE INDEX idx_devices_project ON devices(project_id);
+
+
+-- =========================================================
+-- 접근 통제 · 감사 로그 (migrations/004_access_control.postgres.sql과 같다)
+-- =========================================================
+-- 프로젝트 참여자: 참여자만 프로젝트를 볼 수 있다(전체 관리자는 예외). role이 있으면 이 프로젝트 안에서는 그 역할로 동작한다.
+CREATE TABLE project_members (
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       user_role,                 -- NULL이면 사용자의 기본 역할
+  is_owner   BOOLEAN NOT NULL DEFAULT false, -- 참여자 관리·프로젝트 삭제 권한
+  added_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id)
+);
+
+-- 감사 로그: 누가 언제 무엇을 했는지(로그인, 확정, 승인, 권한 변경 등). 비밀번호 같은 비밀은 남기지 않는다.
+CREATE TABLE audit_logs (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actor_id    UUID,            -- FK 없음: 사용자·프로젝트가 지워져도 기록은 남는다
+  actor_name  TEXT,
+  actor_role  TEXT,
+  action      TEXT NOT NULL,
+  target_type TEXT,
+  target_id   TEXT,
+  project_id  UUID,
+  detail      JSONB,
+  ip          TEXT
+);
+CREATE INDEX audit_logs_at_idx ON audit_logs (at DESC);
+CREATE INDEX audit_logs_project_idx ON audit_logs (project_id, at DESC);

@@ -33,7 +33,7 @@ export function MermaidDiagram({ source }: { source: string }) {
 
   const current = result?.source === source ? result : null;
   if (current?.error) {
-    return <div className="banner banner-danger">다이어그램을 그리지 못했습니다: {current.error}</div>;
+    return <div role="alert" className="banner banner-danger">다이어그램을 그리지 못했습니다: {current.error}</div>;
   }
   if (!current?.svg) {
     return <div className="hint">다이어그램 그리는 중...</div>;

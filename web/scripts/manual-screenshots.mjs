@@ -29,7 +29,7 @@ const server = spawn("node", ["dist/app.js"], {
   env: { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
 });
 const cleanup = () => {
-  server.kill("SIGTERM");
+  server.kill("SIGKILL");
   try { fs.unlinkSync(dbPath); } catch {}
 };
 process.on("exit", cleanup);
@@ -74,8 +74,15 @@ const shotPanel = async (name) => {
 
 await page.goto(`${BASE}/login`);
 await shot("01-login");
+await page.getByLabel("이메일").fill("dev@autodocsgen.local");
+await page.getByLabel("비밀번호").fill("wrong-password");
+await page.getByRole("button", { name: "로그인", exact: true }).click();
+await page.getByRole("alert").waitFor();
+await shot("21-login-error");
+await page.reload();
+await page.getByLabel("이메일").fill("dev@autodocsgen.local");
 await page.getByLabel("비밀번호").fill("dev1234");
-await page.getByRole("button", { name: "로그인" }).click();
+await page.getByRole("button", { name: "로그인", exact: true }).click();
 await page.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
 await shot("02-project-list");
 
@@ -142,6 +149,20 @@ await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click
 await page.goto(`${BASE}/projects/${P}/traceability`);
 await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
 await shot("16-traceability", { fullPage: true });
+
+// 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
+const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
+await post("/users", { name: "김작성", email: "author@example.com", role: "AUTHOR", password: "sample-pass-1", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "책임연구원" });
+await post("/users", { name: "이검토", email: "reviewer@example.com", role: "REVIEWER", password: "sample-pass-2", affiliation: "(주)가상전자", department: "품질보증팀", jobTitle: "선임연구원" });
+const retired = await post("/users", { name: "박퇴직", email: "retired@example.com", role: "AUTHOR", password: "sample-pass-3", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "연구원" });
+await fetch(`${BASE}/api/v1/users/${retired.id}`, { method: "PATCH", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ active: false }) });
+await page.goto(`${BASE}/admin/users`);
+await page.getByRole("heading", { name: "사용자 관리" }).waitFor();
+await page.getByRole("row", { name: /author@example.com/ }).waitFor();
+await shot("19-users", { fullPage: true });
+await page.locator("header").getByRole("button", { name: /dev@autodocsgen.local/ }).click();
+await page.getByLabel(/^현재 비밀번호/).waitFor();
+await shot("20-account");
 
 await browser.close();
 cleanup();

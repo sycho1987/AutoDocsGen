@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../db";
 import { getSubstitutionTokens, seedDocumentSections } from "../services/documentSeeding";
 import { asyncHandler, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { auditReq } from "../services/audit";
 
 export const projectsRouter = Router();
 
@@ -19,10 +20,22 @@ const PROJECT_COLUMNS = `id, name, model_no AS "modelNo",
   device_abbr AS "deviceAbbr", system_version AS "systemVersion",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
-projectsRouter.get("/", asyncHandler(async (_req, res) => {
-  const { rows } = await pool.query(`SELECT ${PROJECT_COLUMNS} FROM projects ORDER BY created_at DESC`);
+// 목록: 전체 관리자는 모든 프로젝트, 그 외에는 참여자로 등록된 프로젝트만.
+projectsRouter.get("/", asyncHandler(async (req, res) => {
+  const admin = req.user?.role === "ADMIN";
+  const { rows } = await pool.query(
+    admin
+      ? `SELECT ${PROJECT_COLUMNS} FROM projects ORDER BY created_at DESC`
+      : `SELECT ${PROJECT_COLUMNS} FROM projects WHERE id IN (SELECT project_id FROM project_members WHERE user_id = $1) ORDER BY created_at DESC`,
+    admin ? [] : [req.user!.id]
+  );
   res.json(rows);
 }));
+
+/** 새 프로젝트를 만든 사람은 그 프로젝트의 소유자 참여자가 된다. */
+async function addCreatorAsOwner(client: { query: (sql: string, params?: unknown[]) => Promise<unknown> }, projectId: string, userId: string) {
+  await client.query(`INSERT INTO project_members (project_id, user_id, is_owner) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [projectId, userId, true]);
+}
 
 projectsRouter.post("/", asyncHandler(async (req, res) => {
   const { name, modelNo, managingOrg, deviceAbbr, systemVersion } = parseBody(ProjectCreate, req.body);
@@ -31,6 +44,8 @@ projectsRouter.post("/", asyncHandler(async (req, res) => {
      VALUES ($1,$2,$3,$4,$5) RETURNING ${PROJECT_COLUMNS}`,
     [name, modelNo ?? null, managingOrg ?? null, deviceAbbr ?? null, systemVersion ?? null]
   );
+  await addCreatorAsOwner(pool, rows[0].id, req.user!.id);
+  await auditReq(req, "PROJECT_CREATED", { targetType: "project", targetId: rows[0].id, projectId: rows[0].id, detail: { name } });
   res.status(201).json(rows[0]);
 }));
 
@@ -89,6 +104,7 @@ projectsRouter.patch("/:projectId", asyncHandler(async (req, res) => {
     values
   );
   if (!rows[0]) throw notFound();
+  await auditReq(req, "PROJECT_UPDATED", { targetType: "project", targetId: req.params.projectId, projectId: req.params.projectId, detail: { fields: Object.keys(req.body ?? {}) } });
   res.json(rows[0]);
 }));
 
@@ -150,13 +166,17 @@ projectsRouter.post("/:projectId/clone", asyncHandler(async (req, res) => {
       ]);
     }
 
+    await addCreatorAsOwner(client, newProject.id, req.user!.id);
     return newProject;
   });
+  await auditReq(req, "PROJECT_CLONED", { targetType: "project", targetId: result.id, projectId: result.id, detail: { from: projectId, name: body.name } });
   res.status(201).json(result);
 }));
 
 projectsRouter.delete("/:projectId", asyncHandler(async (req, res) => {
+  const name = (await pool.query(`SELECT name FROM projects WHERE id = $1`, [req.params.projectId])).rows[0]?.name;
   const { rowCount } = await pool.query(`DELETE FROM projects WHERE id = $1`, [req.params.projectId]);
   if (!rowCount) throw notFound();
+  await auditReq(req, "PROJECT_DELETED", { targetType: "project", targetId: req.params.projectId, projectId: req.params.projectId, detail: { name } });
   res.status(204).send();
 }));

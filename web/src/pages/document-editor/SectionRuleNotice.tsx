@@ -21,7 +21,7 @@ export function SectionRuleNotice({ section }: { section: DocumentSection }) {
   return (
     <div className="stack gap-1 mb-3">
       {notApplicable && (
-        <div className="banner banner-info">
+        <div role="status" className="banner banner-info">
           이 절은 '해당없음'으로 표시되었습니다{notApplicable.reason ? ` (사유: ${notApplicable.reason})` : ""}.
         </div>
       )}

@@ -50,6 +50,24 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
   return data as T;
 }
 
+/** 목록 응답과 함께 전체 개수(X-Total-Count 헤더)를 돌려준다. */
+async function getWithTotal<T>(path: string): Promise<{ data: T; total: number }> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : undefined;
+  if (!res.ok) {
+    if (res.status === 401 && window.location.pathname !== "/login") {
+      setToken(null);
+      window.location.assign("/login");
+    }
+    throw new ApiError(res.status, data?.title ?? `요청 실패 (${res.status})`, data?.detail);
+  }
+  return { data: data as T, total: Number(res.headers.get("X-Total-Count") ?? 0) };
+}
+
 async function requestText(path: string): Promise<string> {
   const headers: Record<string, string> = {};
   const token = getToken();
@@ -69,6 +87,7 @@ async function requestText(path: string): Promise<string> {
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   getText: (path: string) => requestText(path),
+  getWithTotal,
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),

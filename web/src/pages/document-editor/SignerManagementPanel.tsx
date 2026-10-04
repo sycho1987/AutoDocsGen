@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DocumentVersionSigner, SignerRole } from "../../api/types";
+import type { DocumentVersionSigner, ProjectMember, SignerRole } from "../../api/types";
 
 const SIGNER_ROLES: SignerRole[] = ["AUTHOR", "REVIEWER", "APPROVER"];
 const SIGNER_ROLE_LABELS: Record<SignerRole, string> = {
@@ -17,12 +17,21 @@ export function SignerManagementPanel({
   onAdd,
   onDelete,
   onSign,
+  canManage = true,
+  canSign = true,
+  members = [],
 }: {
   signers: DocumentVersionSigner[];
   busy: boolean;
   onAdd: (role: SignerRole, draft: SignerDraft) => void;
   onDelete: (signerId: string) => void;
   onSign: (signerId: string) => void;
+  /** 서명자 명단을 관리(추가·삭제)할 수 있는 역할인지 */
+  canManage?: boolean;
+  /** 서명할 수 있는 역할인지 */
+  canSign?: boolean;
+  /** 프로젝트 참여자 — 고르면 이름·소속·부서·직책/직급이 입력 칸에 채워진다(서명자 명단과 계정을 연결하지는 않는다) */
+  members?: ProjectMember[];
 }) {
   const [drafts, setDrafts] = useState<Record<SignerRole, SignerDraft>>({
     AUTHOR: EMPTY_SIGNER,
@@ -57,11 +66,11 @@ export function SignerManagementPanel({
                     {signer.signedDate ? (
                       <span className="hint">서명완료 ({signer.signedDate.slice(0, 10)})</span>
                     ) : (
-                      <button className="btn btn-primary" disabled={busy} onClick={() => onSign(signer.id)}>
+                      <button className="btn btn-primary" disabled={busy || !canSign} onClick={() => onSign(signer.id)}>
                         서명
                       </button>
                     )}
-                    <button className="btn btn-ghost" disabled={busy} onClick={() => onDelete(signer.id)}>
+                    <button className="btn btn-ghost" disabled={busy || !canManage} onClick={() => onDelete(signer.id)}>
                       삭제
                     </button>
                   </div>
@@ -69,28 +78,48 @@ export function SignerManagementPanel({
               ))}
             </div>
 
-            <div className="stack signer-column-form gap-1">
+            <fieldset disabled={!canManage} className="fieldset-plain stack signer-column-form gap-1">
+              {members.length > 0 && (
+                <select
+                  className="select"
+                  aria-label={`${SIGNER_ROLE_LABELS[role]} 참여자에서 불러오기`}
+                  value=""
+                  onChange={(e) => {
+                    const m = members.find((x) => x.userId === e.target.value);
+                    if (m) setDrafts((prev) => ({ ...prev, [role]: { org: m.affiliation ?? "", dept: m.department ?? "", title: m.jobTitle ?? "", name: m.name } }));
+                  }}
+                >
+                  <option value="">참여자에서 불러오기</option>
+                  {members.map((m) => (
+                    <option key={m.userId} value={m.userId}>
+                      {m.name}
+                      {m.jobTitle ? ` ${m.jobTitle}` : ""}
+                      {m.affiliation ? ` (${m.affiliation})` : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 className="input"
-                placeholder="소속"
+                aria-label="소속" placeholder="소속"
                 value={draft.org}
                 onChange={(e) => updateDraft(role, "org", e.target.value)}
               />
               <input
                 className="input"
-                placeholder="부서"
+                aria-label="부서" placeholder="부서"
                 value={draft.dept}
                 onChange={(e) => updateDraft(role, "dept", e.target.value)}
               />
               <input
                 className="input"
-                placeholder="직책/직급"
+                aria-label="직책/직급" placeholder="직책/직급"
                 value={draft.title}
                 onChange={(e) => updateDraft(role, "title", e.target.value)}
               />
               <input
                 className="input"
-                placeholder="성명"
+                aria-label="성명" placeholder="성명"
                 value={draft.name}
                 onChange={(e) => updateDraft(role, "name", e.target.value)}
               />
@@ -104,7 +133,7 @@ export function SignerManagementPanel({
               >
                 + 추가
               </button>
-            </div>
+            </fieldset>
           </div>
         );
       })}

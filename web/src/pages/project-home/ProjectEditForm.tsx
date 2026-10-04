@@ -29,28 +29,28 @@ export function ProjectEditForm({
   return (
     <div className="card stack mb-5">
       <div className="field">
-        <label>사업명</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        <label htmlFor="pe-name">사업명</label>
+        <input id="pe-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="row">
         <div className="field flex-1">
-          <label>모델번호</label>
-          <input className="input" value={modelNo} onChange={(e) => setModelNo(e.target.value)} />
+          <label htmlFor="pe-model">모델번호</label>
+          <input id="pe-model" className="input" value={modelNo} onChange={(e) => setModelNo(e.target.value)} />
         </div>
         <div className="field flex-1">
-          <label>장비약어</label>
+          <label htmlFor="pe-abbr">장비약어</label>
           <input
             className="input"
-            placeholder="예: SS1(Sample System 1)"
+            aria-label="예: SS1(Sample System 1)" placeholder="예: SS1(Sample System 1)"
             value={deviceAbbr}
             onChange={(e) => setDeviceAbbr(e.target.value)}
           />
         </div>
         <div className="field flex-1">
-          <label>체계/장비 버전번호</label>
+          <label htmlFor="pe-version">체계/장비 버전번호</label>
           <input
             className="input"
-            placeholder="예: Version 1.00"
+            aria-label="예: Version 1.00" placeholder="예: Version 1.00"
             value={systemVersion}
             onChange={(e) => setSystemVersion(e.target.value)}
           />
@@ -60,10 +60,10 @@ export function ProjectEditForm({
         사업명·모델번호·장비약어·체계 버전번호는 모든 산출문서의 "1.1 적용범위" 표에 공통으로 채워집니다.
       </p>
       <div className="field">
-        <label>작성관리기관명</label>
+        <label htmlFor="pe-org">작성관리기관명</label>
         <input
           className="input"
-          placeholder="예: 방위사업청 OOO팀"
+          aria-label="예: 방위사업청 OOO팀" placeholder="예: 방위사업청 OOO팀"
           value={managingOrg}
           onChange={(e) => setManagingOrg(e.target.value)}
         />

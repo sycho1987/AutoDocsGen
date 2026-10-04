@@ -134,16 +134,19 @@ describe("확정 버전 점검과 승인 게이트", () => {
   });
 
   it("관리자가 아니면 사유가 있어도 예외 승인할 수 없다(403)", async () => {
-    const { version } = await confirmedVersion();
-    const email = `${uniq("author")}@example.com`;
-    await api.post("/users", { name: "작성자", email, role: "AUTHOR", password: "pw1234" }).expect(201);
-    const login = await request(testServer).post("/api/v1/auth/login").send({ email, password: "pw1234" }).expect(200);
+    const { project, version } = await confirmedVersion();
+    // 승인 권한이 있는 승인자라도 점검 오류가 있는 문서의 예외 승인은 관리자만 할 수 있다.
+    const email = `${uniq("approver")}@example.com`;
+    const user = (await api.post("/users", { name: "승인자", email, role: "APPROVER", password: "pw12345678" }).expect(201)).body;
+    await api.post(`/projects/${project.id}/members`, { userId: user.id }).expect(201);
+    const login = await request(testServer).post("/api/v1/auth/login").send({ email, password: "pw12345678" }).expect(200);
     const res = await request(testServer)
       .post(`/api/v1/document-versions/${version.id}/workflow`)
       .set("Authorization", `Bearer ${login.body.accessToken}`)
       .send(OVERRIDE_APPROVAL)
       .expect(403);
     expect(res.body.title).toBe("Forbidden");
+    expect(res.body.detail).toMatch(/관리자만/);
     expect((await api.get(`/document-versions/${version.id}/workflow`).expect(200)).body.state).toBe("DRAFTING");
   });
 

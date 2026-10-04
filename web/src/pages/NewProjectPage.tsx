@@ -61,7 +61,7 @@ export function NewProjectPage() {
       </div>
 
       <form onSubmit={onSubmit} className="stack">
-        {error && <div className="banner banner-danger">{error}</div>}
+        {error && <div role="alert" className="banner banner-danger">{error}</div>}
 
         <div className="card stack">
           <h2>기본정보</h2>

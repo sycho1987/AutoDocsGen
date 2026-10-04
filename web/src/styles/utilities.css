@@ -54,3 +54,6 @@
 
 /* 살짝 어두운 배경의 안내/입력 패널 */
 .sunken { background: var(--color-bg-surface-sunken) !important; border-radius: var(--radius-small) !important; }
+
+/* fieldset을 레이아웃에 영향 없이 "한꺼번에 비활성화" 용도로만 쓸 때(읽기 전용 권한) */
+.fieldset-plain { border: 0 !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; }

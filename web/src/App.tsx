@@ -7,6 +7,8 @@ import { NewProjectPage } from "./pages/NewProjectPage";
 import { ProjectHomePage } from "./pages/ProjectHomePage";
 import { DocumentEditorPage } from "./pages/DocumentEditorPage";
 import { TraceabilityPage } from "./pages/TraceabilityPage";
+import { UsersPage } from "./pages/UsersPage";
+import { AuditLogPage } from "./pages/AuditLogPage";
 
 export default function App() {
   return (
@@ -16,6 +18,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<AppShell />}>
             <Route path="/" element={<ProjectListPage />} />
+            <Route path="/admin/users" element={<UsersPage />} />
+            <Route path="/admin/audit" element={<AuditLogPage />} />
             <Route path="/projects/new" element={<NewProjectPage />} />
             <Route path="/projects/:projectId" element={<ProjectHomePage />} />
             <Route path="/projects/:projectId/traceability" element={<TraceabilityPage />} />

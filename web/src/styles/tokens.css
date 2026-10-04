@@ -1,8 +1,8 @@
 /*
   KRDS(대한민국 정부 디자인시스템, https://www.krds.go.kr) 공식 디자인 토큰을
   krds-uiux 저장소(tokens/transformed_tokens.json)에서 그대로 옮긴 값이다.
-  글꼴은 KRDS 표준 서체 "Pretendard GOV" 대신, 그 기반이 된 오픈소스 "Pretendard"를 사용한다
-  (Pretendard GOV는 공개 CDN으로 배포되지 않는다).
+  글꼴은 KRDS 표준 서체 "Pretendard GOV"(web/public/fonts, KRDS 저장소의 웹폰트 서브셋; @font-face는 krds.css)를 쓰고,
+  서브셋에 없는 글자는 Pretendard·시스템 서체로 대체된다. 외부 CDN은 쓰지 않는다(폐쇄망에서도 동일하게 보이도록).
 */
 :root {
   /* ---- Primitive: Primary (정부 청색) ---- */
@@ -47,6 +47,7 @@
   --krds-warning-50: #9e6a00;
   --krds-warning-60: #8a5c00;
   --krds-danger-5: #fdefec;
+  --krds-danger-20: #f7afa1;
   --krds-danger-10: #fcdfd9;
   --krds-danger-50: #de3412;
   --krds-danger-60: #bd2c0f;
@@ -64,6 +65,7 @@
   --color-text-on-primary: var(--krds-gray-0);
   --color-border: var(--krds-gray-20);
   --color-border-strong: var(--krds-gray-40);
+  --color-input-border: var(--krds-gray-60);   /* KRDS 입력 필드 테두리 */
 
   /* ---- Semantic: table (KRDS table 컴포넌트) ---- */
   --color-table-header-bg: var(--krds-secondary-5);
@@ -118,7 +120,7 @@
   --space-12: 4.8rem;
 
   /* ---- Typography ---- */
-  --font-family: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+  --font-family: "Pretendard GOV", "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
 
   /* 전반적으로 글씨가 작다는 피드백에 따라 읽기용 타이포(제목·본문·라벨)는 KRDS 기준 대비 키웠다가, 너무 크다는 피드백에 1px씩 다시 줄였다.
      단, body-large(-bold)는 버튼/입력필드 크기에 그대로 쓰이는 KRDS 실제 규격값(19px)이라 건드리지 않았다 — 버튼을 같이 줄이고 싶으면 알려줄 것. */

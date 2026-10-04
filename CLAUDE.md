@@ -36,7 +36,7 @@
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/tailoring-rules.md` 참고.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서). 수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 자동 생성 표·도식
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`). 보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
@@ -44,3 +44,15 @@
 ## 검증·시연용 샘플 프로젝트
 - "산출물 검증용" 프로젝트(전 산출물 11종 + CSCI별 SDD·SRS, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터, 확정 버전·서명 포함)를 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략). 다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
 - 구현: `server/src/demo/validationProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
+
+## 사용자 · 권한
+- 사용자 관리(`/users`, 화면 `/admin/users`)는 관리자 전용이고, 계정은 삭제 대신 비활성화한다. 새 비밀번호는 8자 이상.
+- `requireAuth`는 매 요청마다 DB에서 활성 여부와 현재 역할을 확인한다(비활성화·역할 변경이 기존 토큰에 즉시 적용). 관리자 전용 라우트는 `requireAdmin`을 쓴다.
+- 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다. **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사). 역할별 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+- 프로젝트는 `project_members`에 있는 사람만(전체 관리자 제외) 보고, 참여자별로 프로젝트 안의 역할을 따로 줄 수 있다. 중요한 동작은 `audit_logs`에 남는다(`services/audit.ts`, 자동 기록 목록은 `services/auditTrail.ts`의 TRAIL).
+- 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.
+
+## 화면 디자인 (KRDS)
+- 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 따른다. 색·간격·타이포·컨트롤 크기 토큰은 `web/src/styles/tokens.css`, 컨트롤·알림·모달·표 공통 스타일은 `base.css`, 로그인·계정 화면용 컴포넌트와 고대비("선명한 화면") 스타일은 `krds.css`, 입력 컴포넌트는 `components/KrdsField.tsx`.
+- 서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다. **외부 CDN은 쓰지 않는다**(폐쇄망). 글자 크기는 사용자 피드백으로 KRDS 기준보다 조금 키운 값을 유지한다(`tokens.css` 주석 참고).
+- 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 포커스 3px, 선명한 화면 모드(`lib/contrast.ts`).

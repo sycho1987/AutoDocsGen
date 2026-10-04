@@ -27,11 +27,11 @@ export function TailoringTable({
       <table>
         <thead>
           <tr>
-            <th>코드</th>
-            <th>문서명</th>
-            <th>구분</th>
-            <th>적용</th>
-            <th>사유 / 대체 산출물</th>
+            <th scope="col">코드</th>
+            <th scope="col">문서명</th>
+            <th scope="col">구분</th>
+            <th scope="col">적용</th>
+            <th scope="col">사유 / 대체 산출물</th>
           </tr>
         </thead>
         <tbody>

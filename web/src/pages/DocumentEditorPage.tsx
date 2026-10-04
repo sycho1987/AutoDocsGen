@@ -5,6 +5,7 @@ import type {
   BlockType,
   DiagramPayload,
   DiagramTypeInfo,
+  ProjectMember,
   CheckResult,
   ContentBlock,
   DocumentSection,
@@ -28,6 +29,8 @@ import { AddSectionForm, RemovedSections, SectionTreeRow } from "./document-edit
 import { SectionRuleNotice } from "./document-editor/SectionRuleNotice";
 import { SignerManagementPanel, type SignerDraft } from "./document-editor/SignerManagementPanel";
 import { VersionPanel } from "./document-editor/VersionPanel";
+import { useProjectAccess } from "../lib/useProjectAccess";
+import { ROLE_LABELS } from "../lib/roles";
 
 // 프로토타입 단계라 다단계 검토(검토의뢰/관련기관검토/검토회의/결과반영)는 아직 두지 않고 "작성 -> 승인"만 다룬다.
 const REVIEW_SEQUENCE = ["DRAFTING", "APPROVED"] as const;
@@ -56,6 +59,9 @@ export function DocumentEditorPage() {
   const [checks, setChecks] = useState<CheckResult | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const isAdmin = useAuth().user?.role === "ADMIN";
+  const { access, can } = useProjectAccess(projectId);
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const readOnly = !can("EDIT");
 
   async function reloadDetail() {
     if (!documentId) return;
@@ -375,7 +381,10 @@ export function DocumentEditorPage() {
           <button className="btn btn-secondary" onClick={() => setExportPanelOpen(true)}>
             미리보기 · 내보내기
           </button>
-          <button className="btn btn-secondary" onClick={() => setSignerPanelOpen(true)}>
+          <button className="btn btn-secondary" onClick={() => {
+              setSignerPanelOpen(true);
+              if (projectId) api.get<ProjectMember[]>(`/projects/${projectId}/members`).then(setMembers).catch(() => setMembers([]));
+            }}>
             작성자 · 검토자 · 승인자 관리
           </button>
           <button className="btn btn-primary" onClick={() => setManagePanelOpen(true)}>
@@ -385,11 +394,18 @@ export function DocumentEditorPage() {
       </div>
 
       {notice && (
-        <div className="banner banner-info mb-4">
+        <div role="status" className="banner banner-info mb-4">
           {notice}
           <button className="btn btn-ghost ml-auto" onClick={() => setNotice(null)}>
             닫기
           </button>
+        </div>
+      )}
+
+      {access && readOnly && (
+        <div role="status" className="banner banner-info mb-4">
+          이 프로젝트에서 내 역할은 <strong>{ROLE_LABELS[access.role]}</strong>입니다. 작성·수정 권한이 없어 읽기 전용입니다.
+          {can("SIGN") ? " 서명은 할 수 있습니다." : ""}
         </div>
       )}
 
@@ -401,6 +417,7 @@ export function DocumentEditorPage() {
               section={s}
               active={s.id === activeSectionId}
               busy={busy}
+              readOnly={readOnly}
               onSelect={() => setActiveSectionId(s.id)}
               onRename={(chapterNo, title) => renameSection(s, chapterNo, title)}
               onDelete={(reason) => deleteSection(s, reason)}
@@ -408,8 +425,8 @@ export function DocumentEditorPage() {
               onClearNotApplicable={() => clearNotApplicable(s)}
             />
           ))}
-          <AddSectionForm busy={busy} onAdd={addSection} />
-          <RemovedSections removed={detail.removedSections} busy={busy} onRestore={restoreSection} />
+          {!readOnly && <AddSectionForm busy={busy} onAdd={addSection} />}
+          {!readOnly && <RemovedSections removed={detail.removedSections} busy={busy} onRestore={restoreSection} />}
         </nav>
 
         <div className="stack">
@@ -434,7 +451,7 @@ export function DocumentEditorPage() {
                   절에 작성하세요.
                 </div>
               ) : (
-                <>
+                <fieldset disabled={readOnly} className="fieldset-plain">
                   {activeSection.blocks.length === 0 && (
                     <div className="empty-state">아직 블록이 없습니다. 아래 버튼으로 추가하세요.</div>
                   )}
@@ -472,7 +489,7 @@ export function DocumentEditorPage() {
                       양식 예시 다시 가져오기
                     </button>
                   </div>
-                </>
+                </fieldset>
               )}
             </div>
           )}
@@ -486,7 +503,7 @@ export function DocumentEditorPage() {
           panelStyle={{ width: "min(60rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" }}
         >
           <div className="stack">
-            <VersionPanel versions={versions} onConfirm={confirmVersion} busy={busy} />
+            <VersionPanel versions={versions} onConfirm={confirmVersion} busy={busy} canConfirm={can("VERSION_CONFIRM")} />
 
             <div className="card">
               <h2>작성 규칙 점검</h2>
@@ -506,7 +523,7 @@ export function DocumentEditorPage() {
                 </div>
                 {nextState && !blockedByChecks && (
                   <div className="row">
-                    <button className="btn btn-primary" disabled={busy} onClick={() => advanceWorkflow(nextState)}>
+                    <button className="btn btn-primary" disabled={busy || !can("APPROVE")} title={can("APPROVE") ? undefined : "승인은 승인자·관리자만 할 수 있습니다"} onClick={() => advanceWorkflow(nextState)}>
                       승인
                     </button>
                   </div>
@@ -521,7 +538,7 @@ export function DocumentEditorPage() {
                       <div className="row gap-1">
                         <input
                           className="input flex-1"
-                          placeholder="예외 승인 사유 (필수)"
+                          aria-label="예외 승인 사유 (필수)" placeholder="예외 승인 사유 (필수)"
                           value={overrideReason}
                           onChange={(e) => setOverrideReason(e.target.value)}
                         />
@@ -549,7 +566,7 @@ export function DocumentEditorPage() {
           panelStyle={{ width: "min(110rem, 96vw)", height: "auto", maxHeight: "95vh", overflowY: "auto" }}
         >
           {latestVersion ? (
-            <SignerManagementPanel signers={signers} busy={busy} onAdd={addSigner} onDelete={deleteSigner} onSign={signSigner} />
+            <SignerManagementPanel signers={signers} busy={busy} onAdd={addSigner} onDelete={deleteSigner} onSign={signSigner} canManage={can("SIGNERS_MANAGE")} canSign={can("SIGN")} members={members} />
           ) : (
             <div className="empty-state">확정된 버전이 있어야 작성자·검토자·승인자를 관리할 수 있습니다.</div>
           )}

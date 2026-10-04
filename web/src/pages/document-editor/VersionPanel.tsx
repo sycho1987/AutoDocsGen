@@ -6,10 +6,13 @@ export function VersionPanel({
   versions,
   onConfirm,
   busy,
+  canConfirm = true,
 }: {
   versions: DocumentVersion[] | null;
   onConfirm: (changeSummary: string) => void;
   busy: boolean;
+  /** 버전 확정 권한(작성자·관리자) */
+  canConfirm?: boolean;
 }) {
   const [changeSummary, setChangeSummary] = useState("");
 
@@ -27,13 +30,14 @@ export function VersionPanel({
       </div>
 
       <div className="field">
-        <label>변경 요약</label>
-        <input className="input" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
+        <label htmlFor="version-summary">변경 요약</label>
+        <input id="version-summary" className="input" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
       </div>
 
       <button
         className="btn btn-primary mt-3"
-        disabled={busy || !changeSummary}
+        disabled={busy || !changeSummary || !canConfirm}
+        title={canConfirm ? undefined : "버전 확정은 작성자·관리자만 할 수 있습니다"}
         onClick={() => {
           onConfirm(changeSummary);
           setChangeSummary("");

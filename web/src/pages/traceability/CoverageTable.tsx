@@ -6,12 +6,12 @@ export function CoverageTable({ matrix }: { matrix: TraceabilityMatrixRow[] | nu
       <table>
         <thead>
           <tr>
-            <th>요구사항</th>
-            <th>상위 요구사항</th>
-            <th>카테고리</th>
-            <th>연결된 설계</th>
-            <th>연결된 시험</th>
-            <th>커버리지</th>
+            <th scope="col">요구사항</th>
+            <th scope="col">상위 요구사항</th>
+            <th scope="col">카테고리</th>
+            <th scope="col">연결된 설계</th>
+            <th scope="col">연결된 시험</th>
+            <th scope="col">커버리지</th>
           </tr>
         </thead>
         <tbody>

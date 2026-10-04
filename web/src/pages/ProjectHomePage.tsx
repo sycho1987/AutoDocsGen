@@ -14,6 +14,9 @@ import { StatusBadge } from "../components/StatusBadge";
 import { FileUploadButton } from "../components/FileUploadButton";
 import { HelpPopover } from "../components/HelpPopover";
 import { usePageActions } from "../lib/usePageActions";
+import { useProjectAccess } from "../lib/useProjectAccess";
+import { ROLE_LABELS } from "../lib/roles";
+import { MembersCard } from "./project-home/MembersCard";
 import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
 import { DeviceManager } from "./project-home/DeviceManager";
 import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
@@ -22,6 +25,8 @@ import { ProjectEditForm, type ProjectFields } from "./project-home/ProjectEditF
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { access, can } = useProjectAccess(projectId);
+  const canEdit = can("EDIT");
   const navigate = useNavigate();
   const { busy, setBusy, notice, setNotice, showError, run } = usePageActions();
   const [project, setProject] = useState<Project | null>(null);
@@ -242,7 +247,7 @@ export function ProjectHomePage() {
   return (
     <div>
       {notice && (
-        <div className="banner banner-danger mb-4">
+        <div role="alert" className="banner banner-danger mb-4">
           {notice}
           <button className="btn btn-ghost ml-auto" onClick={() => setNotice(null)}>
             닫기
@@ -262,11 +267,13 @@ export function ProjectHomePage() {
             <Link className="btn btn-secondary" to={`/projects/${projectId}/traceability`}>
               요구사항 추적표
             </Link>
-            <button className="btn btn-secondary" onClick={() => setEditing(true)}>
+            <button className="btn btn-secondary" disabled={!canEdit} onClick={() => setEditing(true)}>
               프로젝트 수정
             </button>
             <button
               className="btn btn-secondary"
+              disabled={!can("CREATE_PROJECT")}
+              title={can("CREATE_PROJECT") ? undefined : "프로젝트를 만들 수 있는 역할(작성자·관리자)만 복제할 수 있습니다"}
               onClick={() => {
                 setCloneName(`${project?.name ?? ""} (복제)`);
                 setCloning(true);
@@ -274,7 +281,7 @@ export function ProjectHomePage() {
             >
               복제
             </button>
-            <button className="btn btn-danger" disabled={busy} onClick={deleteProject}>
+            <button className="btn btn-danger" disabled={busy || !access?.isOwner} title={access?.isOwner ? undefined : "프로젝트 소유자 또는 관리자만 삭제할 수 있습니다"} onClick={deleteProject}>
               프로젝트 삭제
             </button>
           </div>
@@ -284,8 +291,8 @@ export function ProjectHomePage() {
       {cloning && (
         <div className="card row mb-5">
           <div className="field flex-1">
-            <label>새 프로젝트명</label>
-            <input className="input" value={cloneName} onChange={(e) => setCloneName(e.target.value)} />
+            <label htmlFor="clone-name">새 프로젝트명</label>
+            <input id="clone-name" className="input" value={cloneName} onChange={(e) => setCloneName(e.target.value)} />
           </div>
           <span className="hint flex-full">
             기본정보·산출물 선택·개념도·용어집이 복제됩니다. 버전·CR·추적성·베이스라인·CSCI별 문서는 새로 시작합니다.
@@ -299,6 +306,12 @@ export function ProjectHomePage() {
         </div>
       )}
 
+      {access && !canEdit && (
+        <div role="status" className="banner banner-info mb-4">
+          이 프로젝트에서 내 역할은 <strong>{ROLE_LABELS[access.role]}</strong>입니다. 작성·수정 권한이 없어 읽기 전용입니다(문서는 편집기에서 열어 볼 수 있습니다).
+        </div>
+      )}
+      <fieldset disabled={!canEdit} className="fieldset-plain">
       <div className="card mb-5">
         <h2>프로젝트 개념도</h2>
         <p className="hint mb-3">
@@ -395,10 +408,10 @@ export function ProjectHomePage() {
             <table>
               <thead>
                 <tr>
-                  <th>문서종류</th>
-                  <th>CSCI/장비</th>
-                  <th>상태</th>
-                  <th></th>
+                  <th scope="col">문서종류</th>
+                  <th scope="col">CSCI/장비</th>
+                  <th scope="col">상태</th>
+                  <th scope="col"></th>
                 </tr>
               </thead>
               <tbody>
@@ -429,6 +442,9 @@ export function ProjectHomePage() {
         </div>
         <AddCsciDocumentForm docTypes={docTypes} devices={devices} busy={busy} onAdd={addCsciDocument} />
       </div>
+      </fieldset>
+
+      {projectId && <MembersCard projectId={projectId} access={access} />}
     </div>
   );
 }

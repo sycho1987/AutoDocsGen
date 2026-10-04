@@ -12,6 +12,7 @@
 - **자동 생성 표·도식:** CSCI/CSC/CSU 구성, 장비 계층, 인터페이스·일정·조직 표에서 구조도·간트·조직도를 자동으로 그립니다. 직접 고친 내용은 덮어쓰지 않습니다.
 - **요구사항 추적표:** 요구사항 ↔ 설계 ↔ 시험을 한곳에서 관리하고 문서별 추적표로 파생합니다.
 - **제개정·검토:** 버전 확정, 서명, 작성 규칙 점검(오류는 승인 차단).
+- **계정 관리:** 관리자 전용 사용자 관리(추가·역할·비활성화·비밀번호 초기화), 본인 비밀번호 변경.
 - **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX).
 
 자세한 사용법은 [사용자 매뉴얼](docs/manual/manual.md)을, 진행 현황과 남은 일은 [docs/progress.md](docs/progress.md)를 보세요.
@@ -31,7 +32,7 @@ cd server && npm install && cd ../web && npm install && cd ..
 # 2) DB 준비 — PostgreSQL을 쓰는 경우
 psql postgres -f db/bootstrap.sql    # 로컬 개발용 역할/DB 생성(비밀번호는 운영에서 반드시 변경)
 cp server/.env.example server/.env   # DATABASE_URL의 비밀번호를 bootstrap.sql과 맞춤
-psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql
+psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기존 DB는 db/migrations/*.sql을 순서대로 적용
 (cd server && npm run seed)          # 문서 양식·규칙 시드
 
 # 3) 빌드 후 실행 (웹을 서버가 함께 서빙, http://localhost:3001)

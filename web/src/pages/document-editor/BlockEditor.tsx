@@ -418,7 +418,7 @@ function DiagramBlockBody({
         </select>
         <input
           className="input flex-1"
-          placeholder="다이어그램으로 표현할 내용을 설명하세요"
+          aria-label="다이어그램으로 표현할 내용을 설명하세요" placeholder="다이어그램으로 표현할 내용을 설명하세요"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
@@ -440,7 +440,7 @@ function DiagramBlockBody({
       <div className="row">
         <input
           className="input flex-1"
-          placeholder="그림 캡션 (예: 장비 실행 개념도)"
+          aria-label="그림 캡션 (예: 장비 실행 개념도)" placeholder="그림 캡션 (예: 장비 실행 개념도)"
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
         />

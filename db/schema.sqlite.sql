@@ -43,6 +43,14 @@ CREATE TABLE users (
   email         TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('AUTHOR','REVIEWER','APPROVER','COMMITTEE_MEMBER','REQUESTER','ADMIN')),
+  active        BOOLEAN NOT NULL DEFAULT 1,
+  must_change_password BOOLEAN NOT NULL DEFAULT 0,
+  failed_login_count INT NOT NULL DEFAULT 0,
+  locked_until       TEXT,
+  token_version      INT NOT NULL DEFAULT 0,
+  affiliation        TEXT,
+  department         TEXT,
+  job_title          TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
 
@@ -425,3 +433,29 @@ CREATE INDEX idx_traceability_links_requirement ON traceability_links(requiremen
 CREATE INDEX idx_traceability_links_design ON traceability_links(design_id);
 CREATE INDEX idx_traceability_links_test ON traceability_links(test_id);
 CREATE INDEX idx_devices_project ON devices(project_id);
+
+
+CREATE TABLE project_members (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT CHECK (role IN ('AUTHOR','REVIEWER','APPROVER','COMMITTEE_MEMBER','REQUESTER','ADMIN')),
+  is_owner   BOOLEAN NOT NULL DEFAULT 0,
+  added_at   TIMESTAMPTZ NOT NULL DEFAULT (now()),
+  PRIMARY KEY (project_id, user_id)
+);
+
+CREATE TABLE audit_logs (
+  id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  at          TIMESTAMPTZ NOT NULL DEFAULT (now()),
+  actor_id    TEXT,
+  actor_name  TEXT,
+  actor_role  TEXT,
+  action      TEXT NOT NULL,
+  target_type TEXT,
+  target_id   TEXT,
+  project_id  TEXT,
+  detail      TEXT,
+  ip          TEXT
+);
+CREATE INDEX audit_logs_at_idx ON audit_logs (at DESC);
+CREATE INDEX audit_logs_project_idx ON audit_logs (project_id, at DESC);

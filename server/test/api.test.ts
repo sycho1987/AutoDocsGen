@@ -212,7 +212,7 @@ describe("요구사항 추적성", () => {
 describe("사용자", () => {
   it("같은 이메일로 또 만들면 409", async () => {
     const email = `${uniq("u")}@example.com`;
-    const body = { name: "테스터", email, role: "AUTHOR", password: "pw1234" };
+    const body = { name: "테스터", email, role: "AUTHOR", password: "pw12345678" };
     await api.post("/users", body).expect(201);
     const dup = await api.post("/users", body).expect(409);
     expect(dup.body.detail).toMatch(/이미 등록된 이메일/);
@@ -333,7 +333,8 @@ describe("양식 예시 다시 가져오기", () => {
     await api.post(`/projects/${project.id}/documents/${doc.id}/sections/${added.id}/restore-samples`).expect(422);
     const other = await createProjectWithDoc(api, "SDD");
     const sec = (await getDocumentDetail(api, other.project.id, other.doc.id)).sections[0];
-    await api.post(`/projects/${project.id}/documents/${doc.id}/sections/${sec.id}/restore-samples`).expect(422);
+    // 다른 프로젝트의 절 id를 끼워 넣으면 404(접근 통제가 경로의 하위 id까지 확인한다)
+    await api.post(`/projects/${project.id}/documents/${doc.id}/sections/${sec.id}/restore-samples`).expect(404);
     await api.post(`/projects/${other.project.id}/documents/${doc.id}/sections/${sec.id}/restore-samples`).expect(404);
   });
 

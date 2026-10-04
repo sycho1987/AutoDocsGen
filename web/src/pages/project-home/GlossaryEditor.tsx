@@ -88,7 +88,7 @@ export function GlossaryEditor({
               {columns.map((c, i) => (
                 <th key={i}>{c}</th>
               ))}
-              <th></th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>

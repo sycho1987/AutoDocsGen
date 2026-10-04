@@ -5,6 +5,7 @@ import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow } fro
 import type { Device } from "../api/types";
 import { BackToProjectLink } from "../components/BackToProjectLink";
 import { usePageActions } from "../lib/usePageActions";
+import { useProjectAccess } from "../lib/useProjectAccess";
 import { CoverageTable } from "./traceability/CoverageTable";
 import { DesignForm, LinkForm, RequirementForm, TestForm } from "./traceability/RegisterForms";
 
@@ -13,6 +14,7 @@ export function TraceabilityPage() {
   const [matrix, setMatrix] = useState<TraceabilityMatrixRow[] | null>(null);
   const [gapOnly, setGapOnly] = useState(false);
   const { busy, notice, setNotice, run: runAction } = usePageActions();
+  const { can } = useProjectAccess(projectId);
 
   const [devices, setDevices] = useState<Device[]>([]);
   const [requirements, setRequirements] = useState<RequirementItem[]>([]);
@@ -63,7 +65,7 @@ export function TraceabilityPage() {
       </div>
 
       {notice && (
-        <div className="banner banner-info mb-4">
+        <div role="status" className="banner banner-info mb-4">
           {notice}
           <button className="btn btn-ghost ml-auto" onClick={() => setNotice(null)}>
             닫기
@@ -72,13 +74,13 @@ export function TraceabilityPage() {
       )}
 
       <div className="row items-start gap-4">
-        <div className="card stack flex-20rem">
+        <fieldset disabled={!can("EDIT")} className="fieldset-plain card stack flex-20rem">
           <h2>등록</h2>
           <RequirementForm {...formProps} items={requirements} />
           <DesignForm {...formProps} items={designItems} />
           <TestForm {...formProps} items={testCases} />
           <LinkForm {...formProps} requirements={requirements} designItems={designItems} testCases={testCases} devices={devices} />
-        </div>
+        </fieldset>
 
         <div className="card flex-1">
           <CoverageTable matrix={matrix} />

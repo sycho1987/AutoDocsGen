@@ -13,16 +13,69 @@ test.afterAll(async () => {
   await page.close();
 });
 
+test("로그인 화면(KRDS): 빈 입력은 필드별로 안내하고, 비밀번호 보기/가리기·건너뛰기 링크가 동작하며, 잠금 안내가 보인다", async () => {
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "로그인", level: 1 })).toBeVisible();
+
+  // 키보드: 처음 Tab → 건너뛰기 링크
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "본문 바로가기" })).toBeFocused();
+
+  // 빈 입력으로 제출 → 요약 알림(포커스 이동)과 필드별 오류
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("입력한 내용을 확인해 주세요.");
+  await expect(alert).toBeFocused();
+  await expect(page.getByText("이메일을 입력해 주세요.")).toBeVisible();
+  await expect(page.getByText("비밀번호를 입력해 주세요.")).toBeVisible();
+  await expect(page.getByLabel("이메일")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("이메일")).toHaveAttribute("aria-describedby", /.+/);
+
+  // 비밀번호 보기/가리기
+  const password = page.getByLabel("비밀번호");
+  await password.fill("secret-value");
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "입력한 비밀번호 보기" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "입력한 비밀번호 가리기" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+
+  // 선명한 화면 모드(KRDS 고대비): 켜면 html에 표시되고 새로고침해도 유지된다
+  const toggle = page.getByRole("button", { name: "선명한 화면" });
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-krds-mode", "high-contrast");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-krds-mode", "high-contrast");
+  await page.getByRole("button", { name: "선명한 화면" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-krds-mode", /.+/);
+  await page.getByLabel("이메일").fill("");
+  await page.getByLabel("비밀번호").fill("secret-value");
+
+  // 잠금(429) 응답은 서버의 안내 문구를 그대로 보여 준다
+  await page.route("**/api/v1/auth/login", (route) =>
+    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ title: "Too Many Requests", status: 429, detail: "로그인 실패가 반복되어 계정이 잠겼습니다. 15분 뒤에 다시 시도하거나 관리자에게 문의하세요." }) })
+  );
+  await page.getByLabel("이메일").fill("dev@autodocsgen.local");
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("계정이 잠겼습니다");
+  await page.unroute("**/api/v1/auth/login");
+});
+
 test("잘못된 비밀번호는 오류를 보여 주고, 올바른 계정은 프로젝트 목록으로 간다", async () => {
   await page.goto("/login");
+  await page.getByLabel("이메일").fill("dev@autodocsgen.local");
   await page.getByLabel("비밀번호").fill("wrong-password");
-  await page.getByRole("button", { name: "로그인" }).click();
-  await expect(page.locator(".banner-danger")).toBeVisible();
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("이메일 또는 비밀번호가 올바르지 않습니다");
+  await expect(page.getByText("비밀번호를 다시 확인해 주세요.")).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 
   await page.getByLabel("비밀번호").fill("dev1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
+  await expect(page).toHaveTitle("프로젝트 목록 | AutoDocsGen"); // 화면마다 고유한 제목
+  await expect(page.getByRole("contentinfo")).toContainText("방위사업청"); // 푸터
 });
 
 test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나온다", async () => {
@@ -396,6 +449,134 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
   expect(dialogs.some((m) => m.includes("CSU 1개"))).toBe(true);
   page.removeAllListeners("dialog");
   await page.request.delete(`/api/v1/projects/${projectId}/devices/HDEV-FIX?confirm=true`, { headers });
+});
+
+test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화하고, 일반 사용자는 관리 메뉴가 없으며 비밀번호를 바꿀 수 있다", async () => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "사용자 관리" }).click();
+  await expect(page.getByRole("heading", { name: "사용자 관리" })).toBeVisible();
+
+  // 추가
+  const email = `e2e-user-${Date.now()}@example.com`;
+  await page.getByLabel("새 사용자 이름").fill("이투이 사용자");
+  await page.getByLabel("새 사용자 이메일").fill(email);
+  await page.getByLabel("새 사용자 초기 비밀번호").fill("short");
+  await expect(page.getByText("비밀번호는 8자 이상이어야 합니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ 추가" })).toBeDisabled();
+  await page.getByLabel("새 사용자 초기 비밀번호").fill("first-pass-1234");
+  await page.getByLabel("새 사용자 소속").fill("(주)이투이전자");
+  await page.getByLabel("새 사용자 부서").fill("체계개발팀");
+  await page.getByLabel("새 사용자 직책/직급").fill("책임연구원");
+  await page.getByRole("button", { name: "+ 추가" }).click();
+  const row = page.getByRole("row", { name: new RegExp(email) });
+  await expect(row).toContainText("사용 중");
+  await expect(row).toContainText("(주)이투이전자 · 체계개발팀 · 책임연구원"); // 서명란에 쓰는 프로필
+
+  // 이름 수정 + 비밀번호 초기화(임시 비밀번호는 한 번만 보인다)
+  await page.getByRole("button", { name: `${email} 수정` }).click();
+  await page.getByLabel(`${email} 이름 수정`).fill("이름을 고침");
+  await row.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(row).toContainText("이름을 고침");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: `${email} 비밀번호 초기화` }).click();
+  const notice = page.locator(".banner-info", { hasText: "임시 비밀번호:" });
+  await expect(notice).toBeVisible();
+  const temp = (await notice.innerText()).match(/임시 비밀번호:\s*(\S+)/)![1];
+
+  // 일반 사용자로 로그인: 관리 메뉴 없음, 변경 필요 표시, 관리 주소 직접 접근 불가, 비밀번호 변경
+  const other = await page.context().browser()!.newContext();
+  const p2 = await other.newPage();
+  await p2.goto("/login");
+  await p2.getByLabel("이메일").fill(email);
+  await p2.getByLabel("비밀번호").fill(temp);
+  await p2.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
+  await expect(p2.getByRole("link", { name: "사용자 관리" })).toHaveCount(0);
+  await p2.goto("/admin/users");
+  await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible(); // 목록으로 돌려보냄
+  await p2.getByRole("button", { name: new RegExp(email) }).click();
+  // 내 정보(프로필)를 본인이 고친다
+  await expect(p2.getByLabel("소속")).toHaveValue("(주)이투이전자");
+  await p2.getByLabel("직책/직급").fill("수석연구원");
+  await p2.getByRole("button", { name: "내 정보 저장" }).click();
+  await expect(p2.getByText("내 정보를 저장했습니다.")).toBeVisible();
+  await p2.getByLabel(/^현재 비밀번호/).fill(temp);
+  await p2.getByLabel(/^새 비밀번호( 필수)?$/).fill("brand-new-pass-1");
+  await p2.getByLabel(/^새 비밀번호 확인/).fill("brand-new-pass-1");
+  await p2.getByRole("button", { name: "비밀번호 변경", exact: true }).click();
+  await expect(p2.getByText("비밀번호를 바꿨습니다.")).toBeVisible();
+
+  // 비활성화하면 이미 로그인한 화면도 끊긴다
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: `${email} 비활성화` }).click();
+  await expect(row).toContainText("비활성");
+  await p2.goto("/");
+  await expect(p2).toHaveURL(/\/login/);
+  await other.close();
+});
+
+test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 전용이며, 소유자가 참여자를 관리하고, 감사 로그에 남는다", async () => {
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const headers = { authorization: `Bearer ${token}` };
+  const projects = (await (await page.request.get("/api/v1/projects", { headers })).json()) as { id: string; name: string }[];
+  const project = projects.find((p) => p.name.startsWith(PROJECT_NAME))!;
+  const email = `e2e-reviewer-${Date.now()}@example.com`;
+  const created = await (await page.request.post("/api/v1/users", { headers, data: { name: "이투이 검토자", email, role: "REVIEWER", password: "reviewer-pass-1", affiliation: "방위사업청", department: "사업관리팀", jobTitle: "사무관" } })).json();
+
+  // 참여자가 아니면 프로젝트 목록에 없고 직접 주소로 들어가도 볼 수 없다.
+  const other = await page.context().browser()!.newContext();
+  const p2 = await other.newPage();
+  await p2.goto("/login");
+  await p2.getByLabel("이메일").fill(email);
+  await p2.getByLabel("비밀번호").fill("reviewer-pass-1");
+  await p2.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
+  await expect(p2.getByText("참여 중인 프로젝트가 없습니다")).toBeVisible();
+  await expect(p2.getByRole("link", { name: "+ 새 프로젝트" })).toHaveCount(0); // 검토자는 프로젝트를 만들 수 없다
+
+  // 관리자(소유자)가 화면에서 참여자로 추가한다.
+  await page.goto(`/projects/${project.id}`);
+  await page.getByLabel("추가할 사용자", { exact: true }).selectOption(created.id);
+  await page.locator(".card", { has: page.getByRole("heading", { name: "프로젝트 참여자" }) }).getByRole("button", { name: "+ 추가", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(email) })).toBeVisible();
+
+  // 참여자가 되면 보이지만 읽기 전용이다.
+  await p2.reload();
+  await p2.getByRole("link", { name: new RegExp(PROJECT_NAME) }).first().click();
+  await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
+  await expect(p2.getByRole("button", { name: "프로젝트 수정" })).toBeDisabled();
+  await expect(p2.getByRole("button", { name: "프로젝트 삭제" })).toBeDisabled();
+  await expect(p2.getByLabel("추가할 사용자", { exact: true })).toHaveCount(0); // 참여자 관리는 소유자만
+
+  // 편집기: 읽기 전용 안내, 블록 추가·절 관리 없음
+  await p2.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
+  await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
+  await p2.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  await expect(p2.getByRole("button", { name: "+ 텍스트" })).toBeDisabled();
+  await expect(p2.getByRole("button", { name: /목차에 절 추가/ })).toHaveCount(0);
+  await other.close();
+
+  // 서명자 입력: 참여자를 고르면 소속·부서·직책/직급·이름이 채워진다
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
+  await page.getByRole("button", { name: "작성자 · 검토자 · 승인자 관리" }).click();
+  await page.getByLabel("검토자 참여자에서 불러오기").selectOption({ label: "이투이 검토자 사무관 (방위사업청)" });
+  const reviewerColumn = page.locator(".signer-column").filter({ has: page.getByRole("heading", { name: "검토자", exact: true }) });
+  await expect(reviewerColumn.getByPlaceholder("소속")).toHaveValue("방위사업청");
+  await expect(reviewerColumn.getByPlaceholder("부서")).toHaveValue("사업관리팀");
+  await expect(reviewerColumn.getByPlaceholder("직책/직급")).toHaveValue("사무관");
+  await expect(reviewerColumn.getByPlaceholder("성명")).toHaveValue("이투이 검토자");
+  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+  // 감사 로그
+  await page.goto("/");
+  await page.getByRole("link", { name: "감사 로그" }).click();
+  await expect(page.getByRole("heading", { name: "감사 로그" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /참여자 추가/ }).first()).toBeVisible();
+  await page.getByLabel("동작 종류").selectOption("MEMBER_ADDED");
+  await page.getByRole("button", { name: "조회" }).click();
+  await expect(page.getByRole("row", { name: /로그인/ })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /참여자 추가/ }).first()).toBeVisible();
 });
 
 test("로그아웃하면 로그인 화면으로 돌아가고, 보호된 화면은 접근할 수 없다", async () => {

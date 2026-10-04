@@ -186,6 +186,73 @@ export interface User {
   name?: string;
   email: string;
   role: string;
+  /** 서명란에 쓰는 프로필 */
+  affiliation?: string | null;
+  department?: string | null;
+  jobTitle?: string | null;
+  /** 관리자가 정해 준 비밀번호이거나 개발용 기본 비밀번호 그대로면 true — 변경을 안내한다 */
+  mustChangePassword?: boolean;
+}
+
+export type UserRole = "AUTHOR" | "REVIEWER" | "APPROVER" | "COMMITTEE_MEMBER" | "REQUESTER" | "ADMIN";
+
+/** 사용자 관리 화면의 한 행(관리자 전용 API) */
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  affiliation: string | null;
+  department: string | null;
+  jobTitle: string | null;
+  active: boolean;
+  mustChangePassword: boolean;
+  /** 로그인 실패가 반복되어 잠겨 있는지 */
+  locked: boolean;
+  createdAt: string;
+}
+
+export type Capability = "READ" | "EDIT" | "CREATE_PROJECT" | "VERSION_CONFIRM" | "SIGNERS_MANAGE" | "SIGN" | "APPROVE" | "CR_CREATE" | "CR_DECIDE" | "CR_OPINION";
+
+/** 이 프로젝트에서 내 역할과 권한 */
+export interface ProjectAccess {
+  role: UserRole;
+  isOwner: boolean;
+  capabilities: Capability[];
+}
+
+export interface ProjectMember {
+  userId: string;
+  name: string;
+  email: string;
+  affiliation: string | null;
+  department: string | null;
+  jobTitle: string | null;
+  /** 사용자의 기본 역할 */
+  defaultRole: UserRole;
+  /** 이 프로젝트에서 따로 준 역할(없으면 null = 기본 역할) */
+  role: UserRole | null;
+  isOwner: boolean;
+  active: boolean;
+}
+
+export interface PermissionTable {
+  capabilities: { id: Capability; label: string }[];
+  roles: { role: UserRole; label: string; capabilities: Capability[] }[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  at: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  projectId: string | null;
+  detail: Record<string, unknown> | null;
+  ip: string | null;
 }
 
 export type CheckSeverity = "ERROR" | "WARNING" | "INFO";

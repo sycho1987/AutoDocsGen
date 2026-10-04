@@ -16,6 +16,10 @@
 | 자동 생성 표·도식 10종 | ✅ | 구성·장비 계층·원천 표 기반, 직접 수정 보호 |
 | CSCI/CSC/CSU 관리 | ✅ | 등록·수정(식별자·이름)·삭제·상위 장비 계층 |
 | 프로젝트 개념도 → 표지 + SDP 1.2 | ✅ | 공유 블록, 기본 캡션 "체계운용개념도" |
+| 사용자 계정 관리(1단계) | ✅ | 관리자 전용 페이지, 비활성화, 비밀번호 변경·초기화, 마지막 관리자 보호 |
+| 로그인 보안 · 감사 로그 · 역할별 권한 · 프로젝트 접근 통제(2단계 E·D·A·B) | ✅ | 5회 실패 15분 잠금, 비밀번호 변경 시 토큰 무효화, 감사 로그, 역할 권한표, 참여자만 프로젝트 접근 |
+| KRDS 전면 적용 | ✅ | 서체(Pretendard GOV, 외부 CDN 제거), 입력·select·버튼·알림·모달·표, 포커스 3px, 선명한 화면(고대비) 모드, 푸터, 화면별 제목·포커스 이동, 레이블/aria 정비, 반응형 |
+| 사용자 프로필(소속·부서·직책/직급)과 서명자 입력 연동 | ✅ | 관리자·본인 편집, 서명자 패널에서 참여자 불러오기(계정과 연결하지는 않음) |
 | 데모(검증용) 프로젝트 | ✅ | `npm run seed:demo` |
 | 사용자 매뉴얼(Markdown + PDF) | ✅ | `docs/manual/` |
 | macOS 이식 · PostgreSQL 전환 · 리팩토링 | ✅ | SQLite로도 실행 |
@@ -60,8 +64,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·데모 생성 | 176 | `cd server && npm test` |
-| e2e(Playwright) | 17 | `cd web && npm run test:e2e` |
+| 서버 단위·API·PDF·PPTX·데모·사용자·접근 통제 | 200 | `cd server && npm test` |
+| e2e(Playwright) | 20 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 변형 검사(기능을 일부러 끄고 테스트가 실패하는지 확인)로 "표 저장 시 도식 갱신", 보호 규칙 등을 검증했다.
@@ -86,6 +90,12 @@
 | 3 | 테일러링 후속 | `tailoring-rules.md`의 "확인이 필요한 판단"을 사용자 결정 후 반영 |
 | 4 | 기타 도식 | WaveDrom 타이밍, PlantUML/EA 표기(JRE 필요), 삽화용 이미지 생성(보안 검토 필요) |
 
+### 6.1.1 사용자·권한 3단계(선택, 아직 안 함)
+- **C 서명자와 로그인 계정 연결**(보류): 승인자가 직접 로그인해 서명. 서명자 명단이 지금은 이름만 적는 별도 목록이다.
+- 외부 인증(SSO), 비밀번호 복잡도 규정, 감사 로그 보관 기간·내보내기, 로그인 실패의 IP 기준 제한.
+- 변경요청(CR) 쪽은 API만 있고 화면이 없어 권한(등록·결정·의견)만 서버에 반영되어 있다.
+- 추적 연결 등록 시 설계·시험·장비 id가 같은 프로젝트의 것인지는 아직 검사하지 않는다(요구사항 기준으로만 접근 통제).
+
 ### 6.2 알려진 한계
 - 내부 인터페이스 구성도: 양식에 출발 CSC 열이 없어 모든 선이 CSCI 중심에서 나간다.
 - 탑재 SW 명칭: 장비별 CSCI 명칭 필드가 없어 "장비명 SW"로 표시한다.
@@ -103,7 +113,7 @@
 
 ### 6.4 운영
 - git 저장소가 없다(`git init` 권장). 개발용 계정(`dev@autodocsgen.local`/`dev1234`)과 `.env` DB 비밀번호는 개발 전용이므로 운영 전 교체.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`이 필요하다(개발 DB는 적용 완료).
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`이 필요하다(개발 DB는 적용 완료).
 
 ## 7. 실행 · 재생성 메모
 

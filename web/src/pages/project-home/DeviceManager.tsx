@@ -50,10 +50,10 @@ export function DeviceManager({
         <table>
           <thead>
             <tr>
-              <th>식별자</th>
-              <th>이름</th>
-              <th>상위 장비</th>
-              <th></th>
+              <th scope="col">식별자</th>
+              <th scope="col">이름</th>
+              <th scope="col">상위 장비</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
@@ -150,8 +150,8 @@ export function DeviceManager({
         {devices.length === 0 && <div className="empty-state">등록된 CSCI/장비가 없습니다.</div>}
       </div>
       <div className="row">
-        <input className="input" placeholder="식별자 (예: HDEV-001)" value={id} onChange={(e) => setId(e.target.value)} />
-        <input className="input flex-1" placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" aria-label="식별자 (예: HDEV-001)" placeholder="식별자 (예: HDEV-001)" value={id} onChange={(e) => setId(e.target.value)} />
+        <input className="input flex-1" aria-label="이름" placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} />
         <select className="select" aria-label="새 장비의 상위 장비" value={parentId} onChange={(e) => setParentId(e.target.value)}>
           <option value="">상위 장비 없음</option>
           {devices.map((o) => (

@@ -19,6 +19,8 @@ security:
 
 tags:
   - name: Auth
+  - name: Users
+    description: "사용자 관리 — 관리자 전용"
   - name: Master Data
     description: "레이어 A — 문서종류·섹션 템플릿 등 시드 데이터(읽기 전용)"
   - name: Projects
@@ -178,6 +180,11 @@ components:
         name: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/UserRole" }
+        affiliation: { type: string, nullable: true, description: "소속(기관·업체) — 서명란에 쓰인다" }
+        department: { type: string, nullable: true, description: 부서 }
+        jobTitle: { type: string, nullable: true, description: 직책/직급 }
+        active: { type: boolean, description: "관리자 API에서만. false면 로그인과 기존 토큰이 모두 막힌다." }
+        mustChangePassword: { type: boolean, description: "관리자가 정해 준 비밀번호이거나 개발용 기본 비밀번호 그대로면 true" }
 
     DocumentTypeTemplate:
       type: object
@@ -685,11 +692,152 @@ paths:
   /auth/me:
     get:
       tags: [Auth]
-      summary: 현재 사용자
+      summary: 현재 사용자(프로필·비밀번호 변경 필요 여부 포함)
       responses:
         "200":
           description: OK
           content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+    patch:
+      tags: [Auth]
+      summary: 내 정보 수정(이름·소속·부서·직책/직급). 이메일·역할은 관리자만 바꾼다.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { name: { type: string }, affiliation: { type: string }, department: { type: string }, jobTitle: { type: string } }
+      responses:
+        "200": { description: OK }
+        "422": { description: 수정할 필드가 없음 / 길이 초과 }
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: 내 비밀번호 변경(현재 비밀번호 확인, 새 비밀번호 8자 이상)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties: { currentPassword: { type: string }, newPassword: { type: string, minLength: 8 } }
+      responses:
+        "204": { description: 변경됨 }
+        "422": { description: 현재 비밀번호 불일치 / 새 비밀번호 조건 미달 / 현재와 동일 }
+
+  # ================= Users (관리자 전용) =================
+  /users:
+    get:
+      tags: [Users]
+      summary: 사용자 목록(관리자 전용)
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/User" } } } }
+        "403": { description: 관리자가 아님 }
+    post:
+      tags: [Users]
+      summary: 사용자 추가(관리자 전용). 만든 계정은 첫 로그인 뒤 비밀번호 변경이 안내된다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role, password]
+              properties:
+                name: { type: string }
+                email: { type: string }
+                role: { $ref: "#/components/schemas/UserRole" }
+                password: { type: string, minLength: 8 }
+      responses:
+        "201": { description: 생성됨 }
+        "409": { description: 이미 등록된 이메일 }
+
+  /users/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [Users]
+      summary: 이름·이메일·역할·활성 여부 수정(관리자 전용). 마지막 활성 관리자는 강등·비활성화할 수 없다(409).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                role: { $ref: "#/components/schemas/UserRole" }
+                active: { type: boolean }
+      responses:
+        "200": { description: OK }
+        "409": { description: 마지막 활성 관리자 / 이메일 중복 }
+
+  /users/{userId}/reset-password:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Users]
+      summary: 비밀번호 초기화(관리자 전용). 지정하지 않으면 임시 비밀번호를 만들어 한 번만 돌려준다.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { password: { type: string, minLength: 8 } } }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { temporaryPassword: { type: string } } } } }
+
+  # ================= 접근 통제 · 감사 로그 =================
+  /permissions:
+    get:
+      tags: [Users]
+      summary: 역할별 권한표(화면 안내용)
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/access:
+    parameters: [{ name: projectId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Users]
+      summary: 이 프로젝트에서 내 역할·소유자 여부·권한 목록(참여자가 아니면 404)
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/members:
+    parameters: [{ name: projectId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Users]
+      summary: 프로젝트 참여자 목록(참여자 누구나)
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Users]
+      summary: 참여자 추가(프로젝트 소유자·관리자). 프로젝트 안에서만 쓰는 역할(role)과 소유자 여부를 줄 수 있다.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties: { userId: { type: string, format: uuid }, role: { $ref: "#/components/schemas/UserRole", nullable: true }, isOwner: { type: boolean } }
+      responses: { "201": { description: 추가됨 }, "409": { description: 이미 참여자 } }
+
+  /projects/{projectId}/members/{userId}:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Users]
+      summary: 참여자의 프로젝트 역할·소유자 여부 변경(소유자는 한 명 이상 유지, 아니면 409)
+      responses: { "204": { description: 변경됨 } }
+    delete:
+      tags: [Users]
+      summary: 참여자 제거(마지막 소유자는 409)
+      responses: { "204": { description: 제거됨 } }
+
+  /audit-logs:
+    get:
+      tags: [Users]
+      summary: 감사 로그 조회(관리자 전용). action, actorId, projectId, targetType, from, to, q, limit, offset. 전체 개수는 X-Total-Count.
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }
 
   # ================= Master Data =================
   /document-types:

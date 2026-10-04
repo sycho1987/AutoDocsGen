@@ -31,6 +31,15 @@ const CreateBlockBinding = z.object({
 
 blocksRouter.post("/sections/:sectionId/blocks", asyncHandler(async (req, res) => {
   const input = parseBody(CreateBlockBinding, req.body);
+  // 이미 있는 블록(공유 블록 등)을 연결할 때는 같은 프로젝트의 블록이어야 한다(다른 프로젝트의 내용을 끌어오는 것을 막는다).
+  if (input.existingBlockId) {
+    const owner = (await pool.query(
+      `SELECT COALESCE(cb.owner_project_id, (SELECT pd.project_id FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id WHERE ds.id = cb.owner_section_id)) AS p FROM content_blocks cb WHERE cb.id = $1`,
+      [input.existingBlockId]
+    )).rows[0];
+    if (!owner) throw notFound("블록을 찾을 수 없습니다.");
+    if (owner.p !== req.access?.projectId) throw notFound("블록을 찾을 수 없습니다.");
+  }
   res.status(201).json(await bindBlockToSection(req.params.sectionId, input));
 }));
 

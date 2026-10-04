@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { pool } from "./db";
 
 // 운영(NODE_ENV=production)에서는 반드시 JWT_SECRET을 지정해야 한다. 기본값으로 발급한 토큰은 누구나 위조할 수 있기 때문이다.
 function resolveJwtSecret(): string {
@@ -16,6 +17,8 @@ const JWT_SECRET = resolveJwtSecret();
 export interface AuthUser {
   id: string;
   role: string;
+  /** 토큰 버전: 비밀번호를 바꾸거나 초기화하면 올라가서 이전에 발급한 토큰이 모두 무효가 된다 */
+  tv?: number;
 }
 
 export function signToken(user: AuthUser): string {
@@ -31,16 +34,38 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+// 토큰이 유효해도 계정이 비활성화되었거나 지워졌으면 거절하고, 역할은 토큰이 아니라 DB의 현재 값을 쓴다
+// (관리자가 역할을 바꾸거나 계정을 비활성화하면 이미 발급된 토큰에도 바로 적용된다).
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) {
     return res.status(401).json({ title: "Unauthorized", status: 401, detail: "Bearer token required" });
   }
+  let payload: AuthUser;
   try {
-    const payload = jwt.verify(header.slice("Bearer ".length), JWT_SECRET) as AuthUser;
-    req.user = payload;
-    next();
+    payload = jwt.verify(header.slice("Bearer ".length), JWT_SECRET) as AuthUser;
   } catch {
     return res.status(401).json({ title: "Unauthorized", status: 401, detail: "Invalid or expired token" });
   }
+  try {
+    const row = (await pool.query(`SELECT id, role, active, token_version AS tv FROM users WHERE id = $1`, [payload.id])).rows[0];
+    if (!row || !Boolean(row.active)) {
+      return res.status(401).json({ title: "Unauthorized", status: 401, detail: "비활성화되었거나 존재하지 않는 계정입니다." });
+    }
+    if ((payload.tv ?? 0) !== Number(row.tv ?? 0)) {
+      return res.status(401).json({ title: "Unauthorized", status: 401, detail: "비밀번호가 바뀌어 다시 로그인해야 합니다." });
+    }
+    req.user = { id: row.id, role: row.role };
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** 관리자만 통과시킨다(requireAuth 뒤에 쓴다). */
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.role !== "ADMIN") {
+    return res.status(403).json({ title: "Forbidden", status: 403, detail: "관리자만 할 수 있습니다." });
+  }
+  next();
 }

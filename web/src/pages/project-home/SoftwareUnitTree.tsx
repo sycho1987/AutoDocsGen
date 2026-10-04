@@ -117,10 +117,10 @@ export function SoftwareUnitTree({
         </div>
       ))}
       <div className="row">
-        <input className="input" placeholder="CSC 이름" value={cscName} onChange={(e) => setCscName(e.target.value)} />
+        <input className="input" aria-label="CSC 이름" placeholder="CSC 이름" value={cscName} onChange={(e) => setCscName(e.target.value)} />
         <input
           className="input"
-          placeholder="설계식별자(선택)"
+          aria-label="설계식별자(선택)" placeholder="설계식별자(선택)"
           value={cscIdentifier}
           onChange={(e) => setCscIdentifier(e.target.value)}
         />

@@ -22,10 +22,10 @@ export function RequirementForm({ projectId, busy, run, items }: FormProps & { i
 
   return (
     <div className="stack">
-      <label className="hint">요구사항</label>
+      <h3 className="hint">요구사항</h3>
       <div className="row gap-1">
-        <input className="input flex-1" placeholder="R-AAA-SFR-001" value={id} onChange={(e) => setId(e.target.value)} />
-        <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <input className="input flex-1" aria-label="R-AAA-SFR-001" placeholder="R-AAA-SFR-001" value={id} onChange={(e) => setId(e.target.value)} />
+        <select className="select" aria-label="요구사항 분류" value={category} onChange={(e) => setCategory(e.target.value)}>
           {REQUIREMENT_CATEGORIES.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -33,7 +33,7 @@ export function RequirementForm({ projectId, busy, run, items }: FormProps & { i
       </div>
       <input
         className="input"
-        placeholder="상위(체계) 요구사항 ID (선택)"
+        aria-label="상위(체계) 요구사항 ID (선택)" placeholder="상위(체계) 요구사항 ID (선택)"
         value={parentId}
         onChange={(e) => setParentId(e.target.value)}
       />
@@ -65,10 +65,10 @@ export function DesignForm({ projectId, busy, run, items }: FormProps & { items:
 
   return (
     <div className="stack">
-      <label className="hint">설계 식별자</label>
+      <h3 className="hint">설계 식별자</h3>
       <div className="row gap-1">
-        <input className="input flex-1" placeholder="D-AAA-001" value={id} onChange={(e) => setId(e.target.value)} />
-        <select className="select" value={type} onChange={(e) => setType(e.target.value)}>
+        <input className="input flex-1" aria-label="D-AAA-001" placeholder="D-AAA-001" value={id} onChange={(e) => setId(e.target.value)} />
+        <select className="select" aria-label="설계 유형" value={type} onChange={(e) => setType(e.target.value)}>
           {DESIGN_TYPES.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -97,10 +97,10 @@ export function TestForm({ projectId, busy, run, items }: FormProps & { items: T
 
   return (
     <div className="stack">
-      <label className="hint">시험 식별자</label>
+      <h3 className="hint">시험 식별자</h3>
       <div className="row gap-1">
-        <input className="input flex-1" placeholder="T-AAA-001" value={id} onChange={(e) => setId(e.target.value)} />
-        <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <input className="input flex-1" aria-label="T-AAA-001" placeholder="T-AAA-001" value={id} onChange={(e) => setId(e.target.value)} />
+        <select className="select" aria-label="시험 상태" value={status} onChange={(e) => setStatus(e.target.value)}>
           {TEST_STATUSES.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -152,9 +152,9 @@ export function LinkForm({
 
   return (
     <div className="stack">
-      <label className="hint">추적 연결</label>
+      <h3 className="hint">추적 연결</h3>
       <span className="hint">등록된 식별자 중에서만 선택할 수 있습니다. 설계·시험은 선택하지 않으면 "-"로 표시됩니다.</span>
-      <select className="select" value={reqId} onChange={(e) => setReqId(e.target.value)}>
+      <select className="select" aria-label="연결할 요구사항" value={reqId} onChange={(e) => setReqId(e.target.value)}>
         <option value="">요구사항 선택 (필수)</option>
         {requirements.map((r) => (
           <option key={r.id} value={r.id}>
@@ -162,7 +162,7 @@ export function LinkForm({
           </option>
         ))}
       </select>
-      <select className="select" value={designId} onChange={(e) => setDesignId(e.target.value)}>
+      <select className="select" aria-label="연결할 설계 식별자" value={designId} onChange={(e) => setDesignId(e.target.value)}>
         <option value="">설계 식별자 선택 (선택)</option>
         {designItems.map((d) => (
           <option key={d.id} value={d.id}>
@@ -170,7 +170,7 @@ export function LinkForm({
           </option>
         ))}
       </select>
-      <select className="select" value={testId} onChange={(e) => setTestId(e.target.value)}>
+      <select className="select" aria-label="연결할 시험 식별자" value={testId} onChange={(e) => setTestId(e.target.value)}>
         <option value="">시험 식별자 선택 (선택)</option>
         {testCases.map((t) => (
           <option key={t.id} value={t.id}>
@@ -178,7 +178,7 @@ export function LinkForm({
           </option>
         ))}
       </select>
-      <select className="select" value={deviceId} onChange={(e) => selectDevice(e.target.value)}>
+      <select className="select" aria-label="연결할 CSCI/장비" value={deviceId} onChange={(e) => selectDevice(e.target.value)}>
         <option value="">CSCI(장비) 선택 (선택)</option>
         {devices.map((d) => (
           <option key={d.id} value={d.id}>
@@ -187,7 +187,7 @@ export function LinkForm({
         ))}
       </select>
       {units.length > 0 && (
-        <select className="select" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+        <select className="select" aria-label="연결할 CSC/CSU" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
           <option value="">CSC/CSU 선택 (선택)</option>
           {units.map((u) => (
             <option key={u.id} value={u.id}>

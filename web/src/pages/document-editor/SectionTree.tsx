@@ -9,6 +9,7 @@ export function SectionTreeRow({
   section,
   active,
   busy,
+  readOnly = false,
   onSelect,
   onRename,
   onDelete,
@@ -18,6 +19,8 @@ export function SectionTreeRow({
   section: DocumentSection;
   active: boolean;
   busy: boolean;
+  /** 편집 권한이 없으면 절을 고르기만 할 수 있다(수정·삭제·해당없음 숨김) */
+  readOnly?: boolean;
   onSelect: () => void;
   onRename: (chapterNo: string, title: string) => void;
   onDelete: (reason?: string) => void;
@@ -46,6 +49,14 @@ export function SectionTreeRow({
       {level && level !== "REQUIRED" && <span className="badge badge-warning ml-1">{LEVEL_LABEL[level]}</span>}
     </>
   );
+
+  if (readOnly && !section.locked) {
+    return (
+      <div className={`section-tree-item ${active ? "active" : ""}`} onClick={onSelect}>
+        {label}
+      </div>
+    );
+  }
 
   if (section.locked) {
     return (
@@ -255,8 +266,8 @@ export function AddSectionForm({
 
   return (
     <div className="stack mt-2 p-2 sunken">
-      <input className="input" placeholder="장번호 (예: 9 또는 9.1)" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
-      <input className="input" placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input className="input" aria-label="장번호 (예: 9 또는 9.1)" placeholder="장번호 (예: 9 또는 9.1)" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
+      <input className="input" aria-label="제목" placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="row">
         <button
           className="btn btn-primary"
