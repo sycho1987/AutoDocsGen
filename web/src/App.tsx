@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
+import { HelpProvider } from "./help/HelpContext";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { ProjectListPage } from "./pages/ProjectListPage";
@@ -14,6 +15,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+       <HelpProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<AppShell />}>
@@ -26,6 +28,7 @@ export default function App() {
             <Route path="/projects/:projectId/documents/:documentId" element={<DocumentEditorPage />} />
           </Route>
         </Routes>
+       </HelpProvider>
       </AuthProvider>
     </BrowserRouter>
   );

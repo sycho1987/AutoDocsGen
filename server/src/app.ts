@@ -13,6 +13,8 @@ import { artifactsRouter } from "./routes/artifacts";
 import { exportRouter } from "./routes/exportRoutes";
 import { usersRouter } from "./routes/users";
 import { requireAuth } from "./auth";
+import { assetsRouter } from "./routes/assets";
+import { securityHeaders } from "./securityHeaders";
 import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
 import { auditRouter } from "./routes/audit";
@@ -25,8 +27,9 @@ app.use(
     credentials: true,
   })
 );
+app.disable("x-powered-by");
+app.use(securityHeaders);
 app.use(express.json());
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
@@ -49,6 +52,7 @@ app.use("/api/v1", traceabilityRouter);
 app.use("/api/v1", configManagementRouter);
 app.use("/api/v1", artifactsRouter);
 app.use("/api/v1", exportRouter);
+app.use("/api/v1", assetsRouter);
 app.use("/api/v1/users", usersRouter);
 app.use("/api/v1/audit-logs", auditRouter);
 
@@ -57,7 +61,7 @@ app.use("/api/v1/audit-logs", auditRouter);
 if (process.env.WEB_DIST_DIR) {
   const webDistDir = path.resolve(process.env.WEB_DIST_DIR);
   app.use(express.static(webDistDir));
-  app.get(/^(?!\/api\/v1|\/uploads|\/health).*/, (_req, res) => {
+  app.get(/^(?!\/api\/v1|\/health).*/, (_req, res) => {
     res.sendFile(path.join(webDistDir, "index.html"));
   });
 }
@@ -81,8 +85,9 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   res.status(status).json({
     title: err.title ?? STATUS_TITLES[status] ?? "Internal Server Error",
     status,
-    detail: err.message || undefined,
-    errors: err.errors,
+    // 서버 내부 오류의 원문(SQL·경로 등)은 사용자에게 보내지 않고 로그에만 남긴다.
+    detail: status >= 500 ? "서버에서 오류가 발생했습니다. 잠시 뒤에 다시 시도하거나 관리자에게 문의하세요." : err.message || undefined,
+    errors: status >= 500 ? undefined : err.errors,
   });
 });
 

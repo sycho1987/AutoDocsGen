@@ -19,7 +19,7 @@
 
 ## 기술 스택
 
-Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLite · Mermaid 12.0.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
+Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLite · Mermaid 12.1.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
 
 ## 빠른 시작
 

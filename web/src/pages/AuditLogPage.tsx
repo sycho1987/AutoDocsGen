@@ -3,6 +3,8 @@ import { Navigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { AuditLogEntry } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { auditHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 
 const ACTION_LABELS: Record<string, string> = {
@@ -23,6 +25,7 @@ const PAGE_SIZE = 50;
 // 감사 로그(관리자 전용): 누가 언제 무엇을 했는지. 수정·삭제할 수 없다.
 export function AuditLogPage() {
   const { user } = useAuth();
+  useHelp(auditHelp);
   const { notice, setNotice } = usePageActions();
   const [rows, setRows] = useState<AuditLogEntry[] | null>(null);
   const [total, setTotal] = useState(0);

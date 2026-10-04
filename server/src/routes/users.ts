@@ -6,7 +6,7 @@ import { pool } from "../db";
 import { requireAdmin } from "../auth";
 import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable } from "../http";
 import { auditReq } from "../services/audit";
-import { passwordSchema } from "./auth";
+import { orNull, passwordSchema, profileFields } from "../schemas";
 
 // 사용자 관리는 관리자 전용이다(app.ts에서 requireAuth가 먼저 적용됨).
 export const usersRouter = Router();
@@ -27,13 +27,8 @@ usersRouter.get("/", asyncHandler(async (_req, res) => {
   res.json(rows.map(toUser));
 }));
 
-// 서명란에 쓰는 프로필(소속·부서·직책/직급). 빈 문자열은 "없음"으로 저장한다.
-const profileText = z.string().trim().max(100).optional();
-export const ProfileFields = { affiliation: profileText, department: profileText, jobTitle: profileText };
-const orNull = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
-
 const UserCreate = z.object({
-  ...ProfileFields,
+  ...profileFields,
   name: z.string().trim().min(1),
   email: z.string().trim().email(),
   role: z.enum(USER_ROLES),
@@ -63,7 +58,7 @@ usersRouter.post("/", asyncHandler(async (req, res) => {
 }));
 
 const UserUpdate = z.object({
-  ...ProfileFields,
+  ...profileFields,
   name: z.string().trim().min(1).optional(),
   email: z.string().trim().email().optional(),
   role: z.enum(USER_ROLES).optional(),

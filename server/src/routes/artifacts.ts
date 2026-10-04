@@ -1,16 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
-import multer from "multer";
 import path from "path";
 import { pool } from "../db";
 import { readDataRows } from "../services/excel";
+import { sheetUpload, withSpreadsheet } from "../services/uploads";
 import { refreshStructureBlocks } from "../services/generators";
 import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
 
 export const artifactsRouter = Router();
 
-const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
-const upload = multer({ dest: UPLOAD_DIR, limits: { fileSize: 10 * 1024 * 1024 } });
 
 const LIBRARY_TYPES = ["COMMERCIAL", "OPEN_SOURCE", "REUSE_SPEC", "REUSE_ASSET", "GOVERNMENT_FURNISHED", "OTHER"] as const;
 
@@ -138,9 +136,8 @@ artifactsRouter.delete("/projects/:projectId/devices/:deviceId", asyncHandler(as
 
 // 별첨1-15 "디바이스목록" 양식: 식별자 | 디바이스명 | 용도 | 도면번호 | SW탑재부품번호
 // 현재 devices 테이블에는 "용도" 컬럼이 없어 그 열은 가져오지 않는다(스키마 확장 필요 시 후속 작업).
-artifactsRouter.post("/projects/:projectId/devices/import", upload.single("file"), asyncHandler(async (req, res) => {
-  if (!req.file) throw unprocessable("file is required");
-  const rows = await readDataRows(req.file.path);
+artifactsRouter.post("/projects/:projectId/devices/import", sheetUpload.single("file"), asyncHandler(async (req, res) => {
+  const rows = await withSpreadsheet(req.file, readDataRows);
   let importedCount = 0;
   const skippedRows: { row: number; reason: string }[] = [];
   for (const row of rows) {
@@ -331,9 +328,8 @@ artifactsRouter.get("/projects/:projectId/artifact-files", asyncHandler(async (r
 
 // 별첨1-15 "실행파일/원시파일목록" 중 filename/version/checksum/loc만 현재 스키마에 존재한다.
 // size, 생성·수정일, 기능설명, SW구분 컬럼은 아직 매핑할 데이터베이스 필드가 없어 가져오지 않는다.
-artifactsRouter.post("/projects/:projectId/artifact-files/import", upload.single("file"), asyncHandler(async (req, res) => {
-  if (!req.file) throw unprocessable("file is required");
-  const rows = await readDataRows(req.file.path);
+artifactsRouter.post("/projects/:projectId/artifact-files/import", sheetUpload.single("file"), asyncHandler(async (req, res) => {
+  const rows = await withSpreadsheet(req.file, readDataRows);
   let importedCount = 0;
   const skippedRows: { row: number; reason: string }[] = [];
   for (const row of rows) {

@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { pool } from "../src/db";
-import { addTextBlock, Api, OVERRIDE_APPROVAL, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
+import { addTextBlock, Api, PNG_1X1, OVERRIDE_APPROVAL, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
 
 let api: Api;
 beforeAll(async () => {
@@ -226,7 +226,7 @@ describe("프로젝트 개념도 → SDP 1.2", () => {
   };
   const uploadConcept = async (projectId: string, name = "concept.png") => {
     const block = (await api.post(`/projects/${projectId}/blocks`, { blockType: "IMAGE" }).expect(201)).body;
-    await request(testServer).post(`/api/v1/blocks/${block.id}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", Buffer.from("fake-png"), name).expect(201);
+    await request(testServer).post(`/api/v1/blocks/${block.id}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", PNG_1X1, name).expect(201);
     return block.id as string;
   };
 
@@ -239,10 +239,10 @@ describe("프로젝트 개념도 → SDP 1.2", () => {
     expect(blocks.some((b) => b.blockType === "DIAGRAM")).toBe(false);
     const img = blocks.find((b) => b.id === conceptId)!;
     expect(img.scope).toBe("SHARED");
-    expect(String(img.latestRevision!.payload.assetUrl)).toMatch(/^\/uploads\//);
+    expect(String(img.latestRevision!.payload.assetUrl)).toMatch(/^\/assets\/[0-9a-f-]{36}\.png$/);
     expect(img.latestRevision!.payload.caption).toBe("체계운용개념도"); // 양식(SDP)의 그림 제목
     // 다시 올려도 중복 연결되지 않는다.
-    await request(testServer).post(`/api/v1/blocks/${conceptId}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", Buffer.from("fake2"), "c2.png").expect(201);
+    await request(testServer).post(`/api/v1/blocks/${conceptId}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", PNG_1X1, "c2.png").expect(201);
     expect((await sdp12(project.id, doc.id)).filter((b) => b.id === conceptId)).toHaveLength(1);
   });
 
@@ -341,7 +341,7 @@ describe("양식 예시 다시 가져오기", () => {
   it("SDP 1.2의 개념도가 있으면 지웠다 가져올 때 예시 그림 대신 개념도가 들어간다", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDP");
     const cb = (await api.post(`/projects/${project.id}/blocks`, { blockType: "IMAGE" }).expect(201)).body;
-    await request(testServer).post(`/api/v1/blocks/${cb.id}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", Buffer.from("x"), "c.png").expect(201);
+    await request(testServer).post(`/api/v1/blocks/${cb.id}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", PNG_1X1, "c.png").expect(201);
     const sec = await section(project.id, doc.id, "1.2");
     for (const b of sec.blocks) await api.delete(`/sections/${sec.id}/blocks/${b.id}`).expect(204);
     await api.post(`/projects/${project.id}/documents/${doc.id}/sections/${sec.id}/restore-samples`).expect(200);

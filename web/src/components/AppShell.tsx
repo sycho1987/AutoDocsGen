@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { ChangePasswordModal } from "./ChangePasswordModal";
+import { HelpPanel } from "../help/HelpPanel";
+import { APP_NAME, pageTitle } from "../lib/appName";
 import { ContrastToggle } from "./ContrastToggle";
 
 // 화면(주소)별 문서 제목 — 스크린리더와 브라우저 탭에서 어디인지 알 수 있게 한다(KRDS: 페이지마다 고유한 제목).
@@ -25,7 +27,7 @@ export function AppShell() {
   // 화면이 바뀔 때: 제목을 갱신하고, 키보드·스크린리더 사용자가 새 내용을 바로 읽을 수 있게 본문으로 포커스를 옮긴다.
   useEffect(() => {
     const title = TITLES.find(([re]) => re.test(pathname))?.[1];
-    document.title = title ? `${title} | AutoDocsGen` : "AutoDocsGen";
+    document.title = pageTitle(title);
     if (first.current) {
       first.current = false;
       return;
@@ -110,9 +112,10 @@ export function AppShell() {
       <footer className="app-footer">
         <div className="row">
           <span>방위사업청 · 국방과학연구소 — 무기체계 소프트웨어 개발 기술문서 자동생성/버전관리 시스템</span>
-          <span>AutoDocsGen</span>
+          <span>{APP_NAME}</span>
         </div>
       </footer>
+      <HelpPanel />
       {accountOpen && <ChangePasswordModal onClose={() => setAccountOpen(false)} />}
     </div>
   );

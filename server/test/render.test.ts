@@ -1,3 +1,5 @@
+import { PNG_1X1 } from "./fixtures";
+import { saveImage } from "../src/services/uploads";
 import { describe, expect, it } from "vitest";
 import { buildBody } from "../src/render/body";
 import { CaptionCounters, cellHtml, LONG_TABLE_ROWS, paragraphizeMarkdown, renderBlockHtml } from "../src/render/blocks";
@@ -37,14 +39,18 @@ describe("paragraphizeMarkdown", () => {
   });
 });
 
+// 업로드 이미지 하나를 실제로 저장해 assetUrl을 돌려준다(렌더링이 파일을 읽어 data URI로 넣는다).
+const tmpAsset = () => saveImage(PNG_1X1);
+
 describe("renderBlockHtml 표·그림 캡션", () => {
   const table = (caption?: string) => ({ columns: ["구분"], rows: [["<b>"]], ...(caption ? { caption } : {}) });
 
   it("표 번호와 그림 번호는 문서 전체에서 각각 순서대로 매긴다", () => {
     const counters: CaptionCounters = { table: 0, figure: 0 };
+    const asset = tmpAsset();
     const out = [
       renderBlockHtml(table("첫 표"), counters),
-      renderBlockHtml({ assetUrl: "/uploads/a.png", caption: "구성도" }, counters),
+      renderBlockHtml({ assetUrl: asset, caption: "구성도" }, counters),
       renderBlockHtml(table(), counters),
       renderBlockHtml({ mermaidSource: "flowchart TD\n A-->B", caption: "관계도" }, counters),
     ];
@@ -58,7 +64,7 @@ describe("renderBlockHtml 표·그림 캡션", () => {
     const counters: CaptionCounters = { table: 0, figure: 0 };
     const t = renderBlockHtml(table("표"), counters);
     expect(t.indexOf("<figcaption")).toBeLessThan(t.indexOf("<table"));
-    const f = renderBlockHtml({ assetUrl: "/uploads/a.png", caption: "그림" }, counters);
+    const f = renderBlockHtml({ assetUrl: tmpAsset(), caption: "그림" }, counters);
     expect(f.indexOf("<img")).toBeLessThan(f.indexOf("<figcaption"));
   });
 
@@ -162,7 +168,8 @@ describe("앞부분 조립", () => {
 
   it("장비형상 이미지가 없으면 자리표시, 있으면 이미지를 넣는다", () => {
     expect(buildCoverHtml(base())).toContain("장비형상 표시");
-    expect(buildCoverHtml(base({ conceptImageUrl: "/uploads/x.png" }))).toContain("/uploads/x.png");
+    expect(buildCoverHtml(base({ conceptImageUrl: tmpAsset() }))).toContain("data:image/png;base64,"); // 공개 주소 없이 이미지를 직접 넣는다
+    expect(buildCoverHtml(base({ conceptImageUrl: "http://evil.example/x.png" }))).not.toContain("evil.example"); // 우리가 발급한 형식이 아니면 넣지 않는다
   });
 
   it("경고 쪽은 같은 역할이 여럿이면 번호를 붙이고, 미서명은 표시하며, 하단 안내 박스는 없다", () => {

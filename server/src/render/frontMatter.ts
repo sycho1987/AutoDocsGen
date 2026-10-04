@@ -1,4 +1,4 @@
-import { ASSET_ORIGIN } from "./blocks";
+import { assetImgHtml } from "./blocks";
 import { VersionData, VersionSigner } from "./data";
 import { escapeHtml, fmtDate, levelClass, shortVersion } from "./format";
 
@@ -65,7 +65,7 @@ export function buildCoverHtml(data: VersionData): string {
     <div class="cover-doc-title">${escapeHtml(version.nameKr)}</div>
     <div class="cover-doc-title-en">(${escapeHtml(version.nameEn)})</div>
     <div class="cover-version">(${escapeHtml(version.versionNo)})</div>
-    <div class="cover-image-box">${conceptImageUrl ? `<img src="${ASSET_ORIGIN}${conceptImageUrl}" />` : "&lt; 장비형상 표시 &gt;"}</div>
+    <div class="cover-image-box">${conceptImageUrl ? assetImgHtml(conceptImageUrl) : "&lt; 장비형상 표시 &gt;"}</div>
     <div class="cover-date">${fmtDate(publishDateOf(data))}</div>
     <div class="cover-org">${version.managingOrg ? escapeHtml(version.managingOrg) : `<span class="hint">(기관명 미지정)</span>`}</div>
   </section>`;

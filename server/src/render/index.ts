@@ -9,6 +9,8 @@ function wrapHtmlDocument(title: string, bodyInner: string, mode: "print" | "scr
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
+<!-- 문서에는 스크립트와 외부 자원이 필요 없다. 본문(마크다운 이미지 등)이 외부 주소를 가리켜도 PDF를 만드는 서버(Chrome)가 그 주소로 요청하지 않게 막는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:" />
 <title>${title}</title>
 ${STYLE_TAG}
 </head>

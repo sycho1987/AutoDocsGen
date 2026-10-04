@@ -50,3 +50,5 @@ export async function addTextBlock(api: Api, sectionId: string, markdown: string
 
 /** 점검 오류가 있는 문서도 승인해야 하는 테스트용: 관리자 예외 승인(사유 기록). */
 export const OVERRIDE_APPROVAL = { toState: "APPROVED", overrideReason: "테스트: 점검 오류 예외 승인" };
+
+export { PNG_1X1 } from "./fixtures";

@@ -1,10 +1,15 @@
 import MarkdownIt from "markdown-it";
+import { assetDataUri } from "../services/uploads";
 import { escapeHtml } from "./format";
+
+// 업로드 이미지는 공개 주소가 없으므로 PDF·미리보기 HTML에 data URI로 직접 넣는다(자기완결적이라 인증·네트워크가 필요 없다).
+export function assetImgHtml(assetUrl: unknown): string {
+  const src = assetDataUri(assetUrl);
+  return src ? `<img src="${src}" alt="" />` : `<p class="hint">(이미지를 불러올 수 없습니다)</p>`;
+}
 
 const md = new MarkdownIt();
 
-// 업로드 이미지는 서버가 정적 서빙하는 경로(/uploads)이므로 PDF/미리보기 모두 이 서버의 절대 주소로 가져온다.
-export const ASSET_ORIGIN = `http://localhost:${process.env.PORT || 3001}`;
 
 // 편집기 textarea에서 줄을 바꿔 입력한 문장(예: "○ 항목" 여러 줄)은 마크다운 기본 동작으로는 한 문단으로 합쳐져 버린다.
 // 별첨1-2 서식처럼 줄마다 별도 문단(각각 들여쓰기)이 되도록, 목록 항목이 아닌 연속된 줄 사이에 빈 줄을 넣어 준다.
@@ -62,7 +67,7 @@ export function renderBlockHtml(payload: Record<string, unknown>, counters: Capt
   if (typeof payload.assetUrl === "string") {
     counters.figure += 1;
     return `<figure class="doc-figure">
-      <img src="${ASSET_ORIGIN}${payload.assetUrl}" />
+      ${assetImgHtml(payload.assetUrl)}
       <figcaption class="doc-caption">${captionText("그림", counters.figure)}</figcaption>
     </figure>`;
   }

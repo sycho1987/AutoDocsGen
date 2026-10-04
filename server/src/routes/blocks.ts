@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import multer from "multer";
 import path from "path";
 import { pool } from "../db";
 import { asyncHandler, notFound, parseBody, unprocessable } from "../http";
@@ -13,14 +12,13 @@ import {
   listSharedBlocks,
 } from "../services/blocks";
 import { CONCEPT_CAPTION } from "../services/conceptImage";
+import { imageUpload, saveImage, sheetUpload, withSpreadsheet } from "../services/uploads";
 import { regenerateBlock } from "../services/generators";
 import { DIAGRAM_TYPE_IDS, DIAGRAM_TYPES, stubMermaidFor } from "../services/diagram";
 import { buildTemplateWorkbook, readTable } from "../services/excel";
 
 export const blocksRouter = Router();
 
-const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
-const upload = multer({ dest: UPLOAD_DIR, limits: { fileSize: 10 * 1024 * 1024 } });
 
 const CreateBlockBinding = z.object({
   existingBlockId: z.string().uuid().optional(),
@@ -59,14 +57,13 @@ blocksRouter.get("/blocks/:blockId/revisions", asyncHandler(async (req, res) => 
 
 blocksRouter.post(
   "/blocks/:blockId/revisions/table-import",
-  upload.single("file"),
+  sheetUpload.single("file"),
   asyncHandler(async (req, res) => {
-    if (!req.file) throw unprocessable("file is required");
-    const table = await readTable(req.file.path);
+    const table = await withSpreadsheet(req.file, readTable);
     if (!table) throw unprocessable("빈 워크북입니다");
     const revision = await insertRevision(req.params.blockId, {
       ...table,
-      sourceFileName: req.file.originalname,
+      sourceFileName: req.file?.originalname,
       caption: req.body.caption ?? "",
     });
     res.status(201).json(revision);
@@ -91,10 +88,10 @@ async function defaultImageCaption(blockId: string): Promise<string> {
   return shared ? CONCEPT_CAPTION : "";
 }
 
-blocksRouter.post("/blocks/:blockId/revisions/image", upload.single("file"), asyncHandler(async (req, res) => {
+blocksRouter.post("/blocks/:blockId/revisions/image", imageUpload.single("file"), asyncHandler(async (req, res) => {
   if (!req.file) throw unprocessable("file is required");
   const revision = await insertRevision(req.params.blockId, {
-    assetUrl: `/uploads/${req.file.filename}`,
+    assetUrl: saveImage(req.file.buffer),
     caption: req.body.caption || (await defaultImageCaption(req.params.blockId)),
     widthPct: 100,
   });

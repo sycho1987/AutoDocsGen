@@ -1,9 +1,13 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { ContrastToggle } from "../components/ContrastToggle";
 import { KrdsField, KrdsPasswordField } from "../components/KrdsField";
+import { loginHelp } from "../help/content";
+import { HelpPanel } from "../help/HelpPanel";
+import { pageTitle } from "../lib/appName";
+import { useHelp } from "../help/useHelp";
 
 // KRDS 서비스 패턴 "로그인"을 따른다.
 //  - 레이블이 있는 입력, 필수 표시, 비밀번호 보기/가리기, autocomplete 지정(브라우저·비밀번호 관리자 지원)
@@ -20,6 +24,10 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const alertRef = useRef<HTMLDivElement>(null);
+  useHelp(loginHelp);
+  useEffect(() => {
+    document.title = pageTitle("로그인");
+  }, []);
 
   if (!loading && user) return <Navigate to="/" replace />;
 
@@ -119,6 +127,7 @@ export function LoginPage() {
         <ContrastToggle />
         <p style={{ marginTop: "1.2rem" }}>방위사업청 · 국방과학연구소</p>
       </footer>
+      <HelpPanel />
     </div>
   );
 }

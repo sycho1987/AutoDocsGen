@@ -4,6 +4,8 @@ import { api } from "../api/client";
 import type { ManagedUser, UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { MIN_PASSWORD_LENGTH } from "../components/ChangePasswordModal";
+import { usersHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 import { RolePermissionTable } from "../components/RolePermissionTable";
 import { ROLE_LABELS, ROLES } from "../lib/roles";
 import { usePageActions } from "../lib/usePageActions";
@@ -13,6 +15,7 @@ import { usePageActions } from "../lib/usePageActions";
 // 삭제 대신 비활성화를 쓴다 — 작성 이력과 서명 기록의 사용자를 지키기 위해서다.
 export function UsersPage() {
   const { user: me } = useAuth();
+  useHelp(usersHelp);
   const { busy, notice, setNotice, run } = usePageActions();
   const [users, setUsers] = useState<ManagedUser[] | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string; email: string; affiliation: string; department: string; jobTitle: string } | null>(null);

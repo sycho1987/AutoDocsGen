@@ -4,6 +4,8 @@ import { api } from "../api/client";
 import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow } from "../api/traceability-types";
 import type { Device } from "../api/types";
 import { BackToProjectLink } from "../components/BackToProjectLink";
+import { traceabilityHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { CoverageTable } from "./traceability/CoverageTable";
@@ -15,6 +17,7 @@ export function TraceabilityPage() {
   const [gapOnly, setGapOnly] = useState(false);
   const { busy, notice, setNotice, run: runAction } = usePageActions();
   const { can } = useProjectAccess(projectId);
+  useHelp(traceabilityHelp);
 
   const [devices, setDevices] = useState<Device[]>([]);
   const [requirements, setRequirements] = useState<RequirementItem[]>([]);

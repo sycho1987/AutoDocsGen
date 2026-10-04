@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Project } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { projectListHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 
 export function ProjectListPage() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const role = useAuth().user?.role;
   const canCreate = role === "AUTHOR" || role === "ADMIN"; // 서버 권한표의 CREATE_PROJECT와 같다
+  useHelp(useMemo(() => projectListHelp(canCreate), [canCreate]));
 
   useEffect(() => {
     api

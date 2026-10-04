@@ -56,3 +56,8 @@
 - 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 따른다. 색·간격·타이포·컨트롤 크기 토큰은 `web/src/styles/tokens.css`, 컨트롤·알림·모달·표 공통 스타일은 `base.css`, 로그인·계정 화면용 컴포넌트와 고대비("선명한 화면") 스타일은 `krds.css`, 입력 컴포넌트는 `components/KrdsField.tsx`.
 - 서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다. **외부 CDN은 쓰지 않는다**(폐쇄망). 글자 크기는 사용자 피드백으로 KRDS 기준보다 조금 키운 값을 유지한다(`tokens.css` 주석 참고).
 - 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 포커스 3px, 선명한 화면 모드(`lib/contrast.ts`).
+
+## 보안 규칙 (시큐어 코딩)
+- 점검 결과와 남은 위험은 `docs/security-review.md`. 파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.
+- 새 라우트는 `access.ts` RULES에 분류를 넣는다. 5xx 응답에는 원문 오류를 싣지 않는다. 동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다. 문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
+- 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `trust proxy`, `NODE_ENV=production`, `JWT_SECRET`을 설정한다.

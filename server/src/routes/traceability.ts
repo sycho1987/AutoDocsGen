@@ -152,6 +152,18 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
 traceabilityRouter.post("/traceability-links", asyncHandler(async (req, res) => {
   const body = parseBody(LinkCreate, req.body);
   let { requirementId, designId, testId, deviceId, softwareUnitId, sourceFileId } = body;
+  // 연결하려는 설계·시험·장비·CSC/CSU가 요구사항과 같은 프로젝트의 것인지 확인한다(다른 프로젝트의 자료를 끌어오는 것을 막는다).
+  const projectId = req.access?.projectId;
+  const sameProject = async (sql: string, id: string | undefined, what: string) => {
+    if (!id) return;
+    const row = (await pool.query(sql, [id])).rows[0] as { p: string } | undefined;
+    if (!row || row.p !== projectId) throw unprocessable(`${what}이(가) 이 프로젝트의 것이 아닙니다.`);
+  };
+  await sameProject(`SELECT project_id AS p FROM design_items WHERE id = $1`, designId, "설계 식별자");
+  await sameProject(`SELECT project_id AS p FROM test_cases WHERE id = $1`, testId, "시험 식별자");
+  await sameProject(`SELECT project_id AS p FROM devices WHERE id = $1`, deviceId, "CSCI/장비");
+  await sameProject(`SELECT d.project_id AS p FROM software_units su JOIN devices d ON d.id = su.device_id WHERE su.id = $1`, softwareUnitId, "CSC/CSU");
+  await sameProject(`SELECT d.project_id AS p FROM artifact_files af JOIN devices d ON d.id = af.device_id WHERE af.id = $1`, sourceFileId, "소스 파일");
   if (softwareUnitId) {
     const unit = await pool.query(`SELECT device_id AS "deviceId" FROM software_units WHERE id = $1`, [softwareUnitId]);
     if (!unit.rows[0]) {

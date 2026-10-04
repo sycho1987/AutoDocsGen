@@ -4,10 +4,9 @@ import fs from "fs";
 import path from "path";
 import { renderVersionPdf } from "../services/pdfExport";
 import { renderVersionSlides, SLIDE_THEMES, SlideTheme } from "../services/slides";
+import { cleanupExports, EXPORT_DIR } from "../services/uploads";
 
 export const exportRouter = Router();
-
-const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
 
 interface ExportJob {
   id: string;
@@ -16,15 +15,26 @@ interface ExportJob {
   downloadUrl: string | null;
   error?: string;
 }
+interface StoredJob extends ExportJob {
+  /** 내보내기를 요청한 사용자 — 본인(또는 관리자)만 상태를 보고 파일을 받는다 */
+  userId: string;
+}
 
 // 잡 상태는 메모리에만 보관한다(서버 재시작 시 사라짐) — 이 시스템의 유일한 비동기 잡이라 별도 큐/저장소 없이도 충분하다.
-const jobs = new Map<string, ExportJob>();
+const jobs = new Map<string, StoredJob>();
+const publicJob = ({ userId: _userId, ...job }: StoredJob): ExportJob => job;
+/** 내 잡이거나 관리자일 때만 돌려준다(남의 잡 id를 알아도 존재를 알리지 않는다). */
+const jobFor = (req: { params: { jobId: string }; user?: { id: string; role: string } }): StoredJob | undefined => {
+  const job = jobs.get(req.params.jobId);
+  return job && (job.userId === req.user?.id || req.user?.role === "ADMIN") ? job : undefined;
+};
 
 exportRouter.post("/document-versions/:versionId/exports", async (req, res) => {
   const jobId = crypto.randomUUID();
-  const job: ExportJob = { id: jobId, documentVersionId: req.params.versionId, status: "RENDERING", downloadUrl: null };
+  const job: StoredJob = { id: jobId, documentVersionId: req.params.versionId, status: "RENDERING", downloadUrl: null, userId: req.user!.id };
   jobs.set(jobId, job);
-  res.status(202).json(job);
+  res.status(202).json(publicJob(job));
+  cleanupExports();
 
   try {
     const pdf = await renderVersionPdf(req.params.versionId);
@@ -33,21 +43,31 @@ exportRouter.post("/document-versions/:versionId/exports", async (req, res) => {
       job.error = "문서 버전을 찾을 수 없습니다.";
       return;
     }
-    const filename = `export-${jobId}.pdf`;
-    fs.writeFileSync(path.join(UPLOAD_DIR, filename), pdf);
+    // 공개 폴더가 아니라 내려받기 전용 경로(인증 필요)로만 내려준다.
+    fs.writeFileSync(path.join(EXPORT_DIR, `${jobId}.pdf`), pdf, { mode: 0o640 });
     job.status = "DONE";
-    job.downloadUrl = `/uploads/${filename}`;
+    job.downloadUrl = `/exports/${jobId}/file`;
   } catch (err) {
     job.status = "FAILED";
-    job.error = err instanceof Error ? err.message : String(err);
+    job.error = "PDF를 만들지 못했습니다.";
     console.error(err);
   }
 });
 
 exportRouter.get("/exports/:jobId", (req, res) => {
-  const job = jobs.get(req.params.jobId);
+  const job = jobFor(req);
   if (!job) return res.status(404).json({ title: "Not Found", status: 404 });
-  res.json(job);
+  res.json(publicJob(job));
+});
+
+exportRouter.get("/exports/:jobId/file", (req, res) => {
+  const job = jobFor(req);
+  const file = job?.status === "DONE" ? path.join(EXPORT_DIR, `${job.id}.pdf`) : null;
+  if (!job || !file || !fs.existsSync(file)) return res.status(404).json({ title: "Not Found", status: 404 });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", "attachment; filename=\"document.pdf\"; filename*=UTF-8''document.pdf");
+  res.setHeader("Cache-Control", "private, no-store");
+  fs.createReadStream(file).pipe(res);
 });
 
 // 확정 버전을 발표자료(.pptx)로 내려받는다. 텍스트는 요점으로 줄이고 표·도식은 그대로 옮긴다(services/slides.ts).

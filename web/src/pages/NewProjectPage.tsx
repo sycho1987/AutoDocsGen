@@ -1,3 +1,5 @@
+import { newProjectHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
@@ -6,6 +8,7 @@ import { TailoringTable } from "../components/TailoringTable";
 import { buildTailoringPayload, defaultChoices, validateChoices, type TailoringChoices } from "../lib/tailoring";
 
 export function NewProjectPage() {
+  useHelp(newProjectHelp);
   const navigate = useNavigate();
   const [docTypes, setDocTypes] = useState<DocumentTypeTemplate[]>([]);
   const [name, setName] = useState("");

@@ -128,6 +128,10 @@ await open(docOf("SCS"), "3.1");
 await shotPanel("11-editor-hw-family");
 await open(docOf("SDP"), "1.2");
 await shotPanel("18-editor-concept-image");
+await page.getByRole("button", { name: "도움말", exact: true }).click();
+await page.getByRole("complementary").waitFor();
+await shot("22-help-panel");
+await page.getByRole("button", { name: /접어두기/ }).click();
 
 await open(docOf("SDD", "VAL-HW-001"), "1.2");
 await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();

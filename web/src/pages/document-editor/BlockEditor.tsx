@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { UPLOADS_BASE_URL, downloadFile } from "../../api/client";
+import { downloadFile } from "../../api/client";
+import { AuthImage } from "../../components/AuthImage";
 import type { ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
 import { FileUploadButton } from "../../components/FileUploadButton";
 import { MermaidDiagram } from "../../components/MermaidDiagram";
@@ -325,7 +326,7 @@ function ImageBlockBody({
     <div className="stack mt-2">
       {payload.assetUrl && (
         <div className="image-frame">
-          <img src={`${UPLOADS_BASE_URL}${payload.assetUrl}`} alt={payload.caption ?? ""} />
+          <AuthImage assetUrl={payload.assetUrl} alt={payload.caption ?? ""} />
         </div>
       )}
       <CaptionRow

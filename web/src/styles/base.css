@@ -336,26 +336,12 @@ td > .input, td > .select { width: 100%; }
 .section-tree-item:hover { background: var(--color-bg-surface-sunken); text-decoration: none; }
 .section-tree-item.active { background: var(--color-primary-subtle); color: var(--color-primary-active); font-weight: 700; }
 
-/* ---------- Help popover ("?" 도움말) ---------- */
-
-.help-popover { position: relative; display: inline-flex; }
+/* 도움말 열기 아이콘 버튼(KRDS 도움 패널을 여는 작은 버튼) */
 .help-popover-trigger {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 2.8rem; height: 2.8rem; padding: 0; border: none; background: transparent; border-radius: 50%; cursor: pointer;
+  width: 4rem; height: 4rem; padding: 0; border: none; background: transparent; border-radius: 50%; cursor: pointer; color: #2768ff;
 }
 .help-popover-trigger:hover { background: var(--color-bg-surface-sunken); }
-.help-popover-panel {
-  position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 20;
-  width: 34rem; max-width: 80vw;
-  background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-small);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  padding: var(--space-3);
-}
-.help-popover-title { display: block; margin-bottom: var(--space-2); font: var(--font-body-small-bold); color: var(--color-text); }
-.help-popover-body { font: var(--font-body-xsmall); color: var(--color-text-muted); line-height: 1.6; }
-.help-popover-body p { margin: 0 0 var(--space-2); }
-.help-popover-body p:last-child { margin-bottom: 0; }
-
 /* ---------- 서명자 관리(작성자/검토자/승인자) 3열 배치 ---------- */
 /* 열마다 등록된 인원수가 달라도(0/1/2명 등) 아래 입력 폼이 항상 같은 높이에서 시작하도록
    카드를 세로 flex로 만들고 폼을 margin-top:auto로 바닥에 고정해 3열의 나열을 맞춘다. */

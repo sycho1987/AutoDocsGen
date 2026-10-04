@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError, UPLOADS_BASE_URL } from "../api/client";
+import { api, ApiError } from "../api/client";
+import { AuthImage } from "../components/AuthImage";
 import type {
   ContentBlock,
   Device,
@@ -12,8 +13,10 @@ import type {
 } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { FileUploadButton } from "../components/FileUploadButton";
-import { HelpPopover } from "../components/HelpPopover";
+import { projectHomeHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
+import { HelpOpenButton } from "../help/HelpPanel";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
 import { MembersCard } from "./project-home/MembersCard";
@@ -27,6 +30,7 @@ export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { access, can } = useProjectAccess(projectId);
   const canEdit = can("EDIT");
+  useHelp(useMemo(() => projectHomeHelp(canEdit), [canEdit]));
   const navigate = useNavigate();
   const { busy, setBusy, notice, setNotice, showError, run } = usePageActions();
   const [project, setProject] = useState<Project | null>(null);
@@ -319,10 +323,7 @@ export function ProjectHomePage() {
         </p>
         {conceptDiagram?.latestRevision && (
           <div className="image-frame mb-3">
-            <img
-              src={`${UPLOADS_BASE_URL}${(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl}`}
-              alt="프로젝트 개념도"
-            />
+            <AuthImage assetUrl={(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl ?? ""} alt="프로젝트 개념도" />
           </div>
         )}
         <FileUploadButton accept="image/*" disabled={busy} label="이미지 선택" onFile={uploadConceptDiagram} />
@@ -349,20 +350,7 @@ export function ProjectHomePage() {
       <div className="card mb-5">
         <div className="row between items-start">
           <h2>CSCI/장비 목록</h2>
-          <HelpPopover title="CSCI/CSC/CSU 등록 방법">
-            <p>
-              <strong>CSCI</strong>(장비)가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에
-              등록합니다.
-            </p>
-            <p>
-              1. 아래 입력창에 식별자(예: HDEV-001)와 이름을 넣고 "+ 추가"를 눌러 CSCI를 먼저 등록하세요.
-            </p>
-            <p>
-              2. 등록된 행의 "CSC/CSU 구성" 버튼을 누르면 구조도와 편집기가 펼쳐집니다. 여기서 <strong>CSC</strong>
-              (소프트웨어 구성품)를 추가하고, 그 아래에 <strong>CSU</strong>(소프트웨어 단위)를 추가하세요.
-            </p>
-            <p>이 구조는 SDD 3.1 구조표와 SCS 3장 체계구조도에 자동으로 반영됩니다.</p>
-          </HelpPopover>
+          <HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />
         </div>
         <p className="hint mb-3">
           CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤

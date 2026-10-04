@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     globalSetup: ["test/globalSetup.ts"],
-    env: { DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, JWT_SECRET: "test-secret", NODE_ENV: "test" },
+    env: { LOGIN_RATE_MAX: "100000", DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, JWT_SECRET: "test-secret", NODE_ENV: "test" },
     // 같은 SQLite 파일을 함께 쓰므로 파일 단위로 순서대로 실행한다.
     fileParallelism: false,
     testTimeout: 60_000,

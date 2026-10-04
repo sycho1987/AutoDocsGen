@@ -112,4 +112,12 @@ export async function downloadFile(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export const UPLOADS_BASE_URL = API_ORIGIN;
+/** 로그인이 필요한 파일을 토큰으로 받아 blob 주소로 돌려준다(쓴 뒤 URL.revokeObjectURL로 해제). */
+export async function fetchBlobUrl(path: string): Promise<string> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  if (!res.ok) throw new ApiError(res.status, `파일을 불러오지 못했습니다 (${res.status})`);
+  return URL.createObjectURL(await res.blob());
+}

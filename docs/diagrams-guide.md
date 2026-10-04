@@ -285,7 +285,7 @@
 ### 6.1 1단계 — 완료 (2026-09-30)
 | 항목 | 구현 |
 |---|---|
-| PDF의 mermaid 통일·오프라인 | CDN 스크립트 제거. 서버에 `mermaid@12.0.0`을 **웹과 같은 정확한 버전으로 고정**해 번들하고(`server/package.json`, `web/package.json`; 테스트가 일치 여부를 확인), headless Chrome에 직접 주입해 렌더링(`services/diagramRender.ts`). 인쇄·미리보기 HTML에는 `<script>`가 없다 |
+| PDF의 mermaid 통일·오프라인 | CDN 스크립트 제거. 서버에 `mermaid@12.1.0`을 **웹과 같은 정확한 버전으로 고정**해 번들하고(`server/package.json`, `web/package.json`; 테스트가 일치 여부를 확인), headless Chrome에 직접 주입해 렌더링(`services/diagramRender.ts`). 인쇄·미리보기 HTML에는 `<script>`가 없다 |
 | 확정 버전에 SVG 고정 | 다이어그램 리비전을 저장할 때 서버가 검증·렌더링해 `svg`·`renderer`를 payload에 함께 저장(`prepareRevisionPayload`). 화면·미리보기·PDF가 같은 SVG를 쓰므로 렌더러 버전이 바뀌어도 확정 버전의 모양이 달라지지 않는다. 문법 오류는 저장 시점에 422로 알려 준다 |
 | 클라이언트 SVG 불신 | 클라이언트가 보낸 `svg`/`renderer`는 버리고 서버가 만든 것만 저장한다(저장된 SVG가 미리보기·PDF에 그대로 들어가기 때문). 라벨의 스크립트는 `securityLevel: strict`로 제거된다 |
 | svg 없는 옛 리비전 | 예시 블록·자동 생성 블록·이전 리비전은 내보낼 때 서버가 렌더링해 채운다(실패하면 코드 원문 표시, 내보내기는 계속) |

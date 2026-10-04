@@ -16,6 +16,7 @@ test.afterAll(async () => {
 test("로그인 화면(KRDS): 빈 입력은 필드별로 안내하고, 비밀번호 보기/가리기·건너뛰기 링크가 동작하며, 잠금 안내가 보인다", async () => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "로그인", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle("로그인 | 기술문서 자동생성/버전관리");
 
   // 키보드: 처음 Tab → 건너뛰기 링크
   await page.keyboard.press("Tab");
@@ -74,8 +75,29 @@ test("잘못된 비밀번호는 오류를 보여 주고, 올바른 계정은 프
   await page.getByLabel("비밀번호").fill("dev1234");
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("프로젝트 목록 | AutoDocsGen"); // 화면마다 고유한 제목
+  await expect(page).toHaveTitle("프로젝트 목록 | 기술문서 자동생성/버전관리"); // 화면마다 고유한 제목(영문 코드명 대신 한글 이름)
   await expect(page.getByRole("contentinfo")).toContainText("방위사업청"); // 푸터
+});
+
+test("KRDS 도움 패널: 도움말 버튼으로 열고, 탭을 오가며, Esc·접어두기로 닫으면 버튼으로 포커스가 돌아온다", async () => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: "도움말" });
+  await opener.click();
+  const panel = page.getByRole("complementary", { name: "프로젝트 목록 도움말" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "프로젝트 목록", level: 2 })).toBeFocused();
+  await expect(panel.getByRole("tab", { name: "도움" })).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("tab", { name: "따라하기" }).click();
+  await expect(panel.getByText("Task 1: 새 사업 시작하기")).toBeVisible();
+  await panel.getByText("전체 4단계").click();
+  await expect(panel.getByText("산출물 현황의 편집기 열기로 문서를 작성합니다.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "도움말" })).toBeFocused();
+  // 접어두기 버튼으로도 닫힌다
+  await page.getByRole("button", { name: "도움말" }).click();
+  await page.getByRole("button", { name: /접어두기/ }).click();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
 });
 
 test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나온다", async () => {
@@ -125,6 +147,10 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
 
   await page.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  // 도움 패널에는 지금 보는 절의 작성 가이드가 맨 앞에 나온다
+  await page.getByRole("button", { name: "이 절의 작성 가이드 도움말 열기" }).click();
+  await expect(page.getByRole("complementary", { name: "문서 편집기 도움말" }).getByRole("heading", { name: /^1\.1 .* 작성 가이드$/ })).toBeVisible();
+  await page.getByRole("button", { name: /접어두기/ }).click();
   await page.getByRole("button", { name: "+ 텍스트" }).click();
   const textBlock = page.locator(".block-card", { has: page.locator("textarea") });
   await textBlock.locator("textarea").fill("E2E로 입력한 본문입니다.");
@@ -162,6 +188,33 @@ test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없�
   await page.getByRole("button", { name: "양식 예시 다시 가져오기" }).click();
   await expect(page.getByText(/양식 예시 \d+개를 다시 가져왔습니다/)).toBeVisible();
   await expect(page.locator(".block-card")).toHaveCount(sampleCount);
+});
+
+test("이미지: 업로드한 그림은 로그인 토큰으로 받아 보이고, 이미지가 아닌 파일은 거절되며, 보안 정책(CSP) 위반이 없다", async () => {
+  const violations: string[] = [];
+  page.on("console", (m) => /Content Security Policy|Refused to/i.test(m.text()) && violations.push(m.text()));
+  await page.locator(".section-tree-item", { hasText: /^1\.2\.2 / }).click();
+  const base = await page.locator(".block-card").count();
+  await page.getByRole("button", { name: "+ 이미지" }).click();
+  await expect(page.locator(".block-card")).toHaveCount(base + 1);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const input = page.locator(".block-card").last().locator('input[type="file"]');
+
+  // 스크립트가 든 SVG를 .png 이름으로 올려도 거절한다
+  await input.setInputFiles({ name: "evil.png", mimeType: "image/png", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') });
+  await expect(page.getByText("PNG, JPEG, GIF, WEBP 이미지만 올릴 수 있습니다.")).toBeVisible();
+
+  await input.setInputFiles({ name: "ok.png", mimeType: "image/png", buffer: png });
+  const img = page.locator(".block-card").last().locator("img");
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
+  expect(await img.getAttribute("src")).toMatch(/^blob:/); // 공개 주소가 아니라 토큰으로 받은 blob
+  expect(violations).toEqual([]);
+  page.removeAllListeners("console");
+
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "IMAGE 블록 삭제" }).click();
+  await expect(page.locator(".block-card")).toHaveCount(base);
 });
 
 test("절 규칙: 필수 절은 삭제할 수 없고, 조건부 절은 사유와 함께 삭제·복원, 필수 절도 사유를 남기면 해당없음", async () => {
@@ -327,11 +380,11 @@ test("HTML 미리보기와 PDF 내보내기가 동작한다", async () => {
   await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 
   await page.getByRole("button", { name: "PDF로 내보내기" }).click();
-  await expect(page.getByRole("link", { name: "PDF 다운로드" })).toBeVisible({ timeout: 60_000 });
-  const href = await page.getByRole("link", { name: "PDF 다운로드" }).getAttribute("href");
-  const res = await page.request.get(href!);
-  expect(res.status()).toBe(200);
-  expect((await res.body()).subarray(0, 4).toString()).toBe("%PDF");
+  await expect(page.getByRole("button", { name: "PDF 다운로드" })).toBeVisible({ timeout: 60_000 });
+  // 내려받기는 로그인 토큰으로 요청한다(공개 주소가 없다)
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PDF 다운로드" }).click()]);
+  const bytes = await (await import("node:fs/promises")).readFile((await pdf.path())!);
+  expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
 
   // 발표자료(.pptx) 내려받기
   const [download] = await Promise.all([

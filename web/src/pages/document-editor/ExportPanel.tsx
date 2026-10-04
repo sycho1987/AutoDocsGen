@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { downloadFile, UPLOADS_BASE_URL } from "../../api/client";
+import { downloadFile } from "../../api/client";
 import type { DocumentVersion, ExportJob } from "../../api/types";
 
 export function ExportPanel({
@@ -58,9 +58,14 @@ export function ExportPanel({
       {exportJob && (
         <div className="row mt-2">
           {exportJob.status === "DONE" && exportJob.downloadUrl ? (
-            <a className="btn btn-primary" href={`${UPLOADS_BASE_URL}${exportJob.downloadUrl}`} target="_blank" rel="noreferrer">
+            <button
+              className="btn btn-primary"
+              onClick={() =>
+                downloadFile(exportJob.downloadUrl!, `${latestVersion.versionNo}.pdf`).catch((err) => onSlidesError(err instanceof Error ? err.message : "PDF를 내려받지 못했습니다."))
+              }
+            >
               PDF 다운로드
-            </a>
+            </button>
           ) : exportJob.status === "FAILED" ? (
             <span className="hint">내보내기 실패: {exportJob.error}</span>
           ) : (

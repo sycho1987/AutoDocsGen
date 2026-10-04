@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type {
@@ -18,7 +18,9 @@ import type {
 } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { BackToProjectLink } from "../components/BackToProjectLink";
-import { HelpPopover } from "../components/HelpPopover";
+import { editorHelp } from "../help/content";
+import { useHelp } from "../help/useHelp";
+import { HelpOpenButton } from "../help/HelpPanel";
 import { Modal } from "../components/Modal";
 import { useAuth } from "../auth/useAuth";
 import { usePageActions } from "../lib/usePageActions";
@@ -116,6 +118,16 @@ export function DocumentEditorPage() {
   }, [managePanelOpen, exportPanelOpen, versions, workflow?.state, signers, detail]);
 
   const activeSection = detail?.sections.find((s) => s.id === activeSectionId) ?? null;
+  // 도움 패널: 지금 보고 있는 절의 작성 가이드를 맨 앞에 보여 준다.
+  const sectionChapter = activeSection?.chapterNo;
+  const sectionTitle = activeSection?.title;
+  const sectionGuidance = activeSection?.guidance ?? null;
+  useHelp(
+    useMemo(
+      () => editorHelp(projectId, sectionChapter && sectionTitle ? { chapterNo: sectionChapter, title: sectionTitle, guidance: sectionGuidance } : null, readOnly),
+      [projectId, sectionChapter, sectionTitle, sectionGuidance, readOnly]
+    )
+  );
   const latestVersion = versions?.[0] ?? null;
 
   function addSection(chapterNo: string, title: string, parentSectionId?: string) {
@@ -437,9 +449,7 @@ export function DocumentEditorPage() {
                   {activeSection.chapterNo} {activeSection.title}
                 </h2>
                 {activeSection.guidance && (
-                  <HelpPopover title="작성 가이드">
-                    <p>{activeSection.guidance}</p>
-                  </HelpPopover>
+                  <HelpOpenButton label="이 절의 작성 가이드 도움말 열기" />
                 )}
               </div>
 
@@ -608,7 +618,8 @@ export function DocumentEditorPage() {
 
       {previewHtml !== null && (
         <Modal title="HTML 미리보기" onClose={() => setPreviewHtml(null)} headerGap="var(--space-2)">
-          <iframe className="preview-frame" title="문서 미리보기" srcDoc={previewHtml} />
+          {/* 문서 미리보기는 스크립트·폼·팝업을 모두 막은 샌드박스에서 보여 준다(문서 내용이 어떤 HTML이든 앱에 영향을 주지 못하게). */}
+          <iframe className="preview-frame" title="문서 미리보기" srcDoc={previewHtml} sandbox="" />
         </Modal>
       )}
     </div>

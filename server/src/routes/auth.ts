@@ -4,13 +4,11 @@ import bcrypt from "bcryptjs";
 import { pool } from "../db";
 import { signToken, requireAuth } from "../auth";
 import { asyncHandler, notFound, parseBody, unprocessable } from "../http";
+import { orNull, passwordSchema, profileFields } from "../schemas";
+import { loginLimiter } from "../loginRateLimit";
 import { audit, auditReq } from "../services/audit";
 
 export const authRouter = Router();
-
-/** 새로 정하는 비밀번호의 최소 조건(관리자가 만들거나 초기화하는 경우와 본인이 바꾸는 경우 모두). */
-export const MIN_PASSWORD_LENGTH = 8;
-export const passwordSchema = z.string().min(MIN_PASSWORD_LENGTH, `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.`).max(128);
 
 // 시드가 만드는 개발용 계정의 비밀번호. 이 값을 그대로 쓰고 있으면 변경을 안내한다.
 const DEFAULT_DEV_PASSWORD = "dev1234";
@@ -29,7 +27,10 @@ async function mustChangePassword(user: { mustChangePassword: unknown; passwordH
   return Boolean(user.mustChangePassword) || (await bcrypt.compare(DEFAULT_DEV_PASSWORD, user.passwordHash));
 }
 
-authRouter.post("/login", asyncHandler(async (req, res) => {
+// 존재하지 않는 이메일에도 같은 시간만큼 해시 비교를 해서, 응답 시간으로 계정 존재 여부를 알아내지 못하게 한다.
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
+
+authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = parseBody(LoginRequest, req.body);
   const { rows } = await pool.query(
     `SELECT id, name, email, password_hash AS "passwordHash", role, active, must_change_password AS "mustChangePassword",
@@ -39,7 +40,9 @@ authRouter.post("/login", asyncHandler(async (req, res) => {
   const user = rows[0];
   const unauthorized = () => res.status(401).json({ title: "Unauthorized", status: 401, detail: "Invalid email or password" });
   if (!user) {
-    await audit(undefined, "LOGIN_FAILED", { targetType: "user", detail: { email, reason: "unknown-email" } }, req.ip);
+    await bcrypt.compare(password, DUMMY_HASH);
+    // 이메일 칸에 비밀번호를 잘못 붙여 넣는 경우가 있어 길이를 제한해 기록한다.
+    await audit(undefined, "LOGIN_FAILED", { targetType: "user", detail: { email: email.slice(0, 60), reason: "unknown-email" } }, req.ip);
     return unauthorized();
   }
 
@@ -82,17 +85,16 @@ authRouter.get("/me", requireAuth, asyncHandler(async (req, res) => {
 }));
 
 // 내 정보(이름·소속·부서·직책/직급) 수정. 이메일·역할은 관리자가 바꾼다.
-const profileText = z.string().trim().max(100).optional();
-const ProfileUpdate = z.object({ name: z.string().trim().min(1).max(100).optional(), affiliation: profileText, department: profileText, jobTitle: profileText });
+const ProfileUpdate = z.object({ name: z.string().trim().min(1).max(100).optional(), ...profileFields });
 
 authRouter.patch("/me", requireAuth, asyncHandler(async (req, res) => {
   const d = parseBody(ProfileUpdate, req.body);
-  const columns: [string, string | undefined, boolean][] = [["name", d.name, false], ["affiliation", d.affiliation, true], ["department", d.department, true], ["job_title", d.jobTitle, true]];
+  const columns: [string, string | null | undefined][] = [["name", d.name], ["affiliation", orNull(d.affiliation)], ["department", orNull(d.department)], ["job_title", orNull(d.jobTitle)]];
   const sets: string[] = [];
   const values: unknown[] = [];
-  for (const [column, value, nullable] of columns) {
+  for (const [column, value] of columns) {
     if (value === undefined) continue;
-    values.push(nullable ? value.trim() || null : value);
+    values.push(value);
     sets.push(`${column} = $${values.length}`);
   }
   if (!sets.length) throw unprocessable("수정할 필드가 없습니다.");

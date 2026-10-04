@@ -1,8 +1,7 @@
-import fs from "fs";
-import path from "path";
 import PptxGenJS from "pptxgenjs";
 import { loadVersionData, VersionData } from "../render/data";
 import { measureImage, svgToPng } from "./diagramRender";
+import { assetNameOf, readAsset } from "./uploads";
 
 // 확정된 문서 버전을 발표자료(.pptx)로 만든다.
 //  - 문서의 절 구조를 그대로 따른다: 장 → 구분 슬라이드, 절의 텍스트 → 요점 슬라이드, 표 → 표 슬라이드(행이 많으면 나눔), 그림·도식 → 그림 슬라이드.
@@ -154,9 +153,6 @@ const MONO = "Consolas";
 const W = 13.333;
 const H = 7.5;
 
-const UPLOAD_DIR = path.join(__dirname, "..", "..", "uploads");
-const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
-
 async function figureImage(plan: Extract<SlidePlan, { kind: "figure" }>): Promise<{ data: string; width: number; height: number } | null> {
   try {
     if (plan.svg) {
@@ -164,12 +160,12 @@ async function figureImage(plan: Extract<SlidePlan, { kind: "figure" }>): Promis
       return { data: `image/png;base64,${r.png.toString("base64")}`, width: r.width, height: r.height };
     }
     if (plan.assetUrl) {
-      const file = path.join(UPLOAD_DIR, path.basename(plan.assetUrl));
-      const mime = MIME[path.extname(file).toLowerCase()];
-      if (!mime || !fs.existsSync(file)) return null;
-      const buf = fs.readFileSync(file);
-      const size = await measureImage(buf, mime);
-      return { data: `${mime};base64,${buf.toString("base64")}`, ...size };
+      // 확장자가 아니라 파일 내용으로 종류를 판단한다(업로드 파일 이름에 확장자가 없는 예전 파일도 처리).
+      const name = assetNameOf(plan.assetUrl);
+      const asset = name ? readAsset(name) : null;
+      if (!asset) return null;
+      const size = await measureImage(asset.data, asset.type.mime);
+      return { data: `${asset.type.mime};base64,${asset.data.toString("base64")}`, ...size };
     }
   } catch (err) {
     console.warn("[slides] 그림 변환 실패:", err instanceof Error ? err.message : err);

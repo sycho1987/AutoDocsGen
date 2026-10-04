@@ -1,4 +1,5 @@
 import { renderMermaid } from "./diagramRender";
+import { assertValidAssetUrl } from "./uploads";
 
 /**
  * 리비전 payload를 저장하기 전에 다듬는다.
@@ -8,6 +9,7 @@ import { renderMermaid } from "./diagramRender";
 export async function prepareRevisionPayload(payload: unknown): Promise<unknown> {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return payload;
   const p = { ...(payload as Record<string, unknown>) };
+  assertValidAssetUrl(p); // 우리가 발급한 이미지 경로만 허용(임의의 주소·경로 저장 방지)
   delete p.svg;
   delete p.renderer;
   if (typeof p.mermaidSource === "string" && p.mermaidSource.trim()) {

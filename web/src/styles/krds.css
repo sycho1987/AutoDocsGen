@@ -109,3 +109,47 @@
 [data-krds-mode="high-contrast"] .krds-login-card, [data-krds-mode="high-contrast"] .card { border-color: var(--krds-gray-90); }
 .krds-contrast-toggle { display: inline-flex; align-items: center; gap: .6rem; height: 4rem; padding: 0 1.2rem; border: .1rem solid var(--krds-gray-60); border-radius: .8rem; background: #fff; color: var(--krds-gray-90); font: inherit; font-size: 1.5rem; cursor: pointer; }
 .krds-contrast-toggle[aria-pressed="true"] { background: var(--krds-gray-90); color: #fff; border-color: var(--krds-gray-90); }
+
+/* ---------- KRDS 도움 패널(help panel) ---------- */
+.krds-help-open {
+  position: fixed; right: 0; bottom: 8rem; z-index: 90; display: inline-flex; align-items: center; gap: .6rem;
+  height: 4.8rem; padding: 0 1.6rem 0 1.2rem; border: .1rem solid var(--krds-gray-60); border-right: 0;
+  border-radius: .8rem 0 0 .8rem; background: #fff; color: var(--krds-primary-60); font: inherit; font-size: 1.7rem; font-weight: 700;
+  box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .12); cursor: pointer;
+}
+.krds-help-open:hover { background: var(--krds-primary-5); }
+.krds-help-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 95; width: 38rem; max-width: 100vw; display: flex; flex-direction: column;
+  background: #fff; border-left: .1rem solid var(--krds-gray-30); box-shadow: -.4rem 0 1.6rem rgba(0, 0, 0, .12);
+  font-family: "Pretendard GOV", var(--font-family); font-size: 1.6rem; color: var(--krds-gray-90);
+}
+.krds-help-head { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; padding: 2rem 2rem 1.2rem; }
+.krds-help-title { margin: 0; font-size: 2.2rem; line-height: 140%; font-weight: 700; }
+.krds-help-title:focus { outline: none; }
+.krds-help-title:focus-visible { outline: .3rem solid var(--krds-primary-50); outline-offset: .2rem; }
+.krds-help-fold { display: inline-flex; align-items: center; gap: .4rem; height: 4rem; padding: 0 1.2rem; border: .1rem solid var(--krds-gray-60); border-radius: .8rem; background: #fff; color: var(--krds-gray-90); font: inherit; font-size: 1.5rem; cursor: pointer; white-space: nowrap; }
+.krds-help-fold:hover { background: var(--krds-gray-5); }
+.krds-help-tabs { display: flex; padding: 0 2rem; border-bottom: .1rem solid var(--krds-gray-30); }
+.krds-help-tab { flex: 1; height: 4.8rem; border: 0; border-bottom: .3rem solid transparent; background: transparent; font: inherit; font-size: 1.7rem; color: var(--krds-gray-70); cursor: pointer; }
+.krds-help-tab.active { border-bottom-color: var(--krds-primary-50); color: var(--krds-primary-60); font-weight: 700; }
+.krds-help-body { flex: 1; overflow-y: auto; padding: 1.6rem 2rem 4rem; }
+.krds-help-summary { margin-bottom: 2rem; line-height: 160%; }
+.krds-help-context { margin-bottom: 2rem; padding: 1.6rem; border-radius: .8rem; background: var(--krds-primary-5); border: .1rem solid var(--krds-primary-20); }
+.krds-help-topic { margin-top: 2.4rem; }
+.krds-help-h { margin: 0 0 .8rem; font-size: 1.7rem; font-weight: 700; line-height: 150%; }
+.krds-help-text { font-size: 1.5rem; line-height: 165%; color: var(--krds-gray-80); }
+.krds-help-text p { margin: 0 0 .8rem; }
+.krds-help-text ul, .krds-help-text ol { margin: 0 0 .8rem; padding-left: 2rem; }
+.krds-help-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.krds-help-links a { font-size: 1.5rem; font-weight: 500; }
+.krds-help-tasks, .krds-help-steps { margin: 0; padding-left: 2rem; display: flex; flex-direction: column; gap: 1.2rem; }
+.krds-help-tasks > li { padding-bottom: 1.2rem; border-bottom: .1rem solid var(--krds-gray-20); }
+.krds-help-steps { margin-top: .8rem; font-size: 1.5rem; line-height: 160%; gap: .6rem; }
+.krds-help-tasks summary { cursor: pointer; font-size: 1.5rem; color: var(--krds-primary-60); }
+
+/* 넓은 화면에서는 패널이 열려 있는 동안 본문이 비켜 준다 */
+@media (min-width: 1280px) {
+  body.help-open .app-shell { margin-right: 38rem; }
+}
+@media (max-width: 767px) { .krds-help-panel { width: 100vw; } .krds-help-open { bottom: 2rem; } }
+[data-krds-mode="high-contrast"] .krds-help-panel, [data-krds-mode="high-contrast"] .krds-help-open { border-color: var(--krds-gray-100); }

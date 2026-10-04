@@ -63,7 +63,8 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections)?$/, need: "NONE" },
   { methods: ["GET"], re: /^\/(diagram-types|excel-template)$/, need: "NONE" },
   { methods: ["GET"], re: /^\/permissions$/, need: "NONE" }, // 역할별 권한표(화면 안내용)
-  { methods: ["GET"], re: /^\/exports\/[^/]+$/, need: "NONE" }, // 내보내기 작업 id(무작위 UUID)로만 조회
+  { methods: ["GET"], re: /^\/assets\/[^/]+$/, need: "NONE" }, // 이미지: 라우트가 참여 프로젝트를 확인한다
+  { methods: ["GET"], re: /^\/exports\/[^/]+(\/file)?$/, need: "NONE" }, // 내보내기 작업·파일: 라우트가 요청한 본인(또는 관리자)만 허용
   { methods: ["GET"], re: /^\/projects$/, need: "NONE" }, // 목록은 라우트가 참여 프로젝트만 돌려준다
   { methods: ["POST"], re: /^\/projects$/, need: "CREATE_PROJECT", global: true },
   { methods: ALL, re: /^\/(users|audit-logs)(\/.*)?$/, need: "NONE" }, // 관리자 전용 라우터가 따로 막는다
