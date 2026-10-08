@@ -13,13 +13,16 @@
     "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts"
   },
   "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
     "cors": "^2.8.6",
+    "docx": "9.9.0",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.3",
+    "jszip": "3.10.2",
     "markdown-it": "^15.0.2",
     "mermaid": "12.1.0",
     "multer": "^2.4.0",

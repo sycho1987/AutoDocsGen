@@ -1316,6 +1316,28 @@ paths:
           description: OK
           content: { text/html: { schema: { type: string } } }
 
+  /document-versions/{versionId}/docx:
+    parameters: [{ $ref: "#/components/parameters/versionId" }]
+    get:
+      tags: [Export]
+      summary: "Word(.docx)로 내려받기 (같은 문서 모델 사용, 열 때 다시 조판되어 쪽 나눔은 PDF와 다를 수 있음)"
+      responses:
+        "200":
+          description: OK
+          content: { "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { schema: { type: string, format: binary } } }
+        "404": { description: 버전 없음 }
+
+  /document-versions/{versionId}/hwpx:
+    parameters: [{ $ref: "#/components/parameters/versionId" }]
+    get:
+      tags: [Export]
+      summary: "한글(.hwpx)로 내려받기 (같은 문서 모델 사용, 열 때 다시 조판되어 쪽 나눔은 PDF와 다를 수 있음)"
+      responses:
+        "200":
+          description: OK
+          content: { "application/hwp+zip": { schema: { type: string, format: binary } } }
+        "404": { description: 버전 없음 }
+
   # ================= Review =================
   /document-versions/{versionId}/workflow:
     parameters: [{ $ref: "#/components/parameters/versionId" }]

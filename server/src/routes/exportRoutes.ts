@@ -4,6 +4,9 @@ import fs from "fs";
 import path from "path";
 import { renderVersionPdf } from "../services/pdfExport";
 import { renderVersionSlides, SLIDE_THEMES, SlideTheme } from "../services/slides";
+import { buildDocx } from "../services/docExport/docx";
+import { buildHwpx } from "../services/docExport/hwpx";
+import { loadExportDoc } from "../services/docExport/model";
 import { cleanupExports, EXPORT_DIR } from "../services/uploads";
 
 export const exportRouter = Router();
@@ -87,3 +90,26 @@ exportRouter.get("/document-versions/:versionId/slides", async (req, res) => {
     res.status(500).json({ title: "Internal Server Error", status: 500, detail: err instanceof Error ? err.message : String(err) });
   }
 });
+
+// 확정 버전을 Word(.docx) 또는 한글(.hwpx)로 내려받는다. 같은 문서 모델(services/docExport/model.ts)을 두 형식으로 그린다.
+// 쪽 나눔·목차 쪽번호는 Word/한글이 다시 조판하므로 PDF와 다를 수 있다.
+const OFFICE_FORMATS = {
+  docx: { build: buildDocx, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  hwpx: { build: buildHwpx, mime: "application/hwp+zip" },
+} as const;
+
+for (const [ext, format] of Object.entries(OFFICE_FORMATS)) {
+  exportRouter.get(`/document-versions/:versionId/${ext}`, async (req, res) => {
+    try {
+      const doc = await loadExportDoc(req.params.versionId);
+      if (!doc) return res.status(404).json({ title: "Not Found", status: 404 });
+      const file = await format.build(doc);
+      res.setHeader("Content-Type", format.mime);
+      res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(`${doc.filenameBase}.${ext}`)}`);
+      res.send(file);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ title: "Internal Server Error", status: 500 });
+    }
+  });
+}

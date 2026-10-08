@@ -13,7 +13,7 @@
 - **요구사항 추적표:** 요구사항 ↔ 설계 ↔ 시험을 한곳에서 관리하고 문서별 추적표로 파생합니다.
 - **제개정·검토:** 버전 확정, 서명, 작성 규칙 점검(오류는 승인 차단).
 - **계정 관리:** 관리자 전용 사용자 관리(추가·역할·비활성화·비밀번호 초기화), 본인 비밀번호 변경.
-- **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX).
+- **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX), Word(DOCX), 한글(HWPX).
 - **화면:** 정부 디자인 시스템(KRDS)을 따르고, 모든 화면에 도움 패널(화면별 도움말·따라하기)과 선명한 화면(고대비) 모드가 있습니다.
 - **보안:** 역할별 권한과 프로젝트 참여자 접근 통제, 로그인 잠금, 감사 로그, 업로드 파일 검증과 인증된 제공. 점검 결과는 [docs/security-review.md](docs/security-review.md).
 
@@ -24,6 +24,14 @@
 Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLite · Mermaid 12.1.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
 
 ## 빠른 시작
+
+이미 DB를 준비했다면 한 줄로 실행합니다(의존성 설치·빌드는 필요할 때만 자동으로 합니다).
+
+```bash
+./start.sh                # PostgreSQL / SQLite로 시험: DB=sqlite ./start.sh
+```
+
+처음부터 설정하는 순서는 아래와 같습니다.
 
 필요한 것: Node.js(개발은 v26에서 확인), Google Chrome 또는 Edge, PostgreSQL 16 이상(SQLite로 대체 가능).
 
