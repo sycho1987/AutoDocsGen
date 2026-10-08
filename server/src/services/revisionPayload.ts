@@ -12,10 +12,20 @@ export async function prepareRevisionPayload(payload: unknown): Promise<unknown>
   assertValidAssetUrl(p); // 우리가 발급한 이미지 경로만 허용(임의의 주소·경로 저장 방지)
   delete p.svg;
   delete p.renderer;
+  p.ai = sanitizeAi(p.ai);
+  if (p.ai === undefined) delete p.ai;
   if (typeof p.mermaidSource === "string" && p.mermaidSource.trim()) {
     const { svg, renderer } = await renderMermaid(p.mermaidSource);
     p.svg = svg;
     p.renderer = renderer;
   }
   return p;
+}
+
+/** AI 초안 표시는 우리가 정한 모양만 저장한다(임의의 값을 문서에 끼워 넣지 못하게). 모양이 맞지 않으면 버린다. */
+function sanitizeAi(value: unknown): { model: string; generatedAt: string; reviewed: boolean } | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const v = value as Record<string, unknown>;
+  if (typeof v.model !== "string" || typeof v.generatedAt !== "string" || Number.isNaN(Date.parse(v.generatedAt))) return undefined;
+  return { model: v.model.slice(0, 80), generatedAt: new Date(v.generatedAt).toISOString(), reviewed: v.reviewed === true };
 }

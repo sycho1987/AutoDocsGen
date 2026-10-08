@@ -95,7 +95,7 @@ export const RULES: readonly Rule[] = [
   { methods: ["PUT"], re: new RegExp(`^/devices/${SEG}/classification$`), need: "EDIT", from: "device" },
   // ---- 추적성 ----
   { methods: ["POST"], re: /^\/traceability-links$/, need: "EDIT", from: "body-requirement" },
-  { methods: ["DELETE"], re: new RegExp(`^/traceability-links/${SEG}$`), need: "EDIT", from: "link" },
+  { methods: ["PATCH", "DELETE"], re: new RegExp(`^/traceability-links/${SEG}$`), need: "EDIT", from: "link" },
   // ---- 변경요청 · 기준선 ----
   { methods: ["GET"], re: new RegExp(`^/change-requests/${SEG}(/(decisions|detail-items|workflow))?$`), need: "READ", from: "cr" },
   { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/(decisions|workflow)$`), need: "CR_DECIDE", from: "cr" },

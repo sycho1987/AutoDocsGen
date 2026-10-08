@@ -96,7 +96,8 @@ await page.goto(`${BASE}/projects/${P}`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await shot("04-project-home", { fullPage: true });
 
-// CSCI/장비: 수정 입력 상태 + CSC/CSU 구성 펼침
+// CSCI/장비: [편집] 상태 + 행 수정 입력 + CSC/CSU 구성 펼침
+await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
 await page.locator("tr", { has: page.getByRole("button", { name: "VAL-HW-001 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
 await page.locator(".sunken").first().waitFor();
 await page.getByRole("button", { name: "VAL-HW-001 수정" }).click();
@@ -105,7 +106,7 @@ console.log("shot 17-devices");
 await page.reload();
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 
-await page.getByRole("button", { name: "산출물 목록 편집" }).click();
+await page.getByRole("button", { name: "산출물 현황 편집" }).click();
 await page.getByLabel("SVD 적용").selectOption("EXCLUDE").catch(() => {});
 await page.locator(".card", { has: page.getByRole("heading", { name: "산출물 현황" }) }).last().screenshot({ path: path.join(outDir, "05-tailoring-edit.png") });
 console.log("shot 05-tailoring-edit");
@@ -155,6 +156,13 @@ await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click
 await page.goto(`${BASE}/projects/${P}/traceability`);
 await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
 await shot("16-traceability", { fullPage: true });
+// 요구사항 식별자 관리 창(목록 + 추가/수정/삭제)
+await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
+await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).waitFor();
+await page.getByRole("button", { name: /R-VCS-SFR-001 수정/ }).click();
+await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screenshot({ path: path.join(outDir, "23-trace-dialog.png") });
+console.log("shot 23-trace-dialog");
+await page.keyboard.press("Escape");
 
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());

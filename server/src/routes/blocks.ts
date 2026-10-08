@@ -16,6 +16,9 @@ import { imageUpload, saveImage, sheetUpload, withSpreadsheet } from "../service
 import { regenerateBlock } from "../services/generators";
 import { DIAGRAM_TYPE_IDS, DIAGRAM_TYPES, stubMermaidFor } from "../services/diagram";
 import { buildTemplateWorkbook, readTable } from "../services/excel";
+import { DiagramLlmError, generateDiagramDraft, llmConfig, ollamaChat } from "../services/diagramLlm";
+import { isSpecType } from "../services/diagramSpec";
+import { loadDiagramContext } from "../services/diagramContext";
 
 export const blocksRouter = Router();
 
@@ -111,6 +114,40 @@ const DiagramPreviewRequest = z.object({
 blocksRouter.post("/blocks/:blockId/diagram-preview", asyncHandler(async (req, res) => {
   const { diagramType, prompt } = parseBody(DiagramPreviewRequest, req.body);
   res.json({ diagramType, prompt, mermaidSource: stubMermaidFor(diagramType, prompt) });
+}));
+
+// 설명 → 로컬 LLM이 도식 구조를 만들고 서버가 Mermaid 코드로 바꿔 검증한 "AI 생성 초안". 저장하지 않으며, 사람이 확인한 뒤 일반 리비전으로 저장한다.
+const DiagramGenerateRequest = z.object({
+  diagramType: z.enum(DIAGRAM_TYPE_IDS),
+  prompt: z.string().trim().min(5, "도식 설명을 5자 이상 입력하세요.").max(2000),
+});
+
+// 로컬 LLM은 한 번에 하나만 돌린다(동시에 여러 요청이 오면 줄을 세운다) — 큰 모델 여러 개가 메모리를 다투지 않게.
+let llmQueue: Promise<unknown> = Promise.resolve();
+
+blocksRouter.post("/blocks/:blockId/diagram-generate", asyncHandler(async (req, res) => {
+  const { diagramType, prompt } = parseBody(DiagramGenerateRequest, req.body);
+  if (!isSpecType(diagramType)) throw unprocessable("이 유형은 AI 초안을 지원하지 않습니다.");
+  const context = await loadDiagramContext(req.params.blockId);
+  if (!context) throw notFound();
+  let cfg;
+  try {
+    cfg = llmConfig();
+  } catch (err) {
+    throw unprocessable(err instanceof Error ? err.message : "로컬 LLM 설정이 올바르지 않습니다.");
+  }
+  const run = llmQueue.then(() => generateDiagramDraft(diagramType, prompt, context, ollamaChat(cfg), cfg.model));
+  llmQueue = run.catch(() => undefined);
+  try {
+    const draft = await run;
+    res.json({ ...draft, prompt });
+  } catch (err) {
+    if (err instanceof DiagramLlmError) {
+      res.status(err.status).json({ title: err.status === 503 ? "Service Unavailable" : "Unprocessable Entity", status: err.status, detail: err.message });
+      return;
+    }
+    throw err;
+  }
 }));
 
 // 자동 생성된 적이 있는 표·도식을 원천 데이터(CSCI/CSC/CSU 구성, 장비 계층, 원천 표)에서 다시 생성한다.

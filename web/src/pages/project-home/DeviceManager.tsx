@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Device, SoftwareUnit, SoftwareUnitLevel } from "../../api/types";
 import { MermaidDiagram } from "../../components/MermaidDiagram";
 import { buildWbsMermaidSource } from "../../lib/wbs";
+import { EditFooter } from "../../components/EditCard";
 import { SoftwareUnitTree } from "./SoftwareUnitTree";
 
 export function DeviceManager({
@@ -17,7 +18,11 @@ export function DeviceManager({
   onAddUnit,
   onDeleteUnit,
   onUpdateUnit,
+  editing: editMode,
+  onClose,
 }: {
+  editing: boolean;
+  onClose: () => void;
   devices: Device[];
   busy: boolean;
   expandedDeviceId: string | null;
@@ -76,6 +81,9 @@ export function DeviceManager({
                     </>
                   )}
                   <td>
+                    {!editMode ? (
+                      devices.find((o) => o.id === d.parentDeviceId)?.name ?? "(최상위)"
+                    ) : (
                     <select
                       className="select"
                       aria-label={`${d.id} 상위 장비`}
@@ -92,12 +100,13 @@ export function DeviceManager({
                           </option>
                         ))}
                     </select>
+                    )}
                   </td>
                   <td>
                     <button className="btn btn-ghost" onClick={() => onToggleExpand(d.id)}>
                       {expandedDeviceId === d.id ? "CSC/CSU 접기" : "CSC/CSU 구성"}
                     </button>
-                    {editing?.id === d.id ? (
+                    {!editMode ? null : editing?.id === d.id ? (
                       <>
                         <button
                           className="btn btn-primary"
@@ -121,9 +130,11 @@ export function DeviceManager({
                         수정
                       </button>
                     )}
+                    {editMode && (
                     <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${d.id} 삭제`} onClick={() => onDelete(d.id, d.name)}>
                       삭제
                     </button>
+                    )}
                   </td>
                 </tr>
                 {expandedDeviceId === d.id && (
@@ -138,6 +149,7 @@ export function DeviceManager({
                           onAddUnit={onAddUnit}
                           onDeleteUnit={onDeleteUnit}
                           onUpdateUnit={onUpdateUnit}
+                          readOnly={!editMode}
                         />
                       </div>
                     </td>
@@ -147,8 +159,10 @@ export function DeviceManager({
             ))}
           </tbody>
         </table>
-        {devices.length === 0 && <div className="empty-state">등록된 CSCI/장비가 없습니다.</div>}
+        {devices.length === 0 && <div className="empty-state">등록된 CSCI/장비가 없습니다.{editMode ? "" : " 오른쪽 위 [편집]에서 추가하세요."}</div>}
       </div>
+      {editMode && (
+      <>
       <div className="row">
         <input className="input" aria-label="식별자 (예: HDEV-001)" placeholder="식별자 (예: HDEV-001)" value={id} onChange={(e) => setId(e.target.value)} />
         <input className="input flex-1" aria-label="이름" placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} />
@@ -164,6 +178,9 @@ export function DeviceManager({
           + 추가
         </button>
       </div>
+      <EditFooter onCancel={() => { setEditing(null); onClose(); }} />
+      </>
+      )}
     </div>
   );
 }

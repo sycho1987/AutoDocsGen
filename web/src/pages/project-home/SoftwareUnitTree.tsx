@@ -8,7 +8,9 @@ export function SoftwareUnitTree({
   onAddUnit,
   onDeleteUnit,
   onUpdateUnit,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   deviceId: string;
   units: SoftwareUnit[];
   busy: boolean;
@@ -62,6 +64,7 @@ export function SoftwareUnitTree({
             CSU · {u.name} {u.designIdentifier && <span className="hint">({u.designIdentifier})</span>}
           </span>
         )}
+        {!readOnly && (
         <span className="row gap-1">
           <button className="btn btn-ghost" disabled={busy} aria-label={`${u.name} 수정`} onClick={() => setEditing({ id: u.id, name: u.name, identifier: u.designIdentifier ?? "" })}>
             수정
@@ -70,13 +73,14 @@ export function SoftwareUnitTree({
             삭제
           </button>
         </span>
+        )}
       </div>
     );
   }
 
   return (
     <div className="stack p-3 sunken">
-      {cscs.length === 0 && <p className="hint">등록된 CSC(소프트웨어 구성품)가 없습니다.</p>}
+      {cscs.length === 0 && <p className="hint">등록된 CSC(소프트웨어 구성품)가 없습니다.{readOnly ? "" : ""}</p>}
       {cscs.map((csc) => (
         <div key={csc.id} className="stack gap-1">
           {unitLine(csc, "CSC")}
@@ -86,6 +90,7 @@ export function SoftwareUnitTree({
               .map((csu) => (
                 <div key={csu.id}>{unitLine(csu, "CSU")}</div>
               ))}
+            {!readOnly && (
             <div className="row">
               <input
                 className="input"
@@ -113,9 +118,11 @@ export function SoftwareUnitTree({
                 + CSU 추가
               </button>
             </div>
+            )}
           </div>
         </div>
       ))}
+      {!readOnly && (
       <div className="row">
         <input className="input" aria-label="CSC 이름" placeholder="CSC 이름" value={cscName} onChange={(e) => setCscName(e.target.value)} />
         <input
@@ -136,6 +143,7 @@ export function SoftwareUnitTree({
           + CSC 추가
         </button>
       </div>
+      )}
     </div>
   );
 }

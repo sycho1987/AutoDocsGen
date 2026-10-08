@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { downloadFile } from "../../api/client";
 import { AuthImage } from "../../components/AuthImage";
-import type { ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
+import { EditFooter } from "../../components/EditCard";
+import type { AiDiagramDraft, AiDraftMeta, ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
 import { FileUploadButton } from "../../components/FileUploadButton";
 import { MermaidDiagram } from "../../components/MermaidDiagram";
 
@@ -23,6 +24,7 @@ interface BlockActions {
   onUploadImage: (file: File, caption: string) => void;
   onSaveDiagram: (payload: DiagramPayload) => void;
   onRequestSkeleton: (diagramType: string, prompt: string) => Promise<string | null>;
+  onGenerateDiagram: (diagramType: string, prompt: string) => Promise<AiDiagramDraft | null>;
   onRegenerateDiagram: () => void;
   onSaveCaption: (caption: string) => void;
   onSaveTable: (columns: string[], rows: string[][]) => void;
@@ -35,16 +37,34 @@ export function BlockEditor({
   diagramTypes,
   ...actions
 }: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[] } & BlockActions) {
+  // 처음엔 읽기 화면, [편집]으로 편집 상태. 내용이 없는 새 블록은 바로 편집 상태로 시작하고, 저장되어 새 리비전이 생기면 읽기 화면으로 돌아간다.
+  const revisionId = block.latestRevision?.id;
+  const [editing, setEditing] = useState(!revisionId);
+  useEffect(() => {
+    if (revisionId) setEditing(false);
+  }, [revisionId]);
+
   return (
-    <div className="block-card">
+    <div className={`block-card${editing ? " is-editing" : ""}`}>
       <div className="block-type row between">
         <span>
           {block.blockType}
           {block.scope === "SHARED" ? " · 공유" : ""}
         </span>
-        <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${block.blockType} 블록 삭제`} onClick={actions.onDeleteBlock}>
-          블록 삭제
-        </button>
+        <span className="row">
+          {editing ? (
+            <>
+              <span className="badge badge-info">편집 중</span>
+              <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${block.blockType} 블록 삭제`} onClick={actions.onDeleteBlock}>
+                블록 삭제
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-secondary" aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
+              편집
+            </button>
+          )}
+        </span>
       </div>
 
       {block.scope === "SHARED" && (
@@ -53,8 +73,10 @@ export function BlockEditor({
         </div>
       )}
 
-      {block.blockType === "TEXT" && <TextBlockBody block={block} busy={busy} onSave={actions.onSaveText} />}
-      {block.blockType === "TABLE" && (
+      {!editing && <BlockView block={block} />}
+
+      {editing && block.blockType === "TEXT" && <TextBlockBody block={block} busy={busy} onSave={actions.onSaveText} />}
+      {editing && block.blockType === "TABLE" && (
         <TableBlockBody
           block={block}
           busy={busy}
@@ -64,10 +86,10 @@ export function BlockEditor({
           onRegenerate={actions.onRegenerateDiagram}
         />
       )}
-      {block.blockType === "IMAGE" && (
+      {editing && block.blockType === "IMAGE" && (
         <ImageBlockBody block={block} busy={busy} onSaveCaption={actions.onSaveCaption} onUpload={actions.onUploadImage} />
       )}
-      {block.blockType === "DIAGRAM" && (
+      {editing && block.blockType === "DIAGRAM" && (
         <DiagramBlockBody
           // 저장·다시 생성 등으로 새 리비전이 생기면 입력 상태(코드·캡션)를 저장된 값으로 새로 시작한다.
           key={block.latestRevision?.id ?? "new"}
@@ -76,9 +98,87 @@ export function BlockEditor({
           diagramTypes={diagramTypes}
           onSave={actions.onSaveDiagram}
           onRequestSkeleton={actions.onRequestSkeleton}
+          onGenerate={actions.onGenerateDiagram}
           onRegenerate={actions.onRegenerateDiagram}
         />
       )}
+      {editing && revisionId && <EditFooter cancelLabel="편집 닫기" onCancel={() => setEditing(false)} />}
+      {editing && revisionId && <span className="hint">저장하지 않고 닫으면 고친 내용이 사라집니다.</span>}
+    </div>
+  );
+}
+
+/** 읽기 화면: 저장된 내용을 그대로 보여 준다(문서에 들어가는 모양에 가깝게). */
+function BlockView({ block }: { block: ContentBlock }) {
+  const p = (block.latestRevision?.payload ?? {}) as Record<string, unknown>;
+  const caption = typeof p.caption === "string" && p.caption ? p.caption : "";
+  if (block.blockType === "TEXT") {
+    const md = typeof p.markdown === "string" ? p.markdown : "";
+    return <div className="block-view mt-2 text-pre">{md.trim() ? md : <span className="hint">(내용 없음)</span>}</div>;
+  }
+  if (block.blockType === "TABLE") {
+    const columns = Array.isArray(p.columns) ? (p.columns as string[]) : [];
+    const rows = Array.isArray(p.rows) ? (p.rows as string[][]) : [];
+    const generator = p.generator as { kind: string } | undefined;
+    return (
+      <div className="stack mt-2">
+        {generator && <span className="badge badge-info">자동 생성 · {sourceOf(generator.kind)}</span>}
+        {caption && <strong className="block-caption">표 · {caption}</strong>}
+        {columns.length === 0 ? (
+          <span className="hint">(표 내용 없음)</span>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  {columns.map((c, i) => (
+                    <th key={i} scope="col">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr key={i}>
+                    {row.map((cell, j) => (
+                      <td key={j}>{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
+  if (block.blockType === "IMAGE") {
+    const assetUrl = typeof p.assetUrl === "string" ? p.assetUrl : "";
+    return (
+      <div className="stack mt-2">
+        {assetUrl ? (
+          <div className="image-frame">
+            <AuthImage assetUrl={assetUrl} alt={caption} />
+          </div>
+        ) : (
+          <span className="hint">(이미지 없음)</span>
+        )}
+        {caption && <strong className="block-caption">그림 · {caption}</strong>}
+      </div>
+    );
+  }
+  const svg = typeof p.svg === "string" ? p.svg : "";
+  const ai = p.ai as AiDraftMeta | undefined;
+  const generator = p.generator as { kind: string } | undefined;
+  return (
+    <div className="stack mt-2">
+      <div className="row gap-1">
+        {generator && <span className="badge badge-info">자동 생성 · {sourceOf(generator.kind)}</span>}
+        {ai && <span className={`badge ${ai.reviewed ? "badge-info" : "badge-warning"}`}>{ai.reviewed ? "AI 초안 · 확인함" : "AI 초안 · 확인 필요"}</span>}
+      </div>
+      {svg ? <div className="diagram-view" dangerouslySetInnerHTML={{ __html: svg }} /> : <span className="hint">(저장된 도식 없음)</span>}
+      {caption && <strong className="block-caption">그림 · {caption}</strong>}
     </div>
   );
 }
@@ -358,6 +458,7 @@ function DiagramBlockBody({
   diagramTypes,
   onSave,
   onRequestSkeleton,
+  onGenerate,
   onRegenerate,
 }: {
   block: ContentBlock;
@@ -365,6 +466,7 @@ function DiagramBlockBody({
   diagramTypes: DiagramTypeInfo[];
   onSave: (payload: DiagramPayload) => void;
   onRequestSkeleton: (diagramType: string, prompt: string) => Promise<string | null>;
+  onGenerate: (diagramType: string, prompt: string) => Promise<AiDiagramDraft | null>;
   onRegenerate: () => void;
 }) {
   const saved = (block.latestRevision?.payload ?? {}) as DiagramPayload;
@@ -373,6 +475,10 @@ function DiagramBlockBody({
   const [source, setSource] = useState(saved.mermaidSource ?? "");
   const [caption, setCaption] = useState(saved.caption ?? "");
   const draft = useDebounced(source, 500);
+  // 로컬 LLM이 만든 초안이면 출처와 사람의 확인 여부를 함께 저장한다.
+  const [ai, setAi] = useState<AiDraftMeta | undefined>(saved.ai);
+  const [generating, setGenerating] = useState(false);
+  const [aiNote, setAiNote] = useState("");
 
   const info = diagramTypes.find((t) => t.id === diagramType);
   const unchanged = !!saved.svg && source === saved.mermaidSource;
@@ -381,6 +487,23 @@ function DiagramBlockBody({
     if (source.trim() && !window.confirm("입력한 코드를 시작 코드로 바꿀까요?")) return;
     const next = await onRequestSkeleton(diagramType, prompt);
     if (next) setSource(next);
+  }
+
+  async function generate() {
+    if (source.trim() && source !== saved.mermaidSource && !window.confirm("입력한 코드가 AI 초안으로 바뀝니다. 계속할까요?")) return;
+    setGenerating(true);
+    setAiNote("");
+    try {
+      const d = await onGenerate(diagramType, prompt);
+      if (!d) return;
+      setSource(d.mermaidSource);
+      setAi({ model: d.model, generatedAt: d.generatedAt, reviewed: false });
+      const parts = [`${d.model} · ${(d.durationMs / 1000).toFixed(0)}초${d.attempts > 1 ? ` · ${d.attempts}회 시도` : ""}`];
+      if (d.missingNames.length) parts.push(`설명에 나온 이름이 도식에 없음: ${d.missingNames.join(", ")}`);
+      setAiNote(parts.join(" — "));
+    } finally {
+      setGenerating(false);
+    }
   }
 
   const auto = saved.generator;
@@ -423,17 +546,39 @@ function DiagramBlockBody({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
-        <button className="btn btn-secondary" disabled={busy} onClick={makeSkeleton}>
+        <button className="btn btn-secondary" disabled={busy || generating} onClick={makeSkeleton}>
           시작 코드 생성
         </button>
+        <button
+          className="btn btn-primary"
+          disabled={busy || generating || prompt.trim().length < 5}
+          title="이 컴퓨터의 로컬 LLM이 설명으로 도식 초안을 만듭니다(외부로 전송하지 않음)"
+          onClick={generate}
+        >
+          {generating ? "AI가 만드는 중…" : "AI 초안 생성"}
+        </button>
       </div>
+      {generating && <span className="hint" role="status">로컬 LLM이 도식을 만들고 있습니다. 모델에 따라 수십 초에서 몇 분 걸립니다.</span>}
+      {ai && (
+        <div className="ai-draft stack" role="status">
+          <div className="row gap-1">
+            <span className="badge badge-warning">AI 생성 초안</span>
+            <span className="hint">{ai.model} · {ai.generatedAt.slice(0, 16).replace("T", " ")}</span>
+          </div>
+          {aiNote && <span className="hint">{aiNote}</span>}
+          <label className="row gap-1">
+            <input type="checkbox" checked={ai.reviewed} onChange={(e) => setAi({ ...ai, reviewed: e.target.checked })} />
+            <span>내용(이름·관계·순서)을 직접 확인했습니다. 확인하지 않으면 작성 규칙 점검이 경고합니다.</span>
+          </label>
+        </div>
+      )}
       {info && <span className="hint">양식에서 쓰이는 곳: {info.usedIn}</span>}
       {info?.approximation && <span className="hint text-danger">{info.approximation}</span>}
 
       <textarea
         className="textarea diagram-code"
         aria-label="다이어그램 코드"
-        placeholder="Mermaid 코드를 직접 입력하거나 '시작 코드 생성'으로 뼈대를 만든 뒤 고치세요"
+        placeholder="코드를 몰라도 됩니다 — 위에서 'AI 초안 생성' 또는 '시작 코드 생성'을 누르고, 필요하면 따옴표 안의 글자만 고치세요"
         spellCheck={false}
         value={source}
         onChange={(e) => setSource(e.target.value)}
@@ -469,13 +614,15 @@ function DiagramBlockBody({
               caption,
               // 코드를 그대로 두고 캡션만 바꾼 경우에는 자동 생성 표시를 유지한다(직접 수정하면 표시가 사라져 자동 갱신이 멈춘다).
               ...(auto && source === saved.mermaidSource ? { generator: auto } : {}),
+              ...(ai ? { ai } : {}),
             })
           }
         >
           도식 저장
         </button>
       </div>
-      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. 현재는 뼈대만 생성하며, 로컬 LLM 연동 후 설명으로 도식을 생성할 예정입니다.</span>
+      <span className="hint">코드(Mermaid)가 낯설면 오른쪽 아래 <strong>도움말</strong>의 "도식 만들기"를 보세요(유형별 예시는 사용자 매뉴얼 부록 D).</span>
+      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. "AI 초안 생성"은 이 컴퓨터의 로컬 LLM이 설명으로 도식 구조를 만들고 서버가 검증해 코드로 바꿉니다. 초안은 반드시 직접 확인하세요.</span>
     </div>
   );
 }

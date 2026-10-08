@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DocumentTypeTemplate, ProjectDocument } from "../../api/types";
+import { EditFooter } from "../../components/EditCard";
 import { TailoringTable } from "../../components/TailoringTable";
 import { buildTailoringPayload, choicesFromDocuments, validateChoices, type TailoringChoices } from "../../lib/tailoring";
 
@@ -8,17 +9,19 @@ export function DocSelectionPanel({
   documents,
   busy,
   onSave,
+  onCancel,
 }: {
+  onCancel: () => void;
   docTypes: DocumentTypeTemplate[];
   documents: ProjectDocument[];
   busy: boolean;
   onSave: (payload: ReturnType<typeof buildTailoringPayload>) => void;
 }) {
   if (docTypes.length === 0) return <p>불러오는 중...</p>;
-  return <DocSelectionForm docTypes={docTypes} documents={documents} busy={busy} onSave={onSave} />;
+  return <DocSelectionForm docTypes={docTypes} documents={documents} busy={busy} onSave={onSave} onCancel={onCancel} />;
 }
 
-function DocSelectionForm({ docTypes, documents, busy, onSave }: React.ComponentProps<typeof DocSelectionPanel>) {
+function DocSelectionForm({ docTypes, documents, busy, onSave, onCancel }: React.ComponentProps<typeof DocSelectionPanel>) {
   const [initial] = useState(() => choicesFromDocuments(docTypes, documents));
   const [choices, setChoices] = useState<TailoringChoices>(initial);
   const errors = validateChoices(docTypes, choices, initial);
@@ -38,11 +41,7 @@ function DocSelectionForm({ docTypes, documents, busy, onSave }: React.Component
         errors={errors}
         onChange={(code, patch) => setChoices((prev) => ({ ...prev, [code]: { ...prev[code], ...patch } }))}
       />
-      <div className="row">
-        <button className="btn btn-primary" disabled={busy || hasErrors} onClick={() => onSave(buildTailoringPayload(docTypes, choices, documents))}>
-          저장
-        </button>
-      </div>
+      <EditFooter busy={busy} saveDisabled={hasErrors} onSave={() => onSave(buildTailoringPayload(docTypes, choices, documents))} onCancel={onCancel} />
     </div>
   );
 }

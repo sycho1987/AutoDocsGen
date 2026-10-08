@@ -111,15 +111,15 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
 });
 
 test("프로젝트 정보를 수정할 수 있다", async () => {
-  await page.getByRole("button", { name: "프로젝트 수정" }).click();
-  const form = page.locator(".card.stack", { hasText: "작성관리기관명" });
+  await page.getByRole("button", { name: "프로젝트 정보 편집" }).click();
+  const form = page.locator(".edit-card", { has: page.locator("#pe-name") });
   await form.locator("input.input").first().fill(`${PROJECT_NAME} 수정`);
   await form.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("heading", { name: `${PROJECT_NAME} 수정` })).toBeVisible();
 });
 
 test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 작성 대상은 사유가 있어야 제외된다", async () => {
-  await page.getByRole("button", { name: "산출물 목록 편집" }).click();
+  await page.getByRole("button", { name: "산출물 현황 편집" }).click();
 
   // SRS(필수 규격화): '제외' 선택지가 없다. IDD(필수, SDD에 병합 가능): '작성' 또는 'SDD에 포함'만 있다.
   await expect(page.getByLabel("SRS 적용").locator("option")).toHaveText(["작성"]);
@@ -136,7 +136,7 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await expect(page.getByRole("row", { name: /SDP/ })).toHaveCount(0);
 
   // 다시 작성 대상으로 되돌린다.
-  await page.getByRole("button", { name: "산출물 목록 편집" }).click();
+  await page.getByRole("button", { name: "산출물 현황 편집" }).click();
   await page.getByLabel("SDP 적용").selectOption("WRITE");
   await page.locator(".card", { hasText: "산출물 현황" }).getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("row", { name: /SDP/ })).toBeVisible();
@@ -159,7 +159,14 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
 
   await page.reload();
   await page.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
-  await expect(page.locator("textarea")).toHaveValue("E2E로 입력한 본문입니다.");
+  // 읽기 화면에는 저장한 내용이 보이고, [편집]을 누르면 입력 칸으로 바뀐다.
+  const saved = page.locator(".block-card", { hasText: "E2E로 입력한 본문입니다." });
+  await expect(saved).toBeVisible();
+  await expect(saved.locator("textarea")).toHaveCount(0);
+  await saved.getByRole("button", { name: "TEXT 블록 편집" }).click();
+  await expect(saved.locator("textarea")).toHaveValue("E2E로 입력한 본문입니다.");
+  await saved.getByRole("button", { name: "편집 닫기" }).click();
+  await expect(saved.locator("textarea")).toHaveCount(0);
 });
 
 test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없다", async () => {
@@ -181,6 +188,7 @@ test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없�
   page.on("dialog", (d) => void d.accept());
   while ((await page.locator(".block-card").count()) > 0) {
     const n = await page.locator(".block-card").count();
+    await page.getByRole("button", { name: /블록 편집/ }).first().click(); // 지우기는 편집 상태에서만
     await page.getByRole("button", { name: /블록 삭제/ }).first().click();
     await expect(page.locator(".block-card")).toHaveCount(n - 1);
   }
@@ -213,6 +221,7 @@ test("이미지: 업로드한 그림은 로그인 토큰으로 받아 보이고,
   page.removeAllListeners("console");
 
   page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "IMAGE 블록 편집" }).click();
   await page.getByRole("button", { name: "IMAGE 블록 삭제" }).click();
   await expect(page.locator(".block-card")).toHaveCount(base);
 });
@@ -280,12 +289,16 @@ test("다이어그램: 유형 선택 → 시작 코드 → 수정·저장(서버
   await block.getByPlaceholder("그림 캡션 (예: 장비 실행 개념도)").fill("E2E 시퀀스");
   await block.getByRole("button", { name: "도식 저장" }).click();
   await expect(page.getByText("도식을 저장했습니다.")).toBeVisible();
-  await expect(block.getByText("저장된 도식입니다")).toBeVisible();
-  await expect(block.locator(".diagram-view svg")).toContainText("안녕E2E");
+  // 저장하면 읽기 화면으로 돌아가고, 저장된 도식(서버가 만든 SVG)이 보인다.
+  const savedBlock = page.locator(".block-card", { has: page.locator(".diagram-view svg", { hasText: "안녕E2E" }) });
+  await expect(savedBlock).toBeVisible();
+  await expect(savedBlock.getByLabel("다이어그램 코드")).toHaveCount(0);
 
   // 문법 오류는 서버가 422로 거부하고, 직전에 저장한 도식은 그대로 남는다.
-  await code.fill("sequenceDiagram\n  A->>");
-  await block.getByRole("button", { name: "도식 저장" }).click();
+  await savedBlock.getByRole("button", { name: "DIAGRAM 블록 편집" }).click();
+  const editing = page.locator(".block-card", { has: page.getByLabel("다이어그램 코드") }).first();
+  await editing.getByLabel("다이어그램 코드").fill("sequenceDiagram\n  A->>");
+  await editing.getByRole("button", { name: "도식 저장" }).click();
   await expect(page.getByText(/다이어그램 코드에 오류가 있습니다/)).toBeVisible();
   await page.reload();
   await page.locator(".section-tree-item", { hasText: /^3\.2 / }).click();
@@ -304,38 +317,44 @@ test("구조도 자동 생성: CSC/CSU를 등록하면 SDD 3.1에 구조도가 �
     await page.reload();
     await page.locator(".section-tree-item", { hasText: /^3\.1 / }).click();
   };
-  const diagramBlock = () => page.locator(".block-card", { has: page.getByLabel("도식 유형") }).first();
+  const viewBlock = () => page.locator(".block-card", { has: page.locator(".diagram-view") }).first();
+  const editBlock = () => page.locator(".block-card", { has: page.getByLabel("도식 유형") }).first();
+  const startEdit = () => viewBlock().getByRole("button", { name: "DIAGRAM 블록 편집" }).click();
 
   // 구성 등록(CSCI → CSC → CSU) 후 편집기를 다시 열면 자동 생성된 구조도가 있다.
   await api("post", `/projects/${projectId}/devices`, { id: "HDEV-E2E", name: "E2E 장비" });
   const csc = await api("post", `/projects/${projectId}/devices/HDEV-E2E/units`, { level: "CSC", name: "E2E 제어 CSC" });
   await api("post", `/projects/${projectId}/devices/HDEV-E2E/units`, { level: "CSU", name: "E2E 입력 CSU", parentUnitId: csc.id });
   await openSection31();
-  await expect(diagramBlock().getByText("자동 생성 · CSCI/CSC/CSU 구성 기반")).toBeVisible();
-  await expect(diagramBlock().locator(".diagram-view svg")).toContainText("E2E 제어 CSC");
-  await expect(diagramBlock().locator(".diagram-view svg")).toContainText("E2E 입력 CSU");
+  await expect(viewBlock().getByText("자동 생성 · CSCI/CSC/CSU 구성 기반")).toBeVisible();
+  await expect(viewBlock().locator(".diagram-view svg")).toContainText("E2E 제어 CSC");
+  await expect(viewBlock().locator(".diagram-view svg")).toContainText("E2E 입력 CSU");
 
   // 구성을 바꾸면 자동으로 갱신된다.
   await api("post", `/projects/${projectId}/devices/HDEV-E2E/units`, { level: "CSC", name: "E2E 통신 CSC" });
   await openSection31();
-  await expect(diagramBlock().locator(".diagram-view svg")).toContainText("E2E 통신 CSC");
+  await expect(viewBlock().locator(".diagram-view svg")).toContainText("E2E 통신 CSC");
 
   // 코드를 직접 고쳐 저장하면 자동 갱신이 멈춘다.
-  await diagramBlock().getByLabel("다이어그램 코드").fill('flowchart TD\n  X["직접 그린 구조"] --> Y["끝"]');
-  await diagramBlock().getByRole("button", { name: "도식 저장" }).click();
+  await startEdit();
+  await editBlock().getByLabel("다이어그램 코드").fill('flowchart TD\n  X["직접 그린 구조"] --> Y["끝"]');
+  await editBlock().getByRole("button", { name: "도식 저장" }).click();
   await expect(page.getByText("도식을 저장했습니다.")).toBeVisible();
-  await expect(diagramBlock().getByText("직접 수정한 도식입니다")).toBeVisible();
+  await startEdit();
+  await expect(editBlock().getByText("직접 수정한 도식입니다")).toBeVisible();
+  await editBlock().getByRole("button", { name: "편집 닫기" }).click();
   await api("post", `/projects/${projectId}/devices/HDEV-E2E/units`, { level: "CSC", name: "E2E 나중 CSC" });
   await openSection31();
-  await expect(diagramBlock().locator(".diagram-view svg")).toContainText("직접 그린 구조");
-  await expect(diagramBlock().locator(".diagram-view svg")).not.toContainText("E2E 나중 CSC");
+  await expect(viewBlock().locator(".diagram-view svg")).toContainText("직접 그린 구조");
+  await expect(viewBlock().locator(".diagram-view svg")).not.toContainText("E2E 나중 CSC");
 
   // '구성에서 다시 생성'으로 자동 생성 상태로 되돌린다.
   page.once("dialog", (dialog) => dialog.accept());
-  await diagramBlock().getByRole("button", { name: "구성에서 다시 생성" }).click();
+  await startEdit();
+  await editBlock().getByRole("button", { name: "구성에서 다시 생성" }).click();
   await expect(page.getByText("원천 데이터에서 다시 생성했습니다.")).toBeVisible();
-  await expect(diagramBlock().getByText("자동 생성 · CSCI/CSC/CSU 구성 기반")).toBeVisible();
-  await expect(diagramBlock().locator(".diagram-view svg")).toContainText("E2E 나중 CSC");
+  await expect(viewBlock().getByText("자동 생성 · CSCI/CSC/CSU 구성 기반")).toBeVisible();
+  await expect(viewBlock().locator(".diagram-view svg")).toContainText("E2E 나중 CSC");
 });
 
 test("버전을 확정하면 점검 결과가 나오고, 점검 오류가 있으면 관리자만 사유를 남겨 예외 승인할 수 있다", async () => {
@@ -397,24 +416,61 @@ test("HTML 미리보기와 PDF 내보내기가 동작한다", async () => {
 
 test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연결됨'으로 나온다", async () => {
   await page.getByRole("link", { name: /프로젝트 개요로/ }).click();
-  await page.getByRole("link", { name: "요구사항 추적표" }).click();
+  await page.getByRole("link", { name: "추적표 열기" }).click();
   await expect(page.getByRole("heading", { name: "요구사항 추적표" })).toBeVisible();
 
-  await page.getByPlaceholder("R-AAA-SFR-001").fill("R-E2E-001");
-  await page.getByRole("button", { name: "+ 요구사항 추가" }).click();
-  await page.getByPlaceholder("D-AAA-001").fill("D-E2E-001");
-  await page.getByRole("button", { name: "+ 설계 식별자 추가" }).click();
-  await page.getByPlaceholder("T-AAA-001").fill("T-E2E-001");
-  await page.getByRole("button", { name: "+ 시험 식별자 추가" }).click();
+  // 요구사항 식별자·종류·요구사항명은 [편집]으로 여는 창에서 등록한다.
+  await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
+  const reqDialog = page.getByRole("dialog", { name: "요구사항 식별자 관리" });
+  await reqDialog.getByLabel("새 요구사항 식별자").fill("R-E2E-001");
+  await reqDialog.getByLabel("새 요구사항 종류").selectOption("SFR");
+  await reqDialog.getByLabel("새 요구사항명").fill("E2E 요구사항");
+  await reqDialog.getByRole("button", { name: "+ 추가" }).click();
+  await expect(reqDialog.getByRole("row", { name: /R-E2E-001/ })).toContainText("E2E 요구사항");
+  await reqDialog.getByRole("button", { name: "닫기" }).click();
+
+  await page.getByRole("button", { name: "설계 식별자 편집" }).click();
+  const designDialog = page.getByRole("dialog", { name: "설계 식별자 관리" });
+  await designDialog.getByLabel("새 설계 식별자").fill("D-E2E-001");
+  await designDialog.getByRole("button", { name: "+ 추가" }).click();
+  await expect(designDialog.getByRole("row", { name: /D-E2E-001/ })).toBeVisible();
+  await designDialog.getByRole("button", { name: "닫기" }).click();
+
+  await page.getByRole("button", { name: "시험 식별자 편집" }).click();
+  const testDialog = page.getByRole("dialog", { name: "시험 식별자 관리" });
+  await expect(testDialog.getByLabel("시험 상태")).toHaveCount(0); // 시험에는 상태가 없다
+  await testDialog.getByLabel("새 시험 식별자").fill("T-E2E-001");
+  await testDialog.getByRole("button", { name: "+ 추가" }).click();
+  await expect(testDialog.getByRole("row", { name: /T-E2E-001/ })).toBeVisible();
+  await testDialog.getByRole("button", { name: "닫기" }).click();
 
   const row = page.getByRole("row", { name: /R-E2E-001/ });
+  await expect(row).toContainText("E2E 요구사항");
   await expect(row).toContainText("갭"); // 아직 연결 전
 
-  await page.locator("select", { hasText: "요구사항 선택 (필수)" }).selectOption({ index: 1 });
-  await page.locator("select", { hasText: "설계 식별자 선택" }).selectOption({ index: 1 });
-  await page.locator("select", { hasText: "시험 식별자 선택" }).selectOption({ index: 1 });
-  await page.getByRole("button", { name: "연결 추가" }).click();
+  await page.getByRole("button", { name: "추적 연결 편집" }).click();
+  const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
+  await linkDialog.getByLabel("새 연결 요구사항").selectOption("R-E2E-001");
+  await linkDialog.getByLabel("새 연결 설계 식별자").selectOption("D-E2E-001");
+  await linkDialog.getByLabel("새 연결 시험 식별자").selectOption("T-E2E-001");
+  await linkDialog.getByRole("button", { name: "+ 연결 추가" }).click();
+  await expect(linkDialog.getByRole("row", { name: /R-E2E-001/ })).toContainText("T-E2E-001");
+  await linkDialog.getByRole("button", { name: "닫기" }).click();
   await expect(row).toContainText("연결됨");
+
+  // 식별자를 고치면 연결이 따라가고, 삭제는 영향을 알린 뒤 한다.
+  await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
+  await reqDialog.getByRole("button", { name: "R-E2E-001 수정" }).click();
+  await reqDialog.getByLabel("R-E2E-001 식별자 수정").fill("R-E2E-002");
+  await reqDialog.getByRole("button", { name: "R-E2E-001 저장" }).click();
+  await expect(reqDialog.getByRole("row", { name: /R-E2E-002/ })).toBeVisible();
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
+  await reqDialog.getByRole("button", { name: "R-E2E-002 삭제" }).click();
+  await expect(reqDialog.getByRole("row", { name: /R-E2E-002/ })).toHaveCount(0);
+  expect(dialogs.some((m) => m.includes("추적 연결 1건"))).toBe(true);
+  page.removeAllListeners("dialog");
+  await reqDialog.getByRole("button", { name: "닫기" }).click();
 });
 
 test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리도에 계층이 반영된다", async () => {
@@ -431,6 +487,7 @@ test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리�
 
   // 화면에서 상위 장비를 지정한다.
   await page.goto(`/projects/${projectId}`);
+  await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
   await page.getByLabel("HW-SUB 상위 장비").selectOption("HW-TOP");
   await expect(page.getByLabel("HW-SUB 상위 장비")).toHaveValue("HW-TOP");
 
@@ -438,7 +495,7 @@ test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리�
   const docs = (await call("get", `/projects/${projectId}/documents`)) as { id: string; documentTypeCode: string }[];
   await page.goto(`/projects/${projectId}/documents/${docs.find((d) => d.documentTypeCode === "SCS")!.id}`);
   await page.locator(".section-tree-item", { hasText: /^3\.1 / }).click();
-  const block = page.locator(".block-card", { has: page.getByLabel("도식 유형") }).first();
+  const block = page.locator(".block-card", { has: page.locator(".diagram-view") }).first();
   await expect(block.getByText("자동 생성 · 장비 계층 기반")).toBeVisible();
   await expect(block.locator(".diagram-view svg")).toContainText("HW 상위");
   await expect(block.locator(".diagram-view svg")).toContainText("HW 하위");
@@ -452,6 +509,7 @@ test("잘못 등록한 CSCI/장비를 삭제할 수 있다(딸린 데이터가 �
   await page.request.post(`/api/v1/projects/${projectId}/devices/WRONG-1/units`, { headers: { authorization: `Bearer ${token}` }, data: { level: "CSC", name: "딸린 CSC" } });
 
   await page.goto(`/projects/${projectId}`);
+  await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
   const row = page.getByRole("row", { name: /WRONG-1/ });
   await expect(row).toBeVisible();
   const dialogs: string[] = [];
@@ -470,7 +528,8 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
   await page.request.post(`/api/v1/projects/${projectId}/devices`, { headers, data: { id: "TYPO-1", name: "오타 장비" } });
   await page.goto(`/projects/${projectId}`);
 
-  // CSCI 수정: 식별자와 이름
+  // CSCI 수정: 카드의 [편집]을 눌러 편집 상태로 바꾼 뒤 식별자와 이름을 고친다
+  await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
   await page.getByRole("button", { name: "TYPO-1 수정" }).click();
   await page.getByLabel("TYPO-1 식별자 수정").fill("HDEV-FIX");
   await page.getByLabel("TYPO-1 이름 수정").fill("바로잡은 장비");
@@ -589,6 +648,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
 
   // 관리자(소유자)가 화면에서 참여자로 추가한다.
   await page.goto(`/projects/${project.id}`);
+  await page.getByRole("button", { name: "프로젝트 참여자 편집" }).click();
   await page.getByLabel("추가할 사용자", { exact: true }).selectOption(created.id);
   await page.locator(".card", { has: page.getByRole("heading", { name: "프로젝트 참여자" }) }).getByRole("button", { name: "+ 추가", exact: true }).click();
   await expect(page.getByRole("row", { name: new RegExp(email) })).toBeVisible();
@@ -597,7 +657,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await p2.reload();
   await p2.getByRole("link", { name: new RegExp(PROJECT_NAME) }).first().click();
   await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
-  await expect(p2.getByRole("button", { name: "프로젝트 수정" })).toBeDisabled();
+  await expect(p2.getByRole("button", { name: "프로젝트 정보 편집" })).toBeDisabled();
   await expect(p2.getByRole("button", { name: "프로젝트 삭제" })).toBeDisabled();
   await expect(p2.getByLabel("추가할 사용자", { exact: true })).toHaveCount(0); // 참여자 관리는 소유자만
 

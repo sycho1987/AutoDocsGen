@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import type { ProjectAccess, ProjectMember, UserRole } from "../../api/types";
+import { EditCard, EditFooter } from "../../components/EditCard";
 import { RolePermissionTable } from "../../components/RolePermissionTable";
 import { usePageActions } from "../../lib/usePageActions";
 import { PROJECT_ROLES, ROLE_LABELS } from "../../lib/roles";
@@ -18,7 +19,10 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
   const [members, setMembers] = useState<ProjectMember[] | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [pick, setPick] = useState({ userId: "", role: "", isOwner: false });
-  const manage = Boolean(access?.isOwner);
+  const isOwner = Boolean(access?.isOwner);
+  const [editing, setEditing] = useState(false);
+  const manage = isOwner; // 불러오기 권한
+  const canManage = isOwner && editing; // 편집 중일 때만 바꿀 수 있다
 
   async function reload() {
     setMembers(await api.get<ProjectMember[]>(`/projects/${projectId}/members`));
@@ -31,12 +35,16 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
 
   const base = `/projects/${projectId}/members`;
   return (
-    <div className="card mb-5 stack">
-      <div className="row between">
-        <h2 className="mb-0">프로젝트 참여자</h2>
-        {access && <span className="hint">내 역할: {ROLE_LABELS[access.role]}{access.isOwner ? " · 소유자" : ""}</span>}
-      </div>
-      <p className="hint">참여자로 등록된 사람만 이 프로젝트를 볼 수 있습니다(전체 관리자 제외). 역할을 따로 주면 이 프로젝트 안에서는 그 역할로 동작합니다.</p>
+    <EditCard
+      title="프로젝트 참여자"
+      hint="참여자로 등록된 사람만 이 프로젝트를 볼 수 있습니다(전체 관리자 제외). 역할을 따로 주면 이 프로젝트 안에서는 그 역할로 동작합니다."
+      editing={editing}
+      canEdit={isOwner}
+      editTitle="프로젝트 소유자 또는 관리자만 참여자를 바꿀 수 있습니다"
+      onEdit={() => setEditing(true)}
+      headerExtra={access && <span className="hint">내 역할: {ROLE_LABELS[access.role]}{access.isOwner ? " · 소유자" : ""}</span>}
+    >
+      <div className="stack">
       {notice && (
         <div role="status" className="banner banner-info">
           {notice}
@@ -62,6 +70,9 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
                 <td>{m.name}</td>
                 <td>{m.email}</td>
                 <td>
+                  {!canManage ? (
+                    m.role ? ROLE_LABELS[m.role] : `기본 역할 (${ROLE_LABELS[m.defaultRole]})`
+                  ) : (
                   <select
                     className="select"
                     aria-label={`${m.email} 프로젝트 역할`}
@@ -76,8 +87,12 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
                       </option>
                     ))}
                   </select>
+                  )}
                 </td>
                 <td>
+                  {!canManage ? (
+                    m.isOwner ? "소유자" : ""
+                  ) : (
                   <input
                     type="checkbox"
                     aria-label={`${m.email} 소유자`}
@@ -85,9 +100,10 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
                     disabled={busy || !manage}
                     onChange={(e) => run(async () => { await api.patch(`${base}/${m.userId}`, { isOwner: e.target.checked }); await reload(); })}
                   />
+                  )}
                 </td>
                 <td>
-                  {manage && (
+                  {canManage && (
                     <button
                       className="btn btn-ghost text-danger"
                       disabled={busy}
@@ -106,7 +122,7 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
           </tbody>
         </table>
       </div>
-      {manage && (
+      {canManage && (
         <div className="row">
           <select className="select flex-1" aria-label="추가할 사용자" value={pick.userId} onChange={(e) => setPick({ ...pick, userId: e.target.value })}>
             <option value="">추가할 사용자 선택</option>
@@ -142,7 +158,9 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
           </button>
         </div>
       )}
+      {editing && <EditFooter onCancel={() => setEditing(false)} />}
       <RolePermissionTable />
-    </div>
+      </div>
+    </EditCard>
   );
 }

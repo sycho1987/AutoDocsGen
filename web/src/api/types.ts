@@ -279,6 +279,26 @@ export interface DiagramTypeInfo {
   approximation?: string;
 }
 
+export interface AiDraftMeta {
+  model: string;
+  generatedAt: string;
+  /** 사람이 내용을 확인했는지 */
+  reviewed: boolean;
+}
+
+/** 로컬 LLM이 만든 도식 초안(저장 전) */
+export interface AiDiagramDraft {
+  diagramType: string;
+  mermaidSource: string;
+  model: string;
+  attempts: number;
+  generatedAt: string;
+  durationMs: number;
+  /** 설명에 나온 이름 중 결과에 빠진 것 */
+  missingNames: string[];
+  prompt: string;
+}
+
 /** 다이어그램 블록 리비전 payload. svg/renderer는 서버가 저장할 때 만든 인쇄용 결과다(클라이언트가 보내지 않는다). */
 export interface DiagramPayload {
   diagramType?: string;
@@ -287,6 +307,8 @@ export interface DiagramPayload {
   caption?: string;
   svg?: string;
   renderer?: string;
+  /** 로컬 LLM이 만든 초안이면 출처와 사람 확인 여부(확인 전에는 작성 규칙 점검이 경고한다) */
+  ai?: AiDraftMeta;
   /** 있으면 CSCI/CSC/CSU 구성에서 자동 생성된 도식(구성이 바뀌면 자동 갱신). 사용자가 코드를 고쳐 저장하면 사라진다. */
   generator?: { kind: string; scope?: string; nodeCount?: number; detail?: "full" | "csc"; sourceChapterNo?: string };
 }

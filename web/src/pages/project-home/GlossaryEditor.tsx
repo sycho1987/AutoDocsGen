@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, downloadFile } from "../../api/client";
 import type { ContentBlock } from "../../api/types";
+import { EditFooter } from "../../components/EditCard";
 import { FileUploadButton } from "../../components/FileUploadButton";
 
 interface TablePayload {
@@ -15,7 +16,11 @@ export function GlossaryEditor({
   ensureBlock,
   onSaved,
   onError,
+  editing,
+  onClose,
 }: {
+  editing: boolean;
+  onClose: () => void;
   block: ContentBlock | null;
   busy: boolean;
   setBusy: (b: boolean) => void;
@@ -50,6 +55,13 @@ export function GlossaryEditor({
     setDirty(true);
   }
 
+  function cancel() {
+    setColumns(payload.columns ?? ["용어/약어", "설명"]);
+    setRows(payload.rows ?? []);
+    setDirty(false);
+    onClose();
+  }
+
   async function save() {
     setBusy(true);
     try {
@@ -57,6 +69,7 @@ export function GlossaryEditor({
       await api.post(`/blocks/${blockId}/revisions`, { payload: { columns, rows } });
       setDirty(false);
       await onSaved();
+      onClose();
     } catch (err) {
       onError(err);
     } finally {
@@ -77,6 +90,37 @@ export function GlossaryEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!editing) {
+    return (
+      <div className="table-wrap">
+        {rows.length === 0 ? (
+          <div className="empty-state">등록된 용어가 없습니다. 오른쪽 위 [편집]에서 추가하세요.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                {columns.map((c, i) => (
+                  <th key={i} scope="col">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={i}>
+                  {row.map((cell, j) => (
+                    <td key={j}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -115,9 +159,6 @@ export function GlossaryEditor({
           <button className="btn btn-secondary" disabled={busy} onClick={addRow}>
             + 행 추가
           </button>
-          <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>
-            저장
-          </button>
         </div>
         <div className="row">
           <button
@@ -135,7 +176,8 @@ export function GlossaryEditor({
           <FileUploadButton accept=".xlsx" disabled={busy} label="엑셀로 업로드(교체)" onFile={uploadExcel} />
         </div>
       </div>
-      <span className="hint">샘플 엑셀을 다운로드해 작업한 뒤 업로드하세요. 첫 행을 컬럼명으로 사용하며, 기존 표 전체를 대체합니다.</span>
+      <span className="hint">샘플 엑셀을 다운로드해 작업한 뒤 업로드하세요. 첫 행을 컬럼명으로 사용하며, 기존 표 전체를 대체합니다. 엑셀 업로드는 바로 저장됩니다.</span>
+      <EditFooter busy={busy} saveDisabled={!dirty} onSave={save} onCancel={cancel} />
     </div>
   );
 }

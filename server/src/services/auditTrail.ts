@@ -29,6 +29,7 @@ export const TRAIL: readonly TrailRule[] = [
   { method: "DELETE", re: new RegExp(`^/projects/${SEG}/devices/${SEG}$`), action: "DEVICE_DELETED", targetType: "device", detail: (req) => ({ confirmed: req.query.confirm === "true" }) },
   { method: "PATCH", re: new RegExp(`^/projects/${SEG}/devices/${SEG}$`), action: "DEVICE_UPDATED", targetType: "device", detail: (req) => ({ fields: req.body }) },
   { method: "DELETE", re: new RegExp(`^/sections/${SEG}/blocks/${SEG}$`), action: "BLOCK_DELETED", targetType: "block" },
+  { method: "POST", re: new RegExp(`^/blocks/${SEG}/diagram-generate$`), action: "DIAGRAM_AI_GENERATED", targetType: "block", detail: (req, body) => ({ diagramType: req.body?.diagramType, model: body?.model, attempts: body?.attempts }) },
   { method: "POST", re: new RegExp(`^/projects/${SEG}/change-requests$`), action: "CR_CREATED", targetType: "change_request", detail: (_req, body) => ({ crNo: body?.crNo, title: body?.title }) },
   { method: "POST", re: new RegExp(`^/change-requests/${SEG}/workflow$`), action: "CR_WORKFLOW", targetType: "change_request", detail: (req) => ({ toState: req.body?.toState }) },
   { method: "POST", re: new RegExp(`^/change-requests/${SEG}/decisions$`), action: "CR_DECIDED", targetType: "change_request", detail: (req) => ({ decision: req.body?.decision }) },

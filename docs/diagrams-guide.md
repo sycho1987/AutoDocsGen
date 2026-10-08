@@ -206,6 +206,17 @@
 - **Java 런타임 없음**(`/usr/bin/java`는 설치 안내 스텁), **Graphviz(`dot`) 없음** → PlantUML/Graphviz를 쓰려면 JRE(+Graphviz 또는 PlantUML 내장 Smetana 레이아웃) 설치가 먼저다.
 - 서버에는 이미 headless Chrome 경로가 있어(PDF용) Mermaid를 서버에서 SVG로 렌더링하는 데 추가 설치가 필요 없다.
 
+### 4.4 구조(JSON) 방식의 모델 평가 (2026-10-08, `server/scripts/eval_diagram_specs.ts`)
+9개 유형(시퀀스·액티비티·클래스·ERD·트리·간트·상태·유스케이스·순서도)을 유형별 프롬프트 + 구조화 출력으로 요청했다(Apple M5 24GB, Ollama).
+
+| 모델 | 1회차 성공 | 평균 시간 | 비고 |
+|---|---|---|---|
+| `gemma4:26b-mlx` | 9 / 9 | **9초** | **기본값.** 가장 빠르고 결과 품질도 비슷(액티비티는 분기 라벨까지 넣음) |
+| `qwen3.8:27b-mlx` | 9 / 9 | 27초 | |
+| `qwen3-coder:30b` | 9 / 9 | 46초 | 4.1의 코드 직접 생성(5/6)보다 높다. 느리지만 결과가 단정함 |
+
+4.1의 결론대로 **코드가 아닌 구조를 만들게 하니 성공률이 올랐다**. 표본은 모델당 9건, 1회 실행이므로 보증이 아니라 모델 선택의 근거다. 품질(내용의 옳음)은 사람이 확인해야 한다.
+
 ## 5. 권장 방식 — "이미지 생성" 가이드
 
 ### 5.1 원칙: 그림을 "그리게" 하지 말고 "코드/구조를 만들게" 한다
@@ -294,6 +305,19 @@
 | 효과 | PDF 내보내기 11초 → 5초대(CDN 대기 제거), 폐쇄망에서도 도식 출력 |
 
 남은 알려진 한계: Chrome이 있어야 도식을 저장·내보낼 수 있다(서버에 이미 PDF용으로 필요). 도식 생성은 아직 **뼈대(시작 코드)** 수준이며, 설명으로 도식을 만드는 LLM 연동은 3단계다. 렌더러 도입 전에 저장된 리비전은 내보낼 때마다 현재 렌더러로 그려진다(새로 저장하면 SVG가 고정된다).
+
+### 6.2 3단계 — 완료 (2026-10-08): 설명 → 로컬 LLM → 구조(JSON) → Mermaid
+| 항목 | 구현 |
+|---|---|
+| 파이프라인 | `services/diagramLlm.ts`: 유형별 규칙·예시 프롬프트 + 컨텍스트 → Ollama(구조화 출력, JSON 스키마) → zod 검증 → `services/diagramSpec.ts`가 Mermaid 코드로 변환(라벨 이스케이프, 없는 노드를 가리키는 선 제거) → `renderMermaid`로 렌더링 검증. 실패하면 이유를 알려 주고 최대 3회 재시도 |
+| 유형 | 순서도·액티비티(스윔레인)·구성도/트리·유스케이스(순서도 근사)·시퀀스·클래스·상태·ERD·간트 9종 전부 |
+| 컨텍스트 | 블록이 속한 프로젝트의 CSCI/장비, CSC, CSU 이름과 설계 식별자를 자동 주입(`services/diagramContext.ts`). 설명에 나온 이름이 결과에 빠지면 `missingNames`로 알림 |
+| API | `POST /blocks/{blockId}/diagram-generate` `{diagramType, prompt}` → 초안(`mermaidSource`, `spec`, `model`, `attempts`, `missingNames`, `durationMs`). **저장하지 않음**. 권한은 블록 편집(EDIT), 감사 로그 `DIAGRAM_AI_GENERATED`. LLM 호출은 한 번에 하나씩 줄 세움 |
+| 화면 | 도식 블록의 **AI 초안 생성** 버튼, "AI 생성 초안" 상자(모델·시각·소요 시간·누락 이름), **확인했습니다** 체크 후 일반 저장 |
+| 출처 기록 | 저장하는 리비전 payload에 `ai: {model, generatedAt, reviewed}`만 남긴다(서버가 모양을 검증해 그 외 값은 버림) |
+| 점검 | `AI_DRAFT_UNREVIEWED`(경고): 확인 표시가 없는 AI 초안 도식 |
+| 보안 | 로컬 Ollama(127.0.0.1)만. 다른 주소는 `OLLAMA_ALLOW_REMOTE=1`을 명시해야 함. LLM 출력은 스키마 검증 후 서버가 코드로 만들므로 라벨의 스크립트·문법 주입이 닫힌다. 환경 변수: `OLLAMA_URL`, `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS` |
+| 시험 | `test/diagramLlm.test.ts`: 변환 골든(9유형), 재시도·실패·연결 오류, 주소 제한, 가짜 Ollama 서버로 API 전 과정. 모델 평가: `scripts/eval_diagram_specs.ts` |
 
 ### 6.3 2단계 — 완료 (2026-09-30)
 | 항목 | 구현 |

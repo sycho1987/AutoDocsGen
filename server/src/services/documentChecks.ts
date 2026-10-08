@@ -154,6 +154,8 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
       projectToken ||= strings.some((str) => PROJECT_PLACEHOLDER.test(str));
       placeholders += strings.reduce((n, str) => n + (str.match(SAMPLE_PLACEHOLDER)?.length ?? 0), 0);
       const kind = missingCaption(p);
+      const ai = (p as { ai?: { reviewed?: boolean } }).ai;
+      if (ai && ai.reviewed !== true) add("WARNING", "AI_DRAFT_UNREVIEWED", `${s.chapterNo} ${s.title}: AI가 만든 도식 초안을 사람이 확인하지 않았습니다(내용을 확인한 뒤 '확인했습니다'를 표시하고 저장).`, s.chapterNo);
       if (kind) add("WARNING", "CAPTION_MISSING", `${s.chapterNo} ${s.title}: ${kind}에 번호·제목(캡션)이 없습니다.`, s.chapterNo);
     }
     if (projectToken) add("WARNING", "PROJECT_TOKEN_LEFT", `${s.chapterNo} ${s.title}: 프로젝트 정보 자리표시자([모델번호] 등)가 남아 있습니다.`, s.chapterNo);

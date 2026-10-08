@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { AuthImage } from "../components/AuthImage";
 import type {
@@ -11,6 +11,7 @@ import type {
   SoftwareUnit,
   SoftwareUnitLevel,
 } from "../api/types";
+import { EditCard, EditFooter, OpenLink } from "../components/EditCard";
 import { StatusBadge } from "../components/StatusBadge";
 import { FileUploadButton } from "../components/FileUploadButton";
 import { projectHomeHelp } from "../help/content";
@@ -24,7 +25,7 @@ import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
 import { DeviceManager } from "./project-home/DeviceManager";
 import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
-import { ProjectEditForm, type ProjectFields } from "./project-home/ProjectEditForm";
+import { ProjectInfoCard, type ProjectFields } from "./project-home/ProjectInfoCard";
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -42,6 +43,9 @@ export function ProjectHomePage() {
   const [sharedBlocks, setSharedBlocks] = useState<ContentBlock[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [editingDocSelection, setEditingDocSelection] = useState(false);
+  const [editingConcept, setEditingConcept] = useState(false);
+  const [editingGlossary, setEditingGlossary] = useState(false);
+  const [editingDevices, setEditingDevices] = useState(false);
   const [cloning, setCloning] = useState(false);
   const [cloneName, setCloneName] = useState("");
 
@@ -259,38 +263,28 @@ export function ProjectHomePage() {
         </div>
       )}
 
-      {editing && project ? (
-        <ProjectEditForm project={project} busy={busy} onSave={saveEdit} onCancel={() => setEditing(false)} />
-      ) : (
-        <div className="page-header">
-          <div>
-            <h1>{project?.name ?? "불러오는 중..."}</h1>
-            {project?.modelNo && <p>모델번호 {project.modelNo}</p>}
-          </div>
-          <div className="row">
-            <Link className="btn btn-secondary" to={`/projects/${projectId}/traceability`}>
-              요구사항 추적표
-            </Link>
-            <button className="btn btn-secondary" disabled={!canEdit} onClick={() => setEditing(true)}>
-              프로젝트 수정
-            </button>
-            <button
-              className="btn btn-secondary"
-              disabled={!can("CREATE_PROJECT")}
-              title={can("CREATE_PROJECT") ? undefined : "프로젝트를 만들 수 있는 역할(작성자·관리자)만 복제할 수 있습니다"}
-              onClick={() => {
-                setCloneName(`${project?.name ?? ""} (복제)`);
-                setCloning(true);
-              }}
-            >
-              복제
-            </button>
-            <button className="btn btn-danger" disabled={busy || !access?.isOwner} title={access?.isOwner ? undefined : "프로젝트 소유자 또는 관리자만 삭제할 수 있습니다"} onClick={deleteProject}>
-              프로젝트 삭제
-            </button>
-          </div>
+      <div className="page-header">
+        <div>
+          <h1>{project?.name ?? "불러오는 중..."}</h1>
+          {project?.modelNo && <p>모델번호 {project.modelNo}</p>}
         </div>
-      )}
+        <div className="row">
+          <button
+            className="btn btn-secondary"
+            disabled={!can("CREATE_PROJECT")}
+            title={can("CREATE_PROJECT") ? undefined : "프로젝트를 만들 수 있는 역할(작성자·관리자)만 복제할 수 있습니다"}
+            onClick={() => {
+              setCloneName(`${project?.name ?? ""} (복제)`);
+              setCloning(true);
+            }}
+          >
+            복제
+          </button>
+          <button className="btn btn-danger" disabled={busy || !access?.isOwner} title={access?.isOwner ? undefined : "프로젝트 소유자 또는 관리자만 삭제할 수 있습니다"} onClick={deleteProject}>
+            프로젝트 삭제
+          </button>
+        </div>
+      </div>
 
       {cloning && (
         <div className="card row mb-5">
@@ -315,121 +309,154 @@ export function ProjectHomePage() {
           이 프로젝트에서 내 역할은 <strong>{ROLE_LABELS[access.role]}</strong>입니다. 작성·수정 권한이 없어 읽기 전용입니다(문서는 편집기에서 열어 볼 수 있습니다).
         </div>
       )}
+
       <fieldset disabled={!canEdit} className="fieldset-plain">
-      <div className="card mb-5">
-        <h2>프로젝트 개념도</h2>
-        <p className="hint mb-3">
-          여기에 올린 이미지는 프로젝트 공유 블록으로 저장되어, 각 문서의 표지·1장 개요에서 공통으로 가져다 쓸 수 있습니다.
-        </p>
-        {conceptDiagram?.latestRevision && (
-          <div className="image-frame mb-3">
-            <AuthImage assetUrl={(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl ?? ""} alt="프로젝트 개념도" />
-          </div>
-        )}
-        <FileUploadButton accept="image/*" disabled={busy} label="이미지 선택" onFile={uploadConceptDiagram} />
-        <span className="hint block mt-1">
-          AI로 개념도를 생성하는 기능은 아직 실제 이미지 생성 서비스가 연동되어 있지 않아 제공하지 않습니다.
-        </span>
-      </div>
-
-      <div className="card mb-5">
-        <h2>용어 및 약어</h2>
-        <p className="hint mb-3">
-          프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 &gt; 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.
-        </p>
-        <GlossaryEditor
-          block={glossaryBlock}
+        <ProjectInfoCard
+          project={project}
           busy={busy}
-          setBusy={setBusy}
-          ensureBlock={ensureGlossaryBlock}
-          onSaved={reload}
-          onError={showError}
+          canEdit={canEdit}
+          editing={editing}
+          onEdit={() => setEditing(true)}
+          onSave={saveEdit}
+          onCancel={() => setEditing(false)}
         />
-      </div>
 
-      <div className="card mb-5">
-        <div className="row between items-start">
-          <h2>CSCI/장비 목록</h2>
-          <HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />
-        </div>
-        <p className="hint mb-3">
-          CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤
-          아래 "산출물 현황"에서 CSCI별 문서를 추가하세요.
-        </p>
-        <DeviceManager
-          devices={devices}
-          busy={busy}
-          expandedDeviceId={expandedDeviceId}
-          unitsByDevice={unitsByDevice}
-          onAdd={addDevice}
-          onSetParent={setDeviceParent}
-          onDelete={deleteDevice}
-          onUpdate={updateDevice}
-          onToggleExpand={toggleDeviceExpand}
-          onAddUnit={addUnit}
-          onDeleteUnit={deleteUnit}
-          onUpdateUnit={updateUnit}
-        />
-      </div>
+        <EditCard
+          title="요구사항 추적표"
+          hint="요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다."
+          editing={false}
+          headerExtra={<OpenLink to={`/projects/${projectId}/traceability`}>추적표 열기</OpenLink>}
+        >
+          <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
+        </EditCard>
 
-      <div className="card">
-        <div className="row between" style={{ marginBottom: editingDocSelection ? "var(--space-3)" : undefined }}>
-          <h2 className="mb-0">산출물 현황</h2>
-          <button className="btn btn-secondary" onClick={() => setEditingDocSelection((v) => !v)}>
-            {editingDocSelection ? "닫기" : "산출물 목록 편집"}
-          </button>
-        </div>
-        {editingDocSelection && (
-          <DocSelectionPanel
-            docTypes={docTypes}
-            documents={documents ?? []}
-            busy={busy}
-            onSave={saveDocSelection}
-          />
-        )}
-        {documents === null && <p>불러오는 중...</p>}
-        {documents !== null && visible.length === 0 && (
-          <div className="empty-state">테일러링에서 선택된 산출물이 없습니다.</div>
-        )}
-        <div className="table-wrap mb-3">
-          {visible.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">문서종류</th>
-                  <th scope="col">CSCI/장비</th>
-                  <th scope="col">상태</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((d) => (
-                  <tr key={d.id}>
-                    <td>{d.documentTypeCode}</td>
-                    <td>{d.deviceName ?? "전체(공통)"}</td>
-                    <td>
-                      <StatusBadge status={d.status} />
-                    </td>
-                    <td>
-                      <div className="row">
-                        <Link className="btn btn-secondary" to={`/projects/${projectId}/documents/${d.id}`}>
-                          편집기 열기
-                        </Link>
-                        {d.deviceId && (
-                          <button className="btn btn-ghost" disabled={busy} onClick={() => deleteCsciDocument(d.id)}>
-                            삭제
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <EditCard
+          title="프로젝트 개념도"
+          hint="여기에 올린 이미지는 프로젝트 공유 블록으로 저장되어, 각 문서의 표지·1장 개요에서 공통으로 가져다 쓸 수 있습니다."
+          editing={editingConcept}
+          canEdit={canEdit}
+          onEdit={() => setEditingConcept(true)}
+        >
+          {conceptDiagram?.latestRevision ? (
+            <div className="image-frame mb-3">
+              <AuthImage assetUrl={(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl ?? ""} alt="프로젝트 개념도" />
+            </div>
+          ) : (
+            <div className="empty-state">등록된 개념도가 없습니다.{editingConcept ? "" : " 오른쪽 위 [편집]에서 이미지를 올리세요."}</div>
           )}
-        </div>
-        <AddCsciDocumentForm docTypes={docTypes} devices={devices} busy={busy} onAdd={addCsciDocument} />
-      </div>
+          {editingConcept && (
+            <>
+              <FileUploadButton accept="image/*" disabled={busy} label={conceptDiagram?.latestRevision ? "이미지 바꾸기" : "이미지 선택"} onFile={uploadConceptDiagram} />
+              <span className="hint block mt-1">
+                올리면 바로 저장됩니다. AI로 개념도를 생성하는 기능은 아직 실제 이미지 생성 서비스가 연동되어 있지 않아 제공하지 않습니다.
+              </span>
+              <EditFooter onCancel={() => setEditingConcept(false)} />
+            </>
+          )}
+        </EditCard>
+
+        <EditCard
+          title="용어 및 약어"
+          hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
+          editing={editingGlossary}
+          canEdit={canEdit}
+          onEdit={() => setEditingGlossary(true)}
+        >
+          <GlossaryEditor
+            block={glossaryBlock}
+            busy={busy}
+            setBusy={setBusy}
+            ensureBlock={ensureGlossaryBlock}
+            onSaved={reload}
+            onError={showError}
+            editing={editingGlossary}
+            onClose={() => setEditingGlossary(false)}
+          />
+        </EditCard>
+
+        <EditCard
+          title="CSCI/장비 목록"
+          hint='CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤 아래 "산출물 현황"에서 CSCI별 문서를 추가하세요.'
+          editing={editingDevices}
+          canEdit={canEdit}
+          onEdit={() => setEditingDevices(true)}
+          headerExtra={<HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />}
+        >
+          <DeviceManager
+            devices={devices}
+            busy={busy}
+            expandedDeviceId={expandedDeviceId}
+            unitsByDevice={unitsByDevice}
+            onAdd={addDevice}
+            onSetParent={setDeviceParent}
+            onDelete={deleteDevice}
+            onUpdate={updateDevice}
+            onToggleExpand={toggleDeviceExpand}
+            onAddUnit={addUnit}
+            onDeleteUnit={deleteUnit}
+            onUpdateUnit={updateUnit}
+            editing={editingDevices}
+            onClose={() => setEditingDevices(false)}
+          />
+        </EditCard>
+
+        <EditCard
+          title="산출물 현황"
+          hint="[편집]에서 작성할 산출물을 고르고(테일러링) CSCI별 문서를 추가·삭제합니다. 문서 내용은 [편집기 열기]에서 씁니다."
+          editing={editingDocSelection}
+          canEdit={canEdit}
+          onEdit={() => setEditingDocSelection(true)}
+        >
+          {editingDocSelection && (
+            <DocSelectionPanel
+              docTypes={docTypes}
+              documents={documents ?? []}
+              busy={busy}
+              onSave={saveDocSelection}
+              onCancel={() => setEditingDocSelection(false)}
+            />
+          )}
+          {documents === null && <p>불러오는 중...</p>}
+          {documents !== null && visible.length === 0 && (
+            <div className="empty-state">테일러링에서 선택된 산출물이 없습니다.</div>
+          )}
+          <div className="table-wrap mb-3">
+            {visible.length > 0 && (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">문서종류</th>
+                    <th scope="col">CSCI/장비</th>
+                    <th scope="col">상태</th>
+                    <th scope="col"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.documentTypeCode}</td>
+                      <td>{d.deviceName ?? "전체(공통)"}</td>
+                      <td>
+                        <StatusBadge status={d.status} />
+                      </td>
+                      <td>
+                        <div className="row">
+                          <OpenLink to={`/projects/${projectId}/documents/${d.id}`}>편집기 열기</OpenLink>
+                          {editingDocSelection && d.deviceId && (
+                            <button className="btn btn-ghost text-danger" disabled={busy} onClick={() => deleteCsciDocument(d.id)}>
+                              삭제
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={devices} busy={busy} onAdd={addCsciDocument} />}
+        </EditCard>
       </fieldset>
 
       {projectId && <MembersCard projectId={projectId} access={access} />}

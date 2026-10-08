@@ -44,6 +44,7 @@
 .block { display: block !important; }
 .hidden { display: none !important; }
 .no-underline { text-decoration: none !important; }
+.scroll-y-30rem { max-height: 30rem !important; overflow-y: auto !important; }
 .scroll-y-10rem { max-height: 10rem !important; overflow-y: auto !important; }
 
 .text-default { color: var(--color-text) !important; }

@@ -247,7 +247,7 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   // 2) 요구사항·설계·시험·추적 연결 (문서보다 먼저 만들어야 문서 뒤의 추적표에 반영된다)
   for (const [id, category, description] of REQUIREMENTS) await api.post(`/projects/${P}/requirements`, { id, category, description });
   for (const [csuName, did] of csuIds) await api.post(`/projects/${P}/design-items`, { id: did, type: "STRUCTURE", description: `${csuName} 설계` });
-  for (const [id, status, description] of TESTS) await api.post(`/projects/${P}/test-cases`, { id, status, description });
+  for (const [id, , description] of TESTS) await api.post(`/projects/${P}/test-cases`, { id, description });
   for (const [reqId, parts, testId] of LINKS) {
     const csus = parts.map((p) => [...csuIds.keys()].find((n) => n.startsWith(p))).filter((n): n is string => Boolean(n));
     for (const [i, name] of csus.entries()) {

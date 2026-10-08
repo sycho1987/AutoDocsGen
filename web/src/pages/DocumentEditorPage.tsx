@@ -5,6 +5,7 @@ import type {
   BlockType,
   DiagramPayload,
   DiagramTypeInfo,
+  AiDiagramDraft,
   ProjectMember,
   CheckResult,
   ContentBlock,
@@ -274,6 +275,16 @@ export function DocumentEditorPage() {
     }
   }
 
+  // 설명 → 로컬 LLM 도식 초안. 저장은 하지 않는다(사람이 확인한 뒤 일반 저장).
+  async function generateDiagram(block: ContentBlock, diagramType: string, prompt: string): Promise<AiDiagramDraft | null> {
+    try {
+      return await api.post<AiDiagramDraft>(`/blocks/${block.id}/diagram-generate`, { diagramType, prompt });
+    } catch (err) {
+      showError(err);
+      return null;
+    }
+  }
+
   // 자동 생성된 적이 있는 구조도를 CSCI/CSC/CSU 구성에서 다시 만든다(서버가 새 리비전으로 저장).
   function regenerateDiagram(block: ContentBlock) {
     return run(async () => {
@@ -476,6 +487,7 @@ export function DocumentEditorPage() {
                       diagramTypes={diagramTypes}
                       onSaveDiagram={(payload) => saveDiagram(block, payload)}
                       onRequestSkeleton={(type, prompt) => requestSkeleton(block, type, prompt)}
+                      onGenerateDiagram={(type, prompt) => generateDiagram(block, type, prompt)}
                       onRegenerateDiagram={() => regenerateDiagram(block)}
                       onSaveCaption={(caption) => saveCaption(block, caption)}
                       onSaveTable={(columns, rows) => saveTableContent(block, columns, rows)}

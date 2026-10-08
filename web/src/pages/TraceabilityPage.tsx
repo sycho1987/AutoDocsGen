@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow } from "../api/traceability-types";
+import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
 import type { Device } from "../api/types";
 import { BackToProjectLink } from "../components/BackToProjectLink";
+import { EditCard } from "../components/EditCard";
 import { traceabilityHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { CoverageTable } from "./traceability/CoverageTable";
-import { DesignForm, LinkForm, RequirementForm, TestForm } from "./traceability/RegisterForms";
+import { DesignDialog, LinkDialog, RequirementDialog, TestDialog } from "./traceability/ManageDialogs";
 
 export function TraceabilityPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -23,6 +24,8 @@ export function TraceabilityPage() {
   const [requirements, setRequirements] = useState<RequirementItem[]>([]);
   const [designItems, setDesignItems] = useState<DesignItem[]>([]);
   const [testCases, setTestCases] = useState<TestCase[]>([]);
+  const [links, setLinks] = useState<TraceLink[]>([]);
+  const [dialog, setDialog] = useState<"requirement" | "design" | "test" | "link" | null>(null);
 
   async function reload() {
     const qs = gapOnly ? "?coverage=gap" : "";
@@ -33,6 +36,7 @@ export function TraceabilityPage() {
     setRequirements(await api.get<RequirementItem[]>(`/projects/${projectId}/requirements`));
     setDesignItems(await api.get<DesignItem[]>(`/projects/${projectId}/design-items`));
     setTestCases(await api.get<TestCase[]>(`/projects/${projectId}/test-cases`));
+    setLinks(await api.get<TraceLink[]>(`/projects/${projectId}/traceability-links`));
   }
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export function TraceabilityPage() {
   }
 
   if (!projectId) return null;
-  const formProps = { projectId, busy, run };
+  const dialogProps = { projectId, busy, run, onClose: () => setDialog(null) };
 
   return (
     <div>
@@ -76,19 +80,36 @@ export function TraceabilityPage() {
         </div>
       )}
 
-      <div className="row items-start gap-4">
-        <fieldset disabled={!can("EDIT")} className="fieldset-plain card stack flex-20rem">
-          <h2>등록</h2>
-          <RequirementForm {...formProps} items={requirements} />
-          <DesignForm {...formProps} items={designItems} />
-          <TestForm {...formProps} items={testCases} />
-          <LinkForm {...formProps} requirements={requirements} designItems={designItems} testCases={testCases} devices={devices} />
-        </fieldset>
+      <div className="trace-summary mb-5">
+        <EditCard title="요구사항 식별자" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("requirement")} className="mb-0">
+          <strong>{requirements.length}건</strong>
+          <span className="hint block">식별자·종류·요구사항명</span>
+        </EditCard>
+        <EditCard title="설계 식별자" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("design")} className="mb-0">
+          <strong>{designItems.length}건</strong>
+          <span className="hint block">식별자·종류</span>
+        </EditCard>
+        <EditCard title="시험 식별자" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("test")} className="mb-0">
+          <strong>{testCases.length}건</strong>
+          <span className="hint block">식별자</span>
+        </EditCard>
+        <EditCard title="추적 연결" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("link")} className="mb-0">
+          <strong>{links.length}건</strong>
+          <span className="hint block">요구사항 ↔ 설계 ↔ 시험</span>
+        </EditCard>
+      </div>
 
+      <div className="row items-start gap-4">
         <div className="card flex-1">
+          <h2>추적표</h2>
           <CoverageTable matrix={matrix} />
         </div>
       </div>
+
+      {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}
+      {dialog === "design" && <DesignDialog {...dialogProps} items={designItems} />}
+      {dialog === "test" && <TestDialog {...dialogProps} items={testCases} />}
+      {dialog === "link" && <LinkDialog {...dialogProps} links={links} requirements={requirements} designItems={designItems} testCases={testCases} devices={devices} />}
     </div>
   );
 }

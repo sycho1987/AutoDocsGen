@@ -14,8 +14,18 @@ export interface DesignItem {
 export interface TestCase {
   id: string;
   projectId: string;
-  status: string;
   description: string | null;
+}
+export interface TraceLink {
+  id: string;
+  requirementId: string;
+  designId: string | null;
+  testId: string | null;
+  deviceId: string | null;
+  softwareUnitId: string | null;
+  deviceName: string | null;
+  softwareUnitName: string | null;
+  softwareUnitLevel: "CSC" | "CSU" | null;
 }
 export interface TraceabilityMatrixRow {
   requirement: RequirementItem;
