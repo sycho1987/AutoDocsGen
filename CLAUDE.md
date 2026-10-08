@@ -46,7 +46,7 @@
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`). 보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
 
 ## 한글(HWPX)·Word 내보내기
-- 문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`. HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다. 서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
+- 구조·검증 상태·미확인 가정은 `docs/export-office.md`. 문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`. HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다. 서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
 
 ## 검증·시연용 샘플 프로젝트
 - "산출물 검증용" 프로젝트(전 산출물 11종 + CSCI별 SDD·SRS, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터, 확정 버전·서명 포함)를 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략). 다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.

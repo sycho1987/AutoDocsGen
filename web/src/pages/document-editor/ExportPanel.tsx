@@ -36,8 +36,8 @@ export function ExportPanel({
       <div className="row mt-2">
         {(
           [
-            ["hwpx", "한글(HWPX)로 내보내기"],
-            ["docx", "Word(DOCX)로 내보내기"],
+            ["hwpx", "한글(HWPX) 내보내기"],
+            ["docx", "Word(DOCX) 내보내기"],
           ] as const
         ).map(([ext, label]) => (
           <button
