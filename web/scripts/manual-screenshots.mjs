@@ -111,6 +111,19 @@ await page.getByLabel("SVD 적용").selectOption("EXCLUDE").catch(() => {});
 await page.locator(".card", { has: page.getByRole("heading", { name: "산출물 현황" }) }).last().screenshot({ path: path.join(outDir, "05-tailoring-edit.png") });
 console.log("shot 05-tailoring-edit");
 
+// 프로젝트 일정 카드: 읽기(간트 타임라인 + 표)와 편집 상태
+await page.reload();
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+const scheduleCard = page.locator("#card-schedule");
+await scheduleCard.scrollIntoViewIfNeeded();
+await page.waitForTimeout(500);
+await scheduleCard.screenshot({ path: path.join(outDir, "24-schedule.png") });
+console.log("shot 24-schedule");
+await scheduleCard.getByRole("button", { name: "프로젝트 일정 편집" }).click();
+await page.waitForTimeout(300);
+await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") });
+console.log("shot 25-schedule-edit");
+
 // 문서 편집기
 const open = async (doc, chapter) => {
   await page.goto(`${BASE}/projects/${P}/documents/${doc.id}`);
@@ -127,6 +140,8 @@ await open(docOf("IDD"), "3.1.1.1.1");
 await shotPanel("09-editor-interface-diagram");
 await open(docOf("STD"), "5.1");
 await shotPanel("10-editor-gantt");
+await open(docOf("SDP"), "6");
+await shotPanel("26-editor-sdp-schedule");
 await open(docOf("SCS"), "3.1");
 await shotPanel("11-editor-hw-family");
 await open(docOf("SDP"), "1.2");
@@ -172,6 +187,11 @@ await page.goto(`${BASE}/admin/users`);
 await page.getByRole("heading", { name: "사용자 관리" }).waitFor();
 await page.getByRole("row", { name: /author@example.com/ }).waitFor();
 await shot("19-users", { fullPage: true });
+await page.getByRole("button", { name: "관리", exact: true }).click();
+await page.getByRole("list", { name: "관리 메뉴" }).waitFor();
+await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 260 } });
+console.log("shot 27-admin-menu");
+await page.keyboard.press("Escape");
 await page.locator("header").getByRole("button", { name: /dev@autodocsgen.local/ }).click();
 await page.getByLabel(/^현재 비밀번호/).waitFor();
 await shot("20-account");

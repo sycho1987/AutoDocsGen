@@ -611,8 +611,18 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
 
 test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화하고, 일반 사용자는 관리 메뉴가 없으며 비밀번호를 바꿀 수 있다", async () => {
   await page.goto("/");
+  // 관리자 전용 "관리" 메뉴: 열림 상태를 알리고, Esc로 닫히며, 하위에 사용자 관리·감사 로그가 있다.
+  const adminMenu = page.getByRole("button", { name: "관리", exact: true });
+  await expect(adminMenu).toHaveAttribute("aria-expanded", "false");
+  await adminMenu.click();
+  await expect(adminMenu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("list", { name: "관리 메뉴" }).getByRole("link")).toHaveText(["사용자 관리", "감사 로그"]);
+  await page.keyboard.press("Escape");
+  await expect(adminMenu).toHaveAttribute("aria-expanded", "false");
+  await adminMenu.click();
   await page.getByRole("link", { name: "사용자 관리" }).click();
   await expect(page.getByRole("heading", { name: "사용자 관리" })).toBeVisible();
+  await expect(adminMenu).toHaveAttribute("aria-current", "page");
 
   // 추가
   const email = `e2e-user-${Date.now()}@example.com`;
@@ -650,6 +660,7 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await p2.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible();
   await expect(p2.getByRole("link", { name: "사용자 관리" })).toHaveCount(0);
+  await expect(p2.getByRole("button", { name: "관리", exact: true })).toHaveCount(0);
   await p2.goto("/admin/users");
   await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible(); // 목록으로 돌려보냄
   await p2.getByRole("button", { name: new RegExp(email) }).click();
@@ -729,6 +740,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
 
   // 감사 로그
   await page.goto("/");
+  await page.getByRole("button", { name: "관리", exact: true }).click();
   await page.getByRole("link", { name: "감사 로그" }).click();
   await expect(page.getByRole("heading", { name: "감사 로그" })).toBeVisible();
   await expect(page.getByRole("row", { name: /참여자 추가/ }).first()).toBeVisible();

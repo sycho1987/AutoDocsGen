@@ -103,6 +103,16 @@ erDiagram
     uuid decision_id FK
     uuid member_id FK
   }
+  project_schedule_items {
+    uuid id PK
+    uuid project_id FK
+    string kind
+    string group_name
+    string name
+    string start_date
+    string end_date
+  }
+  projects ||--o{ project_schedule_items : "project_id"
   projects ||--o{ devices : "project_id"
   devices ||--o{ devices : "parent_device_id"
   devices ||--o{ software_units : "device_id"

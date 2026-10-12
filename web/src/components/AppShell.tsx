@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
+import { Link, Outlet, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { HelpPanel } from "../help/HelpPanel";
 import { APP_NAME, pageTitle } from "../lib/appName";
+import { AdminMenu } from "./AdminMenu";
 import { ContrastToggle } from "./ContrastToggle";
 
 // 화면(주소)별 문서 제목 — 스크린리더와 브라우저 탭에서 어디인지 알 수 있게 한다(KRDS: 페이지마다 고유한 제목).
@@ -70,16 +71,7 @@ export function AppShell() {
             </svg>
             프로젝트 목록
           </Link>
-          {user.role === "ADMIN" && (
-            <NavLink to="/admin/users" className={({ isActive }) => `app-nav-link${isActive ? " active" : ""}`}>
-              사용자 관리
-            </NavLink>
-          )}
-          {user.role === "ADMIN" && (
-            <NavLink to="/admin/audit" className={({ isActive }) => `app-nav-link${isActive ? " active" : ""}`}>
-              감사 로그
-            </NavLink>
-          )}
+          {user.role === "ADMIN" && <AdminMenu />}
         </nav>
         <div className="row">
           <ContrastToggle />

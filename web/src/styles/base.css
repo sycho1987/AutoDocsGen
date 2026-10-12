@@ -526,3 +526,13 @@ td > .select { min-width: 15rem; } /* "위원회 위원" 같은 긴 항목이 �
 .breadcrumb a { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-text-muted); text-decoration: none; padding: .2rem .4rem; border-radius: var(--radius-small); }
 .breadcrumb a:hover { color: var(--color-primary); text-decoration: underline; }
 .breadcrumb [aria-current="page"] { color: var(--color-text); font-weight: 700; }
+
+/* 관리자 "관리" 하위 메뉴(주 메뉴) */
+.app-menu { position: relative; }
+.app-menu-button { background: transparent; border: 0; cursor: pointer; font: var(--font-body-small-bold); }
+.app-menu-button svg { transition: transform .15s; }
+.app-menu-button svg.flip { transform: rotate(180deg); }
+.app-menu-list { position: absolute; top: 100%; left: 0; z-index: 50; min-width: 16rem; margin: 0; padding: var(--space-1); list-style: none; background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-medium); box-shadow: 0 4px 12px rgba(0, 0, 0, .12); }
+.app-menu-list a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-small); color: var(--color-text); text-decoration: none; font: var(--font-body-small); white-space: nowrap; }
+.app-menu-list a:hover { background: var(--color-bg-surface-sunken); }
+.app-menu-list a.active { color: var(--color-primary); font-weight: 700; background: var(--color-primary-subtle); }

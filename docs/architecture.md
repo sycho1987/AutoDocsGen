@@ -7,8 +7,8 @@
 
 ![화면 흐름도](architecture/screen-flow.png)
 
-- 모든 화면은 로그인 뒤에 열립니다. 사용자 관리·감사 로그는 관리자만 보입니다.
-- 프로젝트 홈의 카드와 추적표·편집기의 창은 같은 규칙(읽기 → 편집 → 저장/취소)입니다. 다른 화면으로 가는 버튼은 이름 끝에 →가 붙습니다.
+- 모든 화면은 로그인 뒤에 열립니다. 사용자 관리·감사 로그는 관리자에게만 보이는 **관리** 메뉴 안에 있습니다.
+- 프로젝트 홈의 카드와 추적표·편집기의 창은 같은 규칙(읽기 → 편집 → 저장/취소)입니다. 다른 화면으로 가는 버튼은 이름 끝에 →가 붙고, 되돌아가는 길은 제목 위 **브레드크럼**(프로젝트 목록 › 프로젝트 › 현재 화면)입니다. 프로젝트 일정 카드에 입력한 작업·마일스톤은 SDP 6장의 간트·일정 표로 자동 반영됩니다.
 
 ```mermaid
 flowchart LR
@@ -24,13 +24,14 @@ flowchart LR
     H3["용어 및 약어"]
     H4["CSCI/장비 목록<br/>(CSC/CSU 구성)"]
     H5["산출물 현황<br/>(테일러링·CSCI별 문서)"]
+    H7["프로젝트 일정<br/>(작업·마일스톤 → SDP 6장 간트)"]
     H6["프로젝트 참여자"]
   end
   HOME --- HOMECARDS
   HOME -- "복제·삭제" --> LIST
 
   HOME -- "추적표 열기 →" --> TRACE["요구사항 추적표<br/>/projects/:id/traceability"]
-  TRACE -- "← 프로젝트 개요로" --> HOME
+  TRACE -- "브레드크럼" --> HOME
   subgraph TRACEDLG["관리 창 (목록·추가·수정·삭제)"]
     direction TB
     T1["요구사항 식별자"]
@@ -41,7 +42,7 @@ flowchart LR
   TRACE --- TRACEDLG
 
   H5 -- "편집기 열기 →" --> EDITOR["문서 편집기<br/>/projects/:id/documents/:docId"]
-  EDITOR -- "← 프로젝트 개요로" --> HOME
+  EDITOR -- "브레드크럼" --> HOME
   subgraph EDITORDLG["편집기의 창·패널"]
     direction TB
     E1["블록 편집<br/>(텍스트·표·이미지·도식, AI 초안)"]
@@ -51,8 +52,8 @@ flowchart LR
   end
   EDITOR --- EDITORDLG
 
-  LIST -. "관리자만" .-> USERS["사용자 관리<br/>/admin/users"]
-  LIST -. "관리자만" .-> AUDIT["감사 로그<br/>/admin/audit"]
+  LIST -. "관리자만: 관리 메뉴" .-> USERS["사용자 관리<br/>/admin/users"]
+  LIST -. "관리자만: 관리 메뉴" .-> AUDIT["감사 로그<br/>/admin/audit"]
   HELP(["도움말 패널<br/>(모든 화면)"]) -.- LIST
 ```
 
@@ -65,7 +66,7 @@ flowchart LR
 ![문서·절·블록·버전 ERD](architecture/erd-documents.png)
 
 ### 2.2 구성·추적성·형상변경
-CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계·시험 식별자를 추적 연결(`traceability_links`)로 이어 붙입니다. 형상 변경(`configuration_change_requests`)과 기준선(`baselines`)이 문서 버전에 걸립니다.
+CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계·시험 식별자를 추적 연결(`traceability_links`)로 이어 붙입니다. 형상 변경(`configuration_change_requests`)과 기준선(`baselines`)이 문서 버전에 걸립니다. 프로젝트 일정(`project_schedule_items`: 작업 기간·마일스톤 회의 날짜)은 SDP 6장의 간트·일정 표를 만드는 원천입니다.
 
 ![구성·추적성·형상변경 ERD](architecture/erd-config-trace.png)
 
