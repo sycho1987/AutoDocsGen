@@ -21,6 +21,8 @@ export function AppShell() {
   const { user, loading, logout } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
   const { pathname } = useLocation();
+  // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트 목록" 메뉴에 속한다.
+  const inProjects = pathname === "/" || pathname.startsWith("/projects") || pathname === "/new";
   const mainRef = useRef<HTMLElement>(null);
   const first = useRef(true);
 
@@ -57,7 +59,7 @@ export function AppShell() {
           </Link>
         </div>
         <nav className="app-nav" aria-label="주 메뉴">
-          <NavLink to="/" end className={({ isActive }) => `app-nav-link${isActive ? " active" : ""}`}>
+          <Link to="/" className={`app-nav-link${inProjects ? " active" : ""}`} aria-current={inProjects ? "page" : undefined}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 fillRule="evenodd"
@@ -67,7 +69,7 @@ export function AppShell() {
               />
             </svg>
             프로젝트 목록
-          </NavLink>
+          </Link>
           {user.role === "ADMIN" && (
             <NavLink to="/admin/users" className={({ isActive }) => `app-nav-link${isActive ? " active" : ""}`}>
               사용자 관리

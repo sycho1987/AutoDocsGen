@@ -36,6 +36,7 @@ export function MembersCard({ projectId, access }: { projectId: string; access: 
   const base = `/projects/${projectId}/members`;
   return (
     <EditCard
+      anchorId="card-members"
       title="프로젝트 참여자"
       hint="참여자로 등록된 사람만 이 프로젝트를 볼 수 있습니다(전체 관리자 제외). 역할을 따로 주면 이 프로젝트 안에서는 그 역할로 동작합니다."
       editing={editing}

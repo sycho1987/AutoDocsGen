@@ -40,7 +40,11 @@
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/tailoring-rules.md` 참고.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서). 수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`을 순서대로 먼저 적용한다.
+
+## 프로젝트 일정 (간트·마일스톤)
+- 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다. 테이블 `project_schedule_items`(마이그레이션 007), 라우트 `routes/schedule.ts`(`/projects/:id/schedule`, 접근 통제는 기존 `/projects/:id/...` 규칙).
+- 저장하면 `services/scheduleDiagrams.ts`(trigger `schedule`)가 SDP 6장에 간트 도식과 "빌드별 일정 및 활동계획" 표를 자동 생성한다(`refreshScheduleBlocks`). 일정이 비면 양식 예시 유지, SDP의 표·도식을 직접 고치면 자동 갱신 중지(공통 규칙).
 
 ## 자동 생성 표·도식
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`). 보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
@@ -48,6 +52,12 @@
 ## 도식 AI 초안 (로컬 LLM)
 - 설명 → 로컬 Ollama가 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`). 저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
 - 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`. 모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요). 자세한 내용은 `docs/diagrams-guide.md` 6.2.
+
+## SDD 목차 자동 생성 (CSC/CSU)
+- `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때). 자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`). 사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다. 기존 PostgreSQL DB는 `db/migrations/006_generated_sections.postgres.sql`을 먼저 적용한다.
+
+## 작성 진도(%)
+- `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`. 규칙은 매뉴얼 3.0. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
 
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/export-office.md`. 문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`. HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다. 서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.

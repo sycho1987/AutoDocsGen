@@ -1,6 +1,7 @@
 import { QueryableClient } from "../db";
 import { syncConceptImage } from "./conceptImage";
 import { runGenerators } from "./generators";
+import { syncUnitSections } from "./unitSections";
 import { tailoringSummary } from "./tailoring";
 
 type SampleBlockSpec = { type: "text" | "table" | "diagram"; [key: string]: unknown };
@@ -228,6 +229,8 @@ export async function autoPopulateStructureSection(
 ) {
   if (documentTypeCode === "SCS" && !deviceId) await removeLegacyScsDiagram(client, documentId);
 
+  // SDD: 등록한 CSC/CSU로 3.2.2.x·4.1.x 절을 먼저 만든다(services/unitSections.ts).
+  await syncUnitSections(client, { id: documentId, projectId, documentTypeCode, deviceId });
   // 구성(장비/CSC/CSU)에서 만드는 표·도식과, 원천 표에서 만드는 도식 (services/generators.ts에 등록된 규칙 전부)
   await runGenerators(client, { id: documentId, projectId, documentTypeCode, deviceId });
   // 프로젝트 개념도가 이미 올라와 있으면 SDP 1.2의 예시 그림 자리에 넣는다.

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Project } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { ProgressRing } from "../components/ProgressRing";
 import { projectListHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 
@@ -44,9 +45,17 @@ export function ProjectListPage() {
         {projects?.map((p) => (
           <Link key={p.id} to={`/projects/${p.id}`} className="card-link">
             <div className="row between">
-              <div>
-                <h3>{p.name}</h3>
-                {p.modelNo && <div className="meta">모델번호 {p.modelNo}</div>}
+              <div className="row">
+                {p.progressPercent !== undefined && <ProgressRing percent={p.progressPercent} label={`${p.name} 산출문서 작성 진도`} />}
+                <div>
+                  <h3>{p.name}</h3>
+                  {p.modelNo && <div className="meta">모델번호 {p.modelNo}</div>}
+                  {p.documentCount !== undefined && (
+                    <div className="meta">
+                      작성 대상 문서 {p.documentCount}개 · 승인 {p.approvedCount ?? 0}개
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="meta text-right">
                 <div>최초 생성일 {p.createdAt.slice(0, 10)}</div>

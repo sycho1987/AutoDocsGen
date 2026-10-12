@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Breadcrumb } from "../components/Breadcrumb";
 import { Navigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { AuditLogEntry } from "../api/types";
@@ -57,6 +58,7 @@ export function AuditLogPage() {
 
   return (
     <div>
+      <Breadcrumb items={[{ label: "감사 로그" }]} />
       <div className="page-header">
         <div>
           <h1>감사 로그</h1>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Breadcrumb } from "../components/Breadcrumb";
 import { Navigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { ManagedUser, UserRole } from "../api/types";
@@ -66,6 +67,7 @@ export function UsersPage() {
 
   return (
     <div>
+      <Breadcrumb items={[{ label: "사용자 관리" }]} />
       <div className="page-header">
         <div>
           <h1>사용자 관리</h1>

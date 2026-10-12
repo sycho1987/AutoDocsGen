@@ -120,6 +120,8 @@ CREATE TABLE document_sections (
   title                  TEXT NOT NULL,
   title_override        TEXT,
   order_index            INT NOT NULL DEFAULT 0,
+  generated_kind         TEXT,
+  generated_unit_id      TEXT REFERENCES software_units(id) ON DELETE SET NULL,
   created_at             TIMESTAMPTZ NOT NULL DEFAULT (now()),
   UNIQUE (project_document_id, chapter_no)
 );
@@ -443,6 +445,19 @@ CREATE TABLE project_members (
   added_at   TIMESTAMPTZ NOT NULL DEFAULT (now()),
   PRIMARY KEY (project_id, user_id)
 );
+
+CREATE TABLE project_schedule_items (
+  id         TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('TASK','MILESTONE')),
+  group_name TEXT,
+  name       TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  end_date   TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT (now())
+);
+CREATE INDEX idx_schedule_items_project ON project_schedule_items(project_id, sort_order);
 
 CREATE TABLE audit_logs (
   id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),

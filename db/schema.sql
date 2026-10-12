@@ -149,6 +149,8 @@ CREATE TABLE document_sections (
   title                  TEXT NOT NULL, -- 생성 시 템플릿에서 복사(title_override로 이후 변경 가능)
   title_override        TEXT,
   order_index            INT NOT NULL DEFAULT 0,
+  generated_kind         TEXT, -- NULL이 아니면 구성(CSC/CSU)에서 자동 생성된 절(services/unitSections.ts)
+  generated_unit_id      UUID REFERENCES software_units(id) ON DELETE SET NULL,
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (project_document_id, chapter_no)
 );
@@ -493,6 +495,20 @@ CREATE TABLE project_members (
   added_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (project_id, user_id)
 );
+
+-- 프로젝트 일정: 작업(기간)과 주요 마일스톤 회의(날짜). SDP 6장 간트·일정표의 원천.
+CREATE TABLE project_schedule_items (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('TASK','MILESTONE')),
+  group_name TEXT,
+  name       TEXT NOT NULL,
+  start_date TEXT NOT NULL CHECK (start_date ~ '^\d{4}-\d{2}-\d{2}$'),
+  end_date   TEXT CHECK (end_date IS NULL OR end_date ~ '^\d{4}-\d{2}-\d{2}$'),
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_schedule_items_project ON project_schedule_items(project_id, sort_order);
 
 -- 감사 로그: 누가 언제 무엇을 했는지(로그인, 확정, 승인, 권한 변경 등). 비밀번호 같은 비밀은 남기지 않는다.
 CREATE TABLE audit_logs (

@@ -1,0 +1,80 @@
+# 구조 문서: 데이터 구조(ERD)와 화면 흐름도
+
+> 2026-10-10 작성. ERD는 `db/schema.sql`을 읽어 자동으로 뽑은 것이고(키와 주요 열만), 화면 흐름은 `web/src/App.tsx`의 경로와 화면의 버튼 이동을 따른다.
+> 그림 파일(`docs/architecture/*.png`·`.svg`)과 원본(`*.mmd`, Mermaid)이 같은 폴더에 있다. 이 문서의 코드 블록은 도구의 도식 편집기에 그대로 붙여 넣어도 그려진다.
+
+## 1. 화면 흐름도
+
+![화면 흐름도](architecture/screen-flow.png)
+
+- 모든 화면은 로그인 뒤에 열립니다. 사용자 관리·감사 로그는 관리자만 보입니다.
+- 프로젝트 홈의 카드와 추적표·편집기의 창은 같은 규칙(읽기 → 편집 → 저장/취소)입니다. 다른 화면으로 가는 버튼은 이름 끝에 →가 붙습니다.
+
+```mermaid
+flowchart LR
+  LOGIN["로그인<br/>/login"] --> LIST["프로젝트 목록<br/>/"]
+  LIST --> NEW["새 프로젝트<br/>/projects/new"]
+  NEW --> HOME
+  LIST --> HOME["프로젝트 홈<br/>/projects/:id"]
+
+  subgraph HOMECARDS["프로젝트 홈의 카드 (각각 편집 → 저장/취소)"]
+    direction TB
+    H1["프로젝트 정보"]
+    H2["프로젝트 개념도"]
+    H3["용어 및 약어"]
+    H4["CSCI/장비 목록<br/>(CSC/CSU 구성)"]
+    H5["산출물 현황<br/>(테일러링·CSCI별 문서)"]
+    H6["프로젝트 참여자"]
+  end
+  HOME --- HOMECARDS
+  HOME -- "복제·삭제" --> LIST
+
+  HOME -- "추적표 열기 →" --> TRACE["요구사항 추적표<br/>/projects/:id/traceability"]
+  TRACE -- "← 프로젝트 개요로" --> HOME
+  subgraph TRACEDLG["관리 창 (목록·추가·수정·삭제)"]
+    direction TB
+    T1["요구사항 식별자"]
+    T2["설계 식별자"]
+    T3["시험 식별자"]
+    T4["추적 연결"]
+  end
+  TRACE --- TRACEDLG
+
+  H5 -- "편집기 열기 →" --> EDITOR["문서 편집기<br/>/projects/:id/documents/:docId"]
+  EDITOR -- "← 프로젝트 개요로" --> HOME
+  subgraph EDITORDLG["편집기의 창·패널"]
+    direction TB
+    E1["블록 편집<br/>(텍스트·표·이미지·도식, AI 초안)"]
+    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word·PPTX"]
+    E3["제개정·검토 관리<br/>점검·버전 확정·승인"]
+    E4["작성자·검토자·승인자 관리<br/>서명"]
+  end
+  EDITOR --- EDITORDLG
+
+  LIST -. "관리자만" .-> USERS["사용자 관리<br/>/admin/users"]
+  LIST -. "관리자만" .-> AUDIT["감사 로그<br/>/admin/audit"]
+  HELP(["도움말 패널<br/>(모든 화면)"]) -.- LIST
+```
+
+## 2. 데이터 구조(ERD)
+테이블은 모두 34개입니다. 한 장에 넣으면 읽기 어려워 세 묶음으로 나눴습니다. 각 묶음에 걸쳐 나오는 테이블(`projects`, `devices`, `document_versions`)은 서로를 이어 주는 연결 고리입니다.
+
+### 2.1 문서·절·블록·버전
+프로젝트가 산출물(`project_documents`)을 갖고, 산출물은 양식에서 가져온 절(`document_sections`)로 이루어지며, 절 안의 내용은 블록(`content_blocks`)과 그 이력(`content_block_revisions`)입니다. 버전을 확정하면 그 시점의 블록 이력이 스냅샷(`document_version_snapshots`)으로 고정되어 이후 편집에도 바뀌지 않습니다.
+
+![문서·절·블록·버전 ERD](architecture/erd-documents.png)
+
+### 2.2 구성·추적성·형상변경
+CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계·시험 식별자를 추적 연결(`traceability_links`)로 이어 붙입니다. 형상 변경(`configuration_change_requests`)과 기준선(`baselines`)이 문서 버전에 걸립니다.
+
+![구성·추적성·형상변경 ERD](architecture/erd-config-trace.png)
+
+### 2.3 사용자·권한·검토·감사
+프로젝트 참여자(`project_members`)가 접근 통제의 기준이고, 검토·승인 상태(`review_workflow_states`)와 감사 로그(`audit_logs`)가 문서 버전과 사용자에 연결됩니다.
+
+![사용자·권한·검토·감사 ERD](architecture/erd-users-audit.png)
+
+## 3. 다시 만들기
+- ERD: `db/schema.sql`을 바꾸면 위 세 묶음을 다시 뽑아야 합니다. 열이 많은 테이블은 키와 이름·상태·종류 열만 남겨 그렸습니다.
+- 화면 흐름: 화면이나 버튼 이동이 바뀌면 `architecture/screen-flow.mmd`를 고칩니다.
+- 그림 파일: 서버의 도식 렌더러로 `.mmd`를 SVG·PNG로 만들었습니다(`services/diagramRender.ts`).

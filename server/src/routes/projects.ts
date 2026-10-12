@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
+import { loadProjectProgress } from "../services/progress";
 import { getSubstitutionTokens, seedDocumentSections } from "../services/documentSeeding";
 import { asyncHandler, notFound, parseBody, unprocessable, withTransaction } from "../http";
 import { auditReq } from "../services/audit";
@@ -29,7 +30,14 @@ projectsRouter.get("/", asyncHandler(async (req, res) => {
       : `SELECT ${PROJECT_COLUMNS} FROM projects WHERE id IN (SELECT project_id FROM project_members WHERE user_id = $1) ORDER BY created_at DESC`,
     admin ? [] : [req.user!.id]
   );
-  res.json(rows);
+  // 목록의 진도 링: 프로젝트마다 작성 진도(%)와 작성 대상 문서·승인 문서 수를 붙인다.
+  const withProgress = await Promise.all(
+    rows.map(async (p: { id: string }) => {
+      const pr = await loadProjectProgress(p.id);
+      return { ...p, progressPercent: pr.percent, documentCount: pr.documentCount, approvedCount: pr.approvedCount };
+    })
+  );
+  res.json(withProgress);
 }));
 
 /** 새 프로젝트를 만든 사람은 그 프로젝트의 소유자 참여자가 된다. */

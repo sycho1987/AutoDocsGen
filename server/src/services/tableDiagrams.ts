@@ -132,7 +132,7 @@ export function parseDate(s: string): string | null {
 }
 
 // gantt 작업명에서 문법을 깨는 문자(: ; # ,)를 뺀다.
-const ganttText = (s: string) => s.replace(/[:;#,\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+export const ganttText = (s: string) => s.replace(/[:;#,\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 
 /** 시험 세부일정 표 → 간트 차트. 시작·완료 날짜가 올바른 행만 그린다. 없으면 null. 순수 함수. */
 export function buildScheduleGantt(tables: TableData[], title = "시험 일정계획"): { source: string; nodeCount: number } | null {

@@ -9,6 +9,7 @@ import type {
   ProjectMember,
   CheckResult,
   ContentBlock,
+  DocumentProgress,
   DocumentSection,
   DocumentVersion,
   DocumentVersionSigner,
@@ -17,8 +18,9 @@ import type {
   ReviewWorkflowState,
   SignerRole,
 } from "../api/types";
+import { ProgressBar } from "../components/ProgressBar";
 import { StatusBadge } from "../components/StatusBadge";
-import { BackToProjectLink } from "../components/BackToProjectLink";
+import { Breadcrumb, useProjectName } from "../components/Breadcrumb";
 import { editorHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { HelpOpenButton } from "../help/HelpPanel";
@@ -60,9 +62,11 @@ export function DocumentEditorPage() {
   const [exportPanelOpen, setExportPanelOpen] = useState(false);
   const [diagramTypes, setDiagramTypes] = useState<DiagramTypeInfo[]>([]);
   const [checks, setChecks] = useState<CheckResult | null>(null);
+  const [progress, setProgress] = useState<DocumentProgress | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const isAdmin = useAuth().user?.role === "ADMIN";
   const { access, can } = useProjectAccess(projectId);
+  const projectName = useProjectName(projectId);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const readOnly = !can("EDIT");
 
@@ -70,6 +74,8 @@ export function DocumentEditorPage() {
     if (!documentId) return;
     const d = await api.get<ProjectDocumentDetail>(`/projects/${projectId}/documents/${documentId}`);
     setDetail(d);
+    // 작성 진도(절별 표시와 머리의 진도 막대). 실패해도 편집은 계속할 수 있다.
+    api.get<DocumentProgress>(`/projects/${projectId}/documents/${documentId}/progress`).then(setProgress).catch(() => {});
     if (!activeSectionId && d.sections.length > 0) setActiveSectionId(d.sections[0].id);
   }
 
@@ -391,14 +397,23 @@ export function DocumentEditorPage() {
 
   return (
     <div>
-      {projectId && <BackToProjectLink projectId={projectId} />}
+      {projectId && <Breadcrumb items={[{ label: projectName, to: `/projects/${projectId}` }, { label: `${detail.documentTypeCode} 문서 편집기` }]} />}
       <div className="page-header">
         <div>
           <h1>
             {detail.documentTypeCode} 문서 편집기
             {detail.deviceName && <span className="hint"> ({detail.deviceName})</span>}
           </h1>
-          <StatusBadge status={detail.status} />
+          <div className="row">
+            <StatusBadge status={detail.status} />
+            {progress && progress.percent !== null && (
+              <ProgressBar
+                percent={progress.percent}
+                label="이 문서의 작성 진도"
+                detail={`작성됨 ${progress.counts.done}절 · 작성 중 ${progress.counts.inProgress}절 · 미작성 ${progress.counts.notStarted}절 · 제외 ${progress.counts.excluded}절`}
+              />
+            )}
+          </div>
         </div>
         <div className="row">
           <button className="btn btn-secondary" onClick={() => setExportPanelOpen(true)}>
@@ -433,11 +448,12 @@ export function DocumentEditorPage() {
       )}
 
       <div className="editor-layout">
-        <nav className="card section-tree">
+        <nav className="card section-tree" aria-label="문서 목차">
           {detail.sections.map((s) => (
             <SectionTreeRow
               key={s.id}
               section={s}
+              progress={progress?.sections?.find((x) => x.sectionId === s.id)?.state}
               active={s.id === activeSectionId}
               busy={busy}
               readOnly={readOnly}

@@ -1,0 +1,43 @@
+flowchart LR
+  LOGIN["로그인<br/>/login"] --> LIST["프로젝트 목록<br/>/"]
+  LIST --> NEW["새 프로젝트<br/>/projects/new"]
+  NEW --> HOME
+  LIST --> HOME["프로젝트 홈<br/>/projects/:id"]
+
+  subgraph HOMECARDS["프로젝트 홈의 카드 (각각 편집 → 저장/취소)"]
+    direction TB
+    H1["프로젝트 정보"]
+    H2["프로젝트 개념도"]
+    H3["용어 및 약어"]
+    H4["CSCI/장비 목록<br/>(CSC/CSU 구성)"]
+    H5["산출물 현황<br/>(테일러링·CSCI별 문서)"]
+    H6["프로젝트 참여자"]
+  end
+  HOME --- HOMECARDS
+  HOME -- "복제·삭제" --> LIST
+
+  HOME -- "추적표 열기 →" --> TRACE["요구사항 추적표<br/>/projects/:id/traceability"]
+  TRACE -- "← 프로젝트 개요로" --> HOME
+  subgraph TRACEDLG["관리 창 (목록·추가·수정·삭제)"]
+    direction TB
+    T1["요구사항 식별자"]
+    T2["설계 식별자"]
+    T3["시험 식별자"]
+    T4["추적 연결"]
+  end
+  TRACE --- TRACEDLG
+
+  H5 -- "편집기 열기 →" --> EDITOR["문서 편집기<br/>/projects/:id/documents/:docId"]
+  EDITOR -- "← 프로젝트 개요로" --> HOME
+  subgraph EDITORDLG["편집기의 창·패널"]
+    direction TB
+    E1["블록 편집<br/>(텍스트·표·이미지·도식, AI 초안)"]
+    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word·PPTX"]
+    E3["제개정·검토 관리<br/>점검·버전 확정·승인"]
+    E4["작성자·검토자·승인자 관리<br/>서명"]
+  end
+  EDITOR --- EDITORDLG
+
+  LIST -. "관리자만" .-> USERS["사용자 관리<br/>/admin/users"]
+  LIST -. "관리자만" .-> AUDIT["감사 로그<br/>/admin/audit"]
+  HELP(["도움말 패널<br/>(모든 화면)"]) -.- LIST

@@ -15,6 +15,7 @@ export function EditCard({
   onEdit,
   headerExtra,
   className,
+  anchorId,
   children,
 }: {
   title: ReactNode;
@@ -28,12 +29,14 @@ export function EditCard({
   /** 제목줄의 편집 버튼 앞에 놓는 보조 요소(도움말 버튼 등) */
   headerExtra?: ReactNode;
   className?: string;
+  /** 프로젝트 홈의 왼쪽 목록에서 이 카드로 바로 가기 위한 id */
+  anchorId?: string;
   children: ReactNode;
 }) {
   const id = useId();
   const plain = typeof title === "string" ? title : "";
   return (
-    <section className={`card mb-5 edit-card${editing ? " is-editing" : ""}${className ? ` ${className}` : ""}`} aria-labelledby={id}>
+    <section id={anchorId} className={`card mb-5 edit-card${editing ? " is-editing" : ""}${className ? ` ${className}` : ""}`} aria-labelledby={id}>
       <div className="row between items-start edit-card-head">
         <h2 id={id} className="mb-0">
           {title}

@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
 import type { Device } from "../api/types";
-import { BackToProjectLink } from "../components/BackToProjectLink";
+import { Breadcrumb, useProjectName } from "../components/Breadcrumb";
 import { EditCard } from "../components/EditCard";
 import { traceabilityHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
@@ -18,6 +18,7 @@ export function TraceabilityPage() {
   const [gapOnly, setGapOnly] = useState(false);
   const { busy, notice, setNotice, run: runAction } = usePageActions();
   const { can } = useProjectAccess(projectId);
+  const projectName = useProjectName(projectId);
   useHelp(traceabilityHelp);
 
   const [devices, setDevices] = useState<Device[]>([]);
@@ -59,7 +60,7 @@ export function TraceabilityPage() {
 
   return (
     <div>
-      <BackToProjectLink projectId={projectId} />
+      <Breadcrumb items={[{ label: projectName, to: `/projects/${projectId}` }, { label: "요구사항 추적표" }]} />
       <div className="page-header">
         <div>
           <h1>요구사항 추적표</h1>

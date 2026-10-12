@@ -108,6 +108,13 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
 
   await expect(page.getByRole("heading", { name: PROJECT_NAME })).toBeVisible();
   await expect(page.getByRole("row", { name: /SDD/ })).toBeVisible();
+
+  // KRDS 메뉴: 주 메뉴는 현재 위치를 aria-current로 알리고, 브레드크럼은 마지막 항목이 현재 화면이며, 사이드 메뉴는 현재 카드를 알린다.
+  await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" })).toHaveAttribute("aria-current", "page");
+  const crumbs = page.getByRole("navigation", { name: "현재 위치" });
+  await expect(crumbs.getByRole("link", { name: "프로젝트 목록" })).toBeVisible();
+  await expect(crumbs.locator('[aria-current="page"]')).toHaveText(PROJECT_NAME);
+  await expect(page.getByRole("navigation", { name: "프로젝트 개요 메뉴" }).locator('[aria-current="location"]')).toHaveCount(1);
 });
 
 test("프로젝트 정보를 수정할 수 있다", async () => {
@@ -116,6 +123,41 @@ test("프로젝트 정보를 수정할 수 있다", async () => {
   await form.locator("input.input").first().fill(`${PROJECT_NAME} 수정`);
   await form.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("heading", { name: `${PROJECT_NAME} 수정` })).toBeVisible();
+});
+
+test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저장하면 타임라인이 보이고, 입력 오류는 안내한다", async () => {
+  const card = page.locator("#card-schedule");
+  await expect(card.getByText("등록된 일정이 없습니다")).toBeVisible();
+  await card.getByRole("button", { name: "프로젝트 일정 편집" }).click();
+  await card.getByRole("button", { name: "+ 작업 추가" }).click();
+  await card.getByRole("button", { name: "+ 마일스톤 회의 추가" }).click();
+  // 비어 있으면 저장되지 않고 이유를 알려 준다.
+  await card.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card.getByRole("alert")).toContainText("이름이 비어 있는");
+  await card.getByLabel("1번째 작업 구분").fill("빌드1");
+  await card.getByLabel("1번째 작업 이름").fill("요구사항 분석");
+  await card.getByLabel("1번째 작업 시작일").fill("2026-03-02");
+  await card.getByLabel("1번째 작업 종료일").fill("2026-02-01");
+  await card.getByLabel("2번째 마일스톤 이름").fill("설계검토회");
+  await card.getByLabel("2번째 마일스톤 날짜").fill("2026-04-15");
+  await card.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card.getByRole("alert")).toContainText("종료일이 시작일보다 빠릅니다");
+  await card.getByLabel("1번째 작업 종료일").fill("2026-04-30");
+  await card.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card.getByRole("row", { name: /요구사항 분석/ })).toBeVisible();
+  await expect(card.getByRole("row", { name: /설계검토회.*2026\.04\.15/ })).toBeVisible();
+  await expect(card.locator(".gantt-bar")).toHaveCount(1);
+  await expect(card.locator(".gantt-milestone")).toHaveCount(1);
+  await expect(page.locator(".home-nav, nav").getByText("작업 1건 · 마일스톤 1건")).toBeVisible();
+
+  // 새로고침해도 남고, 삭제하면 사라진다.
+  await page.reload();
+  await expect(card.getByRole("row", { name: /설계검토회/ })).toBeVisible();
+  await card.getByRole("button", { name: "프로젝트 일정 편집" }).click();
+  await card.getByRole("button", { name: "2번째 마일스톤 삭제" }).click();
+  await card.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card.getByRole("row", { name: /설계검토회/ })).toHaveCount(0);
+  await expect(card.locator(".gantt-milestone")).toHaveCount(0);
 });
 
 test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 작성 대상은 사유가 있어야 제외된다", async () => {
@@ -139,6 +181,8 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
   await page.getByLabel("SDP 적용").selectOption("WRITE");
   await page.locator(".card", { hasText: "산출물 현황" }).getByRole("button", { name: "저장", exact: true }).click();
+  // 편집 창 안에도 SDP 행이 있으므로, 저장이 끝나 편집이 닫힌 뒤에 확인한다.
+  await expect(page.getByRole("button", { name: "산출물 현황 편집" })).toBeVisible();
   await expect(page.getByRole("row", { name: /SDP/ })).toBeVisible();
 });
 
@@ -147,6 +191,8 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
 
   await page.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  // 목차는 키보드로 쓸 수 있는 버튼이고 현재 절을 aria-current로 알린다.
+  await expect(page.getByRole("navigation", { name: "문서 목차" }).getByRole("button", { name: /^1\.1 / })).toHaveAttribute("aria-current", "true");
   // 도움 패널에는 지금 보는 절의 작성 가이드가 맨 앞에 나온다
   await page.getByRole("button", { name: "이 절의 작성 가이드 도움말 열기" }).click();
   await expect(page.getByRole("complementary", { name: "문서 편집기 도움말" }).getByRole("heading", { name: /^1\.1 .* 작성 가이드$/ })).toBeVisible();
@@ -415,7 +461,7 @@ test("HTML 미리보기와 PDF 내보내기가 동작한다", async () => {
 });
 
 test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연결됨'으로 나온다", async () => {
-  await page.getByRole("link", { name: /프로젝트 개요로/ }).click();
+  await page.getByRole("navigation", { name: "현재 위치" }).getByRole("link").nth(1).click();
   await page.getByRole("link", { name: "추적표 열기" }).click();
   await expect(page.getByRole("heading", { name: "요구사항 추적표" })).toBeVisible();
 

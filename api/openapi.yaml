@@ -1589,6 +1589,42 @@ paths:
       parameters: [{ name: confirm, in: query, schema: { type: boolean } }]
       responses: { "204": { description: 삭제됨 }, "409": { description: 연결이 있음 } }
 
+  /projects/{projectId}/progress:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: "작성 진도(%): 프로젝트 전체(작성 대상 문서의 평균)와 문서별(절 단위, 작성 중은 0.5), 승인 문서 수"
+      responses: { "200": { description: "percent, documentCount, approvedCount, documents[{documentId, documentTypeCode, deviceName, status, applicable, percent, counts}]" } }
+
+  /projects/{projectId}/schedule:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: "프로젝트 일정: 작업(기간)과 마일스톤 회의(날짜). items[{id, kind(TASK|MILESTONE), groupName, name, startDate, endDate, sortOrder}]"
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Content]
+      summary: "작업(kind=TASK: name, groupName, startDate, endDate) 또는 마일스톤(kind=MILESTONE: name, startDate) 추가. SDP 6장의 간트·일정 표를 자동 갱신"
+      responses: { "201": { description: 추가됨 }, "422": { description: 날짜 형식·종료일<시작일·이름 비어 있음 } }
+
+  /projects/{projectId}/schedule/{itemId}:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: itemId, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [Content]
+      summary: "일정 항목 수정(name, groupName, startDate, endDate)"
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "422": { description: 검증 실패 } }
+    delete:
+      tags: [Content]
+      summary: "일정 항목 삭제"
+      responses: { "204": { description: 삭제됨 }, "404": { description: 없음 } }
+
+  /projects/{projectId}/documents/{documentId}/progress:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: documentId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Content]
+      summary: "한 문서의 작성 진도와 절별 상태(DONE·IN_PROGRESS·NOT_STARTED·EXCLUDED)"
+      responses: { "200": { description: OK }, "404": { description: 다른 프로젝트의 문서 } }
+
   /projects/{projectId}/traceability-links:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:

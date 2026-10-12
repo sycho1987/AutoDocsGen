@@ -50,8 +50,9 @@ const CreateRevision = z.object({
 });
 
 blocksRouter.post("/blocks/:blockId/revisions", asyncHandler(async (req, res) => {
-  const { payload, authorId } = parseBody(CreateRevision, req.body);
-  res.status(201).json(await insertRevision(req.params.blockId, payload, authorId));
+  const { payload } = parseBody(CreateRevision, req.body);
+  // 저자는 요청 본문이 아니라 로그인한 사용자로 기록한다(작성 진도가 "사람이 고친 블록"을 가려내는 데 쓴다).
+  res.status(201).json(await insertRevision(req.params.blockId, payload, req.user?.id));
 }));
 
 blocksRouter.get("/blocks/:blockId/revisions", asyncHandler(async (req, res) => {
@@ -68,7 +69,7 @@ blocksRouter.post(
       ...table,
       sourceFileName: req.file?.originalname,
       caption: req.body.caption ?? "",
-    });
+    }, req.user?.id);
     res.status(201).json(revision);
   })
 );
@@ -97,7 +98,7 @@ blocksRouter.post("/blocks/:blockId/revisions/image", imageUpload.single("file")
     assetUrl: saveImage(req.file.buffer),
     caption: req.body.caption || (await defaultImageCaption(req.params.blockId)),
     widthPct: 100,
-  });
+  }, req.user?.id);
   res.status(201).json(revision);
 }));
 

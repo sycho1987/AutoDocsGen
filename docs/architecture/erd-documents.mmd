@@ -1,0 +1,106 @@
+erDiagram
+  projects {
+    uuid id PK
+    string name
+  }
+  document_type_templates {
+    string code PK
+    string mergeable_into FK
+  }
+  section_templates {
+    uuid id PK
+    string document_type_code FK
+    uuid parent_section_id FK
+    string chapter_no
+    string title
+  }
+  project_documents {
+    uuid id PK
+    uuid project_id FK
+    string document_type_code FK
+    project_document_status status
+    uuid merged_into_document_id FK
+  }
+  document_sections {
+    uuid id PK
+    uuid project_document_id FK
+    uuid template_section_id FK
+    uuid parent_section_id FK
+    string chapter_no
+    string title
+  }
+  section_tailoring_records {
+    uuid id PK
+    uuid project_document_id FK
+    uuid template_section_id FK
+    string chapter_no
+    string title
+    string action
+    uuid actor_id FK
+  }
+  content_blocks {
+    uuid id PK
+    block_scope scope
+    block_type block_type
+    uuid owner_project_id FK
+    uuid owner_section_id FK
+  }
+  content_block_revisions {
+    uuid id PK
+    uuid block_id FK
+    uuid author_id FK
+  }
+  section_block_bindings {
+    uuid section_id FK
+    uuid block_id FK
+  }
+  document_versions {
+    uuid id PK
+    uuid project_document_id FK
+    string version_no
+    document_version_status status
+  }
+  document_version_snapshots {
+    uuid document_version_id FK
+    uuid section_id FK
+    uuid block_id FK
+    uuid block_revision_id FK
+  }
+  document_version_signers {
+    uuid id PK
+    uuid document_version_id FK
+    signer_role role
+    string title
+    string name
+  }
+  devices {
+    string id PK
+    uuid project_id FK
+    string name
+    string parent_device_id FK
+  }
+  document_type_templates ||--o{ document_type_templates : "mergeable_into"
+  document_type_templates ||--o{ section_templates : "document_type_code"
+  section_templates ||--o{ section_templates : "parent_section_id"
+  projects ||--o{ project_documents : "project_id"
+  document_type_templates ||--o{ project_documents : "document_type_code"
+  project_documents ||--o{ project_documents : "merged_into_document_id"
+  devices ||--o{ project_documents : "device_id"
+  project_documents ||--o{ document_sections : "project_document_id"
+  section_templates ||--o{ document_sections : "template_section_id"
+  document_sections ||--o{ document_sections : "parent_section_id"
+  project_documents ||--o{ section_tailoring_records : "project_document_id"
+  section_templates ||--o{ section_tailoring_records : "template_section_id"
+  projects ||--o{ content_blocks : "owner_project_id"
+  document_sections ||--o{ content_blocks : "owner_section_id"
+  content_blocks ||--o{ content_block_revisions : "block_id"
+  document_sections ||--o{ section_block_bindings : "section_id"
+  content_blocks ||--o{ section_block_bindings : "block_id"
+  project_documents ||--o{ document_versions : "project_document_id"
+  document_versions ||--o{ document_version_snapshots : "document_version_id"
+  document_sections ||--o{ document_version_snapshots : "section_id"
+  content_blocks ||--o{ document_version_snapshots : "block_id"
+  content_block_revisions ||--o{ document_version_snapshots : "block_revision_id"
+  document_versions ||--o{ document_version_signers : "document_version_id"
+  projects ||--o{ devices : "project_id"
+  devices ||--o{ devices : "parent_device_id"

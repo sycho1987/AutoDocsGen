@@ -32,6 +32,7 @@ export function ProjectInfoCard({
 }) {
   return (
     <EditCard
+      anchorId="card-info"
       title="프로젝트 정보"
       hint="사업명·모델번호·장비약어·체계 버전번호는 모든 산출문서의 표지와 1.1 적용범위 표에 공통으로 채워집니다."
       editing={editing}

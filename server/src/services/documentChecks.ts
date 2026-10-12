@@ -23,12 +23,12 @@ export interface CheckResult {
 
 // 추적성을 확인해야 하는 문서(요구사항 ↔ 설계 ↔ 시험이 문서에 반영되는 종류)
 const TRACEABILITY_DOCS = new Set(["SRS", "SDD", "IDD", "DBDD", "STD"]);
-const PROJECT_PLACEHOLDER = /\[(체계명|모델번호|장비약어|버전번호)\]/;
-const SAMPLE_PLACEHOLDER = /〔[^〕]{1,30}〕/g;
+export const PROJECT_PLACEHOLDER = /\[(체계명|모델번호|장비약어|버전번호)\]/;
+export const SAMPLE_PLACEHOLDER = /〔[^〕]{1,30}〕/g;
 
 const isBlank = (s?: string | null) => !s || !s.trim();
 
-function allStrings(value: unknown, out: string[] = []): string[] {
+export function allStrings(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") out.push(value);
   else if (Array.isArray(value)) value.forEach((v) => allStrings(v, out));
   else if (value && typeof value === "object") Object.values(value).forEach((v) => allStrings(v, out));
@@ -142,7 +142,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
 
   for (const s of sections) {
     const payloads = payloadsBySection.get(s.id) ?? [];
-    const isDivider = Boolean(s.templateEmpty) && parentIds.has(s.id);
+    const isDivider = Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id);
 
     if (s.level === "REQUIRED" && !isDivider && !naSet.has(s.chapterNo) && !payloads.some(hasContent)) {
       add("ERROR", "REQUIRED_SECTION_EMPTY", `필수 절 ${s.chapterNo} ${s.title}에 내용이 없습니다(작성하거나 사유를 남겨 '해당없음'으로 표시).`, s.chapterNo);

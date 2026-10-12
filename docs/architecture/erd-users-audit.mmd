@@ -1,0 +1,39 @@
+erDiagram
+  organizations {
+    uuid id PK
+    string name
+  }
+  users {
+    uuid id PK
+    uuid org_id FK
+    string name
+    string email
+    user_role role
+  }
+  projects {
+    uuid id PK
+    string name
+  }
+  project_members {
+    uuid project_id FK
+    uuid user_id FK
+    user_role role
+  }
+  review_workflow_states {
+    uuid id PK
+    uuid transitioned_by FK
+  }
+  document_versions {
+    uuid id PK
+    uuid project_document_id FK
+    string version_no
+    document_version_status status
+  }
+  audit_logs {
+    uuid id PK
+    string action
+  }
+  organizations ||--o{ users : "org_id"
+  projects ||--o{ project_members : "project_id"
+  users ||--o{ project_members : "user_id"
+  users ||--o{ review_workflow_states : "transitioned_by"

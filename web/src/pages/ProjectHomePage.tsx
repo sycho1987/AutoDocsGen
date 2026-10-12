@@ -6,12 +6,18 @@ import type {
   ContentBlock,
   Device,
   DocumentTypeTemplate,
+  ProjectMember,
+  ProjectProgress,
   Project,
   ProjectDocument,
+  ScheduleItem,
   SoftwareUnit,
   SoftwareUnitLevel,
 } from "../api/types";
+import { Breadcrumb } from "../components/Breadcrumb";
 import { EditCard, EditFooter, OpenLink } from "../components/EditCard";
+import { ProgressBar } from "../components/ProgressBar";
+import { ProgressRing } from "../components/ProgressRing";
 import { StatusBadge } from "../components/StatusBadge";
 import { FileUploadButton } from "../components/FileUploadButton";
 import { projectHomeHelp } from "../help/content";
@@ -20,12 +26,14 @@ import { usePageActions } from "../lib/usePageActions";
 import { HelpOpenButton } from "../help/HelpPanel";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
+import { ScheduleCard } from "./project-home/ScheduleCard";
 import { MembersCard } from "./project-home/MembersCard";
 import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
 import { DeviceManager } from "./project-home/DeviceManager";
 import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
 import { ProjectInfoCard, type ProjectFields } from "./project-home/ProjectInfoCard";
+import { HomeNav, type HomeNavItem } from "./project-home/HomeNav";
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -41,6 +49,10 @@ export function ProjectHomePage() {
   const [unitsByDevice, setUnitsByDevice] = useState<Record<string, SoftwareUnit[]>>({});
   const [docTypes, setDocTypes] = useState<DocumentTypeTemplate[]>([]);
   const [sharedBlocks, setSharedBlocks] = useState<ContentBlock[] | null>(null);
+  const [progress, setProgress] = useState<ProjectProgress | null>(null);
+  // 왼쪽 목록에 한 줄로 보여 줄 요약(추적표·참여자는 여기서 건수만 읽는다)
+  const [counts, setCounts] = useState<{ requirements: number; gaps: number; members: number } | null>(null);
+  const [scheduleItems, setScheduleItems] = useState<ScheduleItem[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [editingDocSelection, setEditingDocSelection] = useState(false);
   const [editingConcept, setEditingConcept] = useState(false);
@@ -56,6 +68,10 @@ export function ProjectHomePage() {
     setDocuments(await api.get<ProjectDocument[]>(`/projects/${projectId}/documents`));
     setSharedBlocks(await api.get<ContentBlock[]>(`/projects/${projectId}/blocks`));
     setDevices(await api.get<Device[]>(`/projects/${projectId}/devices`));
+    setProgress(await api.get<ProjectProgress>(`/projects/${projectId}/progress`));
+    const matrix = await api.get<{ hasCoverageGap: boolean }[]>(`/projects/${projectId}/traceability-matrix`).catch(() => []);
+    const members = await api.get<ProjectMember[]>(`/projects/${projectId}/members`).catch(() => []);
+    setCounts({ requirements: matrix.length, gaps: matrix.filter((r) => r.hasCoverageGap).length, members: members.length });
     if (docTypes.length === 0) setDocTypes(await api.get<DocumentTypeTemplate[]>(`/document-types`));
   }
 
@@ -252,6 +268,18 @@ export function ProjectHomePage() {
 
   const visible = documents?.filter((d) => d.status !== "TAILORED_OUT") ?? [];
 
+  const glossaryCount = (glossaryBlock?.latestRevision?.payload as { rows?: unknown[] } | undefined)?.rows?.length ?? 0;
+  const navItems: HomeNavItem[] = [
+    { id: "card-info", title: "프로젝트 정보", summary: project?.modelNo ? `모델번호 ${project.modelNo}` : "모델번호 미입력" },
+    { id: "card-concept", title: "프로젝트 개념도", summary: conceptDiagram?.latestRevision ? "등록됨" : "미등록" },
+    { id: "card-glossary", title: "용어 및 약어", summary: `${glossaryCount}개` },
+    { id: "card-devices", title: "CSCI/장비 목록", summary: `${devices.length}개` },
+    { id: "card-docs", title: "산출물 현황", summary: progress ? `${progress.documentCount}개 · 평균 ${progress.percent}%` : "…" },
+    { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
+    { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
+    { id: "card-members", title: "프로젝트 참여자", summary: counts ? `${counts.members}명` : "…" },
+  ];
+
   return (
     <div>
       {notice && (
@@ -263,10 +291,19 @@ export function ProjectHomePage() {
         </div>
       )}
 
+      <Breadcrumb items={[{ label: project?.name ?? "프로젝트" }]} />
       <div className="page-header">
-        <div>
-          <h1>{project?.name ?? "불러오는 중..."}</h1>
-          {project?.modelNo && <p>모델번호 {project.modelNo}</p>}
+        <div className="row gap-4">
+          {progress && <ProgressRing percent={progress.percent} label="프로젝트 산출문서 작성 진도" size={84} />}
+          <div>
+            <h1>{project?.name ?? "불러오는 중..."}</h1>
+            {project?.modelNo && <p>모델번호 {project.modelNo}</p>}
+            {progress && (
+              <p>
+                작성 진도 {progress.percent}% · 작성 대상 문서 {progress.documentCount}개 평균 · 승인 {progress.approvedCount}/{progress.documentCount}개
+              </p>
+            )}
+          </div>
         </div>
         <div className="row">
           <button
@@ -310,6 +347,9 @@ export function ProjectHomePage() {
         </div>
       )}
 
+      <div className="home-layout">
+        <HomeNav items={navItems} />
+        <div className="home-main">
       <fieldset disabled={!canEdit} className="fieldset-plain">
         <ProjectInfoCard
           project={project}
@@ -322,15 +362,7 @@ export function ProjectHomePage() {
         />
 
         <EditCard
-          title="요구사항 추적표"
-          hint="요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다."
-          editing={false}
-          headerExtra={<OpenLink to={`/projects/${projectId}/traceability`}>추적표 열기</OpenLink>}
-        >
-          <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
-        </EditCard>
-
-        <EditCard
+          anchorId="card-concept"
           title="프로젝트 개념도"
           hint="여기에 올린 이미지는 프로젝트 공유 블록으로 저장되어, 각 문서의 표지·1장 개요에서 공통으로 가져다 쓸 수 있습니다."
           editing={editingConcept}
@@ -356,6 +388,7 @@ export function ProjectHomePage() {
         </EditCard>
 
         <EditCard
+          anchorId="card-glossary"
           title="용어 및 약어"
           hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
           editing={editingGlossary}
@@ -375,6 +408,7 @@ export function ProjectHomePage() {
         </EditCard>
 
         <EditCard
+          anchorId="card-devices"
           title="CSCI/장비 목록"
           hint='CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤 아래 "산출물 현황"에서 CSCI별 문서를 추가하세요.'
           editing={editingDevices}
@@ -401,6 +435,7 @@ export function ProjectHomePage() {
         </EditCard>
 
         <EditCard
+          anchorId="card-docs"
           title="산출물 현황"
           hint="[편집]에서 작성할 산출물을 고르고(테일러링) CSCI별 문서를 추가·삭제합니다. 문서 내용은 [편집기 열기]에서 씁니다."
           editing={editingDocSelection}
@@ -428,6 +463,7 @@ export function ProjectHomePage() {
                     <th scope="col">문서종류</th>
                     <th scope="col">CSCI/장비</th>
                     <th scope="col">상태</th>
+                    <th scope="col">작성 진도</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
@@ -438,6 +474,21 @@ export function ProjectHomePage() {
                       <td>{d.deviceName ?? "전체(공통)"}</td>
                       <td>
                         <StatusBadge status={d.status} />
+                      </td>
+                      <td>
+                        {(() => {
+                          const pr = progress?.documents.find((x) => x.documentId === d.id);
+                          if (!pr) return <span className="hint">-</span>;
+                          if (!pr.applicable) return <span className="hint">다른 문서에 포함</span>;
+                          const c = pr.counts;
+                          return (
+                            <ProgressBar
+                              percent={pr.percent}
+                              label={`${d.documentTypeCode}${d.deviceName ? ` ${d.deviceName}` : ""} 작성 진도`}
+                              detail={`작성됨 ${c.done}절 · 작성 중 ${c.inProgress}절 · 미작성 ${c.notStarted}절 · 제외 ${c.excluded}절`}
+                            />
+                          );
+                        })()}
                       </td>
                       <td>
                         <div className="row">
@@ -457,9 +508,23 @@ export function ProjectHomePage() {
           </div>
           {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={devices} busy={busy} onAdd={addCsciDocument} />}
         </EditCard>
+
+        {projectId && <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} onItems={setScheduleItems} />}
+
+        <EditCard
+          anchorId="card-trace"
+          title="요구사항 추적표"
+          hint="요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다."
+          editing={false}
+          headerExtra={<OpenLink to={`/projects/${projectId}/traceability`}>추적표 열기</OpenLink>}
+        >
+          <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
+        </EditCard>
       </fieldset>
 
       {projectId && <MembersCard projectId={projectId} access={access} />}
+        </div>
+      </div>
     </div>
   );
 }

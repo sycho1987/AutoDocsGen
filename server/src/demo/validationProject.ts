@@ -188,6 +188,18 @@ function fillDeep(value: unknown): unknown {
 }
 
 // ---------------- 본 작업 ----------------
+// [종류, 이름, 시작(날짜), 종료, 구분]
+const SCHEDULE: [kind: "TASK" | "MILESTONE", name: string, start: string, end: string, group: string][] = [
+  ["TASK", "착수·요구사항 분석", "2026-03-02", "2026-04-30", "빌드1"],
+  ["TASK", "설계", "2026-05-01", "2026-06-30", "빌드1"],
+  ["TASK", "구현·단위시험", "2026-07-01", "2026-09-30", "빌드2"],
+  ["TASK", "통합시험", "2026-10-01", "2026-11-30", "빌드3"],
+  ["MILESTONE", "착수회의", "2026-03-02", "", ""],
+  ["MILESTONE", "설계검토회", "2026-06-25", "", ""],
+  ["MILESTONE", "시험준비검토회", "2026-09-25", "", ""],
+  ["MILESTONE", "최종 보고회", "2026-12-10", "", ""],
+];
+
 export async function createValidationProject(api: DemoApi, options: DemoOptions = {}): Promise<DemoResult> {
   const log = options.log ?? (() => {});
   const confirmVersions = options.confirmVersions ?? true;
@@ -261,6 +273,11 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   const ALL_DOCS = ["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SIP", "SIG", "SVD", "SPS", "SCS"];
   await api.put(`/projects/${P}/documents`, ALL_DOCS.map((documentTypeCode) => ({ documentTypeCode, status: "PLANNED" })));
   for (const csci of CSCIS) for (const code of ["SDD", "SRS"]) await api.post(`/projects/${P}/documents/instances`, { documentTypeCode: code, deviceId: csci.id });
+
+  // 프로젝트 일정(작업 + 마일스톤 회의): SDP 6장의 간트·일정 표가 여기서 자동으로 만들어진다.
+  for (const [kind, name, start, end, group] of SCHEDULE) {
+    await api.post(`/projects/${P}/schedule`, kind === "TASK" ? { kind, name, startDate: start, endDate: end, groupName: group } : { kind, name, startDate: start });
+  }
   const docs = (await api.get(`/projects/${P}/documents`)) as { id: string; documentTypeCode: string; deviceId: string | null }[];
   const docOf = (code: string, deviceId: string | null = null) => docs.find((d) => d.documentTypeCode === code && (d.deviceId ?? null) === deviceId)!;
   log(`산출물: ${docs.length}개`);
