@@ -31,6 +31,7 @@
 | SDD 목차 자동 생성(CSC/CSU) | ✅ | 별첨1-5의 반복 절(3.2.2.i.j.1 OO 다이어그램, 4.1.i CSC 상세 Class Diagram, 4.1.i.j.1 설계 제한사항, 4.1.i.j.2 함수설명)을 등록한 CSC/CSU로 자동 생성·갱신. `services/unitSections.ts`, `document_sections.generated_kind/generated_unit_id`(마이그레이션 006). 사람이 쓴 절·확정본의 절은 보존, 확정본이 있으면 번호 고정 |
 | 프로젝트 일정(간트·마일스톤) | ✅ | 홈 "프로젝트 일정" 카드에서 작업(구분·이름·시작·종료)과 마일스톤 회의(이름·날짜)를 보기→편집으로 관리, 간트 타임라인 표시. 저장하면 SDP 6장에 간트 도식과 "빌드별 일정 및 활동계획" 표 자동 생성(`services/scheduleDiagrams.ts`, 마이그레이션 007, `routes/schedule.ts`). 작성 진도와의 연동·회의 안건/결과는 하지 않음(범위 선택) |
 | 메뉴·사이드 메뉴 KRDS 정비 | ✅ | 주 메뉴 현재 위치 아래 막대·`aria-current`, 브레드크럼 컴포넌트(`components/Breadcrumb.tsx`, "← 프로젝트 개요로" 대체), 프로젝트 홈 사이드 메뉴(제목·`aria-current="location"`), 편집기 목차를 키보드로 쓸 수 있는 버튼+`nav` 이름으로 교체, 관리자 전용 **관리** 하위 메뉴(`components/AdminMenu.tsx`: 사용자 관리·감사 로그, `aria-expanded`·Esc·바깥 클릭 닫힘) |
+| 헤더 사용자 표시 | ✅ | 헤더 오른쪽 버튼에 이메일 대신 **사용자 이름**(없으면 이메일)을 표시하고, 이메일은 마우스를 올리면(title) 보인다. 스크린리더 이름은 "이름 내 계정" |
 | 산출문서 간 공유 항목 분석 | ✅ | 11종 525절 중 다른 문서와 제목이 같은 절 34종류를 문서별·항목별로 정리(`docs/shared-items.md`). 공유 블록 후보(문서목적·보안 및 주의사항·기타 참고자료 등)와 현재 도구의 공유 처리를 비교 |
 | 편집 경험 통일("보기 → 편집" 카드) | ✅ | 프로젝트 홈의 모든 카드(프로젝트 정보·개념도·용어·CSCI·산출물·참여자), 문서 편집기의 블록, 요구사항 추적표가 같은 규칙: 읽기 화면 → 카드 오른쪽 위 [편집] → 저장/취소(또는 닫기). 화면 이동은 "…열기 →"로 구분. 공통 부품 `components/EditCard.tsx` |
 | 요구사항 추적표 관리 | ✅ | 요구사항(식별자·종류·요구사항명)·설계(식별자·종류)·시험(식별자, 상태 없음)·추적 연결을 창에서 목록·추가·수정·삭제. 식별자 변경 시 연결이 따라가고, 삭제 시 영향 안내. API `PATCH/DELETE …/requirements|design-items|test-cases/:id`, `GET …/traceability-links`, `PATCH /traceability-links/:id` |
@@ -86,8 +87,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안 | 267 | `cd server && npm test` |
-| e2e(Playwright) | 22 | `cd web && npm run test:e2e` |
+| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안 | 292 | `cd server && npm test` |
+| e2e(Playwright) | 23 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 변형 검사(기능을 일부러 끄고 테스트가 실패하는지 확인)로 "표 저장 시 도식 갱신", 보호 규칙, 접근 통제·잠금·토큰 무효화 등을 검증했다. 시험은 `UPLOAD_DIR`/임시 DB를 써서 실제 업로드 폴더와 개발 DB를 건드리지 않는다.

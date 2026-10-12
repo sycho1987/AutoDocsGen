@@ -663,7 +663,12 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await expect(p2.getByRole("button", { name: "관리", exact: true })).toHaveCount(0);
   await p2.goto("/admin/users");
   await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible(); // 목록으로 돌려보냄
-  await p2.getByRole("button", { name: new RegExp(email) }).click();
+  // 헤더에는 이메일이 아니라 사용자 이름이 보이고, 이메일은 마우스를 올리면(title) 나온다.
+  const me = p2.locator("header").getByRole("button", { name: /내 계정/ });
+  await expect(me).toContainText("이름을 고침");
+  await expect(me).not.toContainText(email);
+  await expect(me).toHaveAttribute("title", new RegExp(email));
+  await me.click();
   // 내 정보(프로필)를 본인이 고친다
   await expect(p2.getByLabel("소속")).toHaveValue("(주)이투이전자");
   await p2.getByLabel("직책/직급").fill("수석연구원");

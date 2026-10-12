@@ -24,6 +24,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트 목록" 메뉴에 속한다.
   const inProjects = pathname === "/" || pathname.startsWith("/projects") || pathname === "/new";
+  const displayName = user?.name?.trim() || user?.email || "";
   const mainRef = useRef<HTMLElement>(null);
   const first = useRef(true);
 
@@ -75,9 +76,14 @@ export function AppShell() {
         </nav>
         <div className="row">
           <ContrastToggle />
-          <button className="btn btn-ghost" onClick={() => setAccountOpen(true)} title={user.mustChangePassword ? "비밀번호를 바꿔 주세요" : "내 계정"}>
-            {user.email}
-            {user.mustChangePassword && <span className="text-danger" aria-label="비밀번호 변경 필요"> ●</span>}
+          <button
+            className="btn btn-ghost"
+            onClick={() => setAccountOpen(true)}
+            title={`${user.email} · ${user.mustChangePassword ? "비밀번호를 바꿔 주세요" : "내 계정"}`}
+            aria-label={`${displayName} 내 계정${user.mustChangePassword ? " (비밀번호 변경 필요)" : ""}`}
+          >
+            {displayName}
+            {user.mustChangePassword && <span className="text-danger" aria-hidden="true"> ●</span>}
           </button>
           <button className="btn btn-secondary" onClick={logout}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">

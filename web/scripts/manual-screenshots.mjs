@@ -192,7 +192,7 @@ await page.getByRole("list", { name: "관리 메뉴" }).waitFor();
 await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 260 } });
 console.log("shot 27-admin-menu");
 await page.keyboard.press("Escape");
-await page.locator("header").getByRole("button", { name: /dev@autodocsgen.local/ }).click();
+await page.locator("header").getByRole("button", { name: /내 계정/ }).click();
 await page.getByLabel(/^현재 비밀번호/).waitFor();
 await shot("20-account");
 
