@@ -1,26 +1,12 @@
 import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import path from "path";
-import { projectsRouter } from "./routes/projects";
-import { documentTypesRouter } from "./routes/documentTypes";
-import { documentsRouter } from "./routes/documents";
-import { blocksRouter } from "./routes/blocks";
 import { authRouter } from "./routes/auth";
-import { reviewRouter } from "./routes/review";
-import { scheduleRouter } from "./routes/schedule";
-import { traceabilityRouter } from "./routes/traceability";
-import { progressRouter } from "./routes/progress";
-import { configManagementRouter } from "./routes/configManagement";
-import { artifactsRouter } from "./routes/artifacts";
-import { exportRouter } from "./routes/exportRoutes";
-import { usersRouter } from "./routes/users";
+import { API_ROUTERS } from "./routes";
 import { requireAuth } from "./auth";
-import { assetsRouter } from "./routes/assets";
 import { securityHeaders } from "./securityHeaders";
 import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
-import { auditRouter } from "./routes/audit";
-import { membersRouter } from "./routes/members";
 
 const app = express();
 app.use(
@@ -49,21 +35,7 @@ app.use("/api/v1", requireAuth);
 app.use("/api/v1", authorize);
 app.use("/api/v1", auditTrail);
 
-app.use("/api/v1/document-types", documentTypesRouter);
-app.use("/api/v1/projects", projectsRouter);
-app.use("/api/v1", membersRouter);
-app.use("/api/v1", documentsRouter);
-app.use("/api/v1", blocksRouter);
-app.use("/api/v1", reviewRouter);
-app.use("/api/v1", traceabilityRouter);
-app.use("/api/v1", progressRouter);
-app.use("/api/v1", scheduleRouter);
-app.use("/api/v1", configManagementRouter);
-app.use("/api/v1", artifactsRouter);
-app.use("/api/v1", exportRouter);
-app.use("/api/v1", assetsRouter);
-app.use("/api/v1/users", usersRouter);
-app.use("/api/v1/audit-logs", auditRouter);
+for (const { prefix, router } of API_ROUTERS) app.use(`/api/v1${prefix}`, router);
 
 // 단일 프로세스로 API+프론트를 같은 포트에서 서빙할 때(포터블 데모, run-dev.sh)만 쓴다 — 평소 개발(Vite dev server 별도 실행)에는
 // WEB_DIST_DIR을 설정하지 않으므로 이 블록은 아무 영향이 없다. 웹은 상대 경로로 API를 호출하므로 어떤 호스트명으로 접속해도 된다.

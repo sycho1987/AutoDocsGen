@@ -1,19 +1,8 @@
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { classify } from "../src/access";
+import { API_ROUTERS } from "../src/routes";
 import { pool } from "../src/db";
-import { artifactsRouter } from "../src/routes/artifacts";
-import { auditRouter } from "../src/routes/audit";
-import { blocksRouter } from "../src/routes/blocks";
-import { configManagementRouter } from "../src/routes/configManagement";
-import { documentsRouter } from "../src/routes/documents";
-import { documentTypesRouter } from "../src/routes/documentTypes";
-import { exportRouter } from "../src/routes/exportRoutes";
-import { membersRouter } from "../src/routes/members";
-import { projectsRouter } from "../src/routes/projects";
-import { reviewRouter } from "../src/routes/review";
-import { traceabilityRouter } from "../src/routes/traceability";
-import { usersRouter } from "../src/routes/users";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 
@@ -35,11 +24,8 @@ async function person(admin: Api, role: string, join?: { projectId: string; proj
 
 describe("접근 통제 규칙 점검", () => {
   it("등록된 모든 API 라우트가 분류되어 있다(분류가 없으면 거절되므로 새 라우트는 access.ts RULES에 추가해야 한다)", () => {
-    const mounts: [string, { stack: any[] }][] = [
-      ["/document-types", documentTypesRouter], ["/projects", projectsRouter], ["/", documentsRouter], ["/", blocksRouter], ["/", reviewRouter],
-      ["/", traceabilityRouter], ["/", configManagementRouter], ["/", artifactsRouter], ["/", exportRouter], ["/", membersRouter],
-      ["/users", usersRouter], ["/audit-logs", auditRouter],
-    ];
+    // 앱이 마운트하는 라우터와 같은 목록(src/routes/index.ts)을 쓰므로, 새 라우터를 빠뜨려도 이 검사에서 누락되지 않는다.
+    const mounts = API_ROUTERS.map(({ prefix, router }) => [prefix || "/", router] as [string, { stack: any[] }]);
     const unclassified: string[] = [];
     let count = 0;
     for (const [prefix, router] of mounts) {
@@ -52,7 +38,11 @@ describe("접근 통제 규칙 점검", () => {
         }
       }
     }
-    expect(count).toBeGreaterThan(80);
+    expect(count).toBeGreaterThan(100);
+    for (const router of ["schedule", "progress", "assets"]) {
+      // 예전 목록에서 빠져 있던 라우터들이 이제 검사 대상에 들어 있다
+      expect(API_ROUTERS.some((r) => r.router.stack.some((l: any) => l.route?.path?.includes(router))), router).toBe(true);
+    }
     expect(unclassified).toEqual([]);
   });
 });
