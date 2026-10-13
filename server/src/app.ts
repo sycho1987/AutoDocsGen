@@ -30,6 +30,11 @@ app.use(
   })
 );
 app.disable("x-powered-by");
+// 리버스 프록시(HTTPS 종단) 뒤에서 쓸 때 TRUST_PROXY를 지정한다(예: 1, true, loopback). 지정하면 req.ip·req.secure가 실제 접속 정보를 따른다.
+if (process.env.TRUST_PROXY) {
+  const v = process.env.TRUST_PROXY;
+  app.set("trust proxy", /^\d+$/.test(v) ? Number(v) : v === "true" ? true : v === "false" ? false : v);
+}
 app.use(securityHeaders);
 app.use(express.json());
 
@@ -80,10 +85,23 @@ const STATUS_TITLES: Record<number, string> = {
   403: "Forbidden",
   404: "Not Found",
   409: "Conflict",
+  413: "Payload Too Large",
+  429: "Too Many Requests",
   422: "Validation failed",
 };
 
+// 업로드 크기·형식 오류(multer)는 서버 오류가 아니라 요청 오류로 돌려준다.
+const UPLOAD_ERRORS: Record<string, [number, string]> = {
+  LIMIT_FILE_SIZE: [413, "파일이 너무 큽니다."],
+  LIMIT_FILE_COUNT: [422, "파일은 하나만 올릴 수 있습니다."],
+  LIMIT_UNEXPECTED_FILE: [422, "올바르지 않은 파일 항목입니다."],
+};
+
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  const upload = typeof err?.code === "string" ? UPLOAD_ERRORS[err.code] : undefined;
+  if (upload) {
+    err = Object.assign(new Error(upload[1]), { status: upload[0] });
+  }
   const status = err.status ?? 500;
   if (status >= 500) console.error(err);
   res.status(status).json({

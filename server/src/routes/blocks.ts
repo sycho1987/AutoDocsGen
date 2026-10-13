@@ -16,6 +16,7 @@ import { imageUpload, saveImage, sheetUpload, withSpreadsheet } from "../service
 import { regenerateBlock } from "../services/generators";
 import { DIAGRAM_TYPE_IDS, DIAGRAM_TYPES, stubMermaidFor } from "../services/diagram";
 import { buildTemplateWorkbook, readTable } from "../services/excel";
+import { heavyLimiter } from "../loginRateLimit";
 import { DiagramLlmError, generateDiagramDraft, llmConfig, ollamaChat } from "../services/diagramLlm";
 import { isSpecType } from "../services/diagramSpec";
 import { loadDiagramContext } from "../services/diagramContext";
@@ -126,7 +127,7 @@ const DiagramGenerateRequest = z.object({
 // 로컬 LLM은 한 번에 하나만 돌린다(동시에 여러 요청이 오면 줄을 세운다) — 큰 모델 여러 개가 메모리를 다투지 않게.
 let llmQueue: Promise<unknown> = Promise.resolve();
 
-blocksRouter.post("/blocks/:blockId/diagram-generate", asyncHandler(async (req, res) => {
+blocksRouter.post("/blocks/:blockId/diagram-generate", heavyLimiter, asyncHandler(async (req, res) => {
   const { diagramType, prompt } = parseBody(DiagramGenerateRequest, req.body);
   if (!isSpecType(diagramType)) throw unprocessable("이 유형은 AI 초안을 지원하지 않습니다.");
   const context = await loadDiagramContext(req.params.blockId);

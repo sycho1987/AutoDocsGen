@@ -25,6 +25,8 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  // HTTPS로 들어온 요청에만 HSTS를 붙인다(HTTP 개발 환경에 영향이 없고, 프록시 뒤에서는 TRUST_PROXY가 필요하다).
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   if (!req.path.startsWith("/api/")) res.setHeader("Content-Security-Policy", CSP);
   next();
 }

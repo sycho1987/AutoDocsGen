@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { heavyLimiter } from "../loginRateLimit";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -32,7 +33,7 @@ const jobFor = (req: { params: { jobId: string }; user?: { id: string; role: str
   return job && (job.userId === req.user?.id || req.user?.role === "ADMIN") ? job : undefined;
 };
 
-exportRouter.post("/document-versions/:versionId/exports", async (req, res) => {
+exportRouter.post("/document-versions/:versionId/exports", heavyLimiter, async (req, res) => {
   const jobId = crypto.randomUUID();
   const job: StoredJob = { id: jobId, documentVersionId: req.params.versionId, status: "RENDERING", downloadUrl: null, userId: req.user!.id };
   jobs.set(jobId, job);
@@ -74,7 +75,7 @@ exportRouter.get("/exports/:jobId/file", (req, res) => {
 });
 
 // 확정 버전을 발표자료(.pptx)로 내려받는다. 텍스트는 요점으로 줄이고 표·도식은 그대로 옮긴다(services/slides.ts).
-exportRouter.get("/document-versions/:versionId/slides", async (req, res) => {
+exportRouter.get("/document-versions/:versionId/slides", heavyLimiter, async (req, res) => {
   const requested = String(req.query.theme ?? "midnight");
   const theme = SLIDE_THEMES.find((t) => t.id === requested)?.id as SlideTheme | undefined;
   if (!theme) return res.status(422).json({ title: "Unprocessable Entity", status: 422, detail: `theme은 ${SLIDE_THEMES.map((t) => t.id).join(", ")} 중 하나여야 합니다.` });
@@ -99,7 +100,7 @@ const OFFICE_FORMATS = {
 } as const;
 
 for (const [ext, format] of Object.entries(OFFICE_FORMATS)) {
-  exportRouter.get(`/document-versions/:versionId/${ext}`, async (req, res) => {
+  exportRouter.get(`/document-versions/:versionId/${ext}`, heavyLimiter, async (req, res) => {
     try {
       const doc = await loadExportDoc(req.params.versionId);
       if (!doc) return res.status(404).json({ title: "Not Found", status: 404 });

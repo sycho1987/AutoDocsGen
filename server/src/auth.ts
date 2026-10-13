@@ -3,9 +3,18 @@ import jwt from "jsonwebtoken";
 import { pool } from "./db";
 
 // 운영(NODE_ENV=production)에서는 반드시 JWT_SECRET을 지정해야 한다. 기본값으로 발급한 토큰은 누구나 위조할 수 있기 때문이다.
-function resolveJwtSecret(): string {
-  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-  if (process.env.NODE_ENV === "production") {
+export const MIN_PRODUCTION_SECRET_LENGTH = 32;
+
+/** 비밀키를 정한다. 운영에서는 지정이 필수이고 너무 짧으면(32자 미만) 시작하지 않는다. */
+export function resolveJwtSecret(env: { JWT_SECRET?: string; NODE_ENV?: string } = process.env): string {
+  const production = env.NODE_ENV === "production";
+  if (env.JWT_SECRET) {
+    if (production && env.JWT_SECRET.length < MIN_PRODUCTION_SECRET_LENGTH) {
+      throw new Error(`JWT_SECRET이 너무 짧습니다(운영 환경에서는 ${MIN_PRODUCTION_SECRET_LENGTH}자 이상).`);
+    }
+    return env.JWT_SECRET;
+  }
+  if (production) {
     throw new Error("JWT_SECRET 환경변수가 필요합니다(운영 환경에서는 기본값을 쓸 수 없습니다).");
   }
   console.warn("[auth] JWT_SECRET이 없어 개발용 기본 시크릿을 사용합니다. 운영 환경에서는 반드시 지정하세요.");
@@ -13,6 +22,8 @@ function resolveJwtSecret(): string {
 }
 
 const JWT_SECRET = resolveJwtSecret();
+// 서명 알고리즘을 HS256 하나로 고정한다(검증 때 다른 알고리즘으로 서명한 토큰을 받지 않는다).
+const JWT_ALGORITHM = "HS256" as const;
 
 export interface AuthUser {
   id: string;
@@ -22,7 +33,7 @@ export interface AuthUser {
 }
 
 export function signToken(user: AuthUser): string {
-  return jwt.sign(user, JWT_SECRET, { expiresIn: "8h" });
+  return jwt.sign(user, JWT_SECRET, { algorithm: JWT_ALGORITHM, expiresIn: "8h" });
 }
 
 declare global {
@@ -43,7 +54,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
   let payload: AuthUser;
   try {
-    payload = jwt.verify(header.slice("Bearer ".length), JWT_SECRET) as AuthUser;
+    payload = jwt.verify(header.slice("Bearer ".length), JWT_SECRET, { algorithms: [JWT_ALGORITHM] }) as AuthUser;
   } catch {
     return res.status(401).json({ title: "Unauthorized", status: 401, detail: "Invalid or expired token" });
   }
