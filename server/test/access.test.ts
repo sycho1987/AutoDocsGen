@@ -90,7 +90,7 @@ describe("역할별 권한 + 프로젝트 접근", () => {
 
   it("참여자가 아니면 프로젝트와 그 하위 자원이 모두 404이고, 목록에도 나오지 않는다(전체 관리자는 모두 본다)", async () => {
     const outsider = await person(admin, "AUTHOR");
-    const sec = await sectionOf("1.1");
+    const sec = await sectionOf("2.1");
     await outsider.call("get", `/projects/${project.id}`).expect(404);
     await outsider.call("get", `/projects/${project.id}/documents/${doc.id}`).expect(404);
     await outsider.call("get", `/projects/${project.id}/devices`).expect(404);
@@ -105,7 +105,7 @@ describe("역할별 권한 + 프로젝트 접근", () => {
   it("검토자는 보고 서명할 수 있지만 편집·확정·승인은 403, 작성자는 편집·확정이 되지만 승인은 403", async () => {
     const reviewer = await person(admin, "REVIEWER", { projectId: project.id });
     const author = await person(admin, "AUTHOR", { projectId: project.id });
-    const sec = await sectionOf("1.1");
+    const sec = await sectionOf("2.1");
 
     await reviewer.call("get", `/projects/${project.id}/documents/${doc.id}`).expect(200);
     const denied = await reviewer.call("post", `/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 90 }).expect(403);
@@ -143,7 +143,7 @@ describe("역할별 권한 + 프로젝트 접근", () => {
 
   it("프로젝트 안에서 따로 준 역할이 기본 역할보다 우선한다(기본 검토자가 이 프로젝트에서는 작성자)", async () => {
     const promoted = await person(admin, "REVIEWER", { projectId: project.id, projectRole: "AUTHOR" });
-    const sec = await sectionOf("1.1");
+    const sec = await sectionOf("2.1");
     await promoted.call("post", `/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 92 }).expect(201);
     const access = (await promoted.call("get", `/projects/${project.id}/access`).expect(200)).body as { role: string; capabilities: string[] };
     expect(access.role).toBe("AUTHOR");
@@ -185,7 +185,7 @@ describe("역할별 권한 + 프로젝트 접근", () => {
   it("다른 프로젝트의 id를 끼워 넣을 수 없다: 경로의 문서 id, 연결할 기존 블록 id", async () => {
     const mine = await person(admin, "AUTHOR", { projectId: project.id });
     const foreign = await createProjectWithDoc(admin, "SDD");
-    const foreignSec = (await getDocumentDetail(admin, foreign.project.id, foreign.doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const foreignSec = (await getDocumentDetail(admin, foreign.project.id, foreign.doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     // 내 프로젝트 경로에 남의 문서 id
     await mine.call("get", `/projects/${project.id}/documents/${foreign.doc.id}`).expect(404);
     await mine.call("post", `/projects/${project.id}/documents/${foreign.doc.id}/sections/${foreignSec.id}/not-applicable`, { reason: "x" }).expect(404);

@@ -23,7 +23,7 @@ documentTypesRouter.get("/:code/sections", asyncHandler(async (req, res) => {
             removed_in_2024_revision AS "removedIn2024Revision",
             default_block_type AS "defaultBlockType",
             requirement_level AS "requirementLevel", na_allowed AS "naAllowed",
-            content_flexible AS "contentFlexible", rule_note AS "ruleNote"
+            content_flexible AS "contentFlexible", content_lock AS "contentLock", rule_note AS "ruleNote"
      FROM section_templates WHERE document_type_code = $1 ORDER BY chapter_sort_key(chapter_no)`,
     [req.params.code]
   );

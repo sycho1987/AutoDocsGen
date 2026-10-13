@@ -57,7 +57,7 @@ describe("진도 API", () => {
 
   it("텍스트를 쓰면 그 절이 작성됨, 자리표시자가 남으면 작성 중이 되고 진도율이 오른다", async () => {
     const detail = await getDocumentDetail(api, projectId, docId);
-    const target = detail.sections.find((s) => !s.locked && s.blocks.length > 0 && s.chapterNo === "1.2.1") ?? detail.sections.find((s) => !s.locked && s.blocks.length > 0)!;
+    const target = detail.sections.find((s) => !s.locked && s.blocks.length > 0 && s.chapterNo === "2.1") ?? detail.sections.find((s) => !s.locked && s.blocks.length > 0)!;
     const before = await doc();
     expect(before.sections.find((s) => s.sectionId === target.id)!.state).toBe("NOT_STARTED");
 

@@ -349,6 +349,7 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   for (const doc of docs) {
     const detail = await detailOf(doc.id);
     for (const sec of detail.sections) {
+      if (sec.contentLock === "FIXED" || sec.contentLock === "NO_CONTENT") continue; // 표준 문안·고정 형식은 고칠 수 없다(자리표시자가 없다)
       for (const block of sec.blocks) {
         if (block.scope === "SHARED") continue;
         const payload = block.latestRevision?.payload as Record<string, any> | undefined;

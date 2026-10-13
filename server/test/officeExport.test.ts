@@ -31,7 +31,7 @@ describe.skipIf(!CHROME_PATH)("Word·한글 내려받기 (API)", () => {
     api = await loginClient();
     const { project, doc } = await createProjectWithDoc(api, "SDD", { name: "한글내보내기체계" });
     const detail = await getDocumentDetail(api, project.id, doc.id);
-    await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "1.1")!.id, "○ 문서에 들어갈 문장 <&>\n○ 두 번째");
+    await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "2.1")!.id, "○ 문서에 들어갈 문장 <&>\n○ 두 번째");
     const sec = detail.sections.find((s) => s.chapterNo === "3.2")!;
     const block = (await api.post(`/sections/${sec.id}/blocks`, { blockType: "DIAGRAM", scope: "LOCAL", orderIndex: 99 }).expect(201)).body;
     await api.post(`/blocks/${block.id}/revisions`, { payload: { diagramType: "flowchart", mermaidSource: 'flowchart LR\n  A["시작"] --> B["끝"]', caption: "흐름" } }).expect(201);

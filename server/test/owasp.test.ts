@@ -76,7 +76,7 @@ describe("A01 접근 통제 실패 · API1 객체 수준 권한: 다른 프로�
     const { project: p, doc } = await createProjectWithDoc(admin, "SDD");
     project = p;
     ids.doc = doc.id;
-    const sec = (await getDocumentDetail(admin, p.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, p.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     ids.section = sec.id;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 90 }).expect(201)).body;
     await admin.post(`/blocks/${block.id}/revisions`, { payload: { markdown: "비공개 내용" } }).expect(201);
@@ -222,7 +222,7 @@ describe("A05 인젝션 · A10 예외 상황 처리", () => {
   it("이름에 HTML·스크립트가 있어도 문서 미리보기에서는 글자로 이스케이프된다(저장형 XSS 방지)", async () => {
     const xss = `<script>alert('x')</script><img src=x onerror=alert(1)>`;
     const { project, doc } = await createProjectWithDoc(admin, "SDD", { name: xss });
-    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 90 }).expect(201)).body;
     await admin.post(`/blocks/${block.id}/revisions`, { payload: { markdown: `${xss}\n\n[링크](javascript:alert(1))` } }).expect(201);
     const version = (await admin.post(`/documents/${doc.id}/versions`, { changeSummary: xss }).expect(201)).body;
@@ -259,7 +259,7 @@ describe("API4 자원 소비 제한 · API7 SSRF · A02 보안 설정 오류", (
 
   it("업로드 파일 크기 제한을 넘는 이미지는 거절된다(메모리 소진 방지)", async () => {
     const { project, doc } = await createProjectWithDoc(admin, "SDD");
-    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "IMAGE", scope: "LOCAL", orderIndex: 90 }).expect(201)).body;
     const huge = Buffer.concat([PNG_1X1, Buffer.alloc(30 * 1024 * 1024)]);
     const res = await admin.post(`/blocks/${block.id}/revisions/image`).attach("file", huge, { filename: "x.png", contentType: "image/png" });
@@ -326,7 +326,7 @@ describe("조치한 통제의 확인", () => {
   it("업로드 크기 초과는 413이다", async () => {
     const admin = await loginClient();
     const { project, doc } = await createProjectWithDoc(admin, "SDD");
-    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "IMAGE", scope: "LOCAL", orderIndex: 90 }).expect(201)).body;
     const huge = Buffer.concat([PNG_1X1, Buffer.alloc(30 * 1024 * 1024)]);
     await admin.post(`/blocks/${block.id}/revisions/image`).attach("file", huge, { filename: "x.png", contentType: "image/png" }).expect(413);

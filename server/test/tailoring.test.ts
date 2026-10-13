@@ -184,7 +184,7 @@ describe("절 단위 규칙 (필수 / 조건부 / 생략 가능 / 해당없음)"
 
   it("이미 작성한 내용은 '해당없음'으로 덮어쓰지 않는다", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const s = sectionOf(await detailOf(project.id, doc.id), "1.1");
+    const s = sectionOf(await detailOf(project.id, doc.id), "2.1");
     const block = s.blocks[0];
     await api.post(`/blocks/${block.id}/revisions`, { payload: { markdown: "직접 쓴 내용" } }).expect(201);
     const res = await api.post(`${sectionUrl(project.id, doc.id, s.id)}/not-applicable`, { reason: "테스트" }).expect(409);

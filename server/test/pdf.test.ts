@@ -37,7 +37,7 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기 서식", () => {
     const api: Api = await loginClient();
     const { project, doc } = await createProjectWithDoc(api, "SDD", { name: "AAA체계", modelNo: "AAC-601K", managingOrg: "방위사업청 000팀" });
     const detail = await getDocumentDetail(api, project.id, doc.id);
-    await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "1.1")!.id, "본 문서는 AAA체계의 설계 내용을 기술한다.\n○ 첫째\n○ 둘째");
+    await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "2.1")!.id, "본 문서는 AAA체계의 설계 내용을 기술한다.\n○ 첫째\n○ 둘째");
     sections = detail.sections;
 
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;

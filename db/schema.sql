@@ -91,6 +91,8 @@ CREATE TABLE section_templates (
                                     -- REQUIRED=표준 목차의 필수 절(삭제 불가), CONDITIONAL=rule_note의 조건을 만족할 때만 사유를 남기고 삭제 가능, OPTIONAL=생략 가능
   na_allowed                BOOLEAN NOT NULL DEFAULT false, -- 가이드가 "해당없음으로 기술"을 명시적으로 허용하는 절
   content_flexible          BOOLEAN NOT NULL DEFAULT false, -- 가이드가 내용 첨삭/형식 변경을 허용하는 절
+  content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
+                                    -- NONE=자유, NO_CONTENT=하위 절만 묶는 구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록의 첨삭만 허용(추가·삭제 금지)
   rule_note                 TEXT, -- 조건부 삭제/생략 조건 등 규칙 설명(사용자에게 그대로 보여줌)
   sample_content            JSONB, -- 절 생성 시 기본으로 채워지는 예시 블록 배열(있을 때만). 각 항목은 {type:'text'|'table'|'diagram', ...페이로드} 형태이며,
                                     -- 문자열 값 안의 {{PROJECT}} 토큰은 프로젝트명으로 치환됨

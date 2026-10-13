@@ -79,6 +79,7 @@ CREATE TABLE section_templates (
   requirement_level         TEXT NOT NULL DEFAULT 'REQUIRED' CHECK (requirement_level IN ('REQUIRED','CONDITIONAL','OPTIONAL')),
   na_allowed                BOOLEAN NOT NULL DEFAULT 0,
   content_flexible          BOOLEAN NOT NULL DEFAULT 0,
+  content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
   rule_note                 TEXT,
   sample_content            TEXT, -- JSONB 대응(JSON 텍스트로 저장 — db-sqlite.ts가 읽고 쓸 때 자동 직렬화/역직렬화)
   UNIQUE (document_type_code, chapter_no)

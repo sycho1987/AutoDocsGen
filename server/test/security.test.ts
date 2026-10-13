@@ -93,7 +93,7 @@ describe("업로드·이미지 접근", () => {
   });
 
   it("엑셀 업로드는 zip(.xlsx)만 받는다", async () => {
-    const sec = (await getDocumentDetail(admin, project.id, (await admin.get(`/projects/${project.id}/documents`).expect(200)).body[0].id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, project.id, (await admin.get(`/projects/${project.id}/documents`).expect(200)).body[0].id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "TABLE", scope: "LOCAL", orderIndex: 80 }).expect(201)).body;
     await request(testServer).post(`/api/v1/blocks/${block.id}/revisions/table-import`).set("Authorization", `Bearer ${admin.token}`).attach("file", Buffer.from("a,b\n1,2"), "x.xlsx").expect(422);
   });
@@ -128,7 +128,7 @@ describe("문서 HTML(미리보기·PDF)", () => {
   it("본문이 외부 주소의 이미지를 가리켜도 불러오지 못하도록 CSP가 붙어 있다(PDF 서버의 내부망 요청 방지)", async () => {
     const admin = await loginClient();
     const { project, doc } = await createProjectWithDoc(admin, "SDD");
-    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(admin, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 70 }).expect(201)).body;
     await admin.post(`/blocks/${block.id}/revisions`, { payload: { markdown: "![x](http://169.254.169.254/latest/meta-data) <script>alert(1)</script>" } }).expect(201);
     const version = (await admin.post(`/documents/${doc.id}/versions`, { changeSummary: "x" }).expect(201)).body;

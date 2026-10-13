@@ -73,7 +73,7 @@ describe("문서와 절", () => {
     const detail = await getDocumentDetail(api, project.id, doc.id);
     expect(detail.sections.length).toBeGreaterThan(30);
     expect(detail.sections.find((s) => s.chapterNo === "1")?.locked).toBe(true);
-    expect(detail.sections.find((s) => s.chapterNo === "1.1")?.locked).toBe(false);
+    expect(detail.sections.find((s) => s.chapterNo === "2.1")?.locked).toBe(false);
   });
 
   it("같은 장번호의 절을 또 만들면 409, 잠긴 절 수정은 409", async () => {
@@ -91,7 +91,7 @@ describe("문서와 절", () => {
 
   it("절 이름을 바꾸면 표시 제목이 바뀐다", async () => {
     const { project, doc } = await createProjectWithDoc(api);
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const res = await api.patch(`/projects/${project.id}/documents/${doc.id}/sections/${sec.id}`, { title: "새 제목" }).expect(200);
     expect(res.body.title).toBe("새 제목");
   });
@@ -100,7 +100,7 @@ describe("문서와 절", () => {
 describe("블록과 리비전", () => {
   it("리비전은 저장할 때마다 번호가 올라가고 최신순으로 조회된다", async () => {
     const { project, doc } = await createProjectWithDoc(api);
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = await addTextBlock(api, sec.id, "첫 내용");
     await api.post(`/blocks/${block.id}/revisions`, { payload: { markdown: "둘째 내용" } }).expect(201);
     const revisions = (await api.get(`/blocks/${block.id}/revisions`).expect(200)).body as { revisionNo: number; payload: { markdown: string } }[];
@@ -110,7 +110,7 @@ describe("블록과 리비전", () => {
 
   it("새 블록에 blockType이 없으면 422", async () => {
     const { project, doc } = await createProjectWithDoc(api);
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections[1];
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const res = await api.post(`/sections/${sec.id}/blocks`, { scope: "LOCAL" }).expect(422);
     expect(res.body.detail).toMatch(/blockType/);
   });
@@ -127,7 +127,7 @@ describe("블록과 리비전", () => {
 describe("문서 버전과 검토 워크플로우", () => {
   async function confirmedVersion() {
     const { project, doc } = await createProjectWithDoc(api);
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     await addTextBlock(api, sec.id, "확정될 내용");
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
     return { project, doc, sec, version };
@@ -137,7 +137,7 @@ describe("문서 버전과 검토 워크플로우", () => {
     const { project, doc, sec, version } = await confirmedVersion();
     expect(version.versionNo).toBe("Ver 1.0");
     const snap = (await api.get(`/document-versions/${version.id}`).expect(200)).body;
-    expect(snap.snapshot.some((s: { chapterNo: string }) => s.chapterNo === "1.1")).toBe(true);
+    expect(snap.snapshot.some((s: { chapterNo: string }) => s.chapterNo === "2.1")).toBe(true);
 
     const base = `/projects/${project.id}/documents/${doc.id}/sections/${sec.id}`;
     await api.patch(base, { title: "수정 시도" }).expect(409);
@@ -270,21 +270,21 @@ describe("블록 삭제", () => {
 
   it("확정된 적 없는 블록은 연결과 내용을 모두 지우고, 없는 블록은 404", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = await addTextBlock(api, sec.id, "지울 내용");
     await api.delete(`/sections/${sec.id}/blocks/${block.id}`).expect(204);
-    expect((await blocksIn(project.id, doc.id, "1.1")).blocks.map((b) => b.id)).not.toContain(block.id);
+    expect((await blocksIn(project.id, doc.id, "2.1")).blocks.map((b) => b.id)).not.toContain(block.id);
     expect((await pool.query(`SELECT 1 FROM content_blocks WHERE id = $1`, [block.id])).rowCount).toBe(0);
     await api.delete(`/sections/${sec.id}/blocks/${block.id}`).expect(404);
   });
 
   it("확정 버전에 들어간 블록은 절에서 빼도 확정본의 내용이 그대로 남는다", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.1")!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
     const block = await addTextBlock(api, sec.id, "확정될 내용");
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규" }).expect(201)).body;
     await api.delete(`/sections/${sec.id}/blocks/${block.id}`).expect(204);
-    expect((await blocksIn(project.id, doc.id, "1.1")).blocks.map((b) => b.id)).not.toContain(block.id);
+    expect((await blocksIn(project.id, doc.id, "2.1")).blocks.map((b) => b.id)).not.toContain(block.id);
     const snap = await pool.query(`SELECT 1 FROM document_version_snapshots WHERE document_version_id = $1 AND block_id = $2`, [version.id, block.id]);
     expect(snap.rowCount).toBe(1);
   });

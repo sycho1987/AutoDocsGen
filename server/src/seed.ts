@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { pool } from "./db";
 import formatSections from "./seed-data/format-sections.json";
 import sectionRules from "./seed-data/section-rules.json";
+import sectionLocks from "./seed-data/section-locks.json";
 
 type SampleBlockSeed =
   | { type: "text"; markdown: string }
@@ -145,6 +146,13 @@ async function main() {
     ruleCount++;
   }
   console.log(`Seed section rules: ${ruleCount}개 절`);
+
+  // 절별 내용 제한(구분용 삽입 금지·표준 문안/고정 형식). 파일에 없는 절은 NONE(자유).
+  await pool.query(`UPDATE section_templates SET content_lock = 'NONE'`);
+  for (const l of sectionLocks.sections as { doc: string; chapterNo: string; lock: string }[]) {
+    await pool.query(`UPDATE section_templates SET content_lock = $1 WHERE document_type_code = $2 AND chapter_no = $3`, [l.lock, l.doc, l.chapterNo]);
+  }
+  console.log(`Seed content locks: ${sectionLocks.sections.length}개 절`);
 
   console.log("Seed complete.");
   await pool.end();

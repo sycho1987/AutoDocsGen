@@ -230,11 +230,12 @@ export function DocumentEditorPage() {
                       onSaveTable={(columns, rows) => blocks.saveTableContent(block, columns, rows)}
                       onDeleteBlock={() => blocks.deleteBlock(activeSection, block)}
                       busy={busy}
+                      lock={activeSection.contentLock}
                     />
                   ))}
 
                   <div className="row mt-3">
-                    {ADD_BLOCK_BUTTONS.map(({ type, label }) => (
+                    {(!activeSection.contentLock || activeSection.contentLock === "NONE") && ADD_BLOCK_BUTTONS.map(({ type, label }) => (
                       <button key={type} className="btn btn-secondary" disabled={busy} onClick={() => blocks.addBlock(activeSection, type)}>
                         {label}
                       </button>

@@ -15,6 +15,8 @@ export function SectionRuleNotice({ section }: { section: DocumentSection }) {
   } else if (level === "OPTIONAL") {
     lines.push(`생략 가능: ${ruleNote ?? "필요하지 않으면 삭제할 수 있습니다."}`);
   }
+  if (section.contentLock === "FIXED") lines.push("🔒 표준 문안·고정 형식 절입니다. 내용을 고치거나 블록을 추가·삭제할 수 없습니다(프로젝트 정보를 바꾼 뒤 '양식 예시 다시 가져오기'로 문안을 다시 채웁니다).");
+  if (section.contentLock === "EDIT_ONLY") lines.push("🔒 고정 형식 절입니다. 기존 내용의 첨삭만 가능하고 블록은 추가·삭제할 수 없습니다.");
   if (contentFlexible) lines.push("가이드상 내용·형식을 상황에 맞게 첨삭할 수 있는 절입니다.");
 
   if (!notApplicable && lines.length === 0) return null;

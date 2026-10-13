@@ -190,12 +190,12 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
   await page.getByRole("row", { name: /SDD/ }).getByRole("link", { name: "편집기 열기" }).click();
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
 
-  await page.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  await page.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
   // 목차는 키보드로 쓸 수 있는 버튼이고 현재 절을 aria-current로 알린다.
-  await expect(page.getByRole("navigation", { name: "문서 목차" }).getByRole("button", { name: /^1\.1 / })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "문서 목차" }).getByRole("button", { name: /^2\.1 / })).toHaveAttribute("aria-current", "true");
   // 도움 패널에는 지금 보는 절의 작성 가이드가 맨 앞에 나온다
   await page.getByRole("button", { name: "이 절의 작성 가이드 도움말 열기" }).click();
-  await expect(page.getByRole("complementary", { name: "문서 편집기 도움말" }).getByRole("heading", { name: /^1\.1 .* 작성 가이드$/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "문서 편집기 도움말" }).getByRole("heading", { name: /^2\.1 .* 작성 가이드$/ })).toBeVisible();
   await page.getByRole("button", { name: /접어두기/ }).click();
   await page.getByRole("button", { name: "+ 텍스트" }).click();
   const textBlock = page.locator(".block-card", { has: page.locator("textarea") });
@@ -204,7 +204,7 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
   await expect(page.getByText("저장했습니다.")).toBeVisible();
 
   await page.reload();
-  await page.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  await page.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
   // 읽기 화면에는 저장한 내용이 보이고, [편집]을 누르면 입력 칸으로 바뀐다.
   const saved = page.locator(".block-card", { hasText: "E2E로 입력한 본문입니다." });
   await expect(saved).toBeVisible();
@@ -216,7 +216,7 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
 });
 
 test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없다", async () => {
-  await page.locator(".section-tree-item", { hasText: /^1\.2\.1 / }).click();
+  await page.locator(".section-tree-item", { hasText: /^2\.5 / }).click();
   const base = await page.locator(".block-card").count();
   await page.getByRole("button", { name: "+ 텍스트" }).click();
   await expect(page.locator(".block-card")).toHaveCount(base + 1);
@@ -225,10 +225,10 @@ test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없�
   await page.getByRole("button", { name: "TEXT 블록 삭제" }).last().click();
   await expect(page.locator(".block-card")).toHaveCount(before - 1);
   await page.reload();
-  await page.locator(".section-tree-item", { hasText: /^1\.2\.1 / }).click();
+  await page.locator(".section-tree-item", { hasText: /^2\.5 / }).click();
   await expect(page.locator(".block-card")).toHaveCount(before - 1);
 
-  // 양식 예시 다시 가져오기: 1.2.1의 예시 문장을 지웠다가 되살린다.
+  // 양식 예시 다시 가져오기: 2.5의 예시 문장을 지웠다가 되살린다.
   const sampleCount = await page.locator(".block-card").count();
   expect(sampleCount).toBeGreaterThan(0);
   page.on("dialog", (d) => void d.accept());
@@ -244,10 +244,21 @@ test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없�
   await expect(page.locator(".block-card")).toHaveCount(sampleCount);
 });
 
+test("내용 제한: 표준 문안 절은 편집·블록 추가·삭제 버튼이 없고, 구분용 절은 내용을 넣지 않는다", async () => {
+  await page.locator(".section-tree-item", { hasText: /^1\.2\.1 / }).click();
+  await expect(page.getByText("표준 문안·고정 형식 절입니다")).toBeVisible();
+  await expect(page.locator(".block-card").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /블록 편집/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "+ 텍스트" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "양식 예시 다시 가져오기" })).toBeVisible();
+  await page.locator(".section-tree-item", { hasText: /^1 / }).first().click();
+  await expect(page.getByText("구분용 절이라 내용을 추가하지 않습니다")).toBeVisible();
+});
+
 test("이미지: 업로드한 그림은 로그인 토큰으로 받아 보이고, 이미지가 아닌 파일은 거절되며, 보안 정책(CSP) 위반이 없다", async () => {
   const violations: string[] = [];
   page.on("console", (m) => /Content Security Policy|Refused to/i.test(m.text()) && violations.push(m.text()));
-  await page.locator(".section-tree-item", { hasText: /^1\.2\.2 / }).click();
+  await page.locator(".section-tree-item", { hasText: /^2\.4 / }).click();
   const base = await page.locator(".block-card").count();
   await page.getByRole("button", { name: "+ 이미지" }).click();
   await expect(page.locator(".block-card")).toHaveCount(base + 1);
@@ -726,7 +737,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   // 편집기: 읽기 전용 안내, 블록 추가·절 관리 없음
   await p2.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
   await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
-  await p2.locator(".section-tree-item", { hasText: /^1\.1 / }).click();
+  await p2.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
   await expect(p2.getByRole("button", { name: "+ 텍스트" })).toBeDisabled();
   await expect(p2.getByRole("button", { name: /목차에 절 추가/ })).toHaveCount(0);
   await other.close();

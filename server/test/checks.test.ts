@@ -152,11 +152,13 @@ describe("확정 버전 점검과 승인 게이트", () => {
 
   it("내용을 채운 절과 입력한 기관명은 확정 버전 점검에서 오류로 나오지 않는다", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD", { managingOrg: "방위사업청 000팀" });
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "1.2.1")!;
+    // 표준 문안 절(1.2.1)은 고칠 수 없으므로, 내용이 비어 있는 필수 절 하나를 골라 채운다.
+    const emptyNo = (await liveChecks(project.id, doc.id)).findings.find((f) => f.code === "REQUIRED_SECTION_EMPTY")!.chapterNo!;
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === emptyNo)!;
     await addTextBlock(api, sec.id, "문서 목적을 기술한다.");
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "v" }).expect(201)).body;
     const checks = await versionChecks(version.id);
-    expect(checks.findings.some((f) => f.code === "REQUIRED_SECTION_EMPTY" && f.chapterNo === "1.2.1")).toBe(false);
+    expect(checks.findings.some((f) => f.code === "REQUIRED_SECTION_EMPTY" && f.chapterNo === emptyNo)).toBe(false);
     expect(codes(checks, "ERROR")).not.toContain("COVER_ORG_MISSING");
   });
 });

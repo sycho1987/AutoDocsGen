@@ -132,6 +132,8 @@ const open = async (doc, chapter) => {
 };
 await open(docOf("SDD", "VAL-HW-001"), "1.2");
 await shot("06-editor");
+await open(docOf("SDD", "VAL-HW-001"), "1.2.1");
+await shot("28-editor-locked");
 await open(docOf("SDD", "VAL-HW-001"), "3.1");
 await shotPanel("07-editor-auto-structure");
 await open(docOf("IDD"), "3.1.1.1.2");

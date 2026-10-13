@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EditFooter } from "../../components/EditCard";
-import type { AiDiagramDraft, ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
+import type { AiDiagramDraft, ContentBlock, ContentLock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
 import { BlockView } from "./blocks/BlockView";
 import { TextBlockBody } from "./blocks/TextBlockBody";
 import { TableBlockBody } from "./blocks/TableBlockBody";
@@ -24,13 +24,15 @@ export function BlockEditor({
   block,
   busy,
   diagramTypes,
+  lock,
   ...actions
-}: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[] } & BlockActions) {
+}: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[]; lock?: ContentLock } & BlockActions) {
   // 처음엔 읽기 화면, [편집]으로 편집 상태. 내용이 없는 새 블록은 바로 편집 상태로 시작하고, 저장되어 새 리비전이 생기면 읽기 화면으로 돌아간다.
   const revisionId = block.latestRevision?.id;
   // 편집을 시작한 시점의 리비전을 기억한다. 저장해서 새 리비전이 생기면 기억한 리비전과 달라져 자동으로 읽기 화면이 된다(effect로 상태를 되돌리지 않는다).
   const [editStartedAt, setEditStartedAt] = useState<{ revisionId: string | undefined } | null>(!revisionId ? { revisionId } : null);
-  const editing = editStartedAt !== null && editStartedAt.revisionId === revisionId;
+  const fixed = lock === "FIXED"; // 표준 문안·고정 형식: 내용 수정 불가
+  const editing = !fixed && editStartedAt !== null && editStartedAt.revisionId === revisionId;
   const setEditing = (on: boolean) => setEditStartedAt(on ? { revisionId } : null);
 
   return (
@@ -44,10 +46,14 @@ export function BlockEditor({
           {editing ? (
             <>
               <span className="badge badge-info">편집 중</span>
-              <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${block.blockType} 블록 삭제`} onClick={actions.onDeleteBlock}>
-                블록 삭제
-              </button>
+              {lock !== "EDIT_ONLY" && (
+                <button className="btn btn-ghost text-danger" disabled={busy} aria-label={`${block.blockType} 블록 삭제`} onClick={actions.onDeleteBlock}>
+                  블록 삭제
+                </button>
+              )}
             </>
+          ) : fixed ? (
+            <span className="badge badge-neutral">고정</span>
           ) : (
             <button type="button" className="btn btn-secondary" aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
               편집

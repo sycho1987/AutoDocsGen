@@ -124,7 +124,7 @@ const SAMPLE_BLOCK_TYPE: Record<string, "TEXT" | "TABLE" | "DIAGRAM"> = { text: 
 export async function restoreSectionSamples(client: QueryableClient, projectId: string, documentId: string, sectionId: string): Promise<number | null> {
   const row = (
     await client.query(
-      `SELECT st.sample_content FROM document_sections ds JOIN section_templates st ON st.id = ds.template_section_id
+      `SELECT st.sample_content, st.content_lock AS "contentLock" FROM document_sections ds JOIN section_templates st ON st.id = ds.template_section_id
        WHERE ds.id = $1 AND ds.project_document_id = $2`,
       [sectionId, documentId]
     )
@@ -134,14 +134,37 @@ export async function restoreSectionSamples(client: QueryableClient, projectId: 
 
   const existing = (
     await client.query(
-      `SELECT cb.block_type AS "blockType" FROM section_block_bindings sbb JOIN content_blocks cb ON cb.id = sbb.block_id WHERE sbb.section_id = $1`,
+      `SELECT cb.id, cb.block_type AS "blockType" FROM section_block_bindings sbb JOIN content_blocks cb ON cb.id = sbb.block_id WHERE sbb.section_id = $1 ORDER BY sbb.order_index`,
       [sectionId]
     )
-  ).rows as { blockType: string }[];
+  ).rows as { id: string; blockType: string }[];
   const have: Record<string, number> = {};
   for (const e of existing) have[e.blockType] = (have[e.blockType] ?? 0) + 1;
 
   const tokens = await getSubstitutionTokens(client, projectId);
+  // 표준 문안·고정 형식(FIXED) 절은 직접 고칠 수 없으므로, 프로젝트 정보가 바뀐 뒤에도 문안을 맞출 수 있게
+  // 이미 있는 블록을 같은 종류의 예시 순서대로 새 리비전으로 다시 채운다.
+  let refilled = 0;
+  if (row.contentLock === "FIXED") {
+    const taken: Record<string, number> = {};
+    for (const sample of samples) {
+      const blockType = SAMPLE_BLOCK_TYPE[sample.type];
+      const idx = taken[blockType] ?? 0;
+      const target = existing.filter((e) => e.blockType === blockType)[idx];
+      taken[blockType] = idx + 1;
+      if (!target) continue;
+      const { type: _t, ...rest } = sample;
+      const payload = substituteProjectTokens(rest, tokens);
+      const latest = (await client.query(`SELECT payload FROM content_block_revisions WHERE block_id = $1 ORDER BY revision_no DESC LIMIT 1`, [target.id])).rows[0];
+      if (latest && JSON.stringify(latest.payload) === JSON.stringify(payload)) continue;
+      await client.query(
+        `INSERT INTO content_block_revisions (block_id, revision_no, payload)
+         VALUES ($1, (SELECT COALESCE(MAX(revision_no),0)+1 FROM content_block_revisions WHERE block_id = $1), $2)`,
+        [target.id, payload]
+      );
+      refilled += 1;
+    }
+  }
   let order = Number((await client.query(`SELECT COALESCE(MAX(order_index) + 1, 0) AS next FROM section_block_bindings WHERE section_id = $1`, [sectionId])).rows[0].next);
   let added = 0;
   const seen: Record<string, number> = {};
@@ -156,5 +179,5 @@ export async function restoreSectionSamples(client: QueryableClient, projectId: 
     order += 1;
     added += 1;
   }
-  return added;
+  return added + refilled;
 }

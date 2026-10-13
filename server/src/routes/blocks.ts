@@ -16,6 +16,7 @@ import { imageUpload, saveImage, sheetUpload, withSpreadsheet } from "../service
 import { regenerateBlock } from "../services/generators";
 import { DIAGRAM_TYPE_IDS, DIAGRAM_TYPES, stubMermaidFor } from "../services/diagram";
 import { buildTemplateWorkbook, readTable } from "../services/excel";
+import { assertBlockContent, assertSectionContent } from "../services/sectionGuards";
 import { heavyLimiter } from "../loginRateLimit";
 import { DiagramLlmError, generateDiagramDraft, llmConfig, ollamaChat } from "../services/diagramLlm";
 import { isSpecType } from "../services/diagramSpec";
@@ -33,6 +34,7 @@ const CreateBlockBinding = z.object({
 
 blocksRouter.post("/sections/:sectionId/blocks", asyncHandler(async (req, res) => {
   const input = parseBody(CreateBlockBinding, req.body);
+  await assertSectionContent(req.params.sectionId, "add");
   // 이미 있는 블록(공유 블록 등)을 연결할 때는 같은 프로젝트의 블록이어야 한다(다른 프로젝트의 내용을 끌어오는 것을 막는다).
   if (input.existingBlockId) {
     const owner = (await pool.query(
@@ -52,6 +54,7 @@ const CreateRevision = z.object({
 
 blocksRouter.post("/blocks/:blockId/revisions", asyncHandler(async (req, res) => {
   const { payload } = parseBody(CreateRevision, req.body);
+  await assertBlockContent(req.params.blockId, "edit");
   // 저자는 요청 본문이 아니라 로그인한 사용자로 기록한다(작성 진도가 "사람이 고친 블록"을 가려내는 데 쓴다).
   res.status(201).json(await insertRevision(req.params.blockId, payload, req.user?.id));
 }));
@@ -64,6 +67,7 @@ blocksRouter.post(
   "/blocks/:blockId/revisions/table-import",
   sheetUpload.single("file"),
   asyncHandler(async (req, res) => {
+    await assertBlockContent(req.params.blockId, "edit");
     const table = await withSpreadsheet(req.file, readTable);
     if (!table) throw unprocessable("빈 워크북입니다");
     const revision = await insertRevision(req.params.blockId, {
@@ -95,6 +99,7 @@ async function defaultImageCaption(blockId: string): Promise<string> {
 
 blocksRouter.post("/blocks/:blockId/revisions/image", imageUpload.single("file"), asyncHandler(async (req, res) => {
   if (!req.file) throw unprocessable("file is required");
+  await assertBlockContent(req.params.blockId, "edit");
   const revision = await insertRevision(req.params.blockId, {
     assetUrl: saveImage(req.file.buffer),
     caption: req.body.caption || (await defaultImageCaption(req.params.blockId)),
@@ -175,6 +180,7 @@ blocksRouter.post("/projects/:projectId/blocks", asyncHandler(async (req, res) =
 }));
 
 blocksRouter.patch("/sections/:sectionId/blocks/:blockId", asyncHandler(async (req, res) => {
+  await assertSectionContent(req.params.sectionId, "add");
   const orderIndex = Number(req.body?.orderIndex);
   if (!Number.isInteger(orderIndex)) {
     throw unprocessable("orderIndex must be an integer");
@@ -191,6 +197,7 @@ blocksRouter.patch("/sections/:sectionId/blocks/:blockId", asyncHandler(async (r
 // 확정된 적 없는 이 절 전용 블록은 내용(리비전)까지 지운다. 프로젝트 공유 블록(개념도·용어집)은 연결만 끊는다.
 blocksRouter.delete("/sections/:sectionId/blocks/:blockId", asyncHandler(async (req, res) => {
   const { sectionId, blockId } = req.params;
+  await assertSectionContent(sectionId, "remove");
   const removed = await pool.query(`DELETE FROM section_block_bindings WHERE section_id = $1 AND block_id = $2`, [sectionId, blockId]);
   if (!removed.rowCount) throw notFound();
   await pool.query(

@@ -7,6 +7,7 @@
 ### A. 규칙 데이터
 - 문서 단위: `document_type_templates.standardization_required` — 매뉴얼 제1장 표의 "필수 규격화 대상(○)": SRS·SDD·IDD·DBDD·STD·SPS·SIP·SIG. 출처는 `server/src/seed.ts`의 `DOC_TYPE_META`.
 - 절 단위: `section_templates.requirement_level / na_allowed / content_flexible / rule_note` — 값은 `server/src/seed-data/section-rules.json`에서 시드한다. 파일에 없는 절은 기본값 **REQUIRED**. 각 항목의 `evidence`는 근거(시드에는 쓰이지 않음).
+- 절별 **내용 제한** `content_lock`(NONE/NO_CONTENT/FIXED/EDIT_ONLY): 구분용 절은 내용 삽입 금지, 표준 문안·고정 형식은 수정·추가·삭제 금지, 첨삭 허용 식별자 규칙은 기존 블록 첨삭만. 값은 `server/src/seed-data/section-locks.json`(`python3 -I server/scripts/section_classification.py`가 생성)에서 시드하고, `routes/blocks.ts`가 `sectionGuards.assertSectionContent/assertBlockContent`로 409 거부한다. 표준 문안은 프로젝트 정보 변경 후 "양식 예시 다시 가져오기"(restore-samples)가 새 리비전으로 다시 채운다. 분류 근거는 `docs/section-classification.md`. 기존 PostgreSQL DB는 `008_content_lock.postgres.sql` 적용 후 `npm run seed`.
 - 기존 DB 적용: `db/migrations/001_tailoring_rules.postgres.sql` 실행 후 `cd server && npm run seed`. 새 DB는 `schema.sql` / `schema.sqlite.sql`에 이미 포함. 규칙만 고칠 때는 `npm run seed`만 다시 실행(멱등).
 
 ### B. 동작
