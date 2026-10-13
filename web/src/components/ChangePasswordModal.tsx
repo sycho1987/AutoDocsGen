@@ -107,7 +107,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <ProfileForm />
-        <hr style={{ border: 0, borderTop: ".1rem solid var(--krds-gray-20)", margin: 0, width: "100%" }} />
+        <hr style={{ border: 0, borderTop: ".1rem solid var(--color-divider)", margin: 0, width: "100%" }} />
         <h3 style={{ font: "var(--font-heading-xsmall)", margin: 0 }}>비밀번호 변경</h3>
         {done ? (
           <div className="krds-alert info" role="status">

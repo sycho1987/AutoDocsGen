@@ -21,7 +21,7 @@ export function CaptionRow({
         value={caption}
         onChange={(e) => onChange(e.target.value)}
  />
-      <button className="btn btn-secondary" disabled={busy} onClick={() => onSave(caption)}>
+      <button className="btn btn-tertiary" disabled={busy} onClick={() => onSave(caption)}>
         캡션 저장
       </button>
     </div>

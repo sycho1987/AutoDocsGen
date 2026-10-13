@@ -124,7 +124,7 @@ export function SignerManagementPanel({
                 onChange={(e) => updateDraft(role, "name", e.target.value)}
               />
               <button
-                className="btn btn-secondary"
+                className="btn btn-tertiary"
                 disabled={busy || !draft.name}
                 onClick={() => {
                   onAdd(role, draft);

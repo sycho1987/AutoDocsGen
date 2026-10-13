@@ -127,10 +127,10 @@ export function AuditLogPage() {
         <div className="row between">
           <span className="hint">총 {total}건</span>
           <div className="row">
-            <button className="btn btn-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+            <button className="btn btn-tertiary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
               이전
             </button>
-            <button className="btn btn-secondary" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+            <button className="btn btn-tertiary" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>
               다음
             </button>
           </div>

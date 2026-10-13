@@ -83,9 +83,11 @@
 - 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.
 
 ## 화면 디자인 (KRDS)
-- 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 따른다. 색·간격·타이포·컨트롤 크기 토큰은 `web/src/styles/tokens.css`, 컨트롤·알림·모달·표 공통 스타일은 `base.css`, 로그인·계정 화면용 컴포넌트와 고대비("선명한 화면") 스타일은 `krds.css`, 입력 컴포넌트는 `components/KrdsField.tsx`.
-- 서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다. **외부 CDN은 쓰지 않는다**(폐쇄망). 글자 크기는 사용자 피드백으로 KRDS 기준보다 조금 키운 값을 유지한다(`tokens.css` 주석 참고).
-- 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 포커스 3px, 선명한 화면 모드(`lib/contrast.ts`).
+- 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 **공식 소스 그대로** 따른다. 현황·확장·미대조 항목은 `docs/krds-compliance.md`.
+- 공식 토큰은 `web/src/styles/krds-tokens.css`(원본, 고치지 않는다). 앱 색 변수 `--color-*`는 `krds-semantic.css`(자동 생성: `python3 -I web/scripts/build-krds-semantic.py`, 라이트+공식 고대비), 크기·간격·글자는 `tokens.css`(`--space-*`, `--fs-*`, `--font-*`, `--control-*`), 컴포넌트 규격은 `base.css`·`krds.css`. **16진수·rgb·글자 크기 숫자·원시 팔레트를 CSS/TSX에 직접 쓰지 않는다** — `cd web && npm run check:krds`가 검사한다.
+- 글자 크기·굵기는 KRDS 규격 그대로(예전의 "키운 글자" 폐기). 서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다. **외부 CDN은 쓰지 않는다**(폐쇄망). 공식 아이콘은 `web/public/krds-icons`.
+- 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장). 고대비("선명한 화면", `lib/contrast.ts`)는 공식 high-contrast 토큰(어두운 면)으로 전환된다.
+- 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px), 선명한 화면 모드.
 
 ## 보안 규칙 (시큐어 코딩)
 - 점검 결과와 남은 위험은 `docs/security-review.md`. 파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.

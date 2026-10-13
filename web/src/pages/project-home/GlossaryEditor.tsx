@@ -156,14 +156,14 @@ export function GlossaryEditor({
       </div>
       <div className="row between">
         <div className="row">
-          <button className="btn btn-secondary" disabled={busy} onClick={addRow}>
+          <button className="btn btn-tertiary" disabled={busy} onClick={addRow}>
             + 행 추가
           </button>
         </div>
         <div className="row">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-tertiary"
             onClick={() =>
               downloadFile(
                 `/excel-template?columns=${encodeURIComponent(JSON.stringify(columns))}&filename=${encodeURIComponent("용어_약어_샘플.xlsx")}`,

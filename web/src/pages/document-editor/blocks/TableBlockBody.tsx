@@ -117,10 +117,10 @@ export function TableBlockBody({
       </div>
       {tableColumns.length === 0 && <div className="empty-state">아직 열이 없습니다. "열 추가"로 시작하세요.</div>}
       <div className="row">
-        <button className="btn btn-secondary" disabled={busy} onClick={addColumn}>
+        <button className="btn btn-tertiary" disabled={busy} onClick={addColumn}>
           + 열 추가
         </button>
-        <button className="btn btn-secondary" disabled={busy || tableColumns.length === 0} onClick={addTableRow}>
+        <button className="btn btn-tertiary" disabled={busy || tableColumns.length === 0} onClick={addTableRow}>
           + 행 추가
         </button>
         <button
@@ -135,7 +135,7 @@ export function TableBlockBody({
         </button>
         {block.regenerable && (
           <button
-            className="btn btn-secondary"
+            className="btn btn-tertiary"
             disabled={busy}
             title="구성 데이터에서 표를 다시 만듭니다"
             onClick={() => {
@@ -158,7 +158,7 @@ export function TableBlockBody({
       <div className="file-upload-row">
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-tertiary"
           disabled={tableColumns.length === 0}
           onClick={() =>
             downloadFile(

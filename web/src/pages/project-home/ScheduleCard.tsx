@@ -269,10 +269,10 @@ export function ScheduleCard({
             </div>
           )}
           <div className="row">
-            <button type="button" className="btn btn-secondary" onClick={() => add("TASK")}>
+            <button type="button" className="btn btn-tertiary" onClick={() => add("TASK")}>
               + 작업 추가
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => add("MILESTONE")}>
+            <button type="button" className="btn btn-tertiary" onClick={() => add("MILESTONE")}>
               + 마일스톤 회의 추가
             </button>
           </div>

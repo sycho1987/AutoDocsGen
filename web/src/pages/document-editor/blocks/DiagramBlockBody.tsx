@@ -107,7 +107,7 @@ export function DiagramBlockBody({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
-        <button className="btn btn-secondary" disabled={busy || generating} onClick={makeSkeleton}>
+        <button className="btn btn-tertiary" disabled={busy || generating} onClick={makeSkeleton}>
           시작 코드 생성
         </button>
         <button
@@ -153,7 +153,7 @@ export function DiagramBlockBody({
         />
         {block.regenerable && (
           <button
-            className="btn btn-secondary"
+            className="btn btn-tertiary"
             disabled={busy}
             title="원천 데이터(구성·장비 계층·원천 표)에서 도식을 다시 만듭니다"
             onClick={() => {

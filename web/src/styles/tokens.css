@@ -1,143 +1,153 @@
 /*
-  KRDS(대한민국 정부 디자인시스템, https://www.krds.go.kr) 공식 디자인 토큰을
-  krds-uiux 저장소(tokens/transformed_tokens.json)에서 그대로 옮긴 값이다.
-  글꼴은 KRDS 표준 서체 "Pretendard GOV"(web/public/fonts, KRDS 저장소의 웹폰트 서브셋; @font-face는 krds.css)를 쓰고,
-  서브셋에 없는 글자는 Pretendard·시스템 서체로 대체된다. 외부 CDN은 쓰지 않는다(폐쇄망에서도 동일하게 보이도록).
+  KRDS(대한민국 정부 디자인시스템, https://www.krds.go.kr) 공식 디자인 토큰 연결.
+  - krds-tokens.css : krds-uiux 저장소(resources/css/token/krds_tokens.css)를 고치지 않고 그대로 둔 공식 토큰(원시 색, 시맨틱 색, 글자 크기 PC/모바일, 간격, 크기, 모서리).
+  - krds-semantic.css : 공식 시맨틱 색 토큰에 앱 변수(--color-*)를 붙인 것(라이트 + 공식 고대비). web/scripts/build-krds-semantic.py로 생성.
+  - 이 파일: 크기·간격·글자·모서리 변수를 공식 토큰으로 정의한다. 색·크기를 16진수·임의 숫자로 쓰지 않는다.
+  글꼴은 KRDS 표준 서체 "Pretendard GOV"(web/public/fonts, @font-face는 krds.css). 외부 CDN은 쓰지 않는다(폐쇄망).
+  KRDS 규격을 그대로 따른다(글자 크기·굵기 포함). 예전의 "읽기 쉽게 키운 글자"는 폐기했다.
 */
+@import "./krds-tokens.css";
+@import "./krds-semantic.css";
+
 :root {
-  /* ---- Primitive: Primary (정부 청색) ---- */
-  --krds-primary-5: #ecf2fe;
-  --krds-primary-10: #d8e5fd;
-  --krds-primary-20: #b1cefb;
-  --krds-primary-30: #86aff9;
-  --krds-primary-40: #4c87f6;
-  --krds-primary-50: #256ef4;
-  --krds-primary-60: #0b50d0;
-  --krds-primary-70: #083891;
-  --krds-primary-80: #052561;
-  --krds-primary-90: #03163a;
-  --krds-primary-95: #020f27;
+  /* ---- 공식 공통 변수(krds-uiux resources/scss/common/_root.scss) ---- */
+  --krds-font-size-base: 62.5%;
+  --krds-line-height-base: 1.5;
+  --krds-font-weight-regular: 400;
+  --krds-font-weight-bold: 700;
+  --krds-transition-base: 0.4s ease-in-out;
+  --krds-font-underline-offset: 0.3rem;
+  --krds-icon--size-xsmall: var(--krds-size-height-2);
+  --krds-icon--size-small: var(--krds-size-height-2);
+  --krds-icon--size-medium: var(--krds-size-height-3);
+  --krds-icon--size-large: var(--krds-size-height-4);
+  --icon-arrow-dropdown: url("/krds-icons/ico_arrow_dropdown.svg");
 
-  /* ---- Primitive: Secondary (테이블 헤더 등에 쓰이는 한랭 회청색 계열) ---- */
-  --krds-secondary-5: #eef2f7;
-  --krds-secondary-10: #d6e0eb;
+  /* ---- 팔레트 별칭(기존 코드 호환). 새 코드는 --color-* 를 쓴다. ---- */
+  --krds-gray-0: var(--krds-color-light-gray-0);
+  --krds-gray-5: var(--krds-color-light-gray-5);
+  --krds-gray-10: var(--krds-color-light-gray-10);
+  --krds-gray-20: var(--krds-color-light-gray-20);
+  --krds-gray-30: var(--krds-color-light-gray-30);
+  --krds-gray-40: var(--krds-color-light-gray-40);
+  --krds-gray-50: var(--krds-color-light-gray-50);
+  --krds-gray-60: var(--krds-color-light-gray-60);
+  --krds-gray-70: var(--krds-color-light-gray-70);
+  --krds-gray-80: var(--krds-color-light-gray-80);
+  --krds-gray-90: var(--krds-color-light-gray-90);
+  --krds-gray-95: var(--krds-color-light-gray-95);
+  --krds-gray-100: var(--krds-color-light-gray-100);
 
-  /* ---- Primitive: Gray ---- */
-  --krds-gray-0: #ffffff;
-  --krds-gray-5: #f4f5f6;
-  --krds-gray-10: #e6e8ea;
-  --krds-gray-20: #cdd1d5;
-  --krds-gray-30: #b1b8be;
-  --krds-gray-40: #8a949e;
-  --krds-gray-50: #6d7882;
-  --krds-gray-60: #58616a;
-  --krds-gray-70: #464c53;
-  --krds-gray-80: #33363d;
-  --krds-gray-90: #1e2124;
-  --krds-gray-95: #131416;
-  --krds-gray-100: #000000;
+  /* ---- 파생 색(공식 시맨틱 조합) ---- */
+  --color-focus-ring: var(--color-border-primary);
 
-  /* ---- Primitive: Status ---- */
-  --krds-success-5: #eaf6ec;
-  --krds-success-10: #d8eedd;
-  --krds-success-50: #228738;
-  --krds-success-60: #267337;
-  --krds-warning-5: #fff3db;
-  --krds-warning-10: #ffe0a3;
-  --krds-warning-50: #9e6a00;
-  --krds-warning-60: #8a5c00;
-  --krds-danger-5: #fdefec;
-  --krds-danger-20: #f7afa1;
-  --krds-danger-10: #fcdfd9;
-  --krds-danger-50: #de3412;
-  --krds-danger-60: #bd2c0f;
-  --krds-info-5: #e7f4fe;
-  --krds-info-10: #d3ebfd;
-  --krds-info-50: #0b78cb;
-  --krds-info-60: #096ab3;
+  /* ---- 간격: 공식 number 스케일(4px 기반) ---- */
+  --space-1: var(--krds-number-3);   /* 4 */
+  --space-2: var(--krds-number-5);   /* 8 */
+  --space-3: var(--krds-number-7);   /* 12 */
+  --space-4: var(--krds-number-8);   /* 16 */
+  --space-5: var(--krds-number-9);   /* 20 */
+  --space-6: var(--krds-number-10);  /* 24 */
+  --space-8: var(--krds-number-12);  /* 32 */
+  --space-10: var(--krds-number-14); /* 40 */
+  --space-12: var(--krds-number-16); /* 48 */
 
-  /* ---- Semantic: surfaces / text / border ---- */
-  --color-bg-page: var(--krds-gray-5);
-  --color-bg-surface: var(--krds-gray-0);
-  --color-bg-surface-sunken: var(--krds-gray-5);
-  --color-text: var(--krds-gray-90);
-  --color-text-muted: var(--krds-gray-60);
-  --color-text-on-primary: var(--krds-gray-0);
-  --color-border: var(--krds-gray-20);
-  --color-border-strong: var(--krds-gray-40);
-  --color-input-border: var(--krds-gray-60);   /* KRDS 입력 필드 테두리 */
+  /* ---- 모서리 ---- */
+  --radius-small: var(--krds-radius-small1);    /* 4 */
+  --radius-medium: var(--krds-radius-medium2);  /* 6 */
+  --radius-large: var(--krds-radius-medium4);   /* 8 */
+  --radius-xlarge: var(--krds-radius-xlarge1);  /* 12 (모달·카드) */
+  --radius-max: var(--krds-radius-max);
 
-  /* ---- Semantic: table (KRDS table 컴포넌트) ---- */
-  --color-table-header-bg: var(--krds-secondary-5);
-  --color-table-header-border: var(--krds-secondary-10);
-  --color-table-header-text: var(--krds-gray-95);
+  /* ---- 그림자: 공식은 모달·알림·카드 그림자만 정의한다 ---- */
+  --shadow-1: 0 0 0.2rem 0 var(--color-shadow1), 0 0.4rem 0.8rem 0 var(--color-shadow2);
+  --shadow-2: 0 0 0.2rem 0 var(--color-shadow2), 0 0.8rem 1.6rem 0 var(--color-shadow2);
+  --shadow-3: 0 0 0.2rem 0 var(--color-shadow2), 0 1.6rem 2.4rem 0 var(--color-shadow3); /* 모달 */
 
-  /* ---- Semantic: button / interactive ---- */
-  --color-primary: var(--krds-primary-50);
-  --color-primary-hover: var(--krds-primary-60);
-  --color-primary-active: var(--krds-primary-70);
-  --color-primary-subtle: var(--krds-primary-5);
-  --color-focus-ring: var(--krds-primary-50);
+  /* ---- 컨트롤(버튼·입력·선택): 공식 medium 단계(size-height-7, padding-6, radius-medium2, gap-2) ---- */
+  --control-height: var(--krds-size-height-7);       /* 48 */
+  --control-padding-x: var(--krds-padding-6);        /* 16 */
+  --control-radius: var(--krds-radius-medium2);      /* 6 */
+  --control-gap: var(--krds-gap-2);                  /* 4 */
 
-  /* ---- Semantic: status ---- */
-  --color-success: var(--krds-success-50);
-  --color-success-bg: var(--krds-success-5);
-  --color-warning: var(--krds-warning-50);
-  --color-warning-bg: var(--krds-warning-5);
-  --color-danger: var(--krds-danger-50);
-  --color-danger-bg: var(--krds-danger-5);
-  --color-info: var(--krds-info-50);
-  --color-info-bg: var(--krds-info-5);
+  /* ---- 글꼴 ---- */
+  --font-family: var(--krds-typo-font-type), "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
 
-  /* ---- Elevation ---- */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.08);
-  --shadow-3: 0 6px 16px rgba(0, 0, 0, 0.12);
-
-  /* ---- Radius ---- */
-  --radius-small: 0.4rem;
-  --radius-medium: 0.6rem;  /* KRDS radius-medium1/2, 6px */
-  --radius-max: 100rem;
-
-  /* ---- Controls: Button / Input / Select 공통 규격 ----
-     KRDS는 버튼과 입력필드가 동일한 사이즈 스케일(size-height-*, padding-*, radius-medium*)을 공유한다.
-     이 앱은 모든 컨트롤을 medium 단계로 통일한다 (krds-uiux _button.scss·_input.scss·_select.scss 의
-     size-height-7 / padding-6 / radius-medium2 그대로, 62.5% 루트 기준 1rem=10px). */
-  --control-height: 4.8rem;               /* KRDS size-height-7, 48px */
-  --control-padding-x: 1.6rem;            /* KRDS padding-6, 16px */
-  --control-radius: var(--radius-medium); /* KRDS radius-medium2, 6px */
-  --control-gap: 0.4rem;                  /* KRDS gap-2, 4px */
-
-  /* ---- Spacing (4px 기반) ---- */
-  --space-1: 0.4rem;
-  --space-2: 0.8rem;
-  --space-3: 1.2rem;
-  --space-4: 1.6rem;
-  --space-5: 2rem;
-  --space-6: 2.4rem;
-  --space-8: 3.2rem;
-  --space-10: 4rem;
-  --space-12: 4.8rem;
-
-  /* ---- Typography ---- */
-  --font-family: "Pretendard GOV", "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
-
-  /* 전반적으로 글씨가 작다는 피드백에 따라 읽기용 타이포(제목·본문·라벨)는 KRDS 기준 대비 키웠다가, 너무 크다는 피드백에 1px씩 다시 줄였다.
-     단, body-large(-bold)는 버튼/입력필드 크기에 그대로 쓰이는 KRDS 실제 규격값(19px)이라 건드리지 않았다 — 버튼을 같이 줄이고 싶으면 알려줄 것. */
-  --font-heading-xlarge: 700 4.3rem/150% var(--font-family);   /* 43px (KRDS 40px) */
-  --font-heading-large: 700 3.5rem/150% var(--font-family);    /* 35px (KRDS 32px) */
-  --font-heading-medium: 700 2.7rem/150% var(--font-family);   /* 27px (KRDS 24px) */
-  --font-heading-small: 700 2rem/150% var(--font-family);      /* 20px (KRDS 19px) */
-  --font-heading-xsmall: 700 1.8rem/150% var(--font-family);   /* 18px (KRDS 17px) */
-
-  --font-body-medium-bold: 700 1.8rem/150% var(--font-family);  /* 18px (KRDS 17px) */
-  --font-body-medium: 400 1.8rem/150% var(--font-family);       /* 18px (KRDS 17px) — 기본 본문 크기 */
-  --font-body-small-bold: 700 1.6rem/150% var(--font-family);   /* 16px (KRDS 15px) */
-  --font-body-small: 400 1.6rem/150% var(--font-family);        /* 16px (KRDS 15px) */
-  --font-body-xsmall: 400 1.4rem/150% var(--font-family);       /* 14px (KRDS 13px) */
-
-  /* 컨트롤(버튼/입력필드/셀렉트) 전용 — KRDS medium 단계의 실제 규격값(label-medium, 17px)에 고정한다.
-     위 --font-body-*는 가독성 피드백에 따라 KRDS 기준보다 키운 읽기용 폰트라 컨트롤에는 쓰지 않는다. */
-  --font-btn-medium: 700 1.7rem/150% var(--font-family);   /* label-medium, 17px, bold */
-  --font-input-medium: 400 1.7rem/150% var(--font-family); /* label-medium, 17px, regular */
+  /* ---- 글자 크기(PC): 공식 --krds-pc-font-size-* ---- */
+  --fs-display-large: var(--krds-pc-font-size-display-large);
+  --fs-display-medium: var(--krds-pc-font-size-display-medium);
+  --fs-display-small: var(--krds-pc-font-size-display-small);
+  --fs-heading-xlarge: var(--krds-pc-font-size-heading-xlarge);
+  --fs-heading-large: var(--krds-pc-font-size-heading-large);
+  --fs-heading-medium: var(--krds-pc-font-size-heading-medium);
+  --fs-heading-small: var(--krds-pc-font-size-heading-small);
+  --fs-heading-xsmall: var(--krds-pc-font-size-heading-xsmall);
+  --fs-heading-xxsmall: var(--krds-pc-font-size-heading-xxsmall);
+  --fs-body-large: var(--krds-pc-font-size-body-large);
+  --fs-body-medium: var(--krds-pc-font-size-body-medium);
+  --fs-body-small: var(--krds-pc-font-size-body-small);
+  --fs-body-xsmall: var(--krds-pc-font-size-body-xsmall);
+  --fs-label-large: var(--krds-pc-font-size-label-large);
+  --fs-label-medium: var(--krds-pc-font-size-label-medium);
+  --fs-label-small: var(--krds-pc-font-size-label-small);
+  --fs-label-xsmall: var(--krds-pc-font-size-label-xsmall);
+  --fs-nav-title-medium: var(--krds-pc-font-size-navigation-title-medium);
+  --fs-nav-title-small: var(--krds-pc-font-size-navigation-title-small);
+  --fs-nav-depth-medium: var(--krds-pc-font-size-navigation-depth-medium);
+  --fs-nav-depth-small: var(--krds-pc-font-size-navigation-depth-small);
 }
+
+/* 글자 크기(모바일, 공식 breakpoint-medium 768px 미만) */
+@media (max-width: 767px) {
+  :root {
+    --fs-display-large: var(--krds-mobile-font-size-display-large);
+    --fs-display-medium: var(--krds-mobile-font-size-display-medium);
+    --fs-display-small: var(--krds-mobile-font-size-display-small);
+    --fs-heading-xlarge: var(--krds-mobile-font-size-heading-xlarge);
+    --fs-heading-large: var(--krds-mobile-font-size-heading-large);
+    --fs-heading-medium: var(--krds-mobile-font-size-heading-medium);
+    --fs-heading-small: var(--krds-mobile-font-size-heading-small);
+    --fs-heading-xsmall: var(--krds-mobile-font-size-heading-xsmall);
+    --fs-heading-xxsmall: var(--krds-mobile-font-size-heading-xxsmall);
+    --fs-body-large: var(--krds-mobile-font-size-body-large);
+    --fs-body-medium: var(--krds-mobile-font-size-body-medium);
+    --fs-body-small: var(--krds-mobile-font-size-body-small);
+    --fs-body-xsmall: var(--krds-mobile-font-size-body-xsmall);
+    --fs-label-large: var(--krds-mobile-font-size-label-large);
+    --fs-label-medium: var(--krds-mobile-font-size-label-medium);
+    --fs-label-small: var(--krds-mobile-font-size-label-small);
+    --fs-label-xsmall: var(--krds-mobile-font-size-label-xsmall);
+    --fs-nav-title-medium: var(--krds-mobile-font-size-navigation-title-medium);
+    --fs-nav-title-small: var(--krds-mobile-font-size-navigation-title-small);
+    --fs-nav-depth-medium: var(--krds-mobile-font-size-navigation-depth-medium);
+    --fs-nav-depth-small: var(--krds-mobile-font-size-navigation-depth-small);
+  }
+}
+
+:root {
+  /* 글자 묶음(굵기 / 크기 / 줄 높이 150%) — 공식 font-weight regular·bold, line-height base 1.5 */
+  --font-display-small: 700 var(--fs-display-small)/var(--krds-line-height-base, 1.5) var(--font-family);
+  --font-heading-xlarge: 700 var(--fs-heading-xlarge)/1.5 var(--font-family);
+  --font-heading-large: 700 var(--fs-heading-large)/1.5 var(--font-family);
+  --font-heading-medium: 700 var(--fs-heading-medium)/1.5 var(--font-family);
+  --font-heading-small: 700 var(--fs-heading-small)/1.5 var(--font-family);
+  --font-heading-xsmall: 700 var(--fs-heading-xsmall)/1.5 var(--font-family);
+  --font-heading-xxsmall: 700 var(--fs-heading-xxsmall)/1.5 var(--font-family);
+  --font-body-large: 400 var(--fs-body-large)/1.5 var(--font-family);
+  --font-body-medium: 400 var(--fs-body-medium)/1.5 var(--font-family);
+  --font-body-medium-bold: 700 var(--fs-body-medium)/1.5 var(--font-family);
+  --font-body-small: 400 var(--fs-body-small)/1.5 var(--font-family);
+  --font-body-small-bold: 700 var(--fs-body-small)/1.5 var(--font-family);
+  --font-body-xsmall: 400 var(--fs-body-xsmall)/1.5 var(--font-family);
+  --font-body-xsmall-bold: 700 var(--fs-body-xsmall)/1.5 var(--font-family);
+  /* 라벨(버튼·입력·표 본문·탭 등): 공식 label-* 크기. 버튼·입력 글자 굵기는 공식대로 regular */
+  --font-label-medium: 400 var(--fs-label-medium)/1.5 var(--font-family);
+  --font-label-small: 400 var(--fs-label-small)/1.5 var(--font-family);
+  --font-label-small-bold: 700 var(--fs-label-small)/1.5 var(--font-family);
+  --font-label-xsmall: 400 var(--fs-label-xsmall)/1.5 var(--font-family);
+  --font-btn-medium: var(--font-label-medium);
+  --font-input-medium: var(--font-label-medium);
+}
+
+/* 고대비(공식 high-contrast: 어두운 면): 선택 화살표는 밝은 아이콘 */
+[data-krds-mode="high-contrast"] { --icon-arrow-dropdown: url("/krds-icons/ico_arrow_dropdown_inverse.svg"); }

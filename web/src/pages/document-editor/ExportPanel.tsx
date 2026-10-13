@@ -26,10 +26,10 @@ export function ExportPanel({
   return (
     <div className="card">
       <div className="row">
-        <button className="btn btn-secondary" disabled={busy} onClick={() => onPreview(latestVersion.id)}>
+        <button className="btn btn-tertiary" disabled={busy} onClick={() => onPreview(latestVersion.id)}>
           {latestVersion.versionNo} HTML 미리보기
         </button>
-        <button className="btn btn-secondary" disabled={busy} onClick={() => onExport(latestVersion.id)}>
+        <button className="btn btn-tertiary" disabled={busy} onClick={() => onExport(latestVersion.id)}>
           PDF로 내보내기
         </button>
       </div>
@@ -42,7 +42,7 @@ export function ExportPanel({
         ).map(([ext, label]) => (
           <button
             key={ext}
-            className="btn btn-secondary"
+            className="btn btn-tertiary"
             disabled={busy || officeBusy !== null}
             onClick={async () => {
               setOfficeBusy(ext);
@@ -66,7 +66,7 @@ export function ExportPanel({
           <option value="light">라이트 (밝고 단순)</option>
         </select>
         <button
-          className="btn btn-secondary"
+          className="btn btn-tertiary"
           disabled={busy || slidesBusy}
           onClick={async () => {
             setSlidesBusy(true);

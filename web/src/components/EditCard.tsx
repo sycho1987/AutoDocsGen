@@ -47,7 +47,7 @@ export function EditCard({
             <span className="badge badge-info">편집 중</span>
           ) : (
             onEdit && (
-              <button type="button" className="btn btn-secondary" disabled={!canEdit} title={canEdit ? undefined : editTitle} aria-label={plain ? `${plain} ${editLabel}` : undefined} onClick={onEdit}>
+              <button type="button" className="btn btn-tertiary" disabled={!canEdit} title={canEdit ? undefined : editTitle} aria-label={plain ? `${plain} ${editLabel}` : undefined} onClick={onEdit}>
                 {editLabel}
               </button>
             )
@@ -93,7 +93,7 @@ export function EditFooter({
 /** 다른 화면을 여는 버튼(편집 버튼과 구분하려고 이름 뒤에 →) */
 export function OpenLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link className="btn btn-secondary" to={to}>
+    <Link className="btn btn-tertiary" to={to}>
       {children}
       <span aria-hidden="true"> →</span>
     </Link>

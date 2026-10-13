@@ -66,9 +66,7 @@ export function Modal({
           <strong className="modal-title" id={titleId}>
             {title}
           </strong>
-          <button className="btn btn-secondary" onClick={onClose}>
-            닫기
-          </button>
+          <button type="button" className="modal-close" aria-label="닫기" onClick={onClose} />
         </div>
         {children}
       </div>

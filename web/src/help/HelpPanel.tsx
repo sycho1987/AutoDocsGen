@@ -9,8 +9,8 @@ import { useHelpPanelState } from "./useHelp";
 const HelpIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <circle cx="12" cy="12" r="10" fill="currentColor" />
-    <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1 .8-1 1.6" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
-    <circle cx="12" cy="16.9" r="1.1" fill="#fff" />
+    <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1 .8-1 1.6" strokeWidth="1.8" strokeLinecap="round" style={{ stroke: "var(--color-bg-surface)" }} />
+    <circle cx="12" cy="16.9" r="1.1" style={{ fill: "var(--color-bg-surface)" }} />
   </svg>
 );
 

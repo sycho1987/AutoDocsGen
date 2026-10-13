@@ -19,7 +19,7 @@ export function FileUploadButton({
 
   return (
     <div className="file-upload-row">
-      <label className="btn btn-secondary" style={{ cursor: disabled ? "not-allowed" : "pointer" }}>
+      <label className="btn btn-tertiary" style={{ cursor: disabled ? "not-allowed" : "pointer" }}>
         {label}
         <input
           type="file"

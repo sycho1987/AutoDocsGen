@@ -137,10 +137,10 @@ export function DocumentEditorPage() {
           </div>
         </div>
         <div className="row">
-          <button className="btn btn-secondary" onClick={() => setExportPanelOpen(true)}>
+          <button className="btn btn-tertiary" onClick={() => setExportPanelOpen(true)}>
             미리보기 · 내보내기
           </button>
-          <button className="btn btn-secondary" onClick={() => {
+          <button className="btn btn-tertiary" onClick={() => {
               setSignerPanelOpen(true);
               if (projectId) api.get<ProjectMember[]>(`/projects/${projectId}/members`).then(setMembers).catch(() => setMembers([]));
             }}>
@@ -236,7 +236,7 @@ export function DocumentEditorPage() {
 
                   <div className="row mt-3">
                     {(!activeSection.contentLock || activeSection.contentLock === "NONE") && ADD_BLOCK_BUTTONS.map(({ type, label }) => (
-                      <button key={type} className="btn btn-secondary" disabled={busy} onClick={() => blocks.addBlock(activeSection, type)}>
+                      <button key={type} className="btn btn-tertiary" disabled={busy} onClick={() => blocks.addBlock(activeSection, type)}>
                         {label}
                       </button>
                     ))}

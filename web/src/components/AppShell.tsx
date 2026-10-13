@@ -85,7 +85,7 @@ export function AppShell() {
             {displayName}
             {user.mustChangePassword && <span className="text-danger" aria-hidden="true"> ●</span>}
           </button>
-          <button className="btn btn-secondary" onClick={logout}>
+          <button className="btn btn-tertiary" onClick={logout}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path
                 d="M6.5 2H3.8A1.3 1.3 0 0 0 2.5 3.3v9.4A1.3 1.3 0 0 0 3.8 14H6.5"

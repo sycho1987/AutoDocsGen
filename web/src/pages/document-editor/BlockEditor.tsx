@@ -55,7 +55,7 @@ export function BlockEditor({
           ) : fixed ? (
             <span className="badge badge-neutral">고정</span>
           ) : (
-            <button type="button" className="btn btn-secondary" aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
+            <button type="button" className="btn btn-tertiary" aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
               편집
             </button>
           )}

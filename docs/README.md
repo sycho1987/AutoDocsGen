@@ -5,6 +5,7 @@
 | 사용 방법 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) |
 | 지금까지의 진행·남은 이슈 | [progress.md](progress.md) |
 | 필수/선택·엄격/유연 규칙 | [tailoring-rules.md](tailoring-rules.md) |
+| KRDS 준수 현황(공식 소스 대조) | [krds-compliance.md](krds-compliance.md) |
 | 절 분류(필수·조건부·선택·구분용·자동) | [section-classification.md](section-classification.md) |
 | 문서별 다이어그램과 자동 생성 | [diagrams-guide.md](diagrams-guide.md) |
 | 보안 점검 결과·남은 위험·권고 | [security-review.md](security-review.md) |

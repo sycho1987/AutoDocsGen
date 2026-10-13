@@ -205,7 +205,7 @@ export function ProjectHomePage() {
         </div>
         <div className="row">
           <button
-            className="btn btn-secondary"
+            className="btn btn-tertiary"
             disabled={!can("CREATE_PROJECT")}
             title={can("CREATE_PROJECT") ? undefined : "프로젝트를 만들 수 있는 역할(작성자·관리자)만 복제할 수 있습니다"}
             onClick={() => {

@@ -107,7 +107,7 @@ export function SoftwareUnitTree({
                 }
               />
               <button
-                className="btn btn-secondary"
+                className="btn btn-tertiary"
                 disabled={busy || !csuDraft(csc.id).name}
                 onClick={() => {
                   const draft = csuDraft(csc.id);
@@ -132,7 +132,7 @@ export function SoftwareUnitTree({
           onChange={(e) => setCscIdentifier(e.target.value)}
         />
         <button
-          className="btn btn-secondary"
+          className="btn btn-tertiary"
           disabled={busy || !cscName}
           onClick={() => {
             onAddUnit(deviceId, "CSC", cscName, cscIdentifier);
