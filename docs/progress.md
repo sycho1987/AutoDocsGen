@@ -26,6 +26,8 @@
 | 데모(검증용) 프로젝트 | ✅ | `npm run seed:demo` — 산출물 17개, 역할별 데모 사용자 6명(참여자 등록·프로필 서명) 포함 |
 | 사용자 매뉴얼(Markdown + PDF) | ✅ | `docs/manual/` |
 | macOS 이식 · PostgreSQL 전환 · 리팩토링 | ✅ | SQLite로도 실행 |
+| OWASP 재점검·침투성 시험(2026-10-13) | ✅ | 침투성 시험 30개(`test/owasp.test.ts`). 발견 9건 조치(JWT 알고리즘 고정, 날짜·업로드 오류 4xx, 요청 한도, HSTS·`TRUST_PROXY`, 접근 통제 시험 목록 단일화, openapi 보강, 의존성). `docs/owasp-review.md` |
+| 코드 리팩토링(2026-10-13) | ✅ | 서버 `documents`·`artifacts`·`traceability` 라우트와 `documentSeeding` 분리, 라우터 목록 단일화(`routes/index.ts`). 웹 `DocumentEditorPage`(655→330줄)·`BlockEditor`(628→98줄)·`ManageDialogs`·`ProjectHomePage` 분리, 린트 경고 0. 동작 변경 없음(시험 322·e2e 23) |
 | 작성 진도(%) | ✅ | 절 단위(작성됨 1, 작성 중 0.5, 미작성 0; 해당없음·구분용 절 제외). 문서별 %, 프로젝트 % = 작성 대상 문서의 평균, 승인 완료 문서 수는 따로. 프로젝트 홈 카드·산출물 표 막대, 편집기 머리 막대·목차 ●◐○. API `GET /projects/:id/progress`, `GET …/documents/:docId/progress`. 사람이 고친 블록은 리비전 저자(서버가 로그인 사용자로 기록) 또는 첫 리비전 이후 리비전으로 판별 |
 | 프로젝트 목록 진도 링 · 프로젝트 홈 카드 순서 | ✅ | 목록의 각 프로젝트에 원형 진도(%)와 작성 대상·승인 문서 수(`GET /projects`가 `progressPercent`·`documentCount`·`approvedCount`를 함께 내림). 홈 카드 순서: 프로젝트 정보 → 개념도 → 용어 → CSCI/장비 → 산출물 현황 → 요구사항 추적표 → 참여자(기본 정보 → 구성 → 문서 → 추적 → 사람). 작성 진도는 카드가 아니라 **제목 옆 원형 진도**로 표시하고, **왼쪽 카드 목록**(한 줄 요약·클릭 이동·현재 카드 강조)을 둠 |
 | SDD 목차 자동 생성(CSC/CSU) | ✅ | 별첨1-5의 반복 절(3.2.2.i.j.1 OO 다이어그램, 4.1.i CSC 상세 Class Diagram, 4.1.i.j.1 설계 제한사항, 4.1.i.j.2 함수설명)을 등록한 CSC/CSU로 자동 생성·갱신. `services/unitSections.ts`, `document_sections.generated_kind/generated_unit_id`(마이그레이션 006). 사람이 쓴 절·확정본의 절은 보존, 확정본이 있으면 번호 고정 |
@@ -87,7 +89,7 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안 | 292 | `cd server && npm test` |
+| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안·OWASP 침투성 | 322 | `cd server && npm test` |
 | e2e(Playwright) | 23 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
@@ -100,6 +102,7 @@
 | `CLAUDE.md` | 프로젝트 목적, 테스트·테일러링·자동 생성·데모 실행 요약 |
 | `docs/manual/manual.md` · `AutoDocsGen-사용자매뉴얼.pdf` | 사용자 매뉴얼(데모 프로젝트 화면 캡처 포함) |
 | `docs/security-review.md` | 보안 점검 결과, 조치, 남은 위험·운영 전 권고, 리팩토링 점검 |
+| `docs/owasp-review.md` | OWASP Top 10:2025·API Security Top 10:2023 항목별 점검표, 침투성 시험 결과, 점검하지 못한 것 |
 | `README.md`(루트) · `docs/README.md` | 저장소 소개·빠른 시작 · 문서 안내 |
 | `docs/tailoring-rules.md` | 테일러링 규칙 현황, 문서별 검토, 확인이 필요한 판단 |
 | `docs/diagrams-guide.md` | 문서별 필요 도식, 생성 방식 가이드, 단계별 로드맵(1·2단계·보완 완료) |

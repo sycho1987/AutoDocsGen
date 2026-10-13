@@ -1943,3 +1943,93 @@ paths:
       summary: 내보내기 잡 상태 조회
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ExportJob" } } } }
+
+  /projects/{projectId}/member-candidates:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Projects]
+      summary: 참여자로 추가할 수 있는 사용자(활성이고 아직 참여자가 아닌 사람). 소유자·관리자만
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/tailoring-summary:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: 프로젝트 공통 산출물의 테일러링 결과 요약(SDP 3.2에 들어가는 표와 같은 내용)
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/devices/{deviceId}:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: deviceId, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [Artifacts]
+      summary: CSCI/장비 수정(식별자·이름·상위 장비). 식별자를 바꾸면 딸린 CSC/CSU·전용 문서·하위 장비·추적 연결이 따라간다
+      responses: { "200": { description: OK }, "409": { description: 식별자 중복 }, "422": { description: 순환 또는 다른 프로젝트의 상위 장비 } }
+    delete:
+      tags: [Artifacts]
+      summary: CSCI/장비 삭제. 딸린 데이터가 있으면 409로 영향을 알리고 `?confirm=true`로 확인하면 삭제
+      responses: { "204": { description: 삭제됨 }, "409": { description: 딸린 데이터가 있음 } }
+
+  /projects/{projectId}/documents/{documentId}/checks:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Content]
+      summary: 작성 규칙 점검(현재 편집 중인 내용 기준) — ERROR·WARNING·INFO 목록
+      responses: { "200": { description: OK } }
+
+  /document-versions/{versionId}/checks:
+    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Content]
+      summary: 작성 규칙 점검(확정 버전 기준). 오류가 있으면 승인이 막힌다
+      responses: { "200": { description: OK } }
+
+  /document-versions/{versionId}/slides:
+    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Export]
+      summary: 발표자료(PPTX) 내려받기. 사용자별 요청 한도 적용
+      responses: { "200": { description: PPTX 파일 }, "429": { description: 요청이 너무 많음 } }
+
+  /projects/{projectId}/documents/{documentId}/sections/restore:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }]
+    post:
+      tags: [Content]
+      summary: 표준 목차에서 제외한 절을 복원(내용은 양식 예시 상태로 돌아간다)
+      responses: { "200": { description: OK }, "404": { description: 제외한 적 없는 절 } }
+
+  /projects/{projectId}/documents/{documentId}/sections/{sectionId}/not-applicable:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }, { name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: 절을 '해당없음'으로 표시(필수 절은 사유 필요). 자동 생성 절은 409
+      responses: { "200": { description: OK }, "409": { description: 표시할 수 없는 절 } }
+    delete:
+      tags: [Content]
+      summary: '해당없음' 표시 해제
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/documents/{documentId}/sections/{sectionId}/restore-samples:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }, { name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: 실수로 지운 양식 예시(문장·표·도식)를 템플릿에서 다시 가져온다(이미 있는 블록은 그대로)
+      responses: { "200": { description: "{ added }" } }
+
+  /blocks/{blockId}/regenerate:
+    parameters: [{ name: blockId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: 자동 생성된 적이 있는 표·도식을 원천 데이터(구성·장비 계층·원천 표·일정)에서 다시 생성
+      responses: { "200": { description: OK }, "409": { description: 자동 생성된 적이 없는 블록 } }
+
+  /diagram-types:
+    get:
+      tags: [Content]
+      summary: 도식 유형 목록(유형별 쓰이는 문서·근사 표현 여부)
+      responses: { "200": { description: OK } }
+
+  /audit-logs/actions:
+    get:
+      tags: [Users]
+      summary: 감사 로그 필터 선택지용 — 지금까지 기록된 동작 종류. 관리자 전용
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }

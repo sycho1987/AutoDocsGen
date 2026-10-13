@@ -1,7 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Api, PNG_1X1, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
+import { API_ROUTERS } from "../src/routes";
 import { testServer } from "./server";
 
 // OWASP Top 10:2025 · OWASP API Security Top 10(2023) 관점의 침투성 시험(공격자 입장에서 요청을 만들어 실제로 막히는지 확인한다).
@@ -368,5 +371,34 @@ describe("조치한 통제의 확인", () => {
     };
     expect(headers(true)["Strict-Transport-Security"]).toMatch(/max-age=\d+/);
     expect(headers(false)["Strict-Transport-Security"]).toBeUndefined();
+  });
+});
+
+describe("API9 부적절한 인벤토리 관리: API 명세와 실제 라우트", () => {
+  const norm = (p: string) => p.replace(/\{[^}]+\}/g, "{}").replace(/:[A-Za-z]+/g, "{}");
+  const specPaths = () => {
+    const yaml = fs.readFileSync(path.resolve(__dirname, "../../api/openapi.yaml"), "utf8");
+    return new Set([...yaml.matchAll(/^ {2}(\/[^\s:]+):/gm)].map((m) => norm(m[1])));
+  };
+  const routePaths = () => {
+    const out = new Set<string>();
+    for (const { prefix, router } of API_ROUTERS) {
+      for (const layer of (router as unknown as { stack: { route?: { path: string } }[] }).stack) {
+        if (layer.route) out.add(norm(prefix + (layer.route.path === "/" ? "" : layer.route.path)));
+      }
+    }
+    return out;
+  };
+
+  it("실제로 있는 모든 경로가 api/openapi.yaml에 문서화되어 있다(새 라우트를 만들면 명세도 함께 고친다)", () => {
+    const spec = specPaths();
+    const missing = [...routePaths()].filter((p) => !spec.has(p)).sort();
+    expect(missing).toEqual([]);
+  });
+
+  it("명세에만 있고 실제로는 없는 경로(지워진 라우트)도 없다", () => {
+    const routes = routePaths();
+    const stale = [...specPaths()].filter((p) => !routes.has(p) && !p.startsWith("/auth")).sort();
+    expect(stale).toEqual([]);
   });
 });

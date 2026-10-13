@@ -7,6 +7,7 @@
 | 필수/선택·엄격/유연 규칙 | [tailoring-rules.md](tailoring-rules.md) |
 | 문서별 다이어그램과 자동 생성 | [diagrams-guide.md](diagrams-guide.md) |
 | 보안 점검 결과·남은 위험·권고 | [security-review.md](security-review.md) |
+| OWASP Top 10:2025·API Top 10 점검표·침투성 시험 | [owasp-review.md](owasp-review.md) |
 | 도식(Mermaid) 작성 가이드 — 코드를 몰라도 쓰는 법, 유형별 예시, 오류 해결 | [manual/manual.md 부록 D](manual/manual.md) |
 | 산출문서 간 공유 항목(문서별 공유 절, 공유 블록 후보) | [shared-items.md](shared-items.md) |
 | 화면 흐름도·ERD(데이터 구조) | [architecture.md](architecture.md) |

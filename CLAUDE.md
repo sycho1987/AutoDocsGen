@@ -77,7 +77,7 @@
 ## 사용자 · 권한
 - 사용자 관리(`/users`, 화면 `/admin/users`)는 관리자 전용이고, 계정은 삭제 대신 비활성화한다. 새 비밀번호는 8자 이상.
 - `requireAuth`는 매 요청마다 DB에서 활성 여부와 현재 역할을 확인한다(비활성화·역할 변경이 기존 토큰에 즉시 적용). 관리자 전용 라우트는 `requireAdmin`을 쓴다.
-- 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다. **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사). 역할별 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+- 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다. **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사). 새 라우터 파일은 `server/src/routes/index.ts`의 `API_ROUTERS`에 등록하고(앱과 시험이 같은 목록을 쓴다), `api/openapi.yaml`에도 경로를 추가한다(`test/owasp.test.ts`가 명세와 라우트의 불일치를 검사). 역할별 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
 - 프로젝트는 `project_members`에 있는 사람만(전체 관리자 제외) 보고, 참여자별로 프로젝트 안의 역할을 따로 줄 수 있다. 중요한 동작은 `audit_logs`에 남는다(`services/audit.ts`, 자동 기록 목록은 `services/auditTrail.ts`의 TRAIL).
 - 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.
 
@@ -88,5 +88,5 @@
 
 ## 보안 규칙 (시큐어 코딩)
 - 점검 결과와 남은 위험은 `docs/security-review.md`. 파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.
-- 새 라우트는 `access.ts` RULES에 분류를 넣는다. 5xx 응답에는 원문 오류를 싣지 않는다. 동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다. 문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
-- 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `trust proxy`, `NODE_ENV=production`, `JWT_SECRET`을 설정한다.
+- 새 라우트는 `access.ts` RULES에 분류를 넣고 `routes/index.ts`·`api/openapi.yaml`에 등록한다. 5xx 응답에는 원문 오류를 싣지 않는다. 동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다. 문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
+- 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `TRUST_PROXY`(예: `1`, 설정하면 HTTPS 응답에 HSTS), `NODE_ENV=production`, 32자 이상 `JWT_SECRET`을 설정한다. 내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회). OWASP 점검표는 `docs/owasp-review.md`.
