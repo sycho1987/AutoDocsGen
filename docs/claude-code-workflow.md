@@ -172,3 +172,18 @@
 - 이 프로젝트의 규칙·명령: 저장소 루트 `CLAUDE.md`
 - 진행 현황·남은 일: [progress.md](progress.md)
 - 보안 점검: [security-review.md](security-review.md)
+
+## 11. 참고 자료 (2026-10-13 확인)
+
+### 공식 문서(code.claude.com/docs/en/…)
+권장 학습 순서: Quickstart(`quickstart`) → How Claude Code works(`how-claude-code-works`) → CLAUDE.md와 메모리(`memory`) → 권한(`permissions`, `permission-modes`) → Common workflows(`common-workflows`) → Skills(`skills`)·Hooks(`hooks-guide`) → Subagents(`sub-agents`)·Worktrees(`worktrees`). 그 밖에 `best-practices`, `features-overview`, `mcp`, `settings`, `costs`, `commands`, `cli-reference`, `security`.
+
+### 강의
+- Anthropic Academy(anthropic.skilljar.com): Claude Code 101, Claude Code in Action, Introduction to agent skills, Introduction to subagents. 차시 수와 분량은 사이트 소개 페이지에 표시되지 않아 확인하지 못했다.
+
+### 글과 서적
+- 블로그: "Steering Claude Code: when to use CLAUDE.md, skills, hooks, and subagents"(Michael Segner, claude.com/blog). 예전 Anthropic 엔지니어링 글 "Best practices"는 공식 문서(`best-practices`)로 이전되었다.
+- 서적(유료, 웹 검색 기준): Eden Marco, *Agentic Coding with Claude Code*(Packt, 2026년 3월, 376쪽). 『혼자 공부하는 바이브 코딩 with 클로드 코드』(전자책 2025-12-08). 무료로 읽을 수 있는 서적은 확인하지 못했다.
+- 세미나 자료에 있던 편집자P(youtube.com/@editorp89) 채널과 저서 정보는 이전 자료 기준이며 확인하지 못했다.
+
+문서의 수치(예: 200줄 권장, 서브에이전트 한도, 평균 비용)와 설정 방식은 작성 시점 기준이며 버전에 따라 바뀔 수 있다. 적용 전에 최신 문서로 확인한다.
