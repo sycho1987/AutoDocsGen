@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
 
 // KRDS 브레드크럼(Breadcrumb): 홈에서 현재 화면까지의 경로. 마지막 항목이 현재 화면이며 링크가 아니고 aria-current="page"를 갖는다.
 export interface Crumb {
@@ -35,21 +33,4 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
       </ol>
     </nav>
   );
-}
-
-/** 프로젝트 이름(브레드크럼용). 불러오는 동안·실패하면 "프로젝트". */
-export function useProjectName(projectId: string | undefined): string {
-  const [name, setName] = useState("프로젝트");
-  useEffect(() => {
-    if (!projectId) return;
-    let alive = true;
-    api
-      .get<{ name: string }>(`/projects/${projectId}`)
-      .then((p) => alive && setName(p.name))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [projectId]);
-  return name;
 }

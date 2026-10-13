@@ -3,14 +3,18 @@ import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
 import type { Device } from "../api/types";
-import { Breadcrumb, useProjectName } from "../components/Breadcrumb";
+import { Breadcrumb } from "../components/Breadcrumb";
+import { useProjectName } from "../lib/useProjectName";
 import { EditCard } from "../components/EditCard";
 import { traceabilityHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { CoverageTable } from "./traceability/CoverageTable";
-import { DesignDialog, LinkDialog, RequirementDialog, TestDialog } from "./traceability/ManageDialogs";
+import { DesignDialog } from "./traceability/DesignDialog";
+import { LinkDialog } from "./traceability/LinkDialog";
+import { RequirementDialog } from "./traceability/RequirementDialog";
+import { TestDialog } from "./traceability/TestDialog";
 
 export function TraceabilityPage() {
   const { projectId } = useParams<{ projectId: string }>();

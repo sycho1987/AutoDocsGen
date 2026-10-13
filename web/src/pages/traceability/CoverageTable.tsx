@@ -1,5 +1,5 @@
 import type { TraceabilityMatrixRow } from "../../api/traceability-types";
-import { DESIGN_TYPES } from "./ManageDialogs";
+import { DESIGN_TYPES } from "./constants";
 
 // 추적표: 요구사항(식별자·종류·요구사항명) → 설계(식별자·종류) → 시험(식별자). 한 요구사항에 여럿이 연결되면 줄을 나눠 보여 준다.
 const lines = (items: string[]) =>

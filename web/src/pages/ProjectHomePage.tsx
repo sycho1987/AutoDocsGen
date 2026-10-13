@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
 import { AuthImage } from "../components/AuthImage";
 import type {
   ContentBlock,
@@ -11,8 +11,6 @@ import type {
   Project,
   ProjectDocument,
   ScheduleItem,
-  SoftwareUnit,
-  SoftwareUnitLevel,
 } from "../api/types";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { EditCard, EditFooter, OpenLink } from "../components/EditCard";
@@ -29,6 +27,7 @@ import { ROLE_LABELS } from "../lib/roles";
 import { ScheduleCard } from "./project-home/ScheduleCard";
 import { MembersCard } from "./project-home/MembersCard";
 import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
+import { useDevices } from "./project-home/useDevices";
 import { DeviceManager } from "./project-home/DeviceManager";
 import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
@@ -44,9 +43,6 @@ export function ProjectHomePage() {
   const { busy, setBusy, notice, setNotice, showError, run } = usePageActions();
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[] | null>(null);
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [expandedDeviceId, setExpandedDeviceId] = useState<string | null>(null);
-  const [unitsByDevice, setUnitsByDevice] = useState<Record<string, SoftwareUnit[]>>({});
   const [docTypes, setDocTypes] = useState<DocumentTypeTemplate[]>([]);
   const [sharedBlocks, setSharedBlocks] = useState<ContentBlock[] | null>(null);
   const [progress, setProgress] = useState<ProjectProgress | null>(null);
@@ -61,13 +57,15 @@ export function ProjectHomePage() {
   const [cloning, setCloning] = useState(false);
   const [cloneName, setCloneName] = useState("");
 
+  const dev = useDevices({ projectId, run, showError, reload });
+
   async function reload() {
     if (!projectId) return;
     const p = await api.get<Project>(`/projects/${projectId}`);
     setProject(p);
     setDocuments(await api.get<ProjectDocument[]>(`/projects/${projectId}/documents`));
     setSharedBlocks(await api.get<ContentBlock[]>(`/projects/${projectId}/blocks`));
-    setDevices(await api.get<Device[]>(`/projects/${projectId}/devices`));
+    dev.setDevices(await api.get<Device[]>(`/projects/${projectId}/devices`));
     setProgress(await api.get<ProjectProgress>(`/projects/${projectId}/progress`));
     const matrix = await api.get<{ hasCoverageGap: boolean }[]>(`/projects/${projectId}/traceability-matrix`).catch(() => []);
     const members = await api.get<ProjectMember[]>(`/projects/${projectId}/members`).catch(() => []);
@@ -114,106 +112,6 @@ export function ProjectHomePage() {
       });
       setEditing(false);
       await reload();
-    });
-  }
-
-  function addDevice(id: string, name: string, parentDeviceId?: string) {
-    return run(async () => {
-      await api.post(`/projects/${projectId}/devices`, { id, name, ...(parentDeviceId ? { parentDeviceId } : {}) });
-      await reload();
-    });
-  }
-
-  function setDeviceParent(deviceId: string, parentDeviceId: string | null) {
-    return run(async () => {
-      await api.patch(`/projects/${projectId}/devices/${deviceId}`, { parentDeviceId });
-      await reload();
-    });
-  }
-
-  function updateDevice(deviceId: string, patch: { id?: string; name?: string }) {
-    return run(async () => {
-      const updated = await api.patch<Device>(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}`, patch);
-      if (updated.id !== deviceId) {
-        // 식별자가 바뀌면 화면에 들고 있던 구성 캐시도 새 식별자 기준으로 다시 불러온다.
-        setUnitsByDevice(({ [deviceId]: _old, ...rest }) => rest);
-        if (expandedDeviceId === deviceId) {
-          setExpandedDeviceId(updated.id);
-          await loadUnits(updated.id);
-        }
-      }
-      await reload();
-    });
-  }
-
-  function updateUnit(unitId: string, patch: { name?: string; designIdentifier?: string }) {
-    if (!expandedDeviceId) return;
-    return run(async () => {
-      await api.patch(`/units/${unitId}`, patch);
-      await loadUnits(expandedDeviceId);
-    });
-  }
-
-  // 딸린 데이터가 있으면 서버가 409로 영향을 알려 주므로, 그 내용을 보여 주고 확인을 받은 뒤 다시 요청한다.
-  function deleteDevice(deviceId: string, name: string) {
-    return run(async () => {
-      const path = `/projects/${projectId}/devices/${encodeURIComponent(deviceId)}`;
-      try {
-        if (!window.confirm(`CSCI/장비 '${name}'(${deviceId})을(를) 삭제할까요?`)) return;
-        await api.delete(path);
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.status !== 409) throw err;
-        if (!window.confirm(`${err.detail ?? err.message}\n\n계속 삭제할까요?`)) return;
-        await api.delete(`${path}?confirm=true`);
-      }
-      if (expandedDeviceId === deviceId) setExpandedDeviceId(null);
-      await reload();
-    });
-  }
-
-  async function loadUnits(deviceId: string) {
-    const units = await api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${deviceId}/units`);
-    setUnitsByDevice((prev) => ({ ...prev, [deviceId]: units }));
-  }
-
-  function toggleDeviceExpand(deviceId: string) {
-    if (expandedDeviceId === deviceId) {
-      setExpandedDeviceId(null);
-      return;
-    }
-    setExpandedDeviceId(deviceId);
-    loadUnits(deviceId).catch(showError);
-  }
-
-  function addUnit(
-    deviceId: string,
-    level: SoftwareUnitLevel,
-    name: string,
-    designIdentifier: string,
-    parentUnitId?: string
-  ) {
-    return run(async () => {
-      await api.post(`/projects/${projectId}/devices/${deviceId}/units`, {
-        level,
-        name,
-        designIdentifier: designIdentifier || undefined,
-        parentUnitId,
-      });
-      await loadUnits(deviceId);
-    });
-  }
-
-  function deleteUnit(unitId: string) {
-    if (!expandedDeviceId) return;
-    return run(async () => {
-      try {
-        await api.delete(`/units/${unitId}`);
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.status !== 409) throw err;
-        if (!window.confirm(`${err.detail ?? err.message}\n\n계속 삭제할까요?`)) return;
-        await api.delete(`/units/${unitId}?confirm=true`);
-      }
-      await loadUnits(expandedDeviceId);
     });
   }
 
@@ -273,7 +171,7 @@ export function ProjectHomePage() {
     { id: "card-info", title: "프로젝트 정보", summary: project?.modelNo ? `모델번호 ${project.modelNo}` : "모델번호 미입력" },
     { id: "card-concept", title: "프로젝트 개념도", summary: conceptDiagram?.latestRevision ? "등록됨" : "미등록" },
     { id: "card-glossary", title: "용어 및 약어", summary: `${glossaryCount}개` },
-    { id: "card-devices", title: "CSCI/장비 목록", summary: `${devices.length}개` },
+    { id: "card-devices", title: "CSCI/장비 목록", summary: `${dev.devices.length}개` },
     { id: "card-docs", title: "산출물 현황", summary: progress ? `${progress.documentCount}개 · 평균 ${progress.percent}%` : "…" },
     { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
     { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
@@ -417,18 +315,18 @@ export function ProjectHomePage() {
           headerExtra={<HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />}
         >
           <DeviceManager
-            devices={devices}
+            devices={dev.devices}
             busy={busy}
-            expandedDeviceId={expandedDeviceId}
-            unitsByDevice={unitsByDevice}
-            onAdd={addDevice}
-            onSetParent={setDeviceParent}
-            onDelete={deleteDevice}
-            onUpdate={updateDevice}
-            onToggleExpand={toggleDeviceExpand}
-            onAddUnit={addUnit}
-            onDeleteUnit={deleteUnit}
-            onUpdateUnit={updateUnit}
+            expandedDeviceId={dev.expandedDeviceId}
+            unitsByDevice={dev.unitsByDevice}
+            onAdd={dev.addDevice}
+            onSetParent={dev.setDeviceParent}
+            onDelete={dev.deleteDevice}
+            onUpdate={dev.updateDevice}
+            onToggleExpand={dev.toggleDeviceExpand}
+            onAddUnit={dev.addUnit}
+            onDeleteUnit={dev.deleteUnit}
+            onUpdateUnit={dev.updateUnit}
             editing={editingDevices}
             onClose={() => setEditingDevices(false)}
           />
@@ -506,7 +404,7 @@ export function ProjectHomePage() {
               </table>
             )}
           </div>
-          {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={devices} busy={busy} onAdd={addCsciDocument} />}
+          {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={dev.devices} busy={busy} onAdd={addCsciDocument} />}
         </EditCard>
 
         {projectId && <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} onItems={setScheduleItems} />}

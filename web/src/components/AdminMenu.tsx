@@ -9,28 +9,29 @@ const ITEMS = [
 ] as const;
 
 export function AdminMenu() {
-  const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  // 열린 화면의 주소를 기억해 두면, 다른 화면으로 이동했을 때 자동으로 닫힌 상태가 된다(이동 감지용 effect가 필요 없다).
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
+  const setOpen = (next: boolean) => setOpenAt(next ? pathname : null);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const active = pathname.startsWith("/admin");
 
-  useEffect(() => setOpen(false), [pathname]);
-
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(e.target as Node)) setOpenAt(null);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpen(false);
+        setOpenAt(null);
         buttonRef.current?.focus();
       }
     };
     const onFocusOut = (e: FocusEvent) => {
-      if (e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      if (e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpenAt(null);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -52,7 +53,7 @@ export function AdminMenu() {
         aria-expanded={open}
         aria-controls={menuId}
         aria-current={active ? "page" : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(!open)}
       >
         관리
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className={open ? "flip" : undefined}>
