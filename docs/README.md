@@ -10,7 +10,8 @@
 ## 현황 · 계획
 | 문서 | 내용 |
 |---|---|
-| [progress.md](progress.md) | 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
+| [progress.md](progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
+| [history.md](history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
 | [windows-standalone.md](windows-standalone.md) | Windows standalone 데모 계획(확정된 것·미정 사항·점검 목록) |
 
 ## 규칙 · 분석 (양식 기준)
