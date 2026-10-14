@@ -1,6 +1,6 @@
 # 한글(HWPX)·Word(DOCX) 내보내기
 
-확정 버전을 편집 가능한 문서로 내려받는 기능의 구조·규칙·검증 상태를 정리한다. 사용법은 매뉴얼 10.0, API는 `api/openapi.yaml`의 `/document-versions/{versionId}/hwpx`·`/docx`.
+확정 버전을 편집 가능한 문서로 내려받는 기능의 구조·규칙·검증 상태를 정리한다. 사용법은 매뉴얼 8.2, API는 `api/openapi.yaml`의 `/document-versions/{versionId}/hwpx`·`/docx`.
 
 ## 1. 구조
 

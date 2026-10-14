@@ -65,7 +65,7 @@
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때). 자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`). 사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다. 기존 PostgreSQL DB는 `db/migrations/006_generated_sections.postgres.sql`을 먼저 적용한다.
 
 ## 작성 진도(%)
-- `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`. 규칙은 매뉴얼 3.0. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
+- `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`. 규칙은 매뉴얼 2.5. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
 
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/export-office.md`. 문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`. HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다. 서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
