@@ -136,13 +136,23 @@ Remove-Item "$srv\autodocsgen.sqlite3-wal", "$srv\autodocsgen.sqlite3-shm" -Erro
 Copy-Item $sqlitePath "$srv\autodocsgen.seed.sqlite3"
 
 # ---- 6. 실행 스크립트(run-demo.bat 등)·README는 저장소에 보관된 템플릿을 그대로 복사 ----
+# .bat 파일은 반드시 순수 ASCII로 유지한다 — 한글 바이트가 섞이면 일부 Windows 환경에서 cmd.exe
+# 배치 파서 자체가 깨진다(디버깅 경위는 docs/windows-standalone.md 참고). 모든 한글 안내 문구는
+# messages.js(노드가 출력)를 거치고, .bat는 ASCII 인자만 넘긴다.
 Step "실행 스크립트·README 복사"
 Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\run-demo.bat") "$dest\run-demo.bat"
 Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\reset-demo.bat") "$dest\reset-demo.bat"
+Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\messages.js") "$dest\messages.js"
+Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\gen-secret.js") "$dest\gen-secret.js"
 Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\README.txt") "$dest\README.txt"
 New-Item -ItemType Directory -Force "$dest\tools" | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\tools\smoke-test.bat") "$dest\tools\smoke-test.bat"
 Copy-Item (Join-Path $PSScriptRoot "windows-demo-templates\tools\rebuild.bat") "$dest\tools\rebuild.bat"
+
+foreach ($batFile in @("$dest\run-demo.bat", "$dest\reset-demo.bat", "$dest\tools\smoke-test.bat", "$dest\tools\rebuild.bat")) {
+  $nonAscii = [System.IO.File]::ReadAllBytes($batFile) | Where-Object { $_ -gt 127 }
+  if ($nonAscii.Count -gt 0) { throw "$batFile 에 비-ASCII 바이트가 있습니다($($nonAscii.Count)개) — cmd.exe 파싱이 깨질 수 있어 중단합니다." }
+}
 
 # ---- 7. 검증: 포터블 Node로 better-sqlite3 로드, 서버 기동, health 확인 ----
 Step "검증: 포터블 런타임으로 better-sqlite3 로드"
@@ -165,6 +175,29 @@ try {
   Stop-Process -Id $vproc.Id -Force -ErrorAction SilentlyContinue
   Remove-Item "$dest\_verify.log", "$dest\_verify.err" -ErrorAction SilentlyContinue
 }
+
+# 위 검증은 node.exe를 직접 띄워서 서버 코드만 확인한다 — run-demo.bat 자체(배치 파싱, chcp,
+# JWT_SECRET 생성, 메시지 출력)는 거치지 않으므로 별도로 실제 run-demo.bat을 실행해 확인한다.
+Step "검증: run-demo.bat을 실제로 실행해 끝까지(배너+health) 확인"
+Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $nodeExe } | Stop-Process -Force -ErrorAction SilentlyContinue
+$batLog = "$dest\_batverify.log"
+$bproc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "`"$dest\run-demo.bat`"" -WorkingDirectory $dest -PassThru `
+  -RedirectStandardOutput $batLog -RedirectStandardError "$dest\_batverify.err"
+try {
+  Start-Sleep -Seconds 5
+  $health2 = Invoke-RestMethod "http://localhost:3001/health" -TimeoutSec 5
+  if ($health2.status -ne "ok") { throw "run-demo.bat 기동 후 health 응답 이상" }
+  $log = Get-Content $batLog -Raw
+  if ($log -notmatch "AutoDocsGen 데모를 시작합니다") { throw "run-demo.bat 배너 출력이 깨졌거나 없습니다:`n$log" }
+  if ($log -match "not recognized|EADDRINUSE|JWT_SECRET이 없어") { throw "run-demo.bat 출력에 오류 징후가 있습니다:`n$log" }
+  Write-Host "run-demo.bat 실제 실행 확인 OK" -ForegroundColor Green
+} finally {
+  Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $nodeExe } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Stop-Process -Id $bproc.Id -Force -ErrorAction SilentlyContinue
+  Remove-Item "$dest\_batverify.log", "$dest\_batverify.err" -ErrorAction SilentlyContinue
+}
+Remove-Item "$srv\autodocsgen.sqlite3-wal", "$srv\autodocsgen.sqlite3-shm" -ErrorAction SilentlyContinue
+Copy-Item $sqlitePath "$srv\autodocsgen.seed.sqlite3" -Force
 
 # ---- 8. 압축 ----
 Step "압축: $zipPath"
