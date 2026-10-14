@@ -10,6 +10,7 @@
 
 ## 실행
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원). 빌드 없이 바로 띄우려면 `./run-dev.sh`.
+- Windows(PowerShell)는 같은 역할의 `.\start.ps1` / `.\run-dev.ps1`을 쓴다(`$env:DB="sqlite"`, `$env:PORT`, `-Rebuild`). 설치 없이 완전 폐쇄망에서 시연하려면 `scripts/package-windows.ps1`로 만드는 포터블 zip을 쓴다(`docs/windows-standalone.md` — **`windows` 브랜치 전용, `main`에는 반영하지 않음**).
 
 ## 문서 안내
 - 사용 매뉴얼·진행 현황·규칙·다이어그램 가이드는 `docs/README.md`에서 시작한다.

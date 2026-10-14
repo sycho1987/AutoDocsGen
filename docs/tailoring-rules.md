@@ -152,4 +152,4 @@
 - 직접 추가한 하위 절이 있는 조건부 절, 확정 버전에 포함된 절은 삭제할 수 없다.
 - "내용이 있다"의 판단은 블록에 글자·표·이미지·다이어그램이 있는지만 본다. 예시 문구를 그대로 둔 절은 내용이 있는 것으로 보고 자리표시자 경고로만 알린다.
 - 점검의 요구사항 추적 갭은 프로젝트 전체 기준이며 CSCI별로 나누지 않는다.
-- SQLite 개발 파일(`server/autodocsgen.sqlite3`)은 스키마가 바뀌면 삭제 후 `DB=sqlite ./run-dev.sh`로 다시 만든다.
+- SQLite 개발 파일(`server/autodocsgen.sqlite3`)은 스키마가 바뀌면 삭제 후 `DB=sqlite ./run-dev.sh`(Windows는 `$env:DB="sqlite"; .\run-dev.ps1`)로 다시 만든다.

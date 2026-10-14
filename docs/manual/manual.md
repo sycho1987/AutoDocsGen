@@ -7,7 +7,8 @@
 ## 1. 시작하기
 
 ### 1.1 실행과 로그인
-1. 터미널에서 프로젝트 폴더의 `./start.sh`를 실행하면(필요하면 설치·빌드를 자동으로 하고 서버를 띄웁니다. 이미 실행 중이면 안내만 합니다) 또는 `./run-dev.sh`로 바로 실행하면 브라우저가 열립니다(`http://localhost:3001`). PostgreSQL을 쓰지 않고 시험해 보려면 `DB=sqlite ./run-dev.sh`.
+1. **macOS/Linux**: 터미널에서 프로젝트 폴더의 `./start.sh`를 실행하면(필요하면 설치·빌드를 자동으로 하고 서버를 띄웁니다. 이미 실행 중이면 안내만 합니다) 또는 `./run-dev.sh`로 바로 실행하면 브라우저가 열립니다(`http://localhost:3001`). PostgreSQL을 쓰지 않고 시험해 보려면 `DB=sqlite ./run-dev.sh`.
+   **Windows(PowerShell)**: 같은 역할을 하는 `.\start.ps1` / `.\run-dev.ps1`이 있습니다. `$env:DB="sqlite"; .\run-dev.ps1`로 SQLite로 띄울 수 있습니다. (완전히 설치 없이 둘러만 보려면 부록 E의 포터블 데모 패키지를 씁니다.)
 2. 개발용 계정으로 로그인합니다(`dev@autodocsgen.local` / `dev1234`). 운영 환경에서는 반드시 계정과 비밀번호를 바꿉니다.
 
 ![로그인](images/01-login.png)
@@ -679,3 +680,18 @@ flowchart LR
 4. 캡션을 쓴다(예: "장비 실행 개념도"). 번호(그림 N.)는 자동입니다.
 5. AI 초안이면 **확인했습니다**를 체크하고 **도식 저장**.
 6. 문서의 다른 절과 이름이 같은지(CSC·CSU 표기) 점검 결과에서 확인한다.
+
+## 부록 E. Windows 포터블 데모 패키지 (설치 없이, 완전 폐쇄망)
+
+Node.js·Python 등 아무것도 설치돼 있지 않고 인터넷도 안 되는 Windows PC에서 그대로 시연하기 위한 패키지입니다. 일반 개발용 실행(1.1)과는 별도로, 포터블 Node.js·Python 런타임과 서버 의존성 전체, 검증용 데모 프로젝트까지 미리 채운 SQLite를 한 폴더에 모아 `AutoDocsGen-Demo.zip`으로 압축한 것입니다.
+
+| 항목 | 내용 |
+|---|---|
+| 만드는 법 | 인터넷이 되는 PC에서 `pwsh scripts/package-windows.ps1`(PowerShell 7+) |
+| 필요 조건(대상 PC) | Chrome 또는 Edge만 설치돼 있으면 됩니다(다이어그램·PDF·발표자료 내보내기에 씀). 그 외 설치 불필요 |
+| 사용법 | 압축을 풀고 `run-demo.bat` 더블클릭 → 브라우저 자동 실행(`http://localhost:3001`) |
+| 들어있는 것 | 포터블 Node.js, 포터블 Python(lxml·openpyxl 포함), 서버 전체(빌드 결과+원본 소스+의존성), 웹 빌드 결과, 기본 시드 + 검증용 프로젝트(부록 C)까지 미리 채운 SQLite |
+| 초기화 | `reset-demo.bat` — 검증용 프로젝트가 있는 처음 상태로 되돌립니다 |
+| 개발 도구 | `tools\smoke-test.bat`(번들 Python으로 전체 기능 점검), `tools\rebuild.bat`(server\src를 고쳤을 때 재빌드+절 규칙 재시드) |
+
+자세한 설계·검증 결과·알려진 제한은 `docs/windows-standalone.md`를 봅니다. **이 패키지는 `windows` 브랜치에만 있습니다**(`main`에는 반영하지 않음).

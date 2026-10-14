@@ -95,3 +95,32 @@
   **패키징 스크립트와 `.bat` 내용은 저장소 어디에도 없어 복원할 방법이 없었다** — 이번에 다시 만들면서
   `scripts/package-windows.ps1`과 `scripts/windows-demo-templates/`로 저장소에 넣어 같은 일이 반복되지
   않게 했다.
+
+## 7. 일반 개발용 Windows 실행 스크립트 (완전 폐쇄망 데모 zip과는 별개)
+
+위 패키지는 "설치 전혀 없이 시연"용이고, 이와 별도로 **Node.js·npm은 이미 설치된 Windows 개발 PC**에서
+`start.sh`/`run-dev.sh`(bash 전용) 대신 쓸 수 있는 PowerShell 버전을 루트에 추가했다.
+
+- `start.ps1` — `start.sh` 대응: `server`/`web`에 `node_modules`가 없으면 설치, 소스가 산출물보다
+  새로우면(또는 `-Rebuild`) 다시 빌드, 포트가 이미 쓰이고 있으면 안내만 하고 끝낸다.
+- `run-dev.ps1` — `run-dev.sh` 대응: `$env:DB="sqlite"`면 SQLite(없으면 초기화+시드), 아니면 PostgreSQL
+  준비 상태를 확인하고(`pg_isready` 없으면 5432 포트로 대략 확인), 브라우저를 자동으로 연다.
+- 사용법은 bash 버전과 거의 같다: `$env:DB="sqlite"; .\run-dev.ps1`, `$env:PORT="3005"; .\start.ps1`,
+  `.\start.ps1 -Rebuild`.
+- `docs/manual/manual.md`(1.1, 부록 E 추가)·`docs/README.md`·`docs/tailoring-rules.md`·`CLAUDE.md`에
+  Windows 명령을 함께 적었다.
+
+**Windows PowerShell에서 겪은 인코딩 문제 2가지** (재발 방지용 기록)
+1. **`.ps1` 파일 자체가 BOM 없는 UTF-8이면 한글 문자열 리터럴이 깨진다.** `Write` 도구로 만든 `.ps1`은
+   BOM이 없어서, `Write-Host "SQLite DB 초기화..."` 같은 줄이 Windows PowerShell 5.1에서 시스템 코드
+   페이지(CP949)로 잘못 해석되어 실행 시 글자가 깨졌다(`珥덇린??..`처럼). `[System.Text.UTF8Encoding]::new($true)`로
+   BOM을 붙여 저장해 해결 — **이 저장소에서 `.ps1` 파일을 새로 만들 때마다 반드시 BOM을 붙일 것.**
+2. **콘솔에 찍히는 한글이 깨져 보여도 실제 파일 내용은 멀쩡할 수 있다.** `run-dev.ps1` 실행 로그를 `Get-Content`로
+   들여다보니 한글이 깨져 보였는데, 같은 파일을 바이트 단위로 확인하니 완전히 올바른 UTF-8이었다 — `Get-Content`가
+   BOM 없는 UTF-8 파일을 기본적으로 시스템 코드페이지로 읽어서 생긴 **읽는 쪽의 착시**였다(Read 도구로 보면
+   정상). 그래도 실제 터미널에서 더 안전하게 보이도록 두 스크립트 맨 위에 `chcp 65001` + `[Console]::OutputEncoding`
+   설정을 넣어 두었다.
+3. **`Get-NetTCPConnection -LocalPort N -State Listen`이 실제로 열려 있는 포트를 못 찾을 때가 있었다**
+   (이 세션의 샌드박스 환경 특이점으로 보임 — 같은 포트를 별도로 직접 조회하면 바로 잡혔다). `start.ps1`의
+   "이미 실행 중" 감지를 CIM 기반 cmdlet 대신 `System.Net.Sockets.TcpClient`로 실제 접속을 시도하는 방식으로
+   바꿔 더 안정적으로 만들었다.
