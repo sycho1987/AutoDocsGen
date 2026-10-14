@@ -54,6 +54,6 @@
 ```
 python3 -I web/scripts/build-krds-semantic.py   # 공식 토큰을 바꿨을 때 시맨틱 변수 재생성
 cd web && npm run check:krds                    # 토큰 준수 점검
-MANUAL_OUT_DIR=/tmp/shots node scripts/manual-screenshots.mjs                 # 밝은 화면 캡처
-MANUAL_HC=1 MANUAL_OUT_DIR=/tmp/shots-hc node scripts/manual-screenshots.mjs  # 고대비 캡처
+cd web && MANUAL_OUT_DIR=/tmp/shots node scripts/manual-screenshots.mjs                 # 밝은 화면 캡처(서버·웹 빌드 후)
+cd web && MANUAL_HC=1 MANUAL_OUT_DIR=/tmp/shots-hc node scripts/manual-screenshots.mjs  # 고대비 캡처
 ```

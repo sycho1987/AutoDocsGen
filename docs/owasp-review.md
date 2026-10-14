@@ -1,6 +1,6 @@
 # OWASP 점검 (Top 10:2025 · API Security Top 10:2023)
 
-2026-10-13. 코드 읽기, 자동 침투성 시험(`server/test/owasp.test.ts` 30개), `npm audit`로 점검했다. 점검은 개발자가 Claude Code와 함께 한 것이며 **기관의 공식 보안성 검토(소프트웨어 개발보안 진단)를 대체하지 않는다.** 기존 점검 결과(10-04)는 [security-review.md](security-review.md)에 있고, 이 문서는 OWASP 항목별로 다시 정리한 것이다.
+2026-10-13. 코드 읽기, 자동 침투성 시험(`server/test/owasp.test.ts` 30개), `npm audit`로 점검했다. 점검은 개발자가 Claude Code와 함께 한 것이며 **기관의 공식 보안성 검토(소프트웨어 개발보안 진단)를 대체하지 않는다.** 기존 점검 결과(10-04)와 **남은 위험·운영 전 권고 목록**은 [security-review.md](security-review.md)에 있고, 이 문서는 OWASP 항목별로 다시 정리한 것이다(아래 "남은 위험" 열은 그 목록의 항목별 색인이다).
 
 - 기준: OWASP Top 10:2025(top10.owasp.org/2025), OWASP API Security Top 10:2023(api-security.owasp.org/editions/2023).
 - 상태: **충족**(통제가 있고 시험으로 확인) · **보완함**(이번에 발견해 조치) · **부분**(통제가 있으나 남은 위험이 있음, 운영 전 결정 필요).
@@ -57,10 +57,4 @@
 - **개발 의존성**의 취약점(vitest·tinypool 등)은 운영에 포함되지 않아 조치하지 않았다. 주 버전 갱신은 별도 작업으로 한다.
 
 ## 5. 다시 점검하는 방법
-```
-cd server && npm test                 # 침투성 시험 포함(owasp.test.ts)
-cd server && npx vitest run test/owasp.test.ts
-cd server && npm audit --omit=dev     # 의존성
-cd web && npm audit --omit=dev
-```
-새 라우트를 만들면 `routes/index.ts`의 `API_ROUTERS`, `access.ts`의 `RULES`, `api/openapi.yaml`에 모두 넣어야 한다(빠지면 시험이 실패한다).
+[security-review.md](security-review.md) 4장의 명령을 쓴다(침투성 시험 `test/owasp.test.ts`는 `npm test`에 포함).

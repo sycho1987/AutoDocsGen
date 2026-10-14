@@ -1,6 +1,6 @@
-# 구조 문서: 데이터 구조(ERD)와 화면 흐름도
+# 구조 문서: 화면 흐름도 · 데이터 구조(ERD) · 코드 구조
 
-> 2026-10-10 작성. ERD는 `db/schema.sql`을 읽어 자동으로 뽑은 것이고(키와 주요 열만), 화면 흐름은 `web/src/App.tsx`의 경로와 화면의 버튼 이동을 따른다.
+> 2026-10-10 작성, 2026-10-14 코드 구조(3장) 추가. ERD는 `db/schema.sql`을 읽어 자동으로 뽑은 것이고(키와 주요 열만), 화면 흐름은 `web/src/App.tsx`의 경로와 화면의 버튼 이동을 따른다.
 > 그림 파일(`docs/architecture/*.png`·`.svg`)과 원본(`*.mmd`, Mermaid)이 같은 폴더에 있다. 이 문서의 코드 블록은 도구의 도식 편집기에 그대로 붙여 넣어도 그려진다.
 
 ## 1. 화면 흐름도
@@ -58,7 +58,7 @@ flowchart LR
 ```
 
 ## 2. 데이터 구조(ERD)
-테이블은 모두 34개입니다. 한 장에 넣으면 읽기 어려워 세 묶음으로 나눴습니다. 각 묶음에 걸쳐 나오는 테이블(`projects`, `devices`, `document_versions`)은 서로를 이어 주는 연결 고리입니다.
+테이블은 모두 35개입니다. 한 장에 넣으면 읽기 어려워 세 묶음으로 나눴습니다. 각 묶음에 걸쳐 나오는 테이블(`projects`, `devices`, `document_versions`)은 서로를 이어 주는 연결 고리입니다.
 
 ### 2.1 문서·절·블록·버전
 프로젝트가 산출물(`project_documents`)을 갖고, 산출물은 양식에서 가져온 절(`document_sections`)로 이루어지며, 절 안의 내용은 블록(`content_blocks`)과 그 이력(`content_block_revisions`)입니다. 버전을 확정하면 그 시점의 블록 이력이 스냅샷(`document_version_snapshots`)으로 고정되어 이후 편집에도 바뀌지 않습니다.
@@ -75,7 +75,25 @@ CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계
 
 ![사용자·권한·검토·감사 ERD](architecture/erd-users-audit.png)
 
-## 3. 다시 만들기
+## 3. 코드 구조의 경계
+규칙이 한 곳에만 있도록 나눠 두었습니다. 새 기능도 이 경계를 따릅니다.
+
+| 관심사 | 위치 | 규칙 |
+|---|---|---|
+| 라우터 목록 | `server/src/routes/index.ts`(`API_ROUTERS`) | 앱과 시험이 같은 목록을 쓴다 |
+| 접근 통제 | `server/src/access.ts`(`RULES` + `authorize`) | 분류 없는 경로는 거절. `test/access.test.ts`가 모든 라우트의 분류를 검사 |
+| 역할별 권한표 | `server/src/permissions.ts` | 화면은 `GET /permissions`·`GET /projects/:id/access`로 읽는다 |
+| 감사 로그 | `services/audit.ts`, 자동 기록 목록 `services/auditTrail.ts`(TRAIL) | |
+| 입력 검증 규칙 | `server/src/schemas.ts`(비밀번호·프로필 등 공용 zod) | |
+| 파일 업로드·이미지 읽기 | `services/uploads.ts` | 라우트·렌더·발표자료가 같은 함수를 쓴다 |
+| 자동 생성 표·도식 | `services/generators.ts`(규칙 등록) + `structureDiagrams.ts`·`hardwareDiagrams.ts`·`tableDiagrams.ts`·`scheduleDiagrams.ts` | 보호 규칙은 `services/generatedBlocks.ts` |
+| 절 내용 제한 | `services/sectionGuards.ts` | 블록 편집 라우트가 409로 거부 |
+| 문서 내보내기 모델 | `services/docExport/model.ts` → `docx.ts`·`hwpx.ts` | `export-office.md` |
+| 웹: 도움말 | `web/src/help/`(상태·훅·패널·내용 분리) | |
+| 웹: 공통 부품 | `components/EditCard.tsx`(읽기→편집 카드), `KrdsField.tsx`, `Modal.tsx`, `Breadcrumb.tsx` | |
+| 웹: 접근 권한 | `lib/useProjectAccess.ts` | 화면 코드에서 권한 판단을 분리 |
+
+## 4. 다시 만들기
 - ERD: `db/schema.sql`을 바꾸면 위 세 묶음을 다시 뽑아야 합니다. 열이 많은 테이블은 키와 이름·상태·종류 열만 남겨 그렸습니다.
 - 화면 흐름: 화면이나 버튼 이동이 바뀌면 `architecture/screen-flow.mmd`를 고칩니다.
 - 그림 파일: 서버의 도식 렌더러로 `.mmd`를 SVG·PNG로 만들었습니다(`services/diagramRender.ts`).
