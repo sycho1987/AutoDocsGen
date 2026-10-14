@@ -164,7 +164,9 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기: 여러 쪽에 걸친 표", () =
     for (const i of tablePages) {
       expect(["번호", "식별자", "설명"].every((h) => items[i].includes(h)), `${i + 1}번째 쪽 머리행`).toBe(true);
     }
-    expect(tablePages.filter((i) => pages[i].includes("행이 많은 표"))).toEqual([tablePages[0]]);
+    // pdf.js는 캡션 글자를 쪽마다(글꼴 배치에 따라) 다른 경계로 쪼개 돌려줄 수 있어(예: "9. 행이"/"많은"/"표"),
+    // 항목을 공백 하나로 이어붙인 pages[i]에는 중간에 공백이 더 들어갈 수 있다. squash로 공백을 지우고 비교한다.
+    expect(tablePages.filter((i) => squash(pages[i]).includes(squash("행이 많은 표")))).toEqual([tablePages[0]]);
   });
 
   it("표는 앞 절의 내용과 같은 쪽에서 시작한다(통째로 다음 쪽으로 밀려 빈 공간이 생기지 않음)", () => {

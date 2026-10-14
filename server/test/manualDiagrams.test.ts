@@ -10,7 +10,8 @@ afterAll(async () => {
 });
 
 const manual = fs.readFileSync(path.join(__dirname, "..", "..", "docs", "manual", "manual.md"), "utf8");
-const examples = [...manual.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1].trim());
+// Windows 체크아웃은 core.autocrlf로 줄바꿈이 CRLF가 되므로, "```mermaid" 바로 뒤의 개행도 \r\n일 수 있다.
+const examples = [...manual.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)].map((m) => m[1].trim());
 
 describe.skipIf(!CHROME_PATH)("매뉴얼의 Mermaid 예시", () => {
   it("예시가 9개 이상 있다", () => {

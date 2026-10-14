@@ -99,12 +99,12 @@ def main():
     print("테일러링 규칙 확인: 필수 규격화 대상 제외 409 / 기본 작성 대상 사유 없이 제외 422 / 선택 문서 제외 200")
 
     detail = call("GET", f"/api/v1/projects/{project_id}/documents/{document_id}", expect=200)
-    section_11 = next(s for s in detail["sections"] if s["chapterNo"] == "1.1")
     section_12 = next(s for s in detail["sections"] if s["chapterNo"] == "1.2")
     print("sections:", [s["chapterNo"] for s in detail["sections"]])
 
     section("TEXT / TABLE / IMAGE / DIAGRAM blocks")
-    text_block = call("POST", f"/api/v1/sections/{section_11['id']}/blocks", {"blockType": "TEXT", "scope": "LOCAL", "orderIndex": 0}, expect=201)
+    # 1.1(적용범위)은 절별 내용 제한(FIXED)으로 블록 추가가 막혀 있으므로(2026-10-13 도입), 잠기지 않은 1.2를 쓴다.
+    text_block = call("POST", f"/api/v1/sections/{section_12['id']}/blocks", {"blockType": "TEXT", "scope": "LOCAL", "orderIndex": 1}, expect=201)
     call("POST", f"/api/v1/blocks/{text_block['id']}/revisions", {"payload": {"markdown": "적용범위 본문"}}, expect=201)
 
     wb = openpyxl.Workbook()
@@ -126,7 +126,7 @@ def main():
         "3df40000000a49444154789c6300010000050001"
         "0d0a2db40000000049454e44ae426082"
     )
-    image_block = call("POST", f"/api/v1/sections/{section_11['id']}/blocks", {"blockType": "IMAGE", "scope": "LOCAL", "orderIndex": 1}, expect=201)
+    image_block = call("POST", f"/api/v1/sections/{section_12['id']}/blocks", {"blockType": "IMAGE", "scope": "LOCAL", "orderIndex": 2}, expect=201)
     call("POST", f"/api/v1/blocks/{image_block['id']}/revisions/image", files={"file": ("dot.png", png_1x1, "image/png")}, expect=201)
 
     diagram = call("POST", f"/api/v1/blocks/{text_block['id']}/diagram-preview", {"diagramType": "usecase", "prompt": "로그인"}, expect=200)
