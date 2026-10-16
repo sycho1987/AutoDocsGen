@@ -25,7 +25,7 @@
 | 13 | 외부 연동 | 도식 AI 초안: 문서 내용(CSCI/CSC/CSU 이름, 사용자 설명)을 LLM에 보낸다. LLM 출력이 코드·SVG에 들어간다 | 로컬 Ollama(127.0.0.1)만 허용(다른 주소는 명시 설정 필요), 외부 API 없음. LLM은 JSON 구조만 만들고 zod 검증 후 서버가 Mermaid 코드를 만들며 라벨은 이스케이프(스크립트·문법 주입 차단), 렌더러는 `securityLevel: strict`. 저장 시 `ai` 표시는 정해진 모양만 허용, 생성은 편집 권한·감사 기록, 한 번에 하나씩 처리 | diagramLlm.test |
 | 14 | 프로젝트 일정 | 새 라우트 `/projects/:id/schedule`(작업·마일스톤 CRUD)와 SDP 6장 자동 생성 | `/projects/:id/…` 규칙으로 분류(조회 READ, 변경 EDIT), 이름·날짜(YYYY-MM-DD, 실존 날짜)·종료일≥시작일을 zod와 서버에서 검증, 다른 프로젝트의 항목은 404, 변경은 감사 로그(`SCHEDULE_CHANGED`), 도식 라벨은 간트 문법 문자(: ; # ,)를 제거 | schedule.test, access.test |
 | 15 | 재점검(2026-10-13) | OWASP Top 10:2025·API Top 10:2023 기준으로 다시 점검하고 침투성 시험 30개를 추가했다. 발견: JWT 알고리즘 미고정, 감사 로그 잘못된 날짜 500, 업로드 크기 초과 500, 접근 통제 시험의 라우터 목록 누락(일정·진도·이미지), openapi 12개 경로 누락, 내보내기·AI 한도 없음, HSTS·프록시 설정 없음, lodash-es·katex 취약점 | 모두 조치(상세·시험은 [owasp-review.md](owasp-review.md) 1장) | owasp.test, access.test |
-| 16 | 도식 내보내기(2026-10-16) | 새 라우트 `/blocks/:id/diagram-image`, `/projects/:id/diagrams(/export)`와 zip 생성 | 읽기 권한(READ)으로 분류(블록 → 프로젝트 역추적), 다른 프로젝트의 문서 id는 404, SVG는 서버가 그린 것만 내보내고 `Content-Security-Policy: sandbox`·attachment로 내려보냄, 파일 이름은 Windows 금지 문자 치환, zip은 서버가 만든 SVG·PNG만 담고 300개 제한, 일괄은 사용자별 한도(HEAVY_RATE_MAX)·PNG 한 장은 5분 120회, 일괄 내보내기는 감사 로그 | diagramExport.test, access.test, owasp(API9) |
+| 16 | 도식 내보내기(2026-10-16) | 새 라우트 `/blocks/:id/diagram-image`, `/projects/:id/diagrams(/export)`와 zip 생성 | 읽기 권한(READ)으로 분류(블록 → 프로젝트 역추적), 다른 프로젝트·uuid가 아닌 문서 id는 404, SVG는 서버가 그린 것만 내보내고 `Content-Security-Policy: sandbox`·attachment로 내려보냄, 파일 이름은 Windows 금지 문자 치환·코드 포인트 단위로 자름(서로게이트 쌍을 자르면 인코딩 500), zip은 서버가 만든 SVG·PNG만 담고 300개 제한. 검토(security-reviewer)에서 나온 것도 조치: ① 렌더링 페이지 서버 전체 동시 실행 한도(`DIAGRAM_RENDER_CONCURRENCY`, 기본 3), 일괄은 사용자마다 한 번에 하나(429)·연결이 끊기면 중단, PNG 세로 10,000px 상한 ② Mermaid 이미지 노드의 http 주소로 서버 Chrome이 접속하던 것(저장·내보내기 모두): 렌더링 페이지에서 data: 외 요청 차단, 내보내는 SVG에서 외부 href 제거 ③ 목록.txt에 서버 오류 원문 대신 고정 문구. 일괄은 사용자별 한도(HEAVY_RATE_MAX)·PNG 한 장은 5분 120회, 일괄 내보내기는 감사 로그 | diagramExport.test(차단 시험은 차단을 끄면 실패하는 것을 확인), access.test, owasp(API9) |
 
 이미 갖추고 있던 것: 비밀번호 bcrypt 해시, 역할·프로젝트 참여자 기반 접근 통제와 "분류 없는 경로는 거절" 원칙, 모든 입력 zod 검증, SQL은 파라미터 바인딩(동적 SQL은 고정 문자열·검증된 숫자만 결합), 계정 잠금·토큰 무효화, 감사 로그, 마크다운 HTML 비활성(`html:false`), 서버가 만든 SVG만 저장(클라이언트 SVG 폐기), 비밀 정보 저장소 제외(`.env`).
 
@@ -47,6 +47,7 @@
 | 경보 없음 | 잠김·권한 거부 급증을 알리는 장치가 없고 5xx는 표준 출력에만 남는다 | 로그 외부 보관과 경보 규칙 |
 | 프로세스 중단 | 처리되지 않은 Promise 거부에 대한 프로세스 수준 처리기가 없다(기본 동작은 종료) | 프로세스 관리자의 자동 재시작 |
 | 요청 한도 | 로그인·내보내기·AI 한도가 메모리 기반이라 서버 한 대를 전제한다 | 전체 IP 한도는 프록시에서 |
+| 도식의 외부 이미지 주소 | Mermaid 이미지 노드(`A@{ img: "http://…" }`)를 저장할 수 있고 저장된 SVG에 그 주소가 남는다. 화면(CSP img-src self)·PDF(img-src data:)·서버 렌더링(요청 차단)·내보내는 SVG(href 제거)에서는 막힌다 | 필요하면 저장할 때 http 이미지 노드를 거부 |
 | 공급망 | 개발 도구 의존성(vitest·tinypool 등)의 취약점, CI·SBOM·빌드 서명 없음 | 개발 의존성 주 버전 갱신, 배포 전 SBOM |
 
 ## 4. 재점검 방법

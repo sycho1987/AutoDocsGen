@@ -1,8 +1,9 @@
+import http from "http";
 import JSZip from "jszip";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHROME_PATH } from "../src/services/chrome";
-import { setPngDpi } from "../src/services/diagramRender";
+import { closeDiagramRenderer, renderMermaid, setPngDpi, svgToPrintPng } from "../src/services/diagramRender";
 import { safeName, standaloneSvg } from "../src/services/diagramExport";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, PNG_1X1, uniq } from "./helpers";
 import { testServer } from "./server";
@@ -35,6 +36,11 @@ describe("도식 내보내기 (순수 함수)", () => {
     expect(safeName('3.2_흐름/제어: "A"?')).toBe("3.2_흐름_제어_ _A__");
     expect(safeName("   ")).toBe("도식");
     expect(safeName("a".repeat(100))).toHaveLength(60);
+    // 서로게이트 쌍(이모지 등)을 반으로 자르지 않는다 → 파일 이름 인코딩이 실패하지 않는다.
+    const cut = safeName("가".repeat(59) + "😀끝");
+    expect(() => encodeURIComponent(cut)).not.toThrow();
+    expect(cut.endsWith("😀")).toBe(true);
+    expect(safeName("가".repeat(58) + " .끝", 60)).toBe("가".repeat(58));
   });
 
   it("단독 SVG 파일은 viewBox 크기로 폭·높이를 고정하고 XML 선언과 xmlns를 갖는다", () => {
@@ -44,6 +50,50 @@ describe("도식 내보내기 (순수 함수)", () => {
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(svg).toContain('stroke-width="2"');
     expect(svg).not.toContain("max-width");
+  });
+
+  it("단독 SVG 파일에서 data:·내부(#)가 아닌 외부 참조를 지운다", () => {
+    const svg = standaloneSvg('<svg viewBox="0 0 10 10"><image href="http://10.0.0.1/x.png"/><image xlink:href="https://ex.com/a.png"/><image href="data:image/png;base64,AA"/><use href="#m"/></svg>');
+    expect(svg).not.toContain("10.0.0.1");
+    expect(svg).not.toContain("ex.com");
+    expect(svg).toContain('href="data:image/png;base64,AA"');
+    expect(svg).toContain('href="#m"');
+  });
+});
+
+describe("도식 내보내기 접근 통제 (Chrome 없이도 실행)", () => {
+  let api: Api;
+  let pid: string;
+  let sampleBlockId: string;
+  let textBlockId: string;
+
+  beforeAll(async () => {
+    api = await loginClient();
+    const c = await createProjectWithDoc(api, "SDD");
+    pid = c.project.id;
+    const list = (await api.get(`/projects/${pid}/diagrams`).expect(200)).body as { blockId: string; status: string }[];
+    sampleBlockId = list.find((d) => d.status === "SAMPLE")!.blockId; // 양식 예시 도식(저장에 Chrome이 필요 없다)
+    const sec = (await getDocumentDetail(api, pid, c.doc.id)).sections.find((s) => s.chapterNo === "3.2")!;
+    textBlockId = (await api.post(`/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 100 }).expect(201)).body.id;
+  });
+
+  it("잘못된 형식은 422, 도식이 아닌 블록·uuid가 아닌 문서 id·다른 프로젝트의 문서는 404", async () => {
+    await api.get(`/blocks/${sampleBlockId}/diagram-image?format=gif`).expect(422);
+    await api.get(`/blocks/${textBlockId}/diagram-image?format=svg`).expect(404);
+    await api.get(`/projects/${pid}/diagrams/export?documentId=abc`).expect(404);
+    const other = await createProjectWithDoc(api, "SRS");
+    await api.get(`/projects/${pid}/diagrams/export?documentId=${other.doc.id}`).expect(404);
+  });
+
+  it("참여자가 아니면 목록·이미지·zip을 받을 수 없고(404), 로그인하지 않으면 401", async () => {
+    const email = `${uniq("viewer")}@example.com`;
+    await api.post("/users", { name: "외부인", email, role: "AUTHOR", password: "pw12345678" }).expect(201);
+    const token = (await request(testServer).post("/api/v1/auth/login").send({ email, password: "pw12345678" }).expect(200)).body.accessToken as string;
+    const as = (path: string, t: string | null) => (t ? request(testServer).get(`/api/v1${path}`).set("Authorization", `Bearer ${t}`) : request(testServer).get(`/api/v1${path}`));
+    await as(`/projects/${pid}/diagrams`, token).expect(404);
+    await as(`/projects/${pid}/diagrams/export`, token).expect(404);
+    await as(`/blocks/${sampleBlockId}/diagram-image?format=svg`, token).expect(404);
+    await as(`/blocks/${sampleBlockId}/diagram-image?format=svg`, null).expect(401);
   });
 });
 
@@ -112,10 +162,6 @@ describe.skipIf(!CHROME_PATH)("도식 내보내기 (API)", () => {
     expect(width).toBeLessThanOrEqual(Math.ceil((155 / 25.4) * 300) + 1);
   }, 30_000);
 
-  it("잘못된 형식은 422, 도식이 아닌 블록은 404", async () => {
-    await api.get(`/blocks/${blockId}/diagram-image?format=gif`).expect(422);
-    await api.get(`/blocks/${textBlockId}/diagram-image?format=svg`).expect(404);
-  });
 
   it("일괄 zip: 문서별 폴더에 SVG·PNG와 목록이 들어가고, 양식 예시는 고를 때만 넣는다. 감사 로그에 남는다", async () => {
     const res = await fetchBinary(`/projects/${pid}/diagrams/export`).expect(200);
@@ -136,16 +182,38 @@ describe.skipIf(!CHROME_PATH)("도식 내보내기 (API)", () => {
     expect(logs[0]?.detail.count).toBeGreaterThan(0);
   }, 120_000);
 
-  it("다른 프로젝트의 문서는 고를 수 없고, 참여자가 아니면 목록·이미지·zip을 받을 수 없다", async () => {
-    const other = await createProjectWithDoc(api, "SRS");
-    await api.get(`/projects/${pid}/diagrams/export?documentId=${other.doc.id}`).expect(404);
+  it("일괄 내보내기는 사용자마다 한 번에 하나만 돈다(동시에 두 번 요청하면 하나는 429)", async () => {
+    const [a, b] = await Promise.all([fetchBinary(`/projects/${pid}/diagrams/export`), fetchBinary(`/projects/${pid}/diagrams/export`)]);
+    expect([a.status, b.status].sort()).toEqual([200, 429]);
+  }, 120_000);
+});
 
-    const email = `${uniq("viewer")}@example.com`;
-    await api.post("/users", { name: "외부인", email, role: "AUTHOR", password: "pw12345678" }).expect(201);
-    const token = (await request(testServer).post("/api/v1/auth/login").send({ email, password: "pw12345678" }).expect(200)).body.accessToken as string;
-    await fetchBinary(`/projects/${pid}/diagrams`, token).expect(404);
-    await fetchBinary(`/projects/${pid}/diagrams/export`, token).expect(404);
-    await fetchBinary(`/blocks/${blockId}/diagram-image?format=svg`, token).expect(404);
-    await fetchBinary(`/blocks/${blockId}/diagram-image?format=svg`, null).expect(401);
+describe.skipIf(!CHROME_PATH)("도식 렌더러의 외부 요청 차단과 크기 상한", () => {
+  afterAll(async () => {
+    await closeDiagramRenderer();
   });
+
+  it("도식 코드나 SVG 안의 http 이미지 주소로 서버가 접속하지 않는다", async () => {
+    let hits = 0;
+    const srv = http.createServer((_req, res) => {
+      hits++;
+      res.end();
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(srv.address() as { port: number }).port}/x.png`;
+    try {
+      await renderMermaid(`flowchart LR\n  A@{ img: "${url}", label: "그림", pos: "t", h: 60 }\n  A --> B["끝"]`).catch(() => null);
+      await svgToPrintPng(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><image href="${url}" width="100" height="50"/></svg>`);
+      expect(hits).toBe(0);
+    } finally {
+      srv.close();
+    }
+  }, 60_000);
+
+  it("세로로 매우 긴 도식은 PNG 높이를 상한에 맞추고, 기록한 해상도도 함께 낮춰 인쇄 크기를 유지한다", async () => {
+    const tall = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 8000"><rect width="200" height="8000" fill="#ccc"/></svg>';
+    const png = (await svgToPrintPng(tall)).png;
+    expect(chunks(png).get("IHDR")!.readUInt32BE(4)).toBeLessThanOrEqual(10_000);
+    expect(dpiOf(png)).toBeLessThan(300);
+  }, 60_000);
 });

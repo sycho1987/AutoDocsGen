@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import puppeteer, { Browser } from "puppeteer-core";
+import puppeteer, { Browser, Page } from "puppeteer-core";
 import { HttpError } from "../http";
 import { CHROME_PATH } from "./chrome";
 
@@ -41,6 +41,38 @@ export async function closeDiagramRenderer(): Promise<void> {
   if (pending) await (await pending.catch(() => null))?.close().catch(() => {});
 }
 
+// 서버 전체에서 동시에 여는 렌더링 페이지 수(도식 저장·이미지 내보내기·발표자료 등이 함께 쓴다).
+// 읽기 권한만으로 일괄 내보내기를 여러 번 걸어도 Chrome 작업이 한꺼번에 몰리지 않도록 줄을 세운다.
+const RENDER_CONCURRENCY = Math.max(1, Number(process.env.DIAGRAM_RENDER_CONCURRENCY ?? 3));
+let activePages = 0;
+const waiting: (() => void)[] = [];
+
+/**
+ * 렌더링용 페이지를 열어 fn을 실행하고 닫는다. 동시 실행 수를 제한하고,
+ * data: 주소가 아닌 모든 요청(예: Mermaid 이미지 노드의 http 주소)을 막아 서버가 외부·내부망에 접속하지 않게 한다.
+ */
+async function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+  if (activePages >= RENDER_CONCURRENCY) await new Promise<void>((resolve) => waiting.push(resolve));
+  activePages++;
+  let page: Page | null = null;
+  try {
+    const browser = await getBrowser();
+    page = await browser.newPage();
+    await page.setRequestInterception(true);
+    page.on("request", (r) => {
+      const url = r.url();
+      if (url.startsWith("data:") || url === "about:blank") void r.continue();
+      else void r.abort("blockedbyclient");
+    });
+    return await fn(page);
+  } finally {
+    await page?.close().catch(() => {});
+    scheduleIdleClose();
+    activePages--;
+    waiting.shift()?.();
+  }
+}
+
 export interface RenderedDiagram {
   svg: string;
   renderer: string;
@@ -51,9 +83,7 @@ export interface RenderedDiagram {
  * securityLevel "strict"라 라벨의 HTML/스크립트는 제거된다.
  */
 export async function renderMermaid(source: string, opts: { textLabels?: boolean } = {}): Promise<RenderedDiagram> {
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-  try {
+  return withPage(async (page) => {
     await page.setContent("<!doctype html><html><body></body></html>");
     await page.addScriptTag({ path: MERMAID_BUNDLE });
     const result = await page.evaluate(async (code: string, textLabels: boolean) => {
@@ -70,16 +100,16 @@ export async function renderMermaid(source: string, opts: { textLabels?: boolean
     }, source, opts.textLabels === true);
     if (!result.ok) throw new HttpError(422, `다이어그램 코드에 오류가 있습니다: ${result.error.split("\n").slice(0, 3).join(" ")}`);
     return { svg: result.svg, renderer: `mermaid@${MERMAID_VERSION}` };
-  } finally {
-    await page.close().catch(() => {});
-    scheduleIdleClose();
-  }
+  });
 }
 
 export interface RasterImage {
   png: Buffer;
+  /** CSS 픽셀 크기(그림이 차지하는 크기). 실제 PNG 픽셀은 여기에 scale을 곱한 값이다. */
   width: number;
   height: number;
+  /** 실제로 쓴 배율(세로가 너무 길면 요청한 배율보다 낮아진다) */
+  scale?: number;
 }
 
 /** SVG가 원래 그려진 폭(CSS px). viewBox가 없으면 800. */
@@ -107,13 +137,15 @@ export async function svgToPrintPng(svg: string, opts: { dpi?: number; maxWidthM
   const maxCss = Math.floor(((opts.maxWidthMm ?? PRINT_BODY_WIDTH_MM) / 25.4) * 96) - BOX_PADDING_PX * 2;
   const width = Math.max(80, Math.min(maxCss, Math.ceil(naturalWidthOf(svg))));
   const r = await rasterize(svg, width, dpi / 96);
-  return { ...r, png: setPngDpi(r.png, dpi) };
+  // 세로가 길어 배율을 낮췄으면 기록하는 해상도도 낮춰 인쇄 크기(mm)를 그대로 유지한다.
+  return { ...r, png: setPngDpi(r.png, Math.round(96 * (r.scale ?? dpi / 96))) };
 }
 
+/** PNG 세로 픽셀 상한. 세로로 매우 긴 도식은 배율을 낮춰 이 높이에 맞춘다(메모리·Chrome 한계). */
+const MAX_PNG_HEIGHT_PX = 10_000;
+
 async function rasterize(svg: string, width: number, scale: number): Promise<RasterImage> {
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-  try {
+  return withPage(async (page) => {
     await page.setViewport({ width: width + 40, height: 800, deviceScaleFactor: scale });
     // 인라인 SVG의 width:100%/max-width 스타일이 폭을 좌우하지 않도록 고정 폭 상자에 넣는다.
     await page.setContent(
@@ -130,12 +162,15 @@ async function rasterize(svg: string, width: number, scale: number): Promise<Ras
     const box = await page.$("#box");
     if (!box) throw new Error("SVG 렌더링 상자를 찾을 수 없습니다.");
     const bounds = await box.boundingBox();
+    const cssHeight = bounds?.height ?? width * 0.6;
+    let used = scale;
+    if (cssHeight * scale > MAX_PNG_HEIGHT_PX) {
+      used = MAX_PNG_HEIGHT_PX / cssHeight;
+      await page.setViewport({ width: width + 40, height: 800, deviceScaleFactor: used });
+    }
     const png = Buffer.from(await box.screenshot({ type: "png" }));
-    scheduleIdleClose();
-    return { png, width: Math.round(bounds?.width ?? width), height: Math.round(bounds?.height ?? width * 0.6) };
-  } finally {
-    await page.close().catch(() => {});
-  }
+    return { png, width: Math.round(bounds?.width ?? width), height: Math.round(cssHeight), scale: used };
+  });
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -181,11 +216,9 @@ export function setPngDpi(png: Buffer, dpi: number): Buffer {
 
 /** 이미지 파일의 화면 크기(픽셀). 슬라이드에 비율을 유지해 넣을 때 쓴다. */
 export async function measureImage(data: Buffer, mime: string): Promise<{ width: number; height: number }> {
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-  try {
+  return withPage(async (page) => {
     await page.setContent("<!doctype html><html><body></body></html>");
-    const size = (await page.evaluate(
+    return (await page.evaluate(
       `new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
@@ -193,9 +226,5 @@ export async function measureImage(data: Buffer, mime: string): Promise<{ width:
         img.src = ${JSON.stringify(`data:${mime};base64,${data.toString("base64")}`)};
       })`
     )) as { width: number; height: number };
-    scheduleIdleClose();
-    return size;
-  } finally {
-    await page.close().catch(() => {});
-  }
+  });
 }

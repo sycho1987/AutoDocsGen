@@ -135,6 +135,8 @@ export function standaloneSvg(svg: string): string {
       return `<svg${cleaned} width="${Math.ceil(vb[2])}" height="${Math.ceil(vb[3])}">`;
     });
   }
+  // data: 가 아닌 외부 참조(예: Mermaid 이미지 노드의 http 주소)는 지운다. 다른 프로그램에서 열 때 외부로 접속하지 않게 한다.
+  out = out.replace(/\s(?:xlink:)?href\s*=\s*"(?!data:|#)[^"]*"/gi, "");
   if (!/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(out)) out = out.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
   return `<?xml version="1.0" encoding="UTF-8"?>\n${out}`;
 }
@@ -151,7 +153,9 @@ export function safeName(s: string, max = 60): string {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/[. ]+$/, "");
-  return (cleaned || "도식").slice(0, max);
+  // 코드 포인트 단위로 자른다(서로게이트 쌍을 반으로 자르면 encodeURIComponent가 실패한다). 자른 뒤 끝의 점·공백도 다시 지운다.
+  const cut = Array.from(cleaned).slice(0, max).join("").replace(/[. ]+$/, "");
+  return cut || "도식";
 }
 
 export function documentLabel(d: { documentTypeCode: string; deviceName: string | null }): string {
@@ -175,12 +179,12 @@ function stamp(d: Date): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>, isAborted: () => boolean = () => false): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
+      while (next < items.length && !isAborted()) {
         const i = next++;
         out[i] = await fn(items[i]);
       }
@@ -203,7 +207,7 @@ export interface DiagramZip {
 export async function buildDiagramZip(
   projectId: string,
   projectName: string,
-  opts: { documentId?: string; includeSamples?: boolean; now?: Date } = {}
+  opts: { documentId?: string; includeSamples?: boolean; now?: Date; isAborted?: () => boolean } = {}
 ): Promise<DiagramZip> {
   let rows = await loadRows(projectId);
   if (opts.documentId) rows = rows.filter((r) => r.documentId === opts.documentId);
@@ -232,9 +236,13 @@ export async function buildDiagramZip(
       const png = await diagramPng(r.payload);
       return { r, svg, png, error: null as string | null };
     } catch (err) {
-      return { r, svg: null, png: null, error: err instanceof Error ? err.message : String(err) };
+      // 사용자에게는 코드 문법 오류(4xx)만 그대로 알리고, 그 밖의 서버 오류 원문은 로그에만 남긴다.
+      const known = err instanceof HttpError && err.status < 500;
+      if (!known) console.error("[diagram-export]", r.blockId, err);
+      return { r, svg: null, png: null, error: known ? err.message : "서버 오류" };
     }
-  });
+  }, opts.isAborted);
+  if (opts.isAborted?.()) throw new HttpError(499, "내보내기를 취소했습니다.");
 
   let failed = 0;
   for (const { r, svg, png, error } of results) {
