@@ -368,6 +368,16 @@
 
 정한 것: 기본 모델은 `gemma4:26b-mlx`(4.4), 확인하지 않은 AI 초안은 승인을 막지 않는 **경고**(6.2), 코드 직접 편집은 모든 사용자에게 열어 둔다(매뉴얼 부록 D).
 
+### 6.7 이미지 파일로 내보내기
+| 항목 | 구현 |
+|---|---|
+| 블록 하나 | `GET /blocks/{blockId}/diagram-image?format=svg|png`, 편집기 읽기 화면의 SVG·PNG 내려받기 버튼. 파일 이름 `문서_장절_캡션` |
+| 프로젝트 일괄 | 프로젝트 홈 "도식" 카드: `GET /projects/{id}/diagrams`(문서·장절·캡션·상태 AUTO/AI_UNREVIEWED/SAMPLE/EDITED) → `…/diagrams/export`(zip: 문서별 폴더 + 목록.txt, 양식 예시는 고를 때만, 최대 300개) |
+| PNG | 저장된 SVG(화면·PDF와 같은 그림)를 본문 폭 155mm 이내로 맞추고 300dpi(배율 300/96)로 그린 뒤 pHYs 청크로 해상도를 기록 → 한글·Word에 넣으면 실제 크기(mm)로 들어감 |
+| SVG | 화면용 SVG는 순서도·클래스·상태·ERD의 글자를 HTML(foreignObject)로 넣어 다른 프로그램에서 글자가 안 보인다. 내보낼 때 코드에서 `htmlLabels: false`로 다시 그려 SVG 글자(`<text>`)로 만든다. 연결선 위 글자의 바탕색이 없는 등 화면과 조금 다를 수 있다 |
+| 기준 | 최신 저장본(버전 확정과 무관). 내려받은 그림은 원본과 연결되지 않으므로 구성이 바뀌면 다시 받는다 |
+| 시험 | `test/diagramExport.test.ts`(PNG 해상도·크기, SVG 글자, zip 구성, 접근 통제), e2e "도식 내보내기" |
+
 ## 7. 부록 — 실험 재현
 ```
 cd server

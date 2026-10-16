@@ -57,7 +57,11 @@ export function DocumentEditorPage() {
     setDetail(d);
     // 작성 진도(절별 표시와 머리의 진도 막대). 실패해도 편집은 계속할 수 있다.
     api.get<DocumentProgress>(`/projects/${projectId}/documents/${documentId}/progress`).then(setProgress).catch(() => {});
-    if (!activeSectionId && d.sections.length > 0) setActiveSectionId(d.sections[0].id);
+    if (!activeSectionId && d.sections.length > 0) {
+      // ?section=<절 id>로 들어오면(예: 프로젝트 홈의 도식 목록) 그 절을 먼저 연다.
+      const wanted = new URLSearchParams(window.location.search).get("section");
+      setActiveSectionId(d.sections.find((s) => s.id === wanted)?.id ?? d.sections[0].id);
+    }
   }
 
   const deps = { projectId, documentId, run, setNotice, showError, reloadDetail };
@@ -209,7 +213,7 @@ export function DocumentEditorPage() {
                   절에 작성하세요.
                 </div>
               ) : (
-                <fieldset disabled={readOnly} className="fieldset-plain">
+                <>
                   {activeSection.blocks.length === 0 && (
                     <div className="empty-state">아직 블록이 없습니다. 아래 버튼으로 추가하세요.</div>
                   )}
@@ -231,10 +235,11 @@ export function DocumentEditorPage() {
                       onDeleteBlock={() => blocks.deleteBlock(activeSection, block)}
                       busy={busy}
                       lock={activeSection.contentLock}
+                      readOnly={readOnly}
                     />
                   ))}
 
-                  <div className="row mt-3">
+                  <fieldset disabled={readOnly} className="fieldset-plain row mt-3">
                     {(!activeSection.contentLock || activeSection.contentLock === "NONE") && ADD_BLOCK_BUTTONS.map(({ type, label }) => (
                       <button key={type} className="btn btn-tertiary" disabled={busy} onClick={() => blocks.addBlock(activeSection, type)}>
                         {label}
@@ -248,8 +253,8 @@ export function DocumentEditorPage() {
                     >
                       양식 예시 다시 가져오기
                     </button>
-                  </div>
-                </fieldset>
+                  </fieldset>
+                </>
               )}
             </div>
           )}

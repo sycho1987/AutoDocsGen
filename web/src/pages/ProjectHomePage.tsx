@@ -25,6 +25,7 @@ import { HelpOpenButton } from "../help/HelpPanel";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
 import { ScheduleCard } from "./project-home/ScheduleCard";
+import { DiagramsCard } from "./project-home/DiagramsCard";
 import { MembersCard } from "./project-home/MembersCard";
 import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
 import { useDevices } from "./project-home/useDevices";
@@ -49,6 +50,7 @@ export function ProjectHomePage() {
   // 왼쪽 목록에 한 줄로 보여 줄 요약(추적표·참여자는 여기서 건수만 읽는다)
   const [counts, setCounts] = useState<{ requirements: number; gaps: number; members: number } | null>(null);
   const [scheduleItems, setScheduleItems] = useState<ScheduleItem[] | null>(null);
+  const [diagramCount, setDiagramCount] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [editingDocSelection, setEditingDocSelection] = useState(false);
   const [editingConcept, setEditingConcept] = useState(false);
@@ -173,6 +175,7 @@ export function ProjectHomePage() {
     { id: "card-glossary", title: "용어 및 약어", summary: `${glossaryCount}개` },
     { id: "card-devices", title: "CSCI/장비 목록", summary: `${dev.devices.length}개` },
     { id: "card-docs", title: "산출물 현황", summary: progress ? `${progress.documentCount}개 · 평균 ${progress.percent}%` : "…" },
+    { id: "card-diagrams", title: "도식", summary: diagramCount === null ? "…" : `${diagramCount}개` },
     { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
     { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
     { id: "card-members", title: "프로젝트 참여자", summary: counts ? `${counts.members}명` : "…" },
@@ -406,6 +409,12 @@ export function ProjectHomePage() {
           </div>
           {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={dev.devices} busy={busy} onAdd={addCsciDocument} />}
         </EditCard>
+      </fieldset>
+
+      {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있으므로 편집 권한으로 막는 fieldset 밖에 둔다. */}
+      {projectId && <DiagramsCard projectId={projectId} refreshKey={documents} onCount={setDiagramCount} />}
+
+      <fieldset disabled={!canEdit} className="fieldset-plain">
 
         {projectId && <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} onItems={setScheduleItems} />}
 

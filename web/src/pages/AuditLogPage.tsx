@@ -18,6 +18,7 @@ const ACTION_LABELS: Record<string, string> = {
   SECTION_REMOVED: "절 삭제", SECTION_RESTORED: "절 복원", SECTION_MARKED_NA: "절 해당없음", SECTION_NA_CLEARED: "해당없음 해제",
   VERSION_CONFIRMED: "버전 확정", VERSION_WORKFLOW: "검토·승인", SIGNER_ADDED: "서명자 추가", SIGNER_REMOVED: "서명자 삭제", SIGNED: "서명",
   DEVICE_DELETED: "CSCI/장비 삭제", DEVICE_UPDATED: "CSCI/장비 수정", BLOCK_DELETED: "블록 삭제",
+  DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
   CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정",
 };
 const label = (action: string) => ACTION_LABELS[action] ?? action;

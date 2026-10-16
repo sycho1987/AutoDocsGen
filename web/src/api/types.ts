@@ -91,6 +91,22 @@ export interface ContentBlock {
   latestRevision: ContentBlockRevision | null;
 }
 
+/** 프로젝트 홈 "도식" 카드의 한 줄(GET /projects/:id/diagrams). 최신 저장본 기준. */
+export interface ProjectDiagram {
+  blockId: string;
+  documentId: string;
+  documentTypeCode: string;
+  deviceName: string | null;
+  sectionId: string;
+  chapterNo: string;
+  sectionTitle: string;
+  caption: string;
+  diagramType: string | null;
+  /** AUTO: 자동 생성 · AI_UNREVIEWED: 확인하지 않은 AI 초안 · SAMPLE: 양식 예시 그대로 · EDITED: 작성함 */
+  status: "AUTO" | "AI_UNREVIEWED" | "SAMPLE" | "EDITED";
+  updatedAt: string;
+}
+
 /** 절의 작성 규칙 — REQUIRED=필수(삭제 불가), CONDITIONAL=조건 충족 시 사유를 남기고 삭제, OPTIONAL=생략 가능. null=직접 추가한 절 */
 /** 절 내용 제한: NO_CONTENT=구분용(삽입 금지), FIXED=표준 문안·고정 형식, EDIT_ONLY=기존 블록 첨삭만 */
 export type ContentLock = "NONE" | "NO_CONTENT" | "FIXED" | "EDIT_ONLY";

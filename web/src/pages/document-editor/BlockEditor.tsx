@@ -25,14 +25,16 @@ export function BlockEditor({
   busy,
   diagramTypes,
   lock,
+  readOnly = false,
   ...actions
-}: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[]; lock?: ContentLock } & BlockActions) {
+}: { block: ContentBlock; busy: boolean; diagramTypes: DiagramTypeInfo[]; lock?: ContentLock; readOnly?: boolean } & BlockActions) {
   // 처음엔 읽기 화면, [편집]으로 편집 상태. 내용이 없는 새 블록은 바로 편집 상태로 시작하고, 저장되어 새 리비전이 생기면 읽기 화면으로 돌아간다.
   const revisionId = block.latestRevision?.id;
   // 편집을 시작한 시점의 리비전을 기억한다. 저장해서 새 리비전이 생기면 기억한 리비전과 달라져 자동으로 읽기 화면이 된다(effect로 상태를 되돌리지 않는다).
   const [editStartedAt, setEditStartedAt] = useState<{ revisionId: string | undefined } | null>(!revisionId ? { revisionId } : null);
   const fixed = lock === "FIXED"; // 표준 문안·고정 형식: 내용 수정 불가
-  const editing = !fixed && editStartedAt !== null && editStartedAt.revisionId === revisionId;
+  // 읽기 전용(편집 권한 없음)이면 편집을 시작할 수 없다. 읽기 화면의 내려받기 버튼은 쓸 수 있다.
+  const editing = !fixed && !readOnly && editStartedAt !== null && editStartedAt.revisionId === revisionId;
   const setEditing = (on: boolean) => setEditStartedAt(on ? { revisionId } : null);
 
   return (
@@ -55,7 +57,7 @@ export function BlockEditor({
           ) : fixed ? (
             <span className="badge badge-neutral">고정</span>
           ) : (
-            <button type="button" className="btn btn-tertiary" aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
+            <button type="button" className="btn btn-tertiary" disabled={readOnly} aria-label={`${block.blockType} 블록 편집`} onClick={() => setEditing(true)}>
               편집
             </button>
           )}

@@ -107,7 +107,7 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
 
   await expect(page.getByRole("heading", { name: PROJECT_NAME })).toBeVisible();
-  await expect(page.getByRole("row", { name: /SDD/ })).toBeVisible();
+  await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ })).toBeVisible();
 
   // KRDS 메뉴: 주 메뉴는 현재 위치를 aria-current로 알리고, 브레드크럼은 마지막 항목이 현재 화면이며, 사이드 메뉴는 현재 카드를 알린다.
   await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" })).toHaveAttribute("aria-current", "page");
@@ -175,7 +175,7 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await page.getByLabel("SDP 사유").fill("체계개발실행계획서로 대체");
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.getByRole("row", { name: /SDP/ })).toHaveCount(0);
+  await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toHaveCount(0);
 
   // 다시 작성 대상으로 되돌린다.
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
@@ -183,7 +183,7 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await page.locator(".card", { hasText: "산출물 현황" }).getByRole("button", { name: "저장", exact: true }).click();
   // 편집 창 안에도 SDP 행이 있으므로, 저장이 끝나 편집이 닫힌 뒤에 확인한다.
   await expect(page.getByRole("button", { name: "산출물 현황 편집" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /SDP/ })).toBeVisible();
+  await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toBeVisible();
 });
 
 test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도 남아 있다", async () => {
@@ -412,6 +412,38 @@ test("구조도 자동 생성: CSC/CSU를 등록하면 SDD 3.1에 구조도가 �
   await expect(page.getByText("원천 데이터에서 다시 생성했습니다.")).toBeVisible();
   await expect(viewBlock().getByText("자동 생성 · CSCI/CSC/CSU 구성 기반")).toBeVisible();
   await expect(viewBlock().locator(".diagram-view svg")).toContainText("E2E 나중 CSC");
+});
+
+test("도식 내보내기: 블록마다 SVG·PNG로 받고, 프로젝트 홈의 도식 카드에서 zip으로 한 번에 받으며, 편집기의 그 절로 갈 수 있다", async () => {
+  // 편집기(직전 시험의 SDD 3.1): 저장된 도식의 읽기 화면에 내려받기 버튼이 있다. 파일 이름은 "문서_장절_캡션".
+  const viewBlock = page.locator(".block-card", { has: page.locator(".diagram-view") }).first();
+  const png = page.waitForEvent("download");
+  await viewBlock.getByRole("button", { name: /PNG로 내려받기/ }).click();
+  expect((await png).suggestedFilename()).toMatch(/^SDD_3\.1_.+\.png$/);
+  const svg = page.waitForEvent("download");
+  await viewBlock.getByRole("button", { name: /SVG로 내려받기/ }).click();
+  expect((await svg).suggestedFilename()).toMatch(/^SDD_3\.1_.+\.svg$/);
+
+  // 프로젝트 홈의 도식 카드: 직접 그린 도식과 자동 생성 도식이 모이고, 양식 예시는 고를 때만 보인다.
+  const projectId = page.url().match(/projects\/([^/]+)\//)![1];
+  await page.goto(`/projects/${projectId}`);
+  const card = page.locator("#card-diagrams");
+  await expect(card.getByRole("row", { name: /E2E 시퀀스/ })).toBeVisible();
+  await expect(card.getByRole("row", { name: /자동 생성/ }).first()).toBeVisible();
+  const rows = card.locator("tbody tr");
+  const before = await rows.count();
+  await card.getByLabel(/양식 예시 그대로인 도식도 포함/).check();
+  await expect.poll(() => rows.count()).toBeGreaterThan(before);
+  await card.getByLabel(/양식 예시 그대로인 도식도 포함/).uncheck();
+  await expect(rows).toHaveCount(before);
+
+  const zip = page.waitForEvent("download");
+  await card.getByRole("button", { name: new RegExp(`${before}개 한 번에 내려받기\\(zip\\)`) }).click();
+  expect((await zip).suggestedFilename()).toMatch(/_도식_\d{8}\.zip$/);
+
+  // "편집기에서 보기 →"는 그 도식이 있는 절을 연다.
+  await card.getByRole("row", { name: /E2E 시퀀스/ }).getByRole("link", { name: "편집기에서 보기" }).click();
+  await expect(page.locator(".diagram-view svg", { hasText: "안녕E2E" })).toBeVisible();
 });
 
 test("버전을 확정하면 점검 결과가 나오고, 점검 오류가 있으면 관리자만 사유를 남겨 예외 승인할 수 있다", async () => {
@@ -733,6 +765,8 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await expect(p2.getByRole("button", { name: "프로젝트 정보 편집" })).toBeDisabled();
   await expect(p2.getByRole("button", { name: "프로젝트 삭제" })).toBeDisabled();
   await expect(p2.getByLabel("추가할 사용자", { exact: true })).toHaveCount(0); // 참여자 관리는 소유자만
+  // 도식 내려받기는 읽기 권한만으로 쓸 수 있다.
+  await expect(p2.getByRole("button", { name: /한 번에 내려받기\(zip\)/ })).toBeEnabled();
 
   // 편집기: 읽기 전용 안내, 블록 추가·절 관리 없음
   await p2.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
@@ -740,6 +774,9 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await p2.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
   await expect(p2.getByRole("button", { name: "+ 텍스트" })).toBeDisabled();
   await expect(p2.getByRole("button", { name: /목차에 절 추가/ })).toHaveCount(0);
+  await p2.locator(".section-tree-item", { hasText: /^3\.2 / }).click();
+  await expect(p2.getByRole("button", { name: "DIAGRAM 블록 편집" }).first()).toBeDisabled();
+  await expect(p2.getByRole("button", { name: '도식 "E2E 시퀀스" PNG로 내려받기' })).toBeEnabled();
   await other.close();
 
   // 서명자 입력: 참여자를 고르면 소속·부서·직책/직급·이름이 채워진다

@@ -1272,6 +1272,20 @@ paths:
         "422": { description: "설명이 짧음 / 모델이 올바른 구조를 만들지 못함(3회 시도) / 허용되지 않은 LLM 주소" }
         "503": { description: "로컬 LLM(Ollama)에 연결하지 못함" }
 
+  /blocks/{blockId}/diagram-image:
+    parameters:
+      - { $ref: "#/components/parameters/blockId" }
+      - { name: format, in: query, required: false, schema: { type: string, enum: [svg, png], default: png } }
+    get:
+      tags: [Content]
+      summary: "도식 하나를 이미지 파일로(최신 저장본). svg는 다른 프로그램에서도 글자가 보이도록 코드에서 SVG 글자로 다시 그려 원래 크기로, png는 화면·PDF와 같은 그림을 300dpi·본문 폭 155mm 이내로(해상도 기록). 사용자별 5분 120회"
+      responses:
+        "200": { description: "image/svg+xml 또는 image/png (attachment)" }
+        "404": { description: 도식 블록이 아니거나 그린 것이 없음 }
+        "422": { description: "잘못된 format / 저장된 코드의 문법 오류" }
+        "429": { description: 요청 한도 초과 }
+        "503": { description: "Chrome(또는 Edge)이 없어 이미지를 만들 수 없음" }
+
   /blocks/{blockId}/diagram-preview:
     parameters: [{ $ref: "#/components/parameters/blockId" }]
     post:
@@ -1595,6 +1609,28 @@ paths:
       tags: [Content]
       summary: "작성 진도(%): 프로젝트 전체(작성 대상 문서의 평균)와 문서별(절 단위, 작성 중은 0.5), 승인 문서 수"
       responses: { "200": { description: "percent, documentCount, approvedCount, documents[{documentId, documentTypeCode, deviceName, status, applicable, percent, counts}]" } }
+
+  /projects/{projectId}/diagrams:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: "프로젝트의 도식 목록(최신 저장본 기준, 제외한 문서·빈 도식 제외). [{blockId, documentId, documentTypeCode, deviceName, sectionId, chapterNo, sectionTitle, caption, diagramType, status(AUTO|AI_UNREVIEWED|SAMPLE|EDITED), updatedAt}]"
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/diagrams/export:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: documentId, in: query, required: false, schema: { type: string, format: uuid }, description: "이 문서의 도식만" }
+      - { name: includeSamples, in: query, required: false, schema: { type: string, enum: ["1", "true"] }, description: "양식 예시 그대로인 도식도 포함" }
+    get:
+      tags: [Content]
+      summary: "도식 일괄 내보내기(zip): 문서별 폴더에 장절_캡션.svg·.png(300dpi, 본문 폭 155mm 이내)와 목록.txt. 사용자별 한도(HEAVY_RATE_MAX), 감사 로그 DIAGRAMS_EXPORTED"
+      responses:
+        "200": { description: "application/zip", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "404": { description: 프로젝트·문서를 찾을 수 없음 }
+        "422": { description: "내보낼 도식이 없음 / 300개 초과" }
+        "429": { description: 요청 한도 초과 }
+        "503": { description: "Chrome(또는 Edge)이 없어 이미지를 만들 수 없음" }
 
   /projects/{projectId}/schedule:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
