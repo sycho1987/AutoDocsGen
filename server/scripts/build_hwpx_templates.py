@@ -28,6 +28,10 @@ NS = {
 }
 HP = "{%s}" % NS["hp"]
 
+# 별첨1-2(기술문서 작성서식)의 "7. 기술문서 작성서식 예"(표지·경고·이력서·목차 견본)는 문서 종류마다 별도 서식 파일이 없는
+# 문서(체계요구사항명세서 등)가 공통으로 쓰는 앞부분이다. assets/hwpx/COMMON 으로 뽑고, 서버가 문서 이름만 바꿔 쓴다.
+COMMON = {"no": "1-2", "code": "COMMON", "sample_code": "SDD", "name_kr": "소프트웨어설계기술서"}
+
 # 별첨 번호 → 문서 코드
 FILES = {"1-3": "SDP", "1-4": "SRS", "1-5": "SDD", "1-6": "IDD", "1-7": "DBDD", "1-8": "STD", "1-11": "SIP", "1-12": "SIG", "1-13": "SVD", "1-14": "SPS", "1-16": "SCS"}
 CODES = "|".join(FILES.values())
@@ -60,7 +64,7 @@ def level_of(text):
     return 1  # 부록 "A 부록" 등
 
 
-def build(no, code, path):
+def build(no, code, path, common=False):
     z = zipfile.ZipFile(path)
     secs = sorted([n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n)], key=lambda n: int(re.findall(r"\d+", n)[0]))
     roots = [etree.fromstring(z.read(n)) for n in secs]
@@ -81,7 +85,8 @@ def build(no, code, path):
 
     cover = next(i for i, t in enumerate(texts) if re.search(r"문서번호\s*:\s*(AAA|\d{8})\s*(%s)\b" % CODES, t))
     toc_title = next(i for i in range(cover, len(texts)) if re.match(r"^목\s*차$", texts[i]))
-    body = next(i for i in range(toc_title + 1, len(texts)) if re.match(r"^1\s*\.?\s*개\s*요$", texts[i]))
+    # 공통 견본(별첨1-2)은 목차 뒤에 본문이 없고 표·그림 목차 견본으로 끝난다.
+    body = len(texts) - 1 if common else next(i for i in range(toc_title + 1, len(texts)) if re.match(r"^1\s*\.?\s*개\s*요$", texts[i]))
     lists = [i for i in range(toc_title + 1, body) if re.match(r"^(표|그림)\s*목\s*차$", texts[i])]
     front_start = section_start(cover)
     front_end = section_start(lists[0]) if lists else section_start(body)
@@ -115,6 +120,15 @@ def build(no, code, path):
         for c in flat[k][2].iter(HP + "ctrl"):
             if c.getparent().tag == HP + "run":
                 lead_ctrls.append(c)
+
+    if common:
+        # 본문이 없으므로, 표지 쪽에 정의된 쪽 설정·머리말·꼬리말·쪽번호를 본문 첫 쪽의 것으로 쓴다.
+        sec_first = next(c for c in roots[flat[cover][0]] if c.tag == HP + "p")
+        lead_ctrls = [e for e in sec_first.iter(HP + "secPr")]
+        for k in range(front_start, toc_title):
+            for c in flat[k][2].iter(HP + "ctrl"):
+                if c.getparent().tag == HP + "run" and any(next(c.iter(HP + n), None) is not None for n in ("header", "footer", "pageNum")):
+                    lead_ctrls.append(c)
 
     # 같은 종류의 컨트롤(머리말·꼬리말·쪽번호)이 겹치면 뒤의 것 하나만 남긴다(뒤의 것이 앞의 것을 대신한다).
     def kind(e):
@@ -198,8 +212,12 @@ def main():
     for path in sorted(glob.glob(os.path.join(ROOT, "Format", "*.hwpx"))):
         name = unicodedata.normalize("NFC", os.path.basename(path))
         m = re.search(r"별첨(1-\d+)\.", name)
-        if m and m.group(1) in FILES:
+        if not m:
+            continue
+        if m.group(1) in FILES:
             build(m.group(1), FILES[m.group(1)], path)
+        elif m.group(1) == COMMON["no"]:
+            build(COMMON["no"], COMMON["code"], path, common=True)
 
 
 if __name__ == "__main__":

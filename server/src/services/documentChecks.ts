@@ -1,4 +1,5 @@
 import { pool } from "../db";
+import { checkIdentifiers } from "./identifiers";
 import { notFound } from "../http";
 
 // 문서(또는 확정 버전)가 작성 규칙을 지키는지 점검한다.
@@ -223,6 +224,11 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   if (TRACEABILITY_DOCS.has(doc.code)) {
     const gaps = await countCoverageGaps(doc.projectId);
     if (gaps > 0) add("WARNING", "COVERAGE_GAP", `설계·시험과 연결되지 않은 요구사항이 ${gaps}건 있습니다(요구사항 추적표에서 연결).`);
+    const ids = await checkIdentifiers(pool, doc.projectId);
+    if (ids.violations.length > 0) {
+      const sample = ids.violations.slice(0, 3).map((v) => v.id).join(", ");
+      add("WARNING", "ID_RULE_VIOLATION", `식별자 규칙에 맞지 않는 요구사항·설계·시험 식별자가 ${ids.violations.length}건 있습니다(예: ${sample}). 요구사항 추적표의 "식별자 규칙"에서 점검하고 일괄 재부여할 수 있습니다.`);
+    }
   }
 
   // ---- 서명자 (확정 버전에서만) ----

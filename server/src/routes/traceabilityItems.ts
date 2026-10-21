@@ -2,110 +2,94 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 
 // 요구사항·설계·시험 식별자: 목록·등록·수정(식별자 변경 포함)·삭제. 추적 연결과 매트릭스는 traceability.ts.
+// 식별자(id)를 생략하고 등록하면 프로젝트의 식별자 규칙(services/identifiers.ts)대로 다음 번호를 붙인다.
+// 각 항목은 담당 CSCI(deviceId)·CSC/CSU(softwareUnitId)를 선택적으로 가진다(지정하지 않으면 체계 수준).
 export const traceabilityItemsRouter = Router();
 
-const REQUIREMENT_CATEGORIES = ["SFR", "IEIR", "IDR", "SSR", "ECRR", "SQR", "ETR"] as const;
-
+const CATEGORY = z.enum(FUNCTION_CODE_LIST);
 const DESIGN_TYPES = ["STRUCTURE", "INTERFACE", "DATABASE"] as const;
+const ASSIGN = { deviceId: z.string().min(1).optional(), softwareUnitId: z.string().uuid().optional() };
+const ASSIGN_UPDATE = { deviceId: z.string().nullable().optional(), softwareUnitId: z.string().uuid().nullable().optional() };
 
-const RequirementCreate = z.object({
-  id: z.string().min(1),
-  category: z.enum(REQUIREMENT_CATEGORIES),
-  description: z.string().optional(),
-  parentRequirementId: z.string().optional(),
-});
+const RequirementCreate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY, description: z.string().optional(), parentRequirementId: z.string().optional(), ...ASSIGN });
+const DesignItemCreate = z.object({ id: z.string().trim().min(1).optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
+const TestCaseCreate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
 
-const DesignItemCreate = z.object({
-  id: z.string().min(1),
-  type: z.enum(DESIGN_TYPES),
-  description: z.string().optional(),
-});
+// 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
+const RequirementUpdate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.optional(), description: z.string().nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const DesignItemUpdate = z.object({ id: z.string().trim().min(1).optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const TestCaseUpdate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
 
-const TestCaseCreate = z.object({
-  id: z.string().min(1),
-  description: z.string().optional(),
-});
+const ASSIGN_COLUMNS = `device_id AS "deviceId", software_unit_id AS "softwareUnitId"`;
+const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${ASSIGN_COLUMNS}`;
+const DESIGN_COLUMNS = `id, project_id AS "projectId", type, category, description, ${ASSIGN_COLUMNS}`;
+const TEST_COLUMNS = `id, project_id AS "projectId", category, description, ${ASSIGN_COLUMNS}`;
 
-// 수정: 식별자(바꾸면 연결도 따라감)·종류·이름. description/parentRequirementId는 null로 비울 수 있다.
-const RequirementUpdate = z.object({
-  id: z.string().trim().min(1).optional(),
-  category: z.enum(REQUIREMENT_CATEGORIES).optional(),
-  description: z.string().nullable().optional(),
-  parentRequirementId: z.string().nullable().optional(),
-});
+/** 담당 CSCI·CSC/CSU가 이 프로젝트의 것이고 서로 맞는지 확인하고 (CSCI, 구성 단위)를 돌려준다. CSC/CSU만 주면 그 CSCI가 담당 CSCI가 된다. */
+async function resolveAssignment(projectId: string, deviceId: string | null | undefined, unitId: string | null | undefined): Promise<{ deviceId: string | null; unitId: string | null }> {
+  let device = deviceId || null;
+  const unit = unitId || null;
+  if (device) {
+    const d = (await pool.query(`SELECT 1 AS x FROM devices WHERE id = $1 AND project_id = $2`, [device, projectId])).rows[0];
+    if (!d) throw unprocessable("담당 CSCI가 이 프로젝트의 것이 아닙니다.");
+  }
+  if (unit) {
+    const u = (await pool.query(`SELECT su.device_id AS "deviceId" FROM software_units su JOIN devices d ON d.id = su.device_id WHERE su.id = $1 AND d.project_id = $2`, [unit, projectId])).rows[0] as { deviceId: string } | undefined;
+    if (!u) throw unprocessable("담당 CSC/CSU가 이 프로젝트의 것이 아닙니다.");
+    if (device && device !== u.deviceId) throw unprocessable("담당 CSC/CSU가 선택한 CSCI에 속하지 않습니다.");
+    device = u.deviceId;
+  }
+  return { deviceId: device, unitId: unit };
+}
 
-const DesignItemUpdate = z.object({
-  id: z.string().trim().min(1).optional(),
-  type: z.enum(DESIGN_TYPES).optional(),
-  description: z.string().nullable().optional(),
-});
-
-const TestCaseUpdate = z.object({
-  id: z.string().trim().min(1).optional(),
-  description: z.string().nullable().optional(),
-});
+async function idFor(kind: Kind, projectId: string, given: string | undefined, category: string | undefined, a: { deviceId: string | null; unitId: string | null }): Promise<string> {
+  return given ?? (await nextId(pool, projectId, kind, { category, deviceId: a.deviceId, unitId: a.unitId }));
+}
 
 traceabilityItemsRouter.get("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId"
-     FROM requirement_items WHERE project_id = $1 ORDER BY id`,
-    [req.params.projectId]
-  );
-  res.json(rows);
+  res.json((await pool.query(`SELECT ${REQ_COLUMNS} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementCreate, req.body);
+  const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
+  const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
   const { rows } = await pool.query(
-    `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id) VALUES ($1,$2,$3,$4,$5)
-     RETURNING id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId"`,
-    [
-      body.id,
-      req.params.projectId,
-      body.category,
-      body.description ?? null,
-      body.parentRequirementId ?? null,
-    ]
+    `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${REQ_COLUMNS}`,
+    [id, req.params.projectId, body.category, body.description ?? null, body.parentRequirementId ?? null, a.deviceId, a.unitId]
   );
   res.status(201).json(rows[0]);
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/design-items", asyncHandler(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, project_id AS "projectId", type, description
-     FROM design_items WHERE project_id = $1 ORDER BY id`,
-    [req.params.projectId]
-  );
-  res.json(rows);
+  res.json((await pool.query(`SELECT ${DESIGN_COLUMNS} FROM design_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/design-items", asyncHandler(async (req, res) => {
   const body = parseBody(DesignItemCreate, req.body);
+  const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
+  const id = await idFor("design", req.params.projectId, body.id, body.category, a);
   const { rows } = await pool.query(
-    `INSERT INTO design_items (id, project_id, type, description) VALUES ($1,$2,$3,$4)
-     RETURNING id, project_id AS "projectId", type, description`,
-    [body.id, req.params.projectId, body.type, body.description ?? null]
+    `INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${DESIGN_COLUMNS}`,
+    [id, req.params.projectId, body.type, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
   );
   res.status(201).json(rows[0]);
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/test-cases", asyncHandler(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, project_id AS "projectId", description
-     FROM test_cases WHERE project_id = $1 ORDER BY id`,
-    [req.params.projectId]
-  );
-  res.json(rows);
+  res.json((await pool.query(`SELECT ${TEST_COLUMNS} FROM test_cases WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/test-cases", asyncHandler(async (req, res) => {
   const body = parseBody(TestCaseCreate, req.body);
+  const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
+  const id = await idFor("test", req.params.projectId, body.id, body.category, a);
   const { rows } = await pool.query(
-    `INSERT INTO test_cases (id, project_id, description) VALUES ($1,$2,$3)
-     RETURNING id, project_id AS "projectId", description`,
-    [body.id, req.params.projectId, body.description ?? null]
+    `INSERT INTO test_cases (id, project_id, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${TEST_COLUMNS}`,
+    [id, req.params.projectId, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
   );
   res.status(201).json(rows[0]);
 }));
@@ -138,36 +122,46 @@ async function deleteEntity(kind: keyof typeof ENTITIES, projectId: string, id: 
   await pool.query(`DELETE FROM ${e.table} WHERE id = $1 AND project_id = $2`, [id, projectId]);
 }
 
+/** 수정 공통: 담당 구성(deviceId·softwareUnitId)을 바꾸고 식별자를 바꾸면 연결·하위 요구사항이 따라간다. */
+async function updateItem(kind: Kind, projectId: string, id: string, body: Record<string, any>, columns: string, fields: Record<string, string>) {
+  const table = TABLES[kind];
+  return withTransaction(async (client) => {
+    const cur = (await client.query(`SELECT * FROM ${table} WHERE id = $1 AND project_id = $2`, [id, projectId])).rows[0];
+    if (!cur) throw notFound(`${kind === "requirement" ? "요구사항" : kind === "design" ? "설계 식별자" : "시험 식별자"}를 찾을 수 없습니다.`);
+    if (kind === "requirement") {
+      const parent = body.parentRequirementId === undefined ? cur.parent_requirement_id : body.parentRequirementId || null;
+      if (parent === id || (body.id && parent === body.id)) throw unprocessable("상위 요구사항이 자기 자신일 수 없습니다.");
+      if (parent) {
+        const p = (await client.query(`SELECT project_id AS p FROM requirement_items WHERE id = $1`, [parent])).rows[0];
+        if (!p || p.p !== projectId) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
+      }
+    }
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    const set = (col: string, v: unknown) => {
+      values.push(v);
+      sets.push(`${col} = $${values.length}`);
+    };
+    for (const [key, col] of Object.entries(fields)) if (body[key] !== undefined) set(col, key === "description" ? body[key] || null : body[key] ?? null);
+    if (body.deviceId !== undefined || body.softwareUnitId !== undefined) {
+      const a = await resolveAssignment(projectId, body.deviceId === undefined ? cur.device_id : body.deviceId, body.softwareUnitId === undefined ? cur.software_unit_id : body.softwareUnitId);
+      // 구성 단위만 바꾸고 CSCI는 그대로 두었는데 서로 다르면(다른 CSCI의 단위) resolveAssignment가 거절한다. CSCI를 비우면 구성 단위도 비운다.
+      set("device_id", a.deviceId);
+      set("software_unit_id", body.deviceId === null && body.softwareUnitId === undefined ? null : a.unitId);
+    }
+    if (sets.length) {
+      values.push(id);
+      await client.query(`UPDATE ${table} SET ${sets.join(", ")} WHERE id = $${values.length}`, values);
+    }
+    const newId = body.id && body.id !== id ? body.id : id;
+    if (newId !== id) await renameItem(client, kind, projectId, id, newId);
+    return (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];
+  });
+}
+
 traceabilityItemsRouter.patch("/projects/:projectId/requirements/:id", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementUpdate, req.body);
-  const { projectId, id } = req.params;
-  const out = await withTransaction(async (client) => {
-    const cur = (await client.query(`SELECT id, category, description, parent_requirement_id AS "parentRequirementId" FROM requirement_items WHERE id = $1 AND project_id = $2`, [id, projectId])).rows[0];
-    if (!cur) throw notFound("요구사항을 찾을 수 없습니다.");
-    const next = {
-      id: body.id ?? cur.id,
-      category: body.category ?? cur.category,
-      description: body.description === undefined ? cur.description : body.description || null,
-      parent: body.parentRequirementId === undefined ? cur.parentRequirementId : body.parentRequirementId || null,
-    };
-    if (next.parent === id || next.parent === next.id) throw unprocessable("상위 요구사항이 자기 자신일 수 없습니다.");
-    if (next.parent) {
-      const p = (await client.query(`SELECT project_id AS p FROM requirement_items WHERE id = $1`, [next.parent])).rows[0];
-      if (!p || p.p !== projectId) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
-    }
-    if (next.id !== id) {
-      if ((await client.query(`SELECT 1 FROM requirement_items WHERE id = $1`, [next.id])).rows[0]) throw conflict(`이미 있는 식별자입니다: ${next.id}`);
-      await client.query(`INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id) VALUES ($1,$2,$3,$4,NULL)`, [next.id, projectId, next.category, next.description]);
-      await client.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [next.id, id]);
-      await client.query(`UPDATE traceability_links SET requirement_id = $1 WHERE requirement_id = $2`, [next.id, id]);
-      await client.query(`DELETE FROM requirement_items WHERE id = $1`, [id]);
-      await client.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE id = $2`, [next.parent, next.id]);
-    } else {
-      await client.query(`UPDATE requirement_items SET category = $1, description = $2, parent_requirement_id = $3 WHERE id = $4`, [next.category, next.description, next.parent, id]);
-    }
-    return (await client.query(`SELECT id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId" FROM requirement_items WHERE id = $1`, [next.id])).rows[0];
-  });
-  res.json(out);
+  res.json(await updateItem("requirement", req.params.projectId, req.params.id, body, REQ_COLUMNS, { category: "category", description: "description", parentRequirementId: "parent_requirement_id" }));
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/requirements/:id", asyncHandler(async (req, res) => {
@@ -177,22 +171,7 @@ traceabilityItemsRouter.delete("/projects/:projectId/requirements/:id", asyncHan
 
 traceabilityItemsRouter.patch("/projects/:projectId/design-items/:id", asyncHandler(async (req, res) => {
   const body = parseBody(DesignItemUpdate, req.body);
-  const { projectId, id } = req.params;
-  const out = await withTransaction(async (client) => {
-    const cur = (await client.query(`SELECT id, type, description FROM design_items WHERE id = $1 AND project_id = $2`, [id, projectId])).rows[0];
-    if (!cur) throw notFound("설계 식별자를 찾을 수 없습니다.");
-    const next = { id: body.id ?? cur.id, type: body.type ?? cur.type, description: body.description === undefined ? cur.description : body.description || null };
-    if (next.id !== id) {
-      if ((await client.query(`SELECT 1 FROM design_items WHERE id = $1`, [next.id])).rows[0]) throw conflict(`이미 있는 식별자입니다: ${next.id}`);
-      await client.query(`INSERT INTO design_items (id, project_id, type, description) VALUES ($1,$2,$3,$4)`, [next.id, projectId, next.type, next.description]);
-      await client.query(`UPDATE traceability_links SET design_id = $1 WHERE design_id = $2`, [next.id, id]);
-      await client.query(`DELETE FROM design_items WHERE id = $1`, [id]);
-    } else {
-      await client.query(`UPDATE design_items SET type = $1, description = $2 WHERE id = $3`, [next.type, next.description, id]);
-    }
-    return (await client.query(`SELECT id, project_id AS "projectId", type, description FROM design_items WHERE id = $1`, [next.id])).rows[0];
-  });
-  res.json(out);
+  res.json(await updateItem("design", req.params.projectId, req.params.id, body, DESIGN_COLUMNS, { type: "type", category: "category", description: "description" }));
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/design-items/:id", asyncHandler(async (req, res) => {
@@ -202,22 +181,7 @@ traceabilityItemsRouter.delete("/projects/:projectId/design-items/:id", asyncHan
 
 traceabilityItemsRouter.patch("/projects/:projectId/test-cases/:id", asyncHandler(async (req, res) => {
   const body = parseBody(TestCaseUpdate, req.body);
-  const { projectId, id } = req.params;
-  const out = await withTransaction(async (client) => {
-    const cur = (await client.query(`SELECT id, description FROM test_cases WHERE id = $1 AND project_id = $2`, [id, projectId])).rows[0];
-    if (!cur) throw notFound("시험 식별자를 찾을 수 없습니다.");
-    const next = { id: body.id ?? cur.id, description: body.description === undefined ? cur.description : body.description || null };
-    if (next.id !== id) {
-      if ((await client.query(`SELECT 1 FROM test_cases WHERE id = $1`, [next.id])).rows[0]) throw conflict(`이미 있는 식별자입니다: ${next.id}`);
-      await client.query(`INSERT INTO test_cases (id, project_id, description) VALUES ($1,$2,$3)`, [next.id, projectId, next.description]);
-      await client.query(`UPDATE traceability_links SET test_id = $1 WHERE test_id = $2`, [next.id, id]);
-      await client.query(`DELETE FROM test_cases WHERE id = $1`, [id]);
-    } else {
-      await client.query(`UPDATE test_cases SET description = $1 WHERE id = $2`, [next.description, id]);
-    }
-    return (await client.query(`SELECT id, project_id AS "projectId", description FROM test_cases WHERE id = $1`, [next.id])).rows[0];
-  });
-  res.json(out);
+  res.json(await updateItem("test", req.params.projectId, req.params.id, body, TEST_COLUMNS, { category: "category", description: "description" }));
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/test-cases/:id", asyncHandler(async (req, res) => {

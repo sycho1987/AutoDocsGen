@@ -22,6 +22,8 @@ export interface DocumentTypeTemplate {
   /** 매뉴얼 "필수 규격화 대상" — 테일러링으로 제외할 수 없다(mergeableInto 문서에 포함하는 경우만 별도 작성 생략). */
   standardizationRequired: boolean;
   mergeableInto: string | null;
+  /** 별첨1-2 "5. 기술문서 목록"의 서식 번호 순서 */
+  displayOrder: number;
 }
 
 export type ProjectDocumentStatus =
@@ -50,6 +52,8 @@ export interface Device {
   name: string;
   drawingNo: string | null;
   partNo: string | null;
+  /** 식별자(요구사항·설계·시험)에 쓰는 CSCI 약어. 없으면 장비 식별자의 첫 마디(lib/identifiers.ts) */
+  idCode: string | null;
   /** 하드웨어 패밀리 트리의 상위 장비 id. 최상위면 null */
   parentDeviceId: string | null;
 }
@@ -201,7 +205,9 @@ export interface ReviewWorkflowState {
 
 export interface ExportJob {
   id: string;
+  /** 확정 버전 id, 작성 중인 내용이면 문서 id */
   documentVersionId: string;
+  draft?: boolean;
   status: "QUEUED" | "RENDERING" | "DONE" | "FAILED";
   downloadUrl: string | null;
   error?: string;
@@ -372,4 +378,26 @@ export interface ScheduleItem {
   startDate: string; // YYYY-MM-DD
   endDate: string | null;
   sortOrder: number;
+}
+
+// ── 프로젝트 이전(내보내기·가져오기·합치기) ──
+export type ImportMode = "new" | "merge";
+export type ImportPolicy = "newer" | "local" | "incoming";
+export interface ImportReport {
+  dryRun: boolean;
+  mode: ImportMode;
+  policy: ImportPolicy;
+  package: { projectName: string; exportedAt: string | null; exportedBy: string | null; appVersion: string | null };
+  project: { id: string | null; name: string };
+  counts: Record<string, { added: number; updated: number; unchanged: number; skipped: number }>;
+  conflicts: { table: string; label: string; fields: string[]; taken: "incoming" | "local" }[];
+  warnings: string[];
+  users: { matched: number; unmatched: string[] };
+  assets: { added: number; existing: number; missing: number };
+  truncated: boolean;
+}
+export interface ImportPreview {
+  report: ImportReport;
+  /** 같은 프로젝트에서 나온 사본 중 내가 합칠 수 있는 프로젝트 */
+  related: { id: string; name: string }[];
 }

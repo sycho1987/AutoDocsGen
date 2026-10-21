@@ -32,7 +32,6 @@ const esc = (s: string) =>
 
 // 쪽(A4)과 여백 — 단위는 HWPUNIT(1/7200인치). 실제 기술문서 서식(별첨1-2~)의 쪽 설정: 위·좌·우 25mm, 아래 15mm, 머리말·꼬리말 10mm.
 const PAGE_W = 59528;
-const PAGE_H = 84188;
 const M_SIDE = 7087;
 const TEXT_W = PAGE_W - M_SIDE * 2;
 const HWP_PER_PX = 75; // 96dpi 화면 픽셀 → HWPUNIT
@@ -344,7 +343,7 @@ class SectionWriter {
 export class HwpxTemplateMissing extends Error {}
 
 export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
-  const tpl = loadHwpxTemplate(doc.meta.code);
+  const tpl = loadHwpxTemplate(doc.meta.code, { nameKr: doc.meta.nameKr });
   if (!tpl) throw new HwpxTemplateMissing(`${doc.meta.code} 문서의 한글 서식 조각이 없습니다.`);
   const styles = new Styles(tpl.header);
   const bins: BinItem[] = [];

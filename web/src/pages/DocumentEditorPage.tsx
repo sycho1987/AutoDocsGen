@@ -316,6 +316,7 @@ export function DocumentEditorPage() {
             </div>
           )}
           <ExportPanel
+            documentId={documentId ?? ""}
             latestVersion={v.latestVersion}
             exportJob={v.exportJob}
             busy={busy}

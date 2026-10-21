@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import { AuthImage } from "../components/AuthImage";
 import type {
   ContentBlock,
   Device,
@@ -13,24 +12,22 @@ import type {
   ScheduleItem,
 } from "../api/types";
 import { Breadcrumb } from "../components/Breadcrumb";
-import { EditCard, EditFooter, OpenLink } from "../components/EditCard";
-import { ProgressBar } from "../components/ProgressBar";
+import { EditCard, OpenLink } from "../components/EditCard";
 import { ProgressRing } from "../components/ProgressRing";
-import { StatusBadge } from "../components/StatusBadge";
-import { FileUploadButton } from "../components/FileUploadButton";
 import { projectHomeHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { HelpOpenButton } from "../help/HelpPanel";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
+import { ConceptCard } from "./project-home/ConceptCard";
+import { DocumentsCard } from "./project-home/DocumentsCard";
 import { ScheduleCard } from "./project-home/ScheduleCard";
 import { DiagramsCard } from "./project-home/DiagramsCard";
 import { MembersCard } from "./project-home/MembersCard";
-import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
+import { TransferCard } from "./project-home/TransferCard";
 import { useDevices } from "./project-home/useDevices";
 import { DeviceManager } from "./project-home/DeviceManager";
-import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
 import { ProjectInfoCard, type ProjectFields } from "./project-home/ProjectInfoCard";
 import { HomeNav, type HomeNavItem } from "./project-home/HomeNav";
@@ -166,8 +163,6 @@ export function ProjectHomePage() {
     }
   }
 
-  const visible = documents?.filter((d) => d.status !== "TAILORED_OUT") ?? [];
-
   const glossaryCount = (glossaryBlock?.latestRevision?.payload as { rows?: unknown[] } | undefined)?.rows?.length ?? 0;
   const navItems: HomeNavItem[] = [
     { id: "card-info", title: "프로젝트 정보", summary: project?.modelNo ? `모델번호 ${project.modelNo}` : "모델번호 미입력" },
@@ -179,6 +174,7 @@ export function ProjectHomePage() {
     { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
     { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
     { id: "card-members", title: "프로젝트 참여자", summary: counts ? `${counts.members}명` : "…" },
+    { id: "card-transfer", title: "프로젝트 이전", summary: "내보내기 · 합치기" },
   ];
 
   return (
@@ -262,31 +258,15 @@ export function ProjectHomePage() {
           onCancel={() => setEditing(false)}
         />
 
-        <EditCard
-          anchorId="card-concept"
-          title="프로젝트 개념도"
-          hint="여기에 올린 이미지는 프로젝트 공유 블록으로 저장되어, 각 문서의 표지·1장 개요에서 공통으로 가져다 쓸 수 있습니다."
+        <ConceptCard
+          concept={conceptDiagram}
           editing={editingConcept}
           canEdit={canEdit}
+          busy={busy}
           onEdit={() => setEditingConcept(true)}
-        >
-          {conceptDiagram?.latestRevision ? (
-            <div className="image-frame mb-3">
-              <AuthImage assetUrl={(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl ?? ""} alt="프로젝트 개념도" />
-            </div>
-          ) : (
-            <div className="empty-state">등록된 개념도가 없습니다.{editingConcept ? "" : " 오른쪽 위 [편집]에서 이미지를 올리세요."}</div>
-          )}
-          {editingConcept && (
-            <>
-              <FileUploadButton accept="image/*" disabled={busy} label={conceptDiagram?.latestRevision ? "이미지 바꾸기" : "이미지 선택"} onFile={uploadConceptDiagram} />
-              <span className="hint block mt-1">
-                올리면 바로 저장됩니다. AI로 개념도를 생성하는 기능은 아직 실제 이미지 생성 서비스가 연동되어 있지 않아 제공하지 않습니다.
-              </span>
-              <EditFooter onCancel={() => setEditingConcept(false)} />
-            </>
-          )}
-        </EditCard>
+          onClose={() => setEditingConcept(false)}
+          onUpload={uploadConceptDiagram}
+        />
 
         <EditCard
           anchorId="card-glossary"
@@ -335,80 +315,21 @@ export function ProjectHomePage() {
           />
         </EditCard>
 
-        <EditCard
-          anchorId="card-docs"
-          title="산출물 현황"
-          hint="[편집]에서 작성할 산출물을 고르고(테일러링) CSCI별 문서를 추가·삭제합니다. 문서 내용은 [편집기 열기]에서 씁니다."
+        <DocumentsCard
+          projectId={projectId ?? ""}
+          docTypes={docTypes}
+          documents={documents}
+          progress={progress}
+          devices={dev.devices}
           editing={editingDocSelection}
           canEdit={canEdit}
+          busy={busy}
           onEdit={() => setEditingDocSelection(true)}
-        >
-          {editingDocSelection && (
-            <DocSelectionPanel
-              docTypes={docTypes}
-              documents={documents ?? []}
-              busy={busy}
-              onSave={saveDocSelection}
-              onCancel={() => setEditingDocSelection(false)}
-            />
-          )}
-          {documents === null && <p>불러오는 중...</p>}
-          {documents !== null && visible.length === 0 && (
-            <div className="empty-state">테일러링에서 선택된 산출물이 없습니다.</div>
-          )}
-          <div className="table-wrap mb-3">
-            {visible.length > 0 && (
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">문서종류</th>
-                    <th scope="col">CSCI/장비</th>
-                    <th scope="col">상태</th>
-                    <th scope="col">작성 진도</th>
-                    <th scope="col"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((d) => (
-                    <tr key={d.id}>
-                      <td>{d.documentTypeCode}</td>
-                      <td>{d.deviceName ?? "전체(공통)"}</td>
-                      <td>
-                        <StatusBadge status={d.status} />
-                      </td>
-                      <td>
-                        {(() => {
-                          const pr = progress?.documents.find((x) => x.documentId === d.id);
-                          if (!pr) return <span className="hint">-</span>;
-                          if (!pr.applicable) return <span className="hint">다른 문서에 포함</span>;
-                          const c = pr.counts;
-                          return (
-                            <ProgressBar
-                              percent={pr.percent}
-                              label={`${d.documentTypeCode}${d.deviceName ? ` ${d.deviceName}` : ""} 작성 진도`}
-                              detail={`작성됨 ${c.done}절 · 작성 중 ${c.inProgress}절 · 미작성 ${c.notStarted}절 · 제외 ${c.excluded}절`}
-                            />
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        <div className="row">
-                          <OpenLink to={`/projects/${projectId}/documents/${d.id}`}>편집기 열기</OpenLink>
-                          {editingDocSelection && d.deviceId && (
-                            <button className="btn btn-ghost text-danger" disabled={busy} onClick={() => deleteCsciDocument(d.id)}>
-                              삭제
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-          {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={dev.devices} busy={busy} onAdd={addCsciDocument} />}
-        </EditCard>
+          onCancel={() => setEditingDocSelection(false)}
+          onSave={saveDocSelection}
+          onAddCsciDocument={addCsciDocument}
+          onDeleteCsciDocument={deleteCsciDocument}
+        />
       </fieldset>
 
       {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있으므로 편집 권한으로 막는 fieldset 밖에 둔다. */}
@@ -430,6 +351,7 @@ export function ProjectHomePage() {
       </fieldset>
 
       {projectId && <MembersCard projectId={projectId} access={access} />}
+      {projectId && <TransferCard projectId={projectId} projectName={project?.name ?? ""} isOwner={!!access?.isOwner} onMerged={() => reload().catch(showError)} />}
         </div>
       </div>
     </div>

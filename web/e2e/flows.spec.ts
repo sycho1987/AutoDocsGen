@@ -164,22 +164,22 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
 
   // SRS(필수 규격화): '제외' 선택지가 없다. IDD(필수, SDD에 병합 가능): '작성' 또는 'SDD에 포함'만 있다.
-  await expect(page.getByLabel("SRS 적용").locator("option")).toHaveText(["작성"]);
-  await expect(page.getByLabel("IDD 적용").locator("option")).toHaveText(["작성", "SDD에 포함"]);
+  await expect(page.getByLabel("SRS 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
+  await expect(page.getByLabel("IDD 적용", { exact: true }).locator("option")).toHaveText(["작성", "SDD에 포함"]);
 
   // SDP(기본 작성, 필수 규격화 아님): 제외로 바꾸면 사유가 필요하고, 사유가 없으면 저장할 수 없다.
-  await page.getByLabel("SDP 적용").selectOption("EXCLUDE");
+  await page.getByLabel("SDP 적용", { exact: true }).selectOption("EXCLUDE");
   const save = page.locator(".card", { hasText: "산출물 현황" }).getByRole("button", { name: "저장", exact: true });
   await expect(save).toBeDisabled();
   await expect(page.getByText("기본 작성 대상을 제외·포함하려면 사유를 입력하세요.")).toBeVisible();
-  await page.getByLabel("SDP 사유").fill("체계개발실행계획서로 대체");
+  await page.getByLabel("SDP 사유", { exact: true }).fill("체계개발실행계획서로 대체");
   await expect(save).toBeEnabled();
   await save.click();
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toHaveCount(0);
 
   // 다시 작성 대상으로 되돌린다.
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
-  await page.getByLabel("SDP 적용").selectOption("WRITE");
+  await page.getByLabel("SDP 적용", { exact: true }).selectOption("WRITE");
   await page.locator(".card", { hasText: "산출물 현황" }).getByRole("button", { name: "저장", exact: true }).click();
   // 편집 창 안에도 SDP 행이 있으므로, 저장이 끝나 편집이 닫힌 뒤에 확인한다.
   await expect(page.getByRole("button", { name: "산출물 현황 편집" })).toBeVisible();
@@ -446,6 +446,71 @@ test("도식 내보내기: 블록마다 SVG·PNG로 받고, 프로젝트 홈의 
   await expect(page.locator(".diagram-view svg", { hasText: "안녕E2E" })).toBeVisible();
 });
 
+test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로젝트로 가져오고, 같은 프로젝트에서 나온 사본에 합칠 수 있다", async () => {
+  const backTo = page.url(); // 다음 시험이 이어서 쓰는 편집기 화면
+  const projectId = page.url().match(/projects\/([^/]+)/)![1];
+  await page.goto(`/projects/${projectId}`);
+  const card = page.locator("#card-transfer");
+  const download = page.waitForEvent("download");
+  await card.getByRole("button", { name: "이전 파일 내보내기(zip)" }).click();
+  const pkg = await download;
+  expect(pkg.suggestedFilename()).toMatch(/_이전파일_\d{8}\.zip$/);
+  const file = await pkg.path();
+
+  // 새 프로젝트로 가져오기: 미리보기(저장 안 함) → 가져오기 → 새 프로젝트 홈
+  await page.goto("/");
+  await page.getByRole("button", { name: "이전 파일 가져오기" }).click();
+  const dialog = page.getByRole("dialog", { name: /이전 파일 가져오기/ });
+  await dialog.locator("input[type=file]").setInputFiles(file);
+  await dialog.getByLabel(/새 프로젝트 이름/).fill("E2E 이전 사본");
+  await expect(dialog.getByRole("button", { name: "가져오기", exact: true })).toBeDisabled(); // 미리보기 전에는 실행할 수 없다
+  await dialog.getByRole("button", { name: "미리보기" }).click();
+  await expect(dialog.getByText(/미리보기입니다\(아직 저장하지 않았습니다\)/)).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^문서/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "가져오기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "E2E 이전 사본" })).toBeVisible();
+  await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ }).first()).toBeVisible();
+
+  // 같은 프로젝트에서 나온 사본에 합치기: 바뀐 것이 없으면 충돌이 없다
+  const merge = page.locator("#card-transfer");
+  await merge.getByRole("button", { name: "이전 파일 합치기" }).click();
+  const mergeDialog = page.getByRole("dialog", { name: /이전 파일 합치기/ });
+  await mergeDialog.locator("input[type=file]").setInputFiles(file);
+  await mergeDialog.getByLabel("같은 항목이 서로 다르면").selectOption("newer");
+  await mergeDialog.getByRole("button", { name: "미리보기" }).click();
+  await expect(mergeDialog.getByText(/추가 또는 변경되는 항목/)).toBeVisible();
+  // 사본의 이름("E2E 이전 사본")이 원본과 다르고 사본이 더 나중에 만들어졌으므로, 프로젝트 정보는 이 서버(사본) 내용을 유지한다.
+  await expect(mergeDialog.getByRole("row", { name: /프로젝트 정보.*이름.*이 서버 내용/ })).toBeVisible();
+  await mergeDialog.getByRole("button", { name: "합치기", exact: true }).click();
+  await expect(page.locator("#card-transfer").getByText("이전 파일을 합쳤습니다.")).toBeVisible();
+
+  // 정리: 사본 삭제
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "프로젝트 삭제" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: /E2E 이전 사본/ })).toHaveCount(0);
+  await page.goto(backTo);
+});
+
+test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF·한글로 내보낼 수 있다", async () => {
+  await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+  const dialog = page.getByRole("dialog", { name: "미리보기 · 내보내기" });
+  // 확정한 버전이 없어도 막히지 않고, 기본 대상은 "지금 작성 중인 내용"이다.
+  await expect(dialog.getByLabel("내보낼 내용")).toHaveValue("draft");
+  await dialog.getByRole("button", { name: "작성 중 HTML 미리보기" }).click();
+  const preview = page.frameLocator("iframe.preview-frame");
+  await expect(preview.getByText("작성 중(미확정)").first()).toBeVisible();
+  await expect(preview.getByText("소프트웨어설계기술서").first()).toBeVisible();
+  await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+
+  await dialog.getByRole("button", { name: "PDF로 내보내기" }).click();
+  const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), dialog.getByRole("button", { name: "PDF 다운로드" }).click({ timeout: 60_000 })]);
+  expect(pdf.suggestedFilename()).toMatch(/작성중\.pdf$/);
+  const [hwpx] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "한글(HWPX) 내보내기" }).click()]);
+  expect(hwpx.suggestedFilename()).toMatch(/작성중\.hwpx$/);
+  await dialog.getByRole("button", { name: "닫기" }).click();
+});
+
 test("버전을 확정하면 점검 결과가 나오고, 점검 오류가 있으면 관리자만 사유를 남겨 예외 승인할 수 있다", async () => {
   await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
   await page.locator(".modal-panel input.input").first().fill("E2E 신규 제정");
@@ -508,55 +573,78 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await page.getByRole("link", { name: "추적표 열기" }).click();
   await expect(page.getByRole("heading", { name: "요구사항 추적표" })).toBeVisible();
 
-  // 요구사항 식별자·종류·요구사항명은 [편집]으로 여는 창에서 등록한다.
+  // 요구사항은 [편집]으로 여는 창에서 등록한다. 기능구분을 고르면 식별자 규칙대로 식별자가 자동으로 붙는다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const reqDialog = page.getByRole("dialog", { name: "요구사항 식별자 관리" });
-  await reqDialog.getByLabel("새 요구사항 식별자").fill("R-E2E-001");
-  await reqDialog.getByLabel("새 요구사항 종류").selectOption("SFR");
+  await reqDialog.getByLabel("새 요구사항 기능구분").selectOption("SFR");
+  await expect(reqDialog.getByLabel("새 요구사항 다음 식별자")).toHaveText(/^R-[A-Z0-9]+-SFR-001$/);
   await reqDialog.getByLabel("새 요구사항명").fill("E2E 요구사항");
   await reqDialog.getByRole("button", { name: "+ 추가" }).click();
-  await expect(reqDialog.getByRole("row", { name: /R-E2E-001/ })).toContainText("E2E 요구사항");
+  const reqRow = reqDialog.getByRole("row", { name: /E2E 요구사항/ });
+  await expect(reqRow).toBeVisible();
+  const reqId = (await reqRow.locator("td").first().innerText()).trim();
+  expect(reqId).toMatch(/^R-[A-Z0-9]+-SFR-001$/);
+  await expect(reqDialog.getByLabel("새 요구사항 다음 식별자")).toHaveText(/-SFR-002$/); // 다음 번호가 이어진다
   await reqDialog.getByRole("button", { name: "닫기" }).click();
 
   await page.getByRole("button", { name: "설계 식별자 편집" }).click();
   const designDialog = page.getByRole("dialog", { name: "설계 식별자 관리" });
-  await designDialog.getByLabel("새 설계 식별자").fill("D-E2E-001");
+  await expect(designDialog.getByLabel("새 설계 다음 식별자")).toHaveText(/^D-[A-Z0-9]+-SFR-\d{3}$/);
   await designDialog.getByRole("button", { name: "+ 추가" }).click();
-  await expect(designDialog.getByRole("row", { name: /D-E2E-001/ })).toBeVisible();
+  await expect(designDialog.getByRole("row", { name: /구조/ }).last()).toContainText(/D-[A-Z0-9]+-SFR-\d{3}/);
+  const designIds = await designDialog.locator("tbody tr td:first-child").allInnerTexts();
+  const designId = designIds[designIds.length - 1].trim();
   await designDialog.getByRole("button", { name: "닫기" }).click();
 
   await page.getByRole("button", { name: "시험 식별자 편집" }).click();
   const testDialog = page.getByRole("dialog", { name: "시험 식별자 관리" });
   await expect(testDialog.getByLabel("시험 상태")).toHaveCount(0); // 시험에는 상태가 없다
-  await testDialog.getByLabel("새 시험 식별자").fill("T-E2E-001");
   await testDialog.getByRole("button", { name: "+ 추가" }).click();
-  await expect(testDialog.getByRole("row", { name: /T-E2E-001/ })).toBeVisible();
+  await expect(testDialog.locator("tbody tr").first()).toContainText(/T-[A-Z0-9]+-SFR-\d{3}/);
+  const testIds = await testDialog.locator("tbody tr td:first-child").allInnerTexts();
+  const testId = testIds[testIds.length - 1].trim();
   await testDialog.getByRole("button", { name: "닫기" }).click();
 
-  const row = page.getByRole("row", { name: /R-E2E-001/ });
+  const row = page.getByRole("row", { name: new RegExp(reqId) });
   await expect(row).toContainText("E2E 요구사항");
   await expect(row).toContainText("갭"); // 아직 연결 전
 
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
-  await linkDialog.getByLabel("새 연결 요구사항").selectOption("R-E2E-001");
-  await linkDialog.getByLabel("새 연결 설계 식별자").selectOption("D-E2E-001");
-  await linkDialog.getByLabel("새 연결 시험 식별자").selectOption("T-E2E-001");
+  await linkDialog.getByLabel("새 연결 요구사항").selectOption(reqId);
+  await linkDialog.getByLabel("새 연결 설계 식별자").selectOption(designId);
+  await linkDialog.getByLabel("새 연결 시험 식별자").selectOption(testId);
   await linkDialog.getByRole("button", { name: "+ 연결 추가" }).click();
-  await expect(linkDialog.getByRole("row", { name: /R-E2E-001/ })).toContainText("T-E2E-001");
+  await expect(linkDialog.getByRole("row", { name: new RegExp(reqId) })).toContainText(testId);
   await linkDialog.getByRole("button", { name: "닫기" }).click();
   await expect(row).toContainText("연결됨");
+  await expect(page.getByText("규칙 위반 없음")).toBeVisible(); // 규칙대로 부여한 식별자
 
-  // 식별자를 고치면 연결이 따라가고, 삭제는 영향을 알린 뒤 한다.
+  // 식별자를 직접 고치면 연결이 따라가고, 식별자 규칙 점검이 위반으로 알려 주며, 일괄 재부여가 규칙에 맞게 되돌린다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
-  await reqDialog.getByRole("button", { name: "R-E2E-001 수정" }).click();
-  await reqDialog.getByLabel("R-E2E-001 식별자 수정").fill("R-E2E-002");
-  await reqDialog.getByRole("button", { name: "R-E2E-001 저장" }).click();
+  await reqDialog.getByRole("button", { name: `${reqId} 수정` }).click();
+  await reqDialog.getByLabel(`${reqId} 식별자 수정`).fill("R-E2E-002");
+  await reqDialog.getByRole("button", { name: `${reqId} 저장` }).click();
   await expect(reqDialog.getByRole("row", { name: /R-E2E-002/ })).toBeVisible();
+  await reqDialog.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByText(/규칙 위반 \d+건/)).toBeVisible();
+  await page.getByRole("button", { name: "식별자 규칙 규칙·점검" }).click();
+  const rulesDialog = page.getByRole("dialog", { name: /식별자 규칙/ });
+  await expect(rulesDialog.getByRole("row", { name: /R-E2E-002/ })).toContainText("형식");
+  await rulesDialog.getByRole("button", { name: "미리보기" }).click();
+  await expect(rulesDialog.getByRole("row", { name: new RegExp(`R-E2E-002.*${reqId}`) })).toBeVisible(); // 현재 → 새 식별자
+  page.once("dialog", (d) => void d.accept());
+  await rulesDialog.getByRole("button", { name: "재부여 실행" }).click();
+  await expect(rulesDialog.getByText("식별자를 규칙대로 다시 부여했습니다.")).toBeVisible();
+  await rulesDialog.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
+
+  // 삭제는 영향을 알린 뒤 한다.
+  await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const dialogs: string[] = [];
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
-  await reqDialog.getByRole("button", { name: "R-E2E-002 삭제" }).click();
-  await expect(reqDialog.getByRole("row", { name: /R-E2E-002/ })).toHaveCount(0);
+  await reqDialog.getByRole("button", { name: `${reqId} 삭제` }).click();
+  await expect(reqDialog.getByRole("row", { name: new RegExp(`${reqId}\\b`) })).toHaveCount(0);
   expect(dialogs.some((m) => m.includes("추적 연결 1건"))).toBe(true);
   page.removeAllListeners("dialog");
   await reqDialog.getByRole("button", { name: "닫기" }).click();

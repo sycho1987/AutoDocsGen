@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { pool } from "../src/db";
 import { CHROME_PATH } from "../src/services/chrome";
-import { createValidationProject, DEMO_PROJECT_NAME, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi, fillPlaceholders } from "../src/demo/validationProject";
+import { createValidationProject, DEMO_PROJECT_NAME, DRAFT_DEMO_DOCS, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi, fillPlaceholders } from "../src/demo/validationProject";
 import { loginClient } from "./helpers";
 
 describe("양식 예시 채우기 (순수 함수)", () => {
@@ -52,13 +52,20 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
     }
   });
 
-  it("모든 산출물 11종 + CSCI별 SDD·SRS가 작성 대상이고 버전이 확정·서명되어 있다", async () => {
+  it("기술문서 22종 + CSCI별 SDD·SRS가 작성 대상이다. 개별 서식이 있는 문서는 확정·서명, 표준 목차만 있는 새 문서는 작성 중(미확정)이다", async () => {
     const docs = (await api.get(`/projects/${result.projectId}/documents`).expect(200)).body as { id: string; documentTypeCode: string; deviceId: string | null; status: string }[];
-    expect(new Set(docs.map((d) => d.documentTypeCode))).toEqual(new Set(["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SIP", "SIG", "SVD", "SPS", "SCS"]));
+    const types = (await api.get("/document-types").expect(200)).body as { code: string }[];
+    expect(types).toHaveLength(22);
+    expect(new Set(docs.map((d) => d.documentTypeCode))).toEqual(new Set(types.map((t) => t.code)));
     expect(docs.filter((d) => d.deviceId)).toHaveLength(6);
+    expect(docs).toHaveLength(28);
     expect(docs.every((d) => d.status !== "TAILORED_OUT")).toBe(true);
     for (const d of docs) {
       const versions = (await api.get(`/documents/${d.id}/versions`).expect(200)).body as { id: string }[];
+      if (DRAFT_DEMO_DOCS.includes(d.documentTypeCode)) {
+        expect(versions, d.documentTypeCode).toHaveLength(0); // 확정하지 않았지만 미리보기·내보내기는 된다(draftExport.test)
+        continue;
+      }
       expect(versions.length, d.documentTypeCode).toBeGreaterThan(0);
       const signers = (await api.get(`/document-versions/${versions[0].id}/signers`).expect(200)).body as { signedDate: string | null; name: string; org: string; dept: string; title: string; role: string }[];
       expect(signers.length).toBe(4);
@@ -67,6 +74,14 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
       const approver = signers.find((s) => s.role === "APPROVER")!;
       expect(approver).toMatchObject({ name: "박승인", org: "방위사업청", dept: "사업관리팀", title: "팀장" });
     }
+  });
+
+  it("작성 중인 새 문서도 확정 없이 HTML 미리보기가 되고 데모 문구가 들어 있다", async () => {
+    const docs = (await api.get(`/projects/${result.projectId}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[];
+    const ssrs = docs.find((d) => d.documentTypeCode === "SSRS")!;
+    const html = (await api.get(`/documents/${ssrs.id}/preview`).expect(200)).text;
+    expect(html).toContain("체계요구사항명세서");
+    expect(html).toContain("데모 문구");
   });
 
   it("남은 [자리표시자]가 본문·표에 없고, 자동 생성 구조도가 들어 있다", async () => {
@@ -92,7 +107,22 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
   it("추적성: 요구사항·설계·시험이 연결되고, 일부러 남긴 갭이 있다", async () => {
     const matrix = (await api.get(`/projects/${result.projectId}/traceability-matrix`).expect(200)).body as { requirement: { id: string }; hasCoverageGap: boolean }[];
     expect(matrix).toHaveLength(11);
-    expect(matrix.filter((r) => r.hasCoverageGap).map((r) => r.requirement.id)).toEqual(["R-VCS-ETR-001"]);
+    // 갭 시연용으로 연결을 비워 둔 요구사항(기타 요구사항)은 통신 중계 장치(RLY) 직속이라 R-RLY-ETR-001이다.
+    expect(matrix.filter((r) => r.hasCoverageGap).map((r) => r.requirement.id)).toEqual(["R-RLY-ETR-001"]);
+  });
+
+  it("식별자는 규칙대로 자동 부여되어 있다: CSCI 약어, CSC=백자리·CSU=일자리, 요구사항은 담당 CSC 구간", async () => {
+    const check = (await api.get(`/projects/${result.projectId}/identifiers/check`).expect(200)).body as { total: number; violations: unknown[]; duplicateDeviceCodes: unknown[] };
+    expect(check.violations).toEqual([]);
+    expect(check.duplicateDeviceCodes).toEqual([]);
+    expect(check.total).toBeGreaterThan(50);
+    const designs = (await api.get(`/projects/${result.projectId}/design-items`).expect(200)).body as { id: string }[];
+    for (const id of ["D-SRV-SFR-100", "D-SRV-SFR-101", "D-SRV-SFR-103", "D-SRV-SFR-200", "D-CON-SFR-100", "D-RLY-SFR-303"]) expect(designs.map((d) => d.id), id).toContain(id);
+    const reqs = (await api.get(`/projects/${result.projectId}/requirements`).expect(200)).body as { id: string; softwareUnitId: string | null; deviceId: string | null }[];
+    expect(reqs.find((r) => r.id === "R-SRV-SFR-101")).toBeTruthy(); // 표적 융합 CSC(백자리 1)의 첫 요구사항
+    const summary = (await api.get(`/projects/${result.projectId}/traceability-summary`).expect(200)).body as { code: string; requirements: number; gaps: number }[];
+    expect(summary.map((r) => r.code)).toEqual(["VCS", "SRV", "CON", "RLY"]);
+    expect(summary.reduce((n, r) => n + r.requirements, 0)).toBe(11);
   });
 
   it("개념도·용어집이 공유 블록으로 SDP·다른 문서에 연결되고, 표지 정보가 채워진다", async () => {

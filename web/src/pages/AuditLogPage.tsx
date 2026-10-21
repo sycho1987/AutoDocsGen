@@ -13,6 +13,7 @@ const ACTION_LABELS: Record<string, string> = {
   PASSWORD_CHANGED: "비밀번호 변경", PASSWORD_RESET: "비밀번호 초기화",
   USER_CREATED: "사용자 추가", USER_UPDATED: "사용자 수정", USER_ACTIVATED: "사용자 활성화", USER_DEACTIVATED: "사용자 비활성화", USER_UNLOCKED: "잠금 해제",
   PROJECT_CREATED: "프로젝트 생성", PROJECT_UPDATED: "프로젝트 수정", PROJECT_CLONED: "프로젝트 복제", PROJECT_DELETED: "프로젝트 삭제",
+  PROJECT_PACKAGE_EXPORTED: "이전 파일 내보내기", PROJECT_IMPORTED: "이전 파일 가져오기(새 프로젝트)", PROJECT_MERGED: "이전 파일 합치기",
   MEMBER_ADDED: "참여자 추가", MEMBER_UPDATED: "참여자 변경", MEMBER_REMOVED: "참여자 제거",
   DOCUMENTS_SELECTED: "산출물 선택 변경", DOCUMENT_ADDED: "CSCI별 문서 추가", DOCUMENT_DELETED: "CSCI별 문서 삭제",
   SECTION_REMOVED: "절 삭제", SECTION_RESTORED: "절 복원", SECTION_MARKED_NA: "절 해당없음", SECTION_NA_CLEARED: "해당없음 해제",

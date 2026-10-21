@@ -1,6 +1,8 @@
 # Claude Code 정석 활용 가이드 (AutoDocsGen 경험 기반)
 
-> 2026-10-13 작성. 이 프로젝트를 Claude Code로 진행하며 겪은 일을 바탕으로, "처음부터 정석대로 썼다면 어떻게 했을까"를 정리했다. 도구의 기능 이름과 설정 방식은 버전에 따라 달라질 수 있으니 적용 전에 `/help`나 공식 문서로 확인한다.
+> 2026-10-13 작성.
+> 이 프로젝트를 Claude Code로 진행하며 겪은 일을 바탕으로, "처음부터 정석대로 썼다면 어떻게 했을까"를 정리했다.
+> 도구의 기능 이름과 설정 방식은 버전에 따라 달라질 수 있으니 적용 전에 `/help`나 공식 문서로 확인한다.
 
 ## 0. 요약
 
@@ -98,18 +100,21 @@
 
 ## 5. 슬래시 명령
 
-`.claude/commands/`에 마크다운 파일을 두면 `/파일명`으로 실행된다. 이 저장소에 두 개를 추가했다.
+`.claude/commands/`에 마크다운 파일을 두면 `/파일명`으로 실행된다.
+이 저장소에 두 개를 추가했다.
 
 | 명령 | 파일 | 하는 일 |
 |---|---|---|
 | `/docs-sync` | `.claude/commands/docs-sync.md` | 이번 변경이 영향을 주는 문서·도움말·API 명세·캡처·PDF를 점검하고 갱신 |
 | `/ship` | `.claude/commands/ship.md` | 빌드 → 전체 테스트·e2e → 커밋 → 푸시 → 서비스 재시작 |
 
-명령 파일은 "다음 순서로 해라"를 적은 지시문이다. 프로젝트가 바뀌면 파일을 고쳐 계속 쓴다.
+명령 파일은 "다음 순서로 해라"를 적은 지시문이다.
+프로젝트가 바뀌면 파일을 고쳐 계속 쓴다.
 
 ### 서브에이전트(프로젝트 전용 검토자)
 
-`.claude/agents/*.md`에 역할과 허용 도구를 적어 두면 Claude가 별도 컨텍스트에서 그 역할로 일한다. 리뷰어는 새 눈으로 보게 하려고 **읽기 전용**으로 둔다.
+`.claude/agents/*.md`에 역할과 허용 도구를 적어 두면 Claude가 별도 컨텍스트에서 그 역할로 일한다.
+리뷰어는 새 눈으로 보게 하려고 **읽기 전용**으로 둔다.
 
 | 이름 | 역할 | 도구 | 호출 예 |
 |---|---|---|---|
@@ -117,20 +122,24 @@
 | `docs-sync-checker` | 변경이 영향을 주는 문서·도움말·API 명세·캡처의 누락 점검 | 읽기 + 조회용 Bash | "docs-sync-checker로 빠진 문서를 찾아줘" |
 | `test-triager` | 실패한 테스트·e2e를 재현해 코드 결함, 테스트 결함, 경쟁 상태, 환경 문제로 분류 | 읽기 + 실행 | "test-triager로 이 e2e 실패 원인을 분류해줘" |
 
-- 리뷰어에게는 "정확성과 요구사항에 영향을 주는 것만 지적"하게 한다(과잉 수정 방지). 세 에이전트 모두 그 형식으로 보고하도록 적어 두었다.
-- 작은 수정에는 쓰지 않는다. 서브에이전트는 토큰을 따로 쓴다.
+- 리뷰어에게는 "정확성과 요구사항에 영향을 주는 것만 지적"하게 한다(과잉 수정 방지).
+  세 에이전트 모두 그 형식으로 보고하도록 적어 두었다.
+- 작은 수정에는 쓰지 않는다.
+  서브에이전트는 토큰을 따로 쓴다.
 - `.gitignore`는 `.claude/agents/`, `.claude/commands/`, `.claude/settings.json`만 저장소에 올리고 개인 설정(`settings.local.json`)은 제외한다.
 
 ## 6. 세션 관리
 
-- **한 세션 = 한 기능**. 끝나면 `/clear`(또는 새 세션).
+- **한 세션 = 한 기능**.
+  끝나면 `/clear`(또는 새 세션).
 - 대화가 길어지면 자동으로 요약되므로, **결정과 이유는 그 자리에서 파일에 적는다**(남은 일은 `docs/progress.md`, 지난 일·바뀐 결정은 `docs/history.md`, 규칙은 `CLAUDE.md`).
 - 이전 세션의 일을 이어갈 때는 `CLAUDE.md`와 `docs/progress.md`를 먼저 읽게 한다.
 - 사용자가 중간에 새 요청을 하면 "지금 하던 것 마무리 → 커밋 → 새 요청"의 순서를 합의한다.
 
 ## 7. 훅 예시 (아직 적용하지 않음)
 
-훅은 Claude가 아니라 도구가 실행하므로 "잊지 않게" 만드는 가장 확실한 방법이다. `.claude/settings.json`에 넣는 예시:
+훅은 Claude가 아니라 도구가 실행하므로 "잊지 않게" 만드는 가장 확실한 방법이다.
+`.claude/settings.json`에 넣는 예시:
 
 ```json
 {
@@ -149,11 +158,13 @@
 
 - 위 예시는 파일을 고칠 때마다 서버·웹 타입 검사를 돌려 오류를 바로 보여 준다(느리면 웹·서버 중 하나만 남긴다).
 - 종료 시 테스트를 강제하는 `Stop` 훅도 가능하지만, 전체 테스트가 1~2분이라 `/ship`에서 돌리는 편이 낫다.
-- 설정은 `/update-config` 안내를 따르거나 직접 편집한다. 적용 전에 팀과 합의한다.
+- 설정은 `/update-config` 안내를 따르거나 직접 편집한다.
+  적용 전에 팀과 합의한다.
 
 ## 8. 권한과 안전
 
-- 허용 목록은 **읽기 전용 명령**(`git status`, `npm test`, `lsof`)부터 넓힌다. 삭제·강제 푸시·DB 초기화는 항상 확인을 받는다.
+- 허용 목록은 **읽기 전용 명령**(`git status`, `npm test`, `lsof`)부터 넓힌다.
+  삭제·강제 푸시·DB 초기화는 항상 확인을 받는다.
 - 이 프로젝트의 고정 규칙: 외부 서비스로 문서 내용을 보내지 않는다(로컬 LLM만), 외부 CDN을 쓰지 않는다, 개발 계정·비밀번호를 운영에 쓰지 않는다.
 - 사용자의 실제 비밀번호·키는 파일·메모리·커밋에 남기지 않는다.
 - 큰 파일·빌드 산출물(예전의 포터블 데모 폴더는 238MB였다)은 `.gitignore`나 별도 배포 경로로 관리하고, 만드는 스크립트를 저장소에 둔다(스크립트 없이 산출물만 있으면 지운 뒤 다시 만들 수 없다 — `windows-standalone.md` 3장).
@@ -176,14 +187,19 @@
 ## 11. 참고 자료 (2026-10-13 확인)
 
 ### 공식 문서(code.claude.com/docs/en/…)
-권장 학습 순서: Quickstart(`quickstart`) → How Claude Code works(`how-claude-code-works`) → CLAUDE.md와 메모리(`memory`) → 권한(`permissions`, `permission-modes`) → Common workflows(`common-workflows`) → Skills(`skills`)·Hooks(`hooks-guide`) → Subagents(`sub-agents`)·Worktrees(`worktrees`). 그 밖에 `best-practices`, `features-overview`, `mcp`, `settings`, `costs`, `commands`, `cli-reference`, `security`.
+권장 학습 순서: Quickstart(`quickstart`) → How Claude Code works(`how-claude-code-works`) → CLAUDE.md와 메모리(`memory`) → 권한(`permissions`, `permission-modes`) → Common workflows(`common-workflows`) → Skills(`skills`)·Hooks(`hooks-guide`) → Subagents(`sub-agents`)·Worktrees(`worktrees`).
+그 밖에 `best-practices`, `features-overview`, `mcp`, `settings`, `costs`, `commands`, `cli-reference`, `security`.
 
 ### 강의
-- Anthropic Academy(anthropic.skilljar.com): Claude Code 101, Claude Code in Action, Introduction to agent skills, Introduction to subagents. 차시 수와 분량은 사이트 소개 페이지에 표시되지 않아 확인하지 못했다.
+- Anthropic Academy(anthropic.skilljar.com): Claude Code 101, Claude Code in Action, Introduction to agent skills, Introduction to subagents.
+  차시 수와 분량은 사이트 소개 페이지에 표시되지 않아 확인하지 못했다.
 
 ### 글과 서적
-- 블로그: "Steering Claude Code: when to use CLAUDE.md, skills, hooks, and subagents"(Michael Segner, claude.com/blog). 예전 Anthropic 엔지니어링 글 "Best practices"는 공식 문서(`best-practices`)로 이전되었다.
-- 서적(유료, 웹 검색 기준): Eden Marco, *Agentic Coding with Claude Code*(Packt, 2026년 3월, 376쪽). 『혼자 공부하는 바이브 코딩 with 클로드 코드』(전자책 2025-12-08). 무료로 읽을 수 있는 서적은 확인하지 못했다.
+- 블로그: "Steering Claude Code: when to use CLAUDE.md, skills, hooks, and subagents"(Michael Segner, claude.com/blog).
+  예전 Anthropic 엔지니어링 글 "Best practices"는 공식 문서(`best-practices`)로 이전되었다.
+- 서적(유료, 웹 검색 기준): Eden Marco, *Agentic Coding with Claude Code*(Packt, 2026년 3월, 376쪽). 『혼자 공부하는 바이브 코딩 with 클로드 코드』(전자책 2025-12-08).
+  무료로 읽을 수 있는 서적은 확인하지 못했다.
 - 세미나 자료에 있던 편집자P(youtube.com/@editorp89) 채널과 저서 정보는 이전 자료 기준이며 확인하지 못했다.
 
-문서의 수치(예: 200줄 권장, 서브에이전트 한도, 평균 비용)와 설정 방식은 작성 시점 기준이며 버전에 따라 바뀔 수 있다. 적용 전에 최신 문서로 확인한다.
+문서의 수치(예: 200줄 권장, 서브에이전트 한도, 평균 비용)와 설정 방식은 작성 시점 기준이며 버전에 따라 바뀔 수 있다.
+적용 전에 최신 문서로 확인한다.

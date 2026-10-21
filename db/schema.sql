@@ -104,6 +104,7 @@ CREATE TABLE section_templates (
 -- =========================================================
 
 CREATE TABLE projects (
+  id_rules       JSONB, -- 식별자 규칙(접두어·구분 기호), NULL이면 기본값
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name           TEXT NOT NULL, -- 사업명(=장비명, 적용범위식별 표의 장비명으로 그대로 사용)
   model_no       TEXT, -- 모델번호
@@ -188,6 +189,7 @@ CREATE TABLE devices (
   name        TEXT NOT NULL,
   drawing_no  TEXT,
   part_no     TEXT,
+  id_code     TEXT, -- 식별자에 쓰는 CSCI 약어(예: SRV). NULL이면 장비 식별자에서 만든다
   parent_device_id TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 하드웨어 패밀리 트리의 상위 장비(없으면 최상위)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -418,6 +420,8 @@ CREATE TABLE requirement_items (
   description            TEXT,
   parent_requirement_id  TEXT REFERENCES requirement_items(id) ON DELETE SET NULL,
   -- NULL이면 이 요구사항 자체가 최상위(체계) 요구사항, 값이 있으면 그 상위 요구사항의 하위(CSCI) 요구사항.
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -426,6 +430,9 @@ CREATE TABLE design_items (
   project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   type        design_item_type NOT NULL,
   description TEXT,
+  category    requirement_category, -- 기능구분(식별자에 들어간다)
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -434,6 +441,9 @@ CREATE TABLE test_cases (
   project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   status      test_case_status NOT NULL DEFAULT 'NOT_STARTED',
   description TEXT,
+  category    requirement_category, -- 기능구분(식별자에 들어간다)
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -513,6 +523,17 @@ CREATE TABLE project_schedule_items (
 CREATE INDEX idx_schedule_items_project ON project_schedule_items(project_id, sort_order);
 
 -- 감사 로그: 누가 언제 무엇을 했는지(로그인, 확정, 승인, 권한 변경 등). 비밀번호 같은 비밀은 남기지 않는다.
+
+-- 프로젝트 이전(내보내기·가져오기·병합): 다른 설치에서 가져온 행의 "처음 만든 곳의 id". project 행은 프로젝트 계보 id.
+CREATE TABLE entity_origins (
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  entity_type TEXT NOT NULL,
+  local_id    TEXT NOT NULL,
+  origin_id   TEXT NOT NULL,
+  PRIMARY KEY (project_id, entity_type, local_id)
+);
+CREATE UNIQUE INDEX entity_origins_origin_uq ON entity_origins (project_id, entity_type, origin_id);
+
 CREATE TABLE audit_logs (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   at          TIMESTAMPTZ NOT NULL DEFAULT now(),

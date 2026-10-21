@@ -193,6 +193,7 @@ components:
         nameEn: { type: string }
         defaultTarget: { type: boolean, description: "프로젝트 생성 시 기본 선택값. 강제 여부 아님 — 모든 문서 선택/해제 가능." }
         mergeableInto: { type: string, nullable: true }
+        displayOrder: { type: integer, description: "별첨1-2 5절 기술문서 목록의 서식 번호 순서" }
 
     SectionTemplate:
       type: object
@@ -589,6 +590,7 @@ components:
         name: { type: string }
         drawingNo: { type: string, nullable: true }
         partNo: { type: string, nullable: true }
+        idCode: { type: string, nullable: true, description: "식별자에 쓰는 CSCI 약어(영문 대문자·숫자 1~10자, 프로젝트 안에서 유일). 없으면 장비 식별자의 첫 마디" }
         classification: { $ref: "#/components/schemas/ClassificationIdentifier" }
 
     SoftwareUnit:
@@ -1339,6 +1341,54 @@ paths:
           description: OK
           content: { application/json: { schema: { $ref: "#/components/schemas/DocumentVersion" } } }
 
+  # 확정·검토·승인 없이 작성 중인 문서의 현재 내용을 미리보기·내보내기(읽기 권한). 버전은 "다음 확정 번호", 이력서 끝에 "작성 중(미확정)" 행, 서명란은 가장 최근 확정 버전의 것
+  /documents/{documentId}/preview:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용의 HTML 미리보기(확정 불필요)"
+      responses:
+        "200": { description: OK, content: { text/html: { schema: { type: string } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/docx:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 Word(.docx)로 내려받기(확정 불필요, 파일 이름에 작성중)"
+      responses:
+        "200": { description: OK, content: { "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/hwpx:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 한글(.hwpx)로 내려받기(확정 불필요). 개별 서식이 없는 문서는 별첨1-2 견본(COMMON 조각)에 문서 이름만 바꿔 쓴다"
+      responses:
+        "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/slides:
+    parameters:
+      - { $ref: "#/components/parameters/documentId" }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [midnight, light] } }
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 발표자료(.pptx)로 내려받기(확정 불필요)"
+      responses:
+        "200": { description: OK, content: { "application/vnd.openxmlformats-officedocument.presentationml.presentation": { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: theme 값 오류 }
+
+  /documents/{documentId}/exports:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    post:
+      tags: [Export]
+      summary: "작성 중인 내용의 PDF 내보내기 요청(확정 불필요) — 비동기 잡(draft=true)"
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/ExportJob" } } } }
+
   /document-versions/{versionId}/preview:
     parameters: [{ $ref: "#/components/parameters/versionId" }]
     get:
@@ -1482,6 +1532,56 @@ paths:
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   # ================= Traceability =================
+  /projects/{projectId}/id-rules:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "식별자 부여 규칙: 종류별 접두어·구분 기호, 기능구분 7종(SRS·SDD·STD 공통), CSCI 약어(effectiveCode)"
+      responses: { "200": { description: OK } }
+    put:
+      tags: [Traceability]
+      summary: "식별자 규칙 저장(접두어 영문 대문자 1~4자·서로 다름, 구분 기호 - 또는 _). SRS 1.2.3.1·SDD 1.2.3.1·STD 1.2.3.1의 식별자 형식 표를 자동 갱신. 감사 로그 ID_RULES_UPDATED"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [prefixes], properties: { prefixes: { type: object, properties: { requirement: { type: string }, design: { type: string }, test: { type: string } } }, separator: { type: string, enum: ["-", "_"] } } } } }
+      responses: { "200": { description: OK }, "422": { description: 접두어·구분 기호 오류 } }
+
+  /projects/{projectId}/identifiers/next:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: kind, in: query, required: true, schema: { type: string, enum: [requirement, design, test] } }
+      - { name: category, in: query, required: false, schema: { type: string, enum: [SFR, IEIR, IDR, SSR, ECRR, SQR, ETR] } }
+      - { name: deviceId, in: query, required: false, schema: { type: string } }
+      - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+    get:
+      tags: [Traceability]
+      summary: "다음 식별자 추천(저장하지 않음). 일련번호는 CSCI별 세 자리, 백자리=CSC 순번, 십·일자리=그 안의 일련. 구간이 차면 같은 CSCI의 빈 번호, 없으면 409"
+      responses: { "200": { description: "{ id }" }, "409": { description: 번호 소진 } }
+
+  /projects/{projectId}/identifiers/check:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "식별자 규칙 점검: 형식·종류 접두어·장비명·기능구분 위반 목록과 중복 CSCI 약어"
+      responses: { "200": { description: "{ total, violations[], duplicateDeviceCodes[] }" } }
+
+  /projects/{projectId}/identifiers/renumber:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "모든 식별자를 규칙대로 다시 매긴다. apply=false(기본)는 계획만, apply=true는 실행(추적 연결·하위 요구사항·구성 설계식별자가 함께 옮겨지고 설계 항목이 없는 CSC/CSU는 만든다). 문서 본문에 직접 적은 옛 식별자는 바뀌지 않는다. 감사 로그 IDENTIFIERS_RENUMBERED"
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { apply: { type: boolean } } } } }
+      responses: { "200": { description: "{ applied, changes[{kind, oldId, newId}] }" } }
+
+  /projects/{projectId}/traceability-summary:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "CSCI별 현황(체계 수준 포함): 요구사항·설계·시험 수와 설계·시험이 없는 요구사항 수"
+      responses: { "200": { description: OK } }
+
   /projects/{projectId}/requirements:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
@@ -1500,12 +1600,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id, category]
+              required: [category]
               properties:
-                id: { type: string, example: "R-AAA-SFR-001" }
+                id: { type: string, example: "R-SRV-SFR-101", description: "생략하면 식별자 규칙대로 다음 번호를 붙인다(직접 입력도 가능)" }
                 category: { $ref: "#/components/schemas/RequirementCategory" }
                 description: { type: string }
                 parentRequirementId: { type: string }
+                deviceId: { type: string, description: "담당 CSCI(선택)" }
+                softwareUnitId: { type: string, format: uuid, description: "담당 CSC/CSU(선택). 주면 그 CSCI가 담당 CSCI가 된다" }
       responses:
         "201":
           description: Created
@@ -1560,6 +1662,10 @@ paths:
           in: query
           schema: { type: string, enum: [all, gap] }
           description: "gap이면 hasCoverageGap=true인 행만"
+        - name: deviceId
+          in: query
+          schema: { type: string }
+          description: "담당 CSCI로 거르기. none이면 CSCI를 지정하지 않은(체계 수준) 요구사항만"
       responses:
         "200":
           description: OK
@@ -1631,6 +1737,68 @@ paths:
         "422": { description: "내보낼 도식이 없음 / 300개 초과" }
         "429": { description: "요청 한도 초과 / 이미 만들고 있는 내보내기가 있음(사용자마다 한 번에 하나)" }
         "503": { description: "Chrome(또는 Edge)이 없어 이미지를 만들 수 없음" }
+
+  /projects/{projectId}/package:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Projects]
+      summary: "프로젝트 이전 파일(zip) 내보내기 — 문서·구성·이미지·버전·서명·추적성·참여자·감사 로그 전체. 프로젝트 소유자(또는 관리자)만. manifest.json의 SHA-256은 손상 확인용(서명·암호화 아님). 감사 로그 PROJECT_PACKAGE_EXPORTED"
+      responses:
+        "200": { description: "application/zip", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "403": { description: "소유자(또는 관리자)가 아님" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "이전 작업이 진행 중" }
+        "429": { description: 요청 한도 초과 }
+
+  /project-imports/preview:
+    post:
+      tags: [Projects]
+      summary: "이전 파일 가져오기 미리보기 — 같은 코드를 실행한 뒤 모두 되돌려 추가·변경·충돌·경고를 보여 준다. related는 같은 프로젝트에서 나온 사본(합칠 수 있는 프로젝트)"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: { type: string, format: binary, description: "이전 파일(zip, 200MB 이하)" }
+                mode: { type: string, enum: [new, merge], default: new }
+                policy: { type: string, enum: [newer, local, incoming], default: newer, description: "합칠 때 값이 다르면: 최신 우선 / 이 서버 유지 / 가져온 값" }
+                targetProjectId: { type: string, format: uuid, description: "mode=merge일 때 합칠 프로젝트(소유자만)" }
+                newName: { type: string, description: "mode=new일 때 새 프로젝트 이름(기본: 파일의 이름)" }
+      responses:
+        "200": { description: "{ report, related, package }" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "합칠 프로젝트가 같은 프로젝트에서 나온 사본이 아님" }
+        "413": { description: 파일이 너무 큼 }
+        "422": { description: "이전 파일이 아니거나 손상됨 / (합치기) 식별자 충돌 / 서버에 없는 문서 종류" }
+
+  /project-imports:
+    post:
+      tags: [Projects]
+      summary: "이전 파일 가져오기 — mode=new는 새 프로젝트(201, 가져온 사람이 소유자), mode=merge는 같은 프로젝트에서 나온 사본에 합침(200). 감사 로그 PROJECT_IMPORTED·PROJECT_MERGED"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: { type: string, format: binary }
+                mode: { type: string, enum: [new, merge], default: new }
+                policy: { type: string, enum: [newer, local, incoming], default: newer }
+                targetProjectId: { type: string, format: uuid }
+                newName: { type: string }
+      responses:
+        "200": { description: "합쳤음 { report }" }
+        "201": { description: "새 프로젝트를 만들었음 { report }" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "합칠 프로젝트가 같은 프로젝트에서 나온 사본이 아님" }
+        "413": { description: 파일이 너무 큼 }
+        "403": { description: "합칠 프로젝트의 소유자가 아님" }
+        "422": { description: "이전 파일이 아니거나 손상됨 / 식별자 충돌 / 서버에 없는 문서 종류" }
 
   /projects/{projectId}/schedule:
     parameters: [{ $ref: "#/components/parameters/projectId" }]

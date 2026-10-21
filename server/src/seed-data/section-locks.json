@@ -143,6 +143,26 @@
   },
   {
    "doc": "SDD",
+   "chapterNo": "3.3.1",
+   "lock": "NO_CONTENT"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "3.3.1.1",
+   "lock": "NO_CONTENT"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "3.3.1.2",
+   "lock": "NO_CONTENT"
+  },
+  {
+   "doc": "SDD",
+   "chapterNo": "3.3.1.3",
+   "lock": "NO_CONTENT"
+  },
+  {
+   "doc": "SDD",
    "chapterNo": "6",
    "lock": "NO_CONTENT"
   },
@@ -505,6 +525,116 @@
    "doc": "SCS",
    "chapterNo": "5",
    "lock": "NO_CONTENT"
+  },
+  {
+   "doc": "SSRS",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SSRS",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SSDD",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SSDD",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "ICD",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "ICD",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SUM",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SUM",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SCOM",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SCOM",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "STrP",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "STrP",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "OTESP",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "OTESP",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "OTESR",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "OTESR",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SIR",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "SIR",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "COM",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "COM",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "CPM",
+   "chapterNo": "1.1",
+   "lock": "FIXED"
+  },
+  {
+   "doc": "CPM",
+   "chapterNo": "1.3.1",
+   "lock": "FIXED"
   }
  ]
 }

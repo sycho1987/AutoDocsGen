@@ -1,6 +1,7 @@
 import { pool } from "../db";
 import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
 import { hardwareGenerators } from "./hardwareDiagrams";
+import { idRuleGenerators } from "./idRuleTables";
 import { scheduleGenerators } from "./scheduleDiagrams";
 import { structureGenerators } from "./structureDiagrams";
 import { tableGenerators } from "./tableDiagrams";
@@ -11,7 +12,7 @@ import { syncUnitSections } from "./unitSections";
 //  - 장비/CSC/CSU가 바뀔 때: trigger=structure 규칙
 //  - 원천 표를 저장할 때: 그 표를 근거로 하는 trigger=table 규칙
 //  - 사용자가 "다시 생성"을 누를 때: 그 블록의 kind 규칙(force)
-export const GENERATORS: GeneratorDef[] = [...structureGenerators, ...hardwareGenerators, ...tableGenerators, ...scheduleGenerators];
+export const GENERATORS: GeneratorDef[] = [...structureGenerators, ...hardwareGenerators, ...tableGenerators, ...scheduleGenerators, ...idRuleGenerators];
 
 /** 문서에 규칙을 실행한다. 규칙 하나가 실패해도 다른 규칙과 호출한 요청은 계속한다(개별 실패는 로그만 남김). */
 export async function runGenerators(
@@ -53,8 +54,21 @@ export async function refreshStructureBlocks(projectId: string): Promise<void> {
       await syncUnitSections(pool, doc).catch((err) => console.warn("[unitSections] 절 동기화 실패:", err instanceof Error ? err.message : err));
       await runGenerators(pool, doc, { trigger: "structure" });
     }
+    await refreshIdRuleBlocks(projectId); // CSCI 목록·약어가 식별자 형식 표에 들어간다
   } catch (err) {
     console.warn("[generated] 구성 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** 식별자 규칙·CSCI 약어가 바뀌었을 때 SRS·SDD·STD의 식별자 형식 표를 갱신한다. 실패해도 호출한 요청은 막지 않는다. */
+export async function refreshIdRuleBlocks(projectId: string): Promise<void> {
+  try {
+    const docs = (
+      await pool.query(`SELECT ${DOC_COLUMNS} FROM project_documents pd WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD')`, [projectId])
+    ).rows as GeneratedDoc[];
+    for (const doc of docs) await runGenerators(pool, doc, { trigger: "idrules" });
+  } catch (err) {
+    console.warn("[generated] 식별자 규칙 표 갱신 실패:", err instanceof Error ? err.message : err);
   }
 }
 

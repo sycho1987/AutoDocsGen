@@ -67,10 +67,12 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: /^\/exports\/[^/]+(\/file)?$/, need: "NONE" }, // 내보내기 작업·파일: 라우트가 요청한 본인(또는 관리자)만 허용
   { methods: ["GET"], re: /^\/projects$/, need: "NONE" }, // 목록은 라우트가 참여 프로젝트만 돌려준다
   { methods: ["POST"], re: /^\/projects$/, need: "CREATE_PROJECT", global: true },
+  { methods: ["POST"], re: /^\/project-imports(\/preview)?$/, need: "CREATE_PROJECT", global: true }, // 합치기(merge)는 라우트가 대상 프로젝트 소유자를 확인한다
   { methods: ALL, re: /^\/(users|audit-logs)(\/.*)?$/, need: "NONE" }, // 관리자 전용 라우터가 따로 막는다
   // ---- 프로젝트 (경로의 프로젝트 id) ----
   { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/clone$`), need: "CREATE_PROJECT", from: "project", global: true },
   { methods: ["DELETE"], re: new RegExp(`^/projects/${SEG}$`), need: "OWNER", from: "project" },
+  { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/package$`), need: "OWNER", from: "project" }, // 프로젝트 이전 파일(전체 사본)
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/(members|access)$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
@@ -82,6 +84,9 @@ export const RULES: readonly Rule[] = [
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "VERSION_CONFIRM", from: "document" },
   { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|slides|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
+  // 작성 중인 문서의 미리보기·내보내기(확정·검토·승인 없이, 읽기 권한)
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|slides|docx|hwpx)$`), need: "READ", from: "document" },
+  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/workflow$`), need: "APPROVE", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/signers$`), need: "SIGNERS_MANAGE", from: "version" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/signers/${SEG}$`), need: "SIGNERS_MANAGE", from: "signer" },

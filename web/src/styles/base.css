@@ -474,6 +474,9 @@ td > .select { min-width: 15rem; } /* "위원회 위원" 같은 긴 항목이 �
 .banner-danger::before { background-image: url("/krds-icons/ico_error_fill.svg"); }
 .banner-info { background: var(--color-surface-info); border-color: var(--color-border-info-light); }
 .banner-info::before { background-image: url("/krds-icons/ico_information_fill.svg"); }
+.banner-warning { background: var(--color-surface-warning); border-color: var(--color-border-warning-light); }
+.banner-warning::before { background-image: url("/krds-icons/ico_warning_fill.svg"); }
+.banner ul { margin: 0; padding-left: var(--space-4); }
 
 /* 관리 창의 목록: 수정/삭제·저장/취소 버튼은 한 줄로, 식별자 입력은 잘리지 않게 */
 .dialog-table td:last-child { white-space: nowrap; width: 1%; }

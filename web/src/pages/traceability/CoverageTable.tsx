@@ -1,4 +1,6 @@
 import type { TraceabilityMatrixRow } from "../../api/traceability-types";
+import type { Device } from "../../api/types";
+import { deviceCode } from "../../lib/identifiers";
 import { DESIGN_TYPES } from "./constants";
 
 // 추적표: 요구사항(식별자·종류·요구사항명) → 설계(식별자·종류) → 시험(식별자). 한 요구사항에 여럿이 연결되면 줄을 나눠 보여 준다.
@@ -13,7 +15,7 @@ const lines = (items: string[]) =>
     </div>
   );
 
-export function CoverageTable({ matrix }: { matrix: TraceabilityMatrixRow[] | null }) {
+export function CoverageTable({ matrix, devices }: { matrix: TraceabilityMatrixRow[] | null; devices: Device[] }) {
   return (
     <div className="table-wrap">
       <table>
@@ -21,6 +23,7 @@ export function CoverageTable({ matrix }: { matrix: TraceabilityMatrixRow[] | nu
           <tr>
             <th scope="col">요구사항 식별자</th>
             <th scope="col">종류</th>
+            <th scope="col">담당</th>
             <th scope="col">요구사항명</th>
             <th scope="col">상위 요구사항</th>
             <th scope="col">설계 식별자</th>
@@ -34,6 +37,19 @@ export function CoverageTable({ matrix }: { matrix: TraceabilityMatrixRow[] | nu
             <tr key={row.requirement.id}>
               <td>{row.requirement.id}</td>
               <td>{row.requirement.category}</td>
+              <td>
+                {row.requirement.deviceId ? (
+                  <>
+                    {(() => {
+                      const d = devices.find((x) => x.id === row.requirement.deviceId);
+                      return d ? deviceCode(d) : row.requirement.deviceId;
+                    })()}
+                    {row.requirement.softwareUnitName && <span className="hint block">{row.requirement.softwareUnitName}</span>}
+                  </>
+                ) : (
+                  <span className="hint">체계</span>
+                )}
+              </td>
               <td>{row.requirement.description ?? "-"}</td>
               <td>{row.requirement.parentRequirementId ?? "-"}</td>
               <td>{lines(row.designs.map((d) => d.id))}</td>

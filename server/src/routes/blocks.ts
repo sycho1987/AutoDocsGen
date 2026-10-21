@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import path from "path";
 import { pool } from "../db";
 import { asyncHandler, notFound, parseBody, unprocessable } from "../http";
 import {

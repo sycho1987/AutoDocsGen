@@ -1,7 +1,9 @@
 import { closeDiagramRenderer, renderMermaid, svgToPng } from "../services/diagramRender";
 
 // 기능 검증·시연용 샘플 프로젝트 "산출물 검증용"을 만든다.
-//  - 모든 산출물(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)을 작성 대상으로 선택하고 CSCI별 SDD·SRS도 만든다.
+//  - 기술문서 목록 22종(별첨1-2)을 모두 작성 대상으로 선택하고 CSCI별 SDD·SRS도 만든다. 개별 서식이 있는 11종은 Ver 1.0을 확정·서명하고,
+//    표준 목차만 있는 새 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 일부러 **확정하지 않은 작성 중** 상태로 둔다
+//    (검토·승인 없이 미리보기·내보내기가 되는 것을 보여 주기 위해). 새 11종의 빈 절에는 데모 문구를 채운다.
 //  - CSCI 3개 × CSC 3개 × CSU 3개를 만들고, 요구사항·설계·시험·추적 연결, 용어집, 개념도, 인터페이스·조직·일정 표를 채운다.
 //  - 역할별 데모 사용자(작성자·검토자 2·승인자·위원·요청자)를 만들고 프로젝트 참여자로 등록한다. 서명자는 이들의 소속·부서·직책 프로필로 채운다.
 //  - 나머지 양식 예시의 [자리표시자]는 가상 체계의 맥락에 맞는 값으로 채운다(fillPlaceholders).
@@ -18,6 +20,9 @@ export interface DemoApi {
   delete(path: string): Promise<any>;
   upload(path: string, filename: string, data: Buffer, mime: string): Promise<any>;
 }
+
+/** 표준 목차만 있는 문서(개별 서식 없음). 데모에서는 확정하지 않고 작성 중으로 둔다. */
+export const DRAFT_DEMO_DOCS = ["SSRS", "SSDD", "ICD", "SUM", "SCOM", "STrP", "OTESP", "OTESR", "SIR", "COM", "CPM"];
 
 export interface DemoOptions {
   /** 모든 문서의 Ver 1.0을 확정하고 서명까지 마친다(미리보기·PDF·PPT 시연에 필요). 기본 true */
@@ -70,7 +75,7 @@ const SYSTEM = {
 
 const CSCIS = [
   {
-    id: "VAL-HW-001", name: "감시정보 처리 서버", parent: null as string | null,
+    id: "VAL-HW-001", code: "SRV", name: "감시정보 처리 서버", parent: null as string | null,
     cscs: [
       ["표적 융합 CSC", ["센서 입력 정합 CSU", "표적 상관 CSU", "융합 궤적 생성 CSU"]],
       ["위협 평가 CSC", ["위협도 산출 CSU", "우선순위 결정 CSU", "경보 판단 CSU"]],
@@ -78,7 +83,7 @@ const CSCIS = [
     ],
   },
   {
-    id: "VAL-HW-002", name: "지휘통제 콘솔", parent: "VAL-HW-001",
+    id: "VAL-HW-002", code: "CON", name: "지휘통제 콘솔", parent: "VAL-HW-001",
     cscs: [
       ["상황도 표시 CSC", ["지도 렌더링 CSU", "표적 심볼 표시 CSU", "경보 팝업 CSU"]],
       ["운용자 입력 CSC", ["명령 입력 CSU", "권한 확인 CSU", "입력 검증 CSU"]],
@@ -86,7 +91,7 @@ const CSCIS = [
     ],
   },
   {
-    id: "VAL-HW-003", name: "통신 중계 장치", parent: "VAL-HW-001",
+    id: "VAL-HW-003", code: "RLY", name: "통신 중계 장치", parent: "VAL-HW-001",
     cscs: [
       ["메시지 송수신 CSC", ["메시지 인코딩 CSU", "메시지 디코딩 CSU", "송수신 큐 관리 CSU"]],
       ["링크 관리 CSC", ["링크 상태 감시 CSU", "재접속 처리 CSU", "대역폭 제어 CSU"]],
@@ -109,7 +114,8 @@ const REQUIREMENTS: [string, "SFR" | "IEIR" | "IDR" | "SSR" | "SQR" | "ETR", str
   ["R-VCS-ETR-001", "ETR", "링크 단절 시 3회까지 자동 재접속을 시도하여야 한다."], // 일부러 설계·시험 연결을 비워 둔다(갭 시연)
 ];
 
-// 설계 식별자 = CSU(27개)의 설계식별자. 요구사항 → CSU 연결 계획: [요구사항, [CSU 이름 조각...], 시험]
+// 아래 R-VCS-…·T-VCS-… 는 데모 데이터 안의 열쇠일 뿐이다. 실제 식별자는 서버가 식별자 규칙(CSCI 약어·CSC 순번)대로 부여한다.
+// 설계 식별자 = CSU(27개)의 설계식별자(구성을 등록하면 자동 부여). 요구사항 → CSU 연결 계획: [요구사항, [CSU 이름 조각...], 시험]
 const LINKS: [string, string[], string | null][] = [
   ["R-VCS-SFR-001", ["센서 입력 정합", "표적 상관", "융합 궤적 생성"], "T-VCS-001"],
   ["R-VCS-SFR-002", ["위협도 산출", "우선순위 결정"], "T-VCS-002"],
@@ -232,45 +238,59 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   }
   log(`참여자: 데모 사용자 ${DEMO_USERS.length}명(새로 만든 ${createdUsers}명)`);
 
-  // 1) 구성: CSCI → CSC → CSU (설계식별자 D-VCS-001…)
-  let seq = 0;
-  const csuIds = new Map<string, string>(); // CSU 이름 → 설계식별자
-  const csuInfo = new Map<string, { unitId: string; deviceId: string }>();
+  // 1) 구성: CSCI(식별자용 약어 포함) → CSC → CSU. 설계식별자는 서버가 규칙대로 붙인다(CSC = k00, CSU = k00+j)
+  const csuIds = new Map<string, string>(); // CSU 이름 → 설계식별자(서버가 부여)
+  const csuInfo = new Map<string, { unitId: string; deviceId: string; cscId: string }>();
   let unitCount = 0;
   for (const csci of CSCIS) {
-    await api.post(`/projects/${P}/devices`, { id: csci.id, name: csci.name, ...(csci.parent ? { parentDeviceId: csci.parent } : {}) });
+    await api.post(`/projects/${P}/devices`, { id: csci.id, name: csci.name, idCode: csci.code, ...(csci.parent ? { parentDeviceId: csci.parent } : {}) });
   }
   for (const csci of CSCIS) {
     for (const [cscName, csus] of csci.cscs) {
-      const csc = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSC", name: cscName, designIdentifier: `C-VCS-${String(csci.cscs.findIndex((c) => c[0] === cscName) + 1 + CSCIS.indexOf(csci) * 3).padStart(3, "0")}` });
+      const csc = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSC", name: cscName });
       unitCount += 1;
       for (const csuName of csus as readonly string[]) {
-        seq += 1;
-        const did = `D-VCS-${String(seq).padStart(3, "0")}`;
-        const unit = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSU", name: csuName, parentUnitId: csc.id, designIdentifier: did });
-        csuIds.set(csuName, did);
-        csuInfo.set(csuName, { unitId: unit.id, deviceId: csci.id });
+        const unit = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSU", name: csuName, parentUnitId: csc.id });
+        csuIds.set(csuName, unit.designIdentifier);
+        csuInfo.set(csuName, { unitId: unit.id, deviceId: csci.id, cscId: csc.id });
         unitCount += 1;
       }
     }
   }
-  log(`구성: CSCI ${CSCIS.length}, CSC/CSU ${unitCount}`);
+  log(`구성: CSCI ${CSCIS.length}, CSC/CSU ${unitCount}(설계식별자 자동 부여)`);
 
-  // 2) 요구사항·설계·시험·추적 연결 (문서보다 먼저 만들어야 문서 뒤의 추적표에 반영된다)
-  for (const [id, category, description] of REQUIREMENTS) await api.post(`/projects/${P}/requirements`, { id, category, description });
-  for (const [csuName, did] of csuIds) await api.post(`/projects/${P}/design-items`, { id: did, type: "STRUCTURE", description: `${csuName} 설계` });
-  for (const [id, , description] of TESTS) await api.post(`/projects/${P}/test-cases`, { id, description });
-  for (const [reqId, parts, testId] of LINKS) {
+  // 2) 요구사항·시험(식별자 자동 부여, 첫 연결 CSU의 CSC를 담당으로 지정)·추적 연결 (문서보다 먼저 만들어야 문서 뒤의 추적표에 반영된다)
+  const firstCsu = (reqKey: string) => {
+    const parts = LINKS.find((l) => l[0] === reqKey)?.[1] ?? [];
+    const name = parts.map((p) => [...csuIds.keys()].find((n) => n.startsWith(p))).find((n): n is string => Boolean(n));
+    return name ? csuInfo.get(name) : undefined;
+  };
+  const reqId = new Map<string, string>();
+  for (const [key, category, description] of REQUIREMENTS) {
+    const at = firstCsu(key);
+    // 연결 계획이 없는 요구사항은 세 번째 CSCI(통신 중계 장치) 직속으로 둔다(구성 연결은 선택이라는 것을 보여 준다)
+    const created = await api.post(`/projects/${P}/requirements`, { category, description, ...(at ? { softwareUnitId: at.cscId } : { deviceId: CSCIS[2].id }) });
+    reqId.set(key, created.id);
+  }
+  const testId = new Map<string, string>();
+  for (const [key, , description] of TESTS) {
+    const owner = LINKS.find((l) => l[2] === key);
+    const at = owner ? firstCsu(owner[0]) : undefined;
+    const category = owner ? REQUIREMENTS.find((r) => r[0] === owner[0])![1] : "SFR";
+    const created = await api.post(`/projects/${P}/test-cases`, { category, description, ...(at ? { softwareUnitId: at.cscId } : {}) });
+    testId.set(key, created.id);
+  }
+  for (const [reqKey, parts, tKey] of LINKS) {
     const csus = parts.map((p) => [...csuIds.keys()].find((n) => n.startsWith(p))).filter((n): n is string => Boolean(n));
     for (const [i, name] of csus.entries()) {
       const info = csuInfo.get(name)!;
-      await api.post("/traceability-links", { requirementId: reqId, designId: csuIds.get(name), ...(i === 0 && testId ? { testId } : {}), deviceId: info.deviceId, softwareUnitId: info.unitId });
+      await api.post("/traceability-links", { requirementId: reqId.get(reqKey), designId: csuIds.get(name), ...(i === 0 && tKey ? { testId: testId.get(tKey) } : {}), deviceId: info.deviceId, softwareUnitId: info.unitId });
     }
   }
   log(`추적성: 요구사항 ${REQUIREMENTS.length}, 설계 ${csuIds.size}, 시험 ${TESTS.length}`);
 
   // 3) 산출물: 모든 문서를 작성 대상으로 + CSCI별 SDD·SRS
-  const ALL_DOCS = ["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SIP", "SIG", "SVD", "SPS", "SCS"];
+  const ALL_DOCS = ((await api.get("/document-types")) as { code: string }[]).map((t) => t.code);
   await api.put(`/projects/${P}/documents`, ALL_DOCS.map((documentTypeCode) => ({ documentTypeCode, status: "PLANNED" })));
   for (const csci of CSCIS) for (const code of ["SDD", "SRS"]) await api.post(`/projects/${P}/documents/instances`, { documentTypeCode: code, deviceId: csci.id });
 
@@ -324,8 +344,8 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
     ["VCS-IIR-003", "명령 전달", "메시지 송수신 CSC", "TCP/IP", "TCP", "교전 명령"],
   ]);
   await saveTable(docOf("SRS"), "2.3.1", "외부 인터페이스 요구목록", ["식별자명(식별자)", "대상체계 체계명", "연동관련항목", "사용자", "버전", "참조문서"], [
-    ["표적정보 수신(R-VCS-IEIR-001)", "탐지 레이다", "표적 위치·속도", "운용자", "1.0", "ICD-RDR-001"],
-    ["교전명령 전송(R-VCS-IEIR-002)", "사격통제 장비", "교전 명령", "운용자", "1.0", "ICD-FCS-001"],
+    [`표적정보 수신(${reqId.get("R-VCS-IEIR-001")})`, "탐지 레이다", "표적 위치·속도", "운용자", "1.0", "ICD-RDR-001"],
+    [`교전명령 전송(${reqId.get("R-VCS-IEIR-002")})`, "사격통제 장비", "교전 명령", "운용자", "1.0", "ICD-FCS-001"],
   ]);
   await saveTable(docOf("STD"), "3.5.1", "참가조직", ["구분", "참가조직", "주요 역할 및 책임"], [
     ["시험준비", "체계개발팀", "시험환경 구축, 시험데이터 준비"], ["시험실시", "소프트웨어시험팀", "시험 수행 및 결과 기록"],
@@ -370,9 +390,22 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
   }
   log(`양식 예시 채움: ${filled}개 블록`);
 
-  // 8) 버전 확정과 서명(미리보기·PDF·발표자료 시연용)
+  // 7b) 표준 목차만 있는 새 문서: 내용이 없는 하위 절에 데모 문구를 채운다(양식 예시가 없으므로).
+  for (const doc of docs.filter((d) => DRAFT_DEMO_DOCS.includes(d.documentTypeCode))) {
+    const detail = await detailOf(doc.id);
+    const nos = detail.sections.map((x: any) => x.chapterNo as string);
+    for (const sec of detail.sections) {
+      const isLeaf = !nos.some((n) => n.startsWith(`${sec.chapterNo}.`));
+      if (!isLeaf || sec.locked || sec.blocks.length > 0 || sec.contentLock === "FIXED" || sec.contentLock === "NO_CONTENT") continue;
+      const block = await api.post(`/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 0 });
+      await api.post(`/blocks/${block.id}/revisions`, { payload: { markdown: `○ ${DEMO_PROJECT_NAME}(${SYSTEM.deviceAbbr})의 ${String(sec.title).replace(/[[\]]/g, "")}에 대한 데모 문구입니다. 실제 사업에서는 이 절의 안내에 따라 내용을 작성합니다.` } });
+      filled += 1;
+    }
+  }
+
+  // 8) 버전 확정과 서명(미리보기·PDF·발표자료 시연용). 표준 목차만 있는 새 문서는 확정하지 않고 작성 중으로 둔다.
   if (confirmVersions) {
-    for (const doc of docs) {
+    for (const doc of docs.filter((d) => !DRAFT_DEMO_DOCS.includes(d.documentTypeCode))) {
       const version = await api.post(`/documents/${doc.id}/versions`, { changeSummary: "검증용 신규 제정" });
       // 서명자는 데모 사용자의 프로필(소속·부서·직책/직급)을 그대로 쓴다.
       for (const u of DEMO_USERS.filter((x) => x.signs)) {
@@ -380,7 +413,7 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
         await api.post(`/signers/${signer.id}/sign`);
       }
     }
-    log(`버전 확정: ${docs.length}개 문서`);
+    log(`버전 확정: ${docs.filter((d) => !DRAFT_DEMO_DOCS.includes(d.documentTypeCode)).length}개 문서(나머지 ${DRAFT_DEMO_DOCS.length}개는 작성 중)`);
   }
 
   await closeDiagramRenderer();

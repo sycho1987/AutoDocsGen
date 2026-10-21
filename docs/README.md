@@ -13,11 +13,14 @@
 | [progress.md](progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
 | [history.md](history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
 | [windows-standalone.md](windows-standalone.md) | Windows standalone 데모 계획(확정된 것·미정 사항·점검 목록) |
+| [identifier-rules.md](identifier-rules.md) | 요구사항·설계·시험 식별자 규칙(형식, 백·십·일자리 번호 체계, 구성 연결, 일괄 재부여) |
+| [project-transfer.md](project-transfer.md) | 프로젝트 이전(내보내기·가져오기·합치기): 파일 형식, 합치기 규칙, 한계 |
 
 ## 규칙 · 분석 (양식 기준)
 | 문서 | 내용 |
 |---|---|
 | [tailoring-rules.md](tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검과 승인 게이트, 확인이 필요한 판단 |
+| [standard-toc-review.md](standard-toc-review.md) | 별첨1-2 기술문서 목록 22종과 표준 목차 대조 결과(새 문서 11종 처리 내용) |
 | [section-classification.md](section-classification.md) · [.csv](section-classification.csv) | 전 절 분류(필수·조건부·선택·구분용·자동)와 절별 내용 제한 |
 | [shared-items.md](shared-items.md) | 산출문서 간 공유 절과 공유 블록 후보 |
 | [diagrams-guide.md](diagrams-guide.md) | 문서별 필요 도식, 생성 방식(자동·AI 초안), 실험 결과, 구현 현황 |

@@ -146,6 +146,27 @@ await page.waitForTimeout(500);
 await diagramsCard.screenshot({ path: path.join(outDir, "30-diagrams-card.png") });
 console.log("shot 30-diagrams-card");
 
+// 프로젝트 이전 카드와 합치기 미리보기: 이 서버에서 내보낸 파일을 같은 프로젝트에 합쳐 보는 화면(바뀐 것이 없으면 모두 "같음")
+await page.reload();
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+const transferCard = page.locator("#card-transfer");
+await transferCard.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await transferCard.screenshot({ path: path.join(outDir, "31-transfer-card.png") });
+console.log("shot 31-transfer-card");
+const pkgFile = path.join(os.tmpdir(), `autodocsgen-manual-pkg-${process.pid}.zip`);
+fs.writeFileSync(pkgFile, Buffer.from(await (await fetch(`${BASE}/api/v1/projects/${P}/package`, { headers: { authorization: `Bearer ${token}` } })).arrayBuffer()));
+await transferCard.getByRole("button", { name: "이전 파일 합치기" }).click();
+const mergeDialog = page.getByRole("dialog", { name: /이전 파일 합치기/ });
+await mergeDialog.locator("input[type=file]").setInputFiles(pkgFile);
+await mergeDialog.getByRole("button", { name: "미리보기" }).click();
+await mergeDialog.getByText(/미리보기입니다/).waitFor();
+await page.waitForTimeout(500);
+await mergeDialog.screenshot({ path: path.join(outDir, "32-transfer-merge-preview.png") });
+console.log("shot 32-transfer-merge-preview");
+fs.rmSync(pkgFile, { force: true });
+await page.keyboard.press("Escape");
+
 // 문서 편집기
 const open = async (doc, chapter) => {
   await page.goto(`${BASE}/projects/${P}/documents/${doc.id}`);
@@ -192,13 +213,32 @@ await shot("15-preview");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
+// 확정하지 않은 새 문서(SSRS): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
+await open(docOf("SSRS"), "3.7");
+await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+await page.getByLabel("내보낼 내용").waitFor();
+await shot("33-export-draft");
+await page.getByRole("button", { name: /작성 중 HTML 미리보기/ }).click();
+await page.frameLocator("iframe.preview-frame").getByText("작성 중(미확정)").first().waitFor();
+await shot("34-preview-draft");
+await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
 await page.goto(`${BASE}/projects/${P}/traceability`);
 await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
 await shot("16-traceability", { fullPage: true });
+// 식별자 규칙·점검·일괄 재부여 창
+await page.getByRole("button", { name: "식별자 규칙 규칙·점검" }).click();
+const rulesDialog = page.getByRole("dialog", { name: /식별자 규칙/ });
+await rulesDialog.getByText("규칙 점검").first().waitFor();
+await page.waitForTimeout(500);
+await rulesDialog.screenshot({ path: path.join(outDir, "35-id-rules.png") });
+console.log("shot 35-id-rules");
+await rulesDialog.getByRole("button", { name: "닫기" }).click();
 // 요구사항 식별자 관리 창(목록 + 추가/수정/삭제)
 await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).waitFor();
-await page.getByRole("button", { name: /R-VCS-SFR-001 수정/ }).click();
+await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).getByRole("button", { name: /^R-SRV-SFR-101 수정$/ }).click(); // 식별자는 규칙대로 자동 부여된 것
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screenshot({ path: path.join(outDir, "23-trace-dialog.png") });
 console.log("shot 23-trace-dialog");
 await page.keyboard.press("Escape");

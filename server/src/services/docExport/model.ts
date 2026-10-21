@@ -1,6 +1,6 @@
 import MarkdownIt from "markdown-it";
 import { pool } from "../../db";
-import { loadVersionData, VersionData, VersionSigner } from "../../render/data";
+import { DocRef, DRAFT_SUMMARY, loadVersionData, VersionData, VersionSigner } from "../../render/data";
 import { paragraphizeMarkdown } from "../../render/blocks";
 import { fmtDate, shortVersion, topLevelOf } from "../../render/format";
 import { measureImage, svgToPng } from "../diagramRender";
@@ -258,7 +258,7 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
   const first = data.history[0];
   const upToCurrent = data.history.slice(0, data.history.findIndex((v) => v.id === version.id) + 1);
   const modelNo = version.modelNo ? ` ${version.modelNo}` : "";
-  const safe = `${version.projectName}_${version.documentTypeCode}_Ver${version.versionNo}`.replace(/[\\/:*?"<>|\s]+/g, "_");
+  const safe = `${version.projectName}_${version.documentTypeCode}_Ver${version.versionNo}${version.changeSummary === DRAFT_SUMMARY ? "_작성중" : ""}`.replace(/[\\/:*?"<>|\s]+/g, "_");
   const publish = publishDate(data);
   return {
     meta: {
@@ -296,8 +296,8 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
   };
 }
 
-export async function loadExportDoc(versionId: string): Promise<ExportDoc | null> {
-  const data = await loadVersionData(versionId);
+export async function loadExportDoc(ref: DocRef): Promise<ExportDoc | null> {
+  const data = await loadVersionData(ref);
   if (!data) return null;
   const docs = await pool.query(
     `SELECT document_type_code AS code FROM project_documents WHERE project_id = $1 AND status <> 'TAILORED_OUT'`,

@@ -1,26 +1,26 @@
 import { useState } from "react";
 import { api } from "../../api/client";
 import type { RequirementItem } from "../../api/traceability-types";
-import { REQUIREMENT_CATEGORIES } from "./constants";
+import { AssignFields, IdInput } from "./AssignFields";
+import { type Assign, EMPTY_ASSIGN } from "./assign";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
 import { deleteWithConfirm } from "./deleteWithConfirm";
+import { assignLabel } from "./assignLabel";
 
 // ───────────────────────── 요구사항 ─────────────────────────
-export function RequirementDialog({ projectId, busy, run, onClose, items }: Common & { items: RequirementItem[] }) {
-  const [add, setAdd] = useState({ id: "", category: REQUIREMENT_CATEGORIES[0], name: "", parent: "" });
-  const [edit, setEdit] = useState<{ id: string; newId: string; category: string; name: string; parent: string } | null>(null);
+export function RequirementDialog({ projectId, devices, busy, run, onClose, items }: Common & { items: RequirementItem[] }) {
+  const [assign, setAssign] = useState<Assign>(EMPTY_ASSIGN);
+  const [manualId, setManualId] = useState<string | null>(null);
+  const [add, setAdd] = useState({ name: "", parent: "" });
+  const [edit, setEdit] = useState<{ id: string; newId: string; assign: Assign; name: string; parent: string } | null>(null);
   const base = `/projects/${projectId}/requirements`;
 
   return (
     <Dialog title="요구사항 식별자 관리" onClose={onClose}>
-      <p className="hint">요구사항 식별자·종류·요구사항명을 등록합니다. 식별자를 바꾸면 추적 연결이 새 식별자로 따라갑니다.</p>
+      <p className="hint">기능구분과 담당 CSCI·CSC/CSU(선택)를 고르면 식별자 규칙대로 식별자가 붙습니다(<strong>{`{R}-{CSCI 약어}-{기능구분}-{백자리=CSC, 십·일자리=일련}`}</strong>). 식별자를 바꾸면 추적 연결이 새 식별자로 따라갑니다.</p>
       <div className="row">
-        <input className="input" aria-label="새 요구사항 식별자" placeholder="식별자 (필수)" value={add.id} onChange={(e) => setAdd({ ...add, id: e.target.value })} />
-        <select className="select" aria-label="새 요구사항 종류" value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>
-          {REQUIREMENT_CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
+        <AssignFields projectId={projectId} devices={devices} value={assign} onChange={setAssign} name="새 요구사항" />
+        <IdInput projectId={projectId} kind="requirement" assign={assign} refreshKey={items.length} manualId={manualId} onManualId={setManualId} name="새 요구사항" />
         <input className="input flex-1" aria-label="새 요구사항명" placeholder="요구사항명" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />
         <select className="select" aria-label="새 요구사항의 상위 요구사항" value={add.parent} onChange={(e) => setAdd({ ...add, parent: e.target.value })}>
           <option value="">상위 없음</option>
@@ -32,11 +32,12 @@ export function RequirementDialog({ projectId, busy, run, onClose, items }: Comm
         </select>
         <button
           className="btn btn-primary"
-          disabled={busy || !add.id.trim()}
+          disabled={busy || manualId === ""}
           onClick={() =>
             run(async () => {
-              await api.post(base, { id: add.id.trim(), category: add.category, description: add.name.trim() || undefined, parentRequirementId: add.parent || undefined });
-              setAdd({ id: "", category: add.category, name: "", parent: "" });
+              await api.post(base, { id: manualId?.trim() || undefined, category: assign.category, description: add.name.trim() || undefined, parentRequirementId: add.parent || undefined, deviceId: assign.deviceId || undefined, softwareUnitId: assign.unitId || undefined });
+              setAdd({ name: "", parent: "" });
+              setManualId(null);
             })
           }
         >
@@ -48,7 +49,7 @@ export function RequirementDialog({ projectId, busy, run, onClose, items }: Comm
           <thead>
             <tr>
               <th scope="col">식별자</th>
-              <th scope="col">종류</th>
+              <th scope="col">기능구분 · 담당</th>
               <th scope="col">요구사항명</th>
               <th scope="col">상위 요구사항</th>
               <th scope="col"></th>
@@ -62,11 +63,9 @@ export function RequirementDialog({ projectId, busy, run, onClose, items }: Comm
                     <input className="input" aria-label={`${r.id} 식별자 수정`} value={edit.newId} onChange={(e) => setEdit({ ...edit, newId: e.target.value })} />
                   </td>
                   <td>
-                    <select className="select" aria-label={`${r.id} 종류 수정`} value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>
-                      {REQUIREMENT_CATEGORIES.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
+                    <div className="stack gap-1">
+                      <AssignFields projectId={projectId} devices={devices} value={edit.assign} onChange={(a) => setEdit({ ...edit, assign: a })} name={r.id} />
+                    </div>
                   </td>
                   <td>
                     <input className="input" aria-label={`${r.id} 요구사항명 수정`} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
@@ -93,9 +92,11 @@ export function RequirementDialog({ projectId, busy, run, onClose, items }: Comm
                         run(async () => {
                           await api.patch(`${base}/${encodeURIComponent(r.id)}`, {
                             id: edit.newId.trim() !== r.id ? edit.newId.trim() : undefined,
-                            category: edit.category,
+                            category: edit.assign.category,
                             description: edit.name.trim() || null,
                             parentRequirementId: edit.parent || null,
+                            deviceId: edit.assign.deviceId || null,
+                            softwareUnitId: edit.assign.unitId || null,
                           });
                           setEdit(null);
                         })
@@ -106,14 +107,14 @@ export function RequirementDialog({ projectId, busy, run, onClose, items }: Comm
               ) : (
                 <tr key={r.id}>
                   <td>{r.id}</td>
-                  <td>{r.category}</td>
+                  <td>{r.category} · {assignLabel(r, devices)}</td>
                   <td>{r.description ?? "-"}</td>
                   <td>{r.parentRequirementId ?? "-"}</td>
                   <td>
                     <RowActions
                       busy={busy}
                       label={r.id}
-                      onEdit={() => setEdit({ id: r.id, newId: r.id, category: r.category, name: r.description ?? "", parent: r.parentRequirementId ?? "" })}
+                      onEdit={() => setEdit({ id: r.id, newId: r.id, assign: { category: r.category, deviceId: r.deviceId ?? "", unitId: r.softwareUnitId ?? "" }, name: r.description ?? "", parent: r.parentRequirementId ?? "" })}
                       onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(r.id)}`, `요구사항 '${r.id}'`)))}
                     />
                   </td>

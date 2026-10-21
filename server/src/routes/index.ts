@@ -11,8 +11,10 @@ import { documentTypesRouter } from "./documentTypes";
 import { documentVersionsRouter } from "./documentVersions";
 import { documentsRouter } from "./documents";
 import { exportRouter } from "./exportRoutes";
+import { identifiersRouter } from "./identifiers";
 import { membersRouter } from "./members";
 import { progressRouter } from "./progress";
+import { projectPackagesRouter } from "./projectPackages";
 import { projectsRouter } from "./projects";
 import { reviewRouter } from "./review";
 import { scheduleRouter } from "./schedule";
@@ -34,6 +36,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: blocksRouter },
   { prefix: "", router: reviewRouter },
   { prefix: "", router: traceabilityItemsRouter },
+  { prefix: "", router: identifiersRouter },
   { prefix: "", router: traceabilityRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: scheduleRouter },
@@ -43,6 +46,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: exportRouter },
   { prefix: "", router: diagramExportRouter },
   { prefix: "", router: assetsRouter },
+  { prefix: "", router: projectPackagesRouter },
   { prefix: "/users", router: usersRouter },
   { prefix: "/audit-logs", router: auditRouter },
 ];

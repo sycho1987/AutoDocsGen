@@ -1,6 +1,8 @@
 flowchart LR
   LOGIN["로그인<br/>/login"] --> LIST["프로젝트 목록<br/>/"]
   LIST --> NEW["새 프로젝트<br/>/projects/new"]
+  LIST -- "이전 파일 가져오기" --> IMPORT["프로젝트 가져오기 창<br/>(미리보기 → 실행)"]
+  IMPORT --> HOME
   NEW --> HOME
   LIST --> HOME["프로젝트 홈<br/>/projects/:id"]
 
@@ -14,6 +16,7 @@ flowchart LR
     H8["도식<br/>(SVG·PNG·zip 내려받기)"]
     H7["프로젝트 일정<br/>(작업·마일스톤 → SDP 6장 간트)"]
     H6["프로젝트 참여자"]
+    H9["프로젝트 이전<br/>(내보내기·합치기)"]
   end
   HOME --- HOMECARDS
   HOME -- "복제·삭제" --> LIST
@@ -26,6 +29,7 @@ flowchart LR
     T2["설계 식별자"]
     T3["시험 식별자"]
     T4["추적 연결"]
+    T5["식별자 규칙<br/>(규칙·점검·일괄 재부여)"]
   end
   TRACE --- TRACEDLG
 
@@ -34,7 +38,7 @@ flowchart LR
   subgraph EDITORDLG["편집기의 창·패널"]
     direction TB
     E1["블록 편집<br/>(텍스트·표·이미지·도식, AI 초안)"]
-    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word·PPTX"]
+    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word·PPTX<br/>(확정 전 작성 중 문서 포함)"]
     E3["제개정·검토 관리<br/>점검·버전 확정·승인"]
     E4["작성자·검토자·승인자 관리<br/>서명"]
   end

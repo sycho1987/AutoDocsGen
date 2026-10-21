@@ -26,13 +26,22 @@ const LinkCreate = z.object({
 traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(async (req, res) => {
   const categoryFilter = req.query.category as string | undefined;
   const coverageFilter = req.query.coverage as string | undefined;
+  const deviceFilter = req.query.deviceId as string | undefined; // 담당 CSCI로 거르기(빈 값 = 전체, "none" = 체계 수준)
 
   const reqParams: any[] = [req.params.projectId];
-  let reqSql = `SELECT id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId" FROM requirement_items WHERE project_id = $1`;
+  let reqSql = `SELECT r.id, r.project_id AS "projectId", r.category, r.description, r.parent_requirement_id AS "parentRequirementId",
+       r.device_id AS "deviceId", r.software_unit_id AS "softwareUnitId", d.name AS "deviceName", su.name AS "softwareUnitName"
+     FROM requirement_items r LEFT JOIN devices d ON d.id = r.device_id LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1`;
   if (categoryFilter) {
     reqParams.push(categoryFilter);
-    reqSql += ` AND category = $${reqParams.length}`;
+    reqSql += ` AND r.category = $${reqParams.length}`;
   }
+  if (deviceFilter === "none") reqSql += ` AND r.device_id IS NULL`;
+  else if (deviceFilter) {
+    reqParams.push(deviceFilter);
+    reqSql += ` AND r.device_id = $${reqParams.length}`;
+  }
+  reqSql += ` ORDER BY r.id`;
   const requirements = await pool.query(reqSql, reqParams);
   const reqIds = requirements.rows.map((r) => r.id);
 
@@ -49,7 +58,7 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   const testIds = [...new Set(links.map((l) => l.testId).filter(Boolean))];
 
   const designs = designIds.length
-    ? (await pool.query(`SELECT id, project_id AS "projectId", type, description FROM design_items WHERE id = ANY($1)`, [designIds])).rows
+    ? (await pool.query(`SELECT id, project_id AS "projectId", type, category, description FROM design_items WHERE id = ANY($1)`, [designIds])).rows
     : [];
   const tests = testIds.length
     ? (await pool.query(`SELECT id, project_id AS "projectId", description FROM test_cases WHERE id = ANY($1)`, [testIds])).rows

@@ -2,11 +2,19 @@ erDiagram
   projects {
     uuid id PK
     string name
+    json id_rules
+  }
+  entity_origins {
+    uuid project_id PK
+    string entity_type PK
+    string local_id PK
+    string origin_id
   }
   devices {
     string id PK
     uuid project_id FK
     string name
+    string id_code
     string parent_device_id FK
   }
   software_units {
@@ -40,16 +48,24 @@ erDiagram
     uuid project_id FK
     requirement_category category
     string parent_requirement_id FK
+    string device_id FK
+    uuid software_unit_id FK
   }
   design_items {
     string id PK
     uuid project_id FK
     design_item_type type
+    string category
+    string device_id FK
+    uuid software_unit_id FK
   }
   test_cases {
     string id PK
     uuid project_id FK
     test_case_status status
+    string category
+    string device_id FK
+    uuid software_unit_id FK
   }
   traceability_links {
     uuid id PK
@@ -113,6 +129,13 @@ erDiagram
     string end_date
   }
   projects ||--o{ project_schedule_items : "project_id"
+  projects ||--o{ entity_origins : "project_id"
+  devices ||--o{ requirement_items : "device_id"
+  devices ||--o{ design_items : "device_id"
+  devices ||--o{ test_cases : "device_id"
+  software_units ||--o{ requirement_items : "software_unit_id"
+  software_units ||--o{ design_items : "software_unit_id"
+  software_units ||--o{ test_cases : "software_unit_id"
   projects ||--o{ devices : "project_id"
   devices ||--o{ devices : "parent_device_id"
   devices ||--o{ software_units : "device_id"

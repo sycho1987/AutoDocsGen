@@ -60,8 +60,16 @@ documentVersionsRouter.get("/document-versions/:versionId", asyncHandler(async (
   res.json({ ...version, snapshot: snapshotResult.rows });
 }));
 
+// HTML 미리보기: 확정 버전, 또는 문서의 작성 중인 현재 내용(확정·검토·승인 없이 볼 수 있다).
 documentVersionsRouter.get("/document-versions/:versionId/preview", asyncHandler(async (req, res) => {
   const html = await renderDocumentVersionHtml(req.params.versionId);
+  if (!html) throw notFound();
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(html);
+}));
+
+documentVersionsRouter.get("/documents/:documentId/preview", asyncHandler(async (req, res) => {
+  const html = await renderDocumentVersionHtml({ documentId: req.params.documentId });
   if (!html) throw notFound();
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.send(html);

@@ -40,9 +40,9 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
     expandedDeviceId,
     unitsByDevice,
 
-    addDevice(id: string, name: string, parentDeviceId?: string) {
+    addDevice(id: string, name: string, parentDeviceId?: string, idCode?: string) {
       return run(async () => {
-        await api.post(`/projects/${projectId}/devices`, { id, name, ...(parentDeviceId ? { parentDeviceId } : {}) });
+        await api.post(`/projects/${projectId}/devices`, { id, name, ...(parentDeviceId ? { parentDeviceId } : {}), ...(idCode ? { idCode } : {}) });
         await reload();
       });
     },
@@ -54,7 +54,7 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
       });
     },
 
-    updateDevice(deviceId: string, patch: { id?: string; name?: string }) {
+    updateDevice(deviceId: string, patch: { id?: string; name?: string; idCode?: string | null }) {
       return run(async () => {
         const updated = await api.patch<Device>(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}`, patch);
         if (updated.id !== deviceId) {

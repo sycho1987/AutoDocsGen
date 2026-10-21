@@ -1,5 +1,5 @@
 import PptxGenJS from "pptxgenjs";
-import { loadVersionData, VersionData } from "../render/data";
+import { DocRef, loadVersionData, VersionData } from "../render/data";
 import { measureImage, svgToPng } from "./diagramRender";
 import { assetNameOf, readAsset } from "./uploads";
 
@@ -274,8 +274,8 @@ function addTable(slide: PptxGenJS.Slide, columns: string[], rows: string[][], c
 }
 
 /** 확정 버전을 발표자료로 만든다. 버전이 없으면 null. */
-export async function renderVersionSlides(versionId: string, theme: SlideTheme = "midnight"): Promise<{ pptx: Buffer; filename: string; slideCount: number } | null> {
-  const data = await loadVersionData(versionId);
+export async function renderVersionSlides(ref: DocRef, theme: SlideTheme = "midnight"): Promise<{ pptx: Buffer; filename: string; slideCount: number } | null> {
+  const data = await loadVersionData(ref);
   if (!data) return null;
   const plans = planSlides(data);
   const v = data.version;

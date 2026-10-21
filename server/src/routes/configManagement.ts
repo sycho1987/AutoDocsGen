@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { BASELINE_TYPES, getBaseline, listBaselines, upsertBaseline } from "../services/baselines";
-import { asyncHandler, notFound, conflict, parseBody, withTransaction } from "../http";
+import { asyncHandler, notFound, parseBody, withTransaction } from "../http";
 
 export const configManagementRouter = Router();
 

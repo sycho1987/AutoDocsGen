@@ -39,3 +39,7 @@ playwright-report/
 /Format/
 /Guide/
 /ADD CI/
+
+# Python 캐시
+__pycache__/
+*.pyc

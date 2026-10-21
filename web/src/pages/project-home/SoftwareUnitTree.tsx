@@ -36,7 +36,7 @@ export function SoftwareUnitTree({
       return (
         <div className="row">
           <input className="input" aria-label={`${u.name} 이름 수정`} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-          <input className="input" aria-label={`${u.name} 설계식별자 수정`} placeholder="설계식별자(선택)" value={editing.identifier} onChange={(e) => setEditing({ ...editing, identifier: e.target.value })} />
+          <input className="input" aria-label={`${u.name} 설계식별자 수정`} placeholder="설계식별자(비우면 자동 부여)" value={editing.identifier} onChange={(e) => setEditing({ ...editing, identifier: e.target.value })} />
           <button
             className="btn btn-primary"
             disabled={busy || !editing.name.trim() || unchanged}
@@ -100,7 +100,7 @@ export function SoftwareUnitTree({
               />
               <input
                 className="input"
-                placeholder="설계식별자(선택)"
+                placeholder="설계식별자(비우면 자동 부여)"
                 value={csuDraft(csc.id).identifier}
                 onChange={(e) =>
                   setCsuDrafts((prev) => ({ ...prev, [csc.id]: { ...csuDraft(csc.id), identifier: e.target.value } }))
@@ -127,7 +127,7 @@ export function SoftwareUnitTree({
         <input className="input" aria-label="CSC 이름" placeholder="CSC 이름" value={cscName} onChange={(e) => setCscName(e.target.value)} />
         <input
           className="input"
-          aria-label="설계식별자(선택)" placeholder="설계식별자(선택)"
+          aria-label="설계식별자(비우면 자동 부여)" placeholder="설계식별자(비우면 자동 부여)"
           value={cscIdentifier}
           onChange={(e) => setCscIdentifier(e.target.value)}
         />
