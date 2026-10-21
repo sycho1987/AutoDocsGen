@@ -87,7 +87,7 @@ export const RULES: readonly Rule[] = [
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/signers/${SEG}$`), need: "SIGNERS_MANAGE", from: "signer" },
   { methods: ["POST"], re: new RegExp(`^/signers/${SEG}/sign$`), need: "SIGN", from: "signer" },
   // ---- 블록 · 절 · 구성 ----
-  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/revisions$`), need: "READ", from: "block" },
+  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions|diagram-image)$`), need: "READ", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },

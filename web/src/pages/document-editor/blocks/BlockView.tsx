@@ -1,4 +1,5 @@
 import { AuthImage } from "../../../components/AuthImage";
+import { DiagramDownloadButtons } from "../../../components/DiagramDownloadButtons";
 import type { AiDraftMeta, ContentBlock } from "../../../api/types";
 import { sourceOf } from "./generatorSource";
 
@@ -73,6 +74,7 @@ export function BlockView({ block }: { block: ContentBlock }) {
       </div>
       {svg ? <div className="diagram-view" dangerouslySetInnerHTML={{ __html: svg }} /> : <span className="hint">(저장된 도식 없음)</span>}
       {caption && <strong className="block-caption">그림 · {caption}</strong>}
+      {svg && <DiagramDownloadButtons blockId={block.id} name={caption ? `도식 "${caption}"` : "도식"} />}
     </div>
   );
 }

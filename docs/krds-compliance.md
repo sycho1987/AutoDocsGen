@@ -1,6 +1,6 @@
 # KRDS 준수 현황 (공식 소스 대조)
 
-기준: KRDS 공식 저장소 `github.com/KRDS-uiux/krds-uiux`(2026-01-12 커밋 `d6bb184`)의 `tokens/`, `resources/css/token/krds_tokens.css`, `resources/scss/component/*.scss`, `resources/scss/common/*.scss`. 2026-10-13에 이 소스와 앱 CSS를 다시 대조해 엄격하게 맞췄다.
+기준: KRDS 공식 저장소 `github.com/KRDS-uiux/krds-uiux`(2026-01-12 커밋 `d6bb184`)의 `tokens/`, `resources/css/token/krds_tokens.css`, `resources/scss/component/*.scss`, `resources/scss/common/*.scss`. 2026-10-13에 이 소스와 앱 CSS를 다시 대조해 엄격하게 맞췄다(예전 방식과 바뀐 점은 [history.md](history.md) 2장).
 
 ## 1. 구조
 
@@ -15,9 +15,9 @@
 
 ## 2. 공식 규격대로 맞춘 것
 
-- **글자**: 공식 PC/모바일 크기(본문 17px, 라벨 17/15/13px, 제목 40/32/24/19/17/15px), 줄 높이 150%, 굵기는 regular·bold만, `word-break: keep-all`. 예전에 키웠던 글자 크기는 폐기했다(사용자 요청 "엄격하게 적용").
+- **글자**: 공식 PC/모바일 크기(본문 17px, 라벨 17/15/13px, 제목 40/32/24/19/17/15px), 줄 높이 150%, 굵기는 regular·bold만, `word-break: keep-all`.
 - **포커스**: 공식 `*:focus`와 같이 흰 2px 윤곽 + 기본색 4px 그림자. 입력은 공식대로 테두리 2px(안쪽 여백을 줄여 글자가 흔들리지 않게 함).
-- **버튼**(medium): 높이 size-height-7, 좌우 padding-6, radius-medium2, 라벨 label-medium, **굵기 regular**. 위계 `btn-primary`/`btn-secondary`/`btn-tertiary`(예전 `btn-secondary`는 공식의 tertiary와 같은 모양이라 `btn-tertiary`로 이름을 바로잡음)/링크형 `btn-ghost`. 비활성은 공식 disabled 면·테두리·글자색.
+- **버튼**(medium): 높이 size-height-7, 좌우 padding-6, radius-medium2, 라벨 label-medium, **굵기 regular**. 위계 `btn-primary`/`btn-secondary`/`btn-tertiary`/링크형 `btn-ghost`. 비활성은 공식 disabled 면·테두리·글자색.
 - **입력·선택·텍스트영역**: 테두리 input-border, 글자 text-subtle(입력 중 text-basic), 자리표시자 text-disabled, 오류는 테두리 2px danger, 비활성·읽기 전용은 공식 disabled 색. 선택 화살표는 공식 아이콘.
 - **체크박스**: 공식 medium(2rem, radius-small1, 테두리 element-gray-dark, 체크 시 element-primary).
 - **폼 레이아웃**: 레이블 label-small·text-subtle, 간격 gap-3, 힌트 label-xsmall, 오류 힌트는 공식 오류 아이콘 + danger 글자.
@@ -54,6 +54,6 @@
 ```
 python3 -I web/scripts/build-krds-semantic.py   # 공식 토큰을 바꿨을 때 시맨틱 변수 재생성
 cd web && npm run check:krds                    # 토큰 준수 점검
-MANUAL_OUT_DIR=/tmp/shots node scripts/manual-screenshots.mjs                 # 밝은 화면 캡처
-MANUAL_HC=1 MANUAL_OUT_DIR=/tmp/shots-hc node scripts/manual-screenshots.mjs  # 고대비 캡처
+cd web && MANUAL_OUT_DIR=/tmp/shots node scripts/manual-screenshots.mjs                 # 밝은 화면 캡처(서버·웹 빌드 후)
+cd web && MANUAL_HC=1 MANUAL_OUT_DIR=/tmp/shots-hc node scripts/manual-screenshots.mjs  # 고대비 캡처
 ```

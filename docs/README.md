@@ -1,23 +1,44 @@
 # AutoDocsGen 문서 안내
 
-| 보려는 것 | 문서 |
-|---|---|
-| 사용 방법 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) |
-| 지금까지의 진행·남은 이슈 | [progress.md](progress.md) |
-| 필수/선택·엄격/유연 규칙 | [tailoring-rules.md](tailoring-rules.md) |
-| KRDS 준수 현황(공식 소스 대조) | [krds-compliance.md](krds-compliance.md) |
-| 절 분류(필수·조건부·선택·구분용·자동) | [section-classification.md](section-classification.md) |
-| 문서별 다이어그램과 자동 생성 | [diagrams-guide.md](diagrams-guide.md) |
-| 보안 점검 결과·남은 위험·권고 | [security-review.md](security-review.md) |
-| OWASP Top 10:2025·API Top 10 점검표·침투성 시험 | [owasp-review.md](owasp-review.md) |
-| 도식(Mermaid) 작성 가이드 — 코드를 몰라도 쓰는 법, 유형별 예시, 오류 해결 | [manual/manual.md 부록 D](manual/manual.md) |
-| 산출문서 간 공유 항목(문서별 공유 절, 공유 블록 후보) | [shared-items.md](shared-items.md) |
-| 화면 흐름도·ERD(데이터 구조) | [architecture.md](architecture.md) |
-| 한글(HWPX)·Word 내보내기 구조·검증 상태 | [export-office.md](export-office.md) |
-| 연구소 AX 사례 공유 초안 | [AX 사례 국방 SW 산출문서 작성 지원도구 (AutoDocsGen).md](AX%20%EC%82%AC%EB%A1%80%20%EA%B5%AD%EB%B0%A9%20SW%20%EC%82%B0%EC%B6%9C%EB%AC%B8%EC%84%9C%20%EC%9E%91%EC%84%B1%20%EC%A7%80%EC%9B%90%EB%8F%84%EA%B5%AC%20%28AutoDocsGen%29.md) |
-| Claude Code 정석 활용 가이드(작업 사이클, CLAUDE.md·슬래시 명령·훅, 체크리스트) | [claude-code-workflow.md](claude-code-workflow.md) |
-| 세미나 자료 "말로 시키면, 만들어 준다"(Claude Code 입문·정석 활용·적용 사례) | [seminar/ClaudeCode_바이브코딩_세미나_v5.pptx](seminar/ClaudeCode_%EB%B0%94%EC%9D%B4%EB%B8%8C%EC%BD%94%EB%94%A9_%EC%84%B8%EB%AF%B8%EB%82%98_v5.pptx) |
-| Windows standalone 데모(목표·미정 사항·점검 목록) | [windows-standalone.md](windows-standalone.md) |
-| 개발 환경·테스트·명령 | 프로젝트 루트의 `CLAUDE.md` |
+빠른 시작: `./start.sh`(또는 `./run-dev.sh`) → 브라우저 `http://localhost:3001` → `dev@autodocsgen.local` / `dev1234` → 데모가 필요하면 `cd server && npm run seed:demo`.
 
-빠른 시작: `./run-dev.sh` → 브라우저 `http://localhost:3001` → `dev@autodocsgen.local` / `dev1234` → 데모가 필요하면 `cd server && npm run seed:demo`.
+## 쓰는 사람
+| 문서 | 내용 |
+|---|---|
+| [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) | 사용자 매뉴얼. 도식(Mermaid) 작성 가이드는 부록 D, 데모 프로젝트는 부록 C |
+
+## 현황 · 계획
+| 문서 | 내용 |
+|---|---|
+| [progress.md](progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
+| [history.md](history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
+| [windows-standalone.md](windows-standalone.md) | Windows standalone 데모 계획(확정된 것·미정 사항·점검 목록) |
+
+## 규칙 · 분석 (양식 기준)
+| 문서 | 내용 |
+|---|---|
+| [tailoring-rules.md](tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검과 승인 게이트, 확인이 필요한 판단 |
+| [section-classification.md](section-classification.md) · [.csv](section-classification.csv) | 전 절 분류(필수·조건부·선택·구분용·자동)와 절별 내용 제한 |
+| [shared-items.md](shared-items.md) | 산출문서 간 공유 절과 공유 블록 후보 |
+| [diagrams-guide.md](diagrams-guide.md) | 문서별 필요 도식, 생성 방식(자동·AI 초안), 실험 결과, 구현 현황 |
+
+## 설계 · 구조
+| 문서 | 내용 |
+|---|---|
+| [architecture.md](architecture.md) | 화면 흐름도, 데이터 구조(ERD), 코드 구조의 경계 |
+| [export-office.md](export-office.md) | 한글(HWPX)·Word(DOCX) 내보내기 구조, 검증 상태, 미확인 가정 |
+| [krds-compliance.md](krds-compliance.md) | KRDS 준수 현황(공식 소스 대조), 확장한 것, 미대조 항목 |
+
+## 보안
+| 문서 | 내용 |
+|---|---|
+| [security-review.md](security-review.md) | 보안 점검 결과·조치, **남은 위험과 운영 전 권고**, 재점검 방법 |
+| [owasp-review.md](owasp-review.md) | OWASP Top 10:2025·API Top 10:2023 항목별 점검표, 침투성 시험 |
+
+## 개발 방법 · 공유 자료
+| 문서 | 내용 |
+|---|---|
+| 루트 `CLAUDE.md` | 개발 환경·테스트·명령·반드시 지킬 규칙 |
+| [claude-code-workflow.md](claude-code-workflow.md) | Claude Code 활용 가이드(작업 사이클, CLAUDE.md·슬래시 명령·훅, 체크리스트) |
+| [AX 사례 …(AutoDocsGen).md](AX%20%EC%82%AC%EB%A1%80%20%EA%B5%AD%EB%B0%A9%20SW%20%EC%82%B0%EC%B6%9C%EB%AC%B8%EC%84%9C%20%EC%9E%91%EC%84%B1%20%EC%A7%80%EC%9B%90%EB%8F%84%EA%B5%AC%20%28AutoDocsGen%29.md) | 연구소 AX 사례 공유 초안 |
+| [seminar/…_v5.pptx](seminar/ClaudeCode_%EB%B0%94%EC%9D%B4%EB%B8%8C%EC%BD%94%EB%94%A9_%EC%84%B8%EB%AF%B8%EB%82%98_v5.pptx) | 세미나 자료 "말로 시키면, 만들어 준다" |

@@ -95,17 +95,32 @@ export const api = {
   postForm: <T>(path: string, form: FormData) => request<T>("POST", path, form, true),
 };
 
-export async function downloadFile(path: string, filename: string) {
+/** 응답의 Content-Disposition(filename*=UTF-8'')에서 파일 이름을 읽는다. */
+function filenameOf(res: Response): string | null {
+  const m = res.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/i);
+  try {
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 로그인이 필요한 파일을 내려받는다. filename을 주지 않으면 서버가 정한 이름(Content-Disposition)을 쓴다. */
+export async function downloadFile(path: string, filename?: string) {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await fetch(`${BASE_URL}${path}`, { headers });
-  if (!res.ok) throw new ApiError(res.status, `다운로드 실패 (${res.status})`);
+  if (!res.ok) {
+    // 서버의 안내(예: 요청 한도, 내보낼 도식 없음)를 그대로 보여 준다.
+    const data = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, data?.title ?? `다운로드 실패 (${res.status})`, data?.detail);
+  }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = filename ?? filenameOf(res) ?? "download";
   document.body.appendChild(a);
   a.click();
   a.remove();

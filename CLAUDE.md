@@ -6,7 +6,7 @@
 - 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 테스트(`server npm test`, `web npm run test:e2e`)와 화면 확인을 거친다. 실패는 숨기지 말고 그대로 보고한다.
 - 완료 정의: 테스트 통과 → 화면 확인 → 문서 동기화(`/docs-sync`) → 새 눈 검토(`/code-review`, `security-reviewer`) → 출시(`/ship`).
 - 공유 설정: `.claude/commands/`(`/docs-sync`, `/ship`), `.claude/agents/`(`security-reviewer`, `docs-sync-checker`, `test-triager`), `.claude/settings.json`(허용·거부 명령). 자세한 방법과 이유는 `docs/claude-code-workflow.md`.
-- 기능이 끝나면 남은 일을 `docs/progress.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
+- 기능이 끝나면 남은 일을 `docs/progress.md`(지금 상태만)에, 날짜별 변경·바뀐 결정·해결한 이슈를 `docs/history.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
 
 ## 실행
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원). 빌드 없이 바로 띄우려면 `./run-dev.sh`.
@@ -61,11 +61,16 @@
 - 설명 → 로컬 Ollama가 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`). 저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
 - 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`. 모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요). 자세한 내용은 `docs/diagrams-guide.md` 6.2.
 
+## 도식 이미지 내보내기
+- 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip). 구현 `services/diagramExport.ts`, 라우트 `routes/diagramExport.ts`, 모두 읽기 권한(READ). 기준은 최신 저장본(버전 확정과 무관).
+- PNG는 저장된 SVG(화면·PDF와 같음)를 `svgToPrintPng`로 본문 폭 155mm·300dpi로 그리고 pHYs로 해상도를 기록한다. SVG 파일은 `renderMermaid(source, { textLabels: true })`로 글자를 SVG 글자로 다시 그린다(화면용 SVG의 foreignObject 글자는 PowerPoint·한글 등에서 안 보인다).
+- 렌더링 페이지는 `diagramRender.ts`의 `withPage`로만 연다: 서버 전체 동시 실행 한도(`DIAGRAM_RENDER_CONCURRENCY`, 기본 3)와 data: 외 네트워크 요청 차단(도식의 http 이미지 주소로 서버가 접속하지 않게). 일괄 zip은 사용자마다 한 번에 하나, 연결이 끊기면 중단, PNG 세로 10,000px 상한.
+
 ## SDD 목차 자동 생성 (CSC/CSU)
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때). 자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`). 사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다. 기존 PostgreSQL DB는 `db/migrations/006_generated_sections.postgres.sql`을 먼저 적용한다.
 
 ## 작성 진도(%)
-- `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`. 규칙은 매뉴얼 3.0. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
+- `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`. 규칙은 매뉴얼 2.5. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
 
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/export-office.md`. 문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`. HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다. 서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.

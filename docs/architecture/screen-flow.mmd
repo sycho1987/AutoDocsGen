@@ -11,6 +11,7 @@ flowchart LR
     H3["용어 및 약어"]
     H4["CSCI/장비 목록<br/>(CSC/CSU 구성)"]
     H5["산출물 현황<br/>(테일러링·CSCI별 문서)"]
+    H8["도식<br/>(SVG·PNG·zip 내려받기)"]
     H7["프로젝트 일정<br/>(작업·마일스톤 → SDP 6장 간트)"]
     H6["프로젝트 참여자"]
   end
@@ -38,6 +39,7 @@ flowchart LR
     E4["작성자·검토자·승인자 관리<br/>서명"]
   end
   EDITOR --- EDITORDLG
+  H8 -- "편집기에서 보기 →" --> EDITOR
 
   LIST -. "관리자만: 관리 메뉴" .-> USERS["사용자 관리<br/>/admin/users"]
   LIST -. "관리자만: 관리 메뉴" .-> AUDIT["감사 로그<br/>/admin/audit"]

@@ -15,9 +15,9 @@
 - **Ollama(AI 도식 초안)**: 선택. 없으면 해당 기능만 쓸 수 없다.
 - 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 **개발·시연 전용**.
 
-## 3. 이전에 있었던 포터블 데모와 지워진 것
-- 2026-09-27~10-10에 Mac에서 만든 `AutoDocsGen-Demo/`(포터블 Node `node/`, `server/`, `web/`, `README.txt`, `run-demo.bat`, `reset-demo.bat`)가 있었고, **2026-10-14에 정리로 삭제했다**. 이 폴더를 만든 스크립트는 저장소에 없었고, 삭제 전에 `.bat`·README 내용을 보관하지 않았다.
-- 따라서 `.bat` 내용과 패키징 절차는 **복원 불가능한 미확인 사항**이다. 갤럭시북으로 복사한 사본이 있으면 거기서 `run-demo.bat`·`reset-demo.bat`·`README.txt`를 읽어 이 문서에 반영한다.
+## 3. 예전 포터블 데모에서 가져올 것
+- 예전 포터블 데모 `AutoDocsGen-Demo/`는 삭제되었고 만든 스크립트와 `.bat` 내용이 남아 있지 않다(경위는 [history.md](history.md) 2장). 패키징 절차는 **새로 정해야 한다**.
+- 갤럭시북으로 복사한 사본이 있으면 `run-demo.bat`·`reset-demo.bat`·`README.txt`를 읽어 이 문서에 반영한다.
 
 ## 4. 미정 (Windows에서 정할 것)
 1. 패키징: 포터블 zip(포터블 Node + 빌드 산출물, 더블클릭 실행) vs 설치형.

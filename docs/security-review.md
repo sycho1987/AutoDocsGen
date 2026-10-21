@@ -1,6 +1,6 @@
-# 보안 점검 · 리팩토링 점검 (2026-10-04, 2026-10-13 재점검 추가)
+# 보안 점검 (2026-10-04, 2026-10-13 재점검 추가)
 
-사용자·권한 체계, 이미지/내보내기, KRDS 도움 패널까지 진행한 뒤 코드를 점검한 결과입니다. 점검은 개발자가 직접 한 것이며 **공식 보안성 검토(소프트웨어 개발보안 진단)를 대체하지 않습니다.** 운영에 들어가기 전에 기관 절차에 따른 진단을 받으세요.
+사용자·권한 체계, 이미지/내보내기, KRDS 도움 패널까지 진행한 뒤 코드를 점검한 결과입니다. OWASP 항목별 점검표와 침투성 시험은 [owasp-review.md](owasp-review.md)에 있고, **남은 위험과 운영 전 권고는 이 문서 3장 한 곳에서 관리합니다.** 점검은 개발자가 직접 한 것이며 **공식 보안성 검토(소프트웨어 개발보안 진단)를 대체하지 않습니다.** 운영에 들어가기 전에 기관 절차에 따른 진단을 받으세요.
 
 ## 1. 점검 범위와 방법
 - 인증·세션, 접근 통제(모든 API 라우트), 입력 검증, 파일 업로드·다운로드, 출력 처리(XSS), 오류 처리·정보 노출, 로그, 설정·헤더, 의존성.
@@ -20,12 +20,12 @@
 | 8 | 응답 헤더 | 보안 헤더 없음, `X-Powered-By` 노출 | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP, 화면(HTML)에 CSP(외부 스크립트·연결 차단), `X-Powered-By` 제거 | security.test, e2e(CSP 위반 없음) |
 | 9 | 출력 처리 | 문서 미리보기 iframe에 샌드박스가 없었다 | `sandbox=""`(스크립트·폼·팝업 전면 차단) | e2e |
 | 10 | 외부 의존 | `index.html`이 외부 CDN(jsdelivr)에서 서체를 받고 있었다(폐쇄망에서 실패, 외부 요청 발생) | KRDS 표준 서체를 로컬에 내장, CDN 제거 | e2e |
-| 11 | 의존성 | `npm audit`: mermaid 12.0.0의 하위 패키지(lodash-es 등) 고위험 | mermaid 12.1.0으로 서버·웹 함께 올림(둘의 버전이 같아야 한다는 테스트 유지) | diagram/pdf 테스트 |
+| 11 | 의존성 | `npm audit`: mermaid 12.0.0의 하위 패키지(lodash-es 등) 고위험 | mermaid 12.1.0으로 서버·웹 함께 올림(둘의 버전이 같아야 한다는 테스트 유지). 이후 12.2.0(재점검 #15) | diagram/pdf 테스트 |
 | 12 | 파일 생성 | 한글·Word 내보내기가 새 라우트·새 파서(zip 생성, XML 처리)를 도입 | 읽기 권한 규칙표에 분류(없으면 테스트가 실패), 내용은 서버가 만든 문서 모델과 저장소에 포함된 서식 조각만 사용(사용자가 올린 XML·서식은 읽지 않음), 모든 글자는 XML 이스케이프, 이미지는 기존 검증 경로(`readAsset`)만 통과, 오류 원문 비노출 | officeExport.test, access.test |
 | 13 | 외부 연동 | 도식 AI 초안: 문서 내용(CSCI/CSC/CSU 이름, 사용자 설명)을 LLM에 보낸다. LLM 출력이 코드·SVG에 들어간다 | 로컬 Ollama(127.0.0.1)만 허용(다른 주소는 명시 설정 필요), 외부 API 없음. LLM은 JSON 구조만 만들고 zod 검증 후 서버가 Mermaid 코드를 만들며 라벨은 이스케이프(스크립트·문법 주입 차단), 렌더러는 `securityLevel: strict`. 저장 시 `ai` 표시는 정해진 모양만 허용, 생성은 편집 권한·감사 기록, 한 번에 하나씩 처리 | diagramLlm.test |
 | 14 | 프로젝트 일정 | 새 라우트 `/projects/:id/schedule`(작업·마일스톤 CRUD)와 SDP 6장 자동 생성 | `/projects/:id/…` 규칙으로 분류(조회 READ, 변경 EDIT), 이름·날짜(YYYY-MM-DD, 실존 날짜)·종료일≥시작일을 zod와 서버에서 검증, 다른 프로젝트의 항목은 404, 변경은 감사 로그(`SCHEDULE_CHANGED`), 도식 라벨은 간트 문법 문자(: ; # ,)를 제거 | schedule.test, access.test |
-
 | 15 | 재점검(2026-10-13) | OWASP Top 10:2025·API Top 10:2023 기준으로 다시 점검하고 침투성 시험 30개를 추가했다. 발견: JWT 알고리즘 미고정, 감사 로그 잘못된 날짜 500, 업로드 크기 초과 500, 접근 통제 시험의 라우터 목록 누락(일정·진도·이미지), openapi 12개 경로 누락, 내보내기·AI 한도 없음, HSTS·프록시 설정 없음, lodash-es·katex 취약점 | 모두 조치(상세·시험은 [owasp-review.md](owasp-review.md) 1장) | owasp.test, access.test |
+| 16 | 도식 내보내기(2026-10-16) | 새 라우트 `/blocks/:id/diagram-image`, `/projects/:id/diagrams(/export)`와 zip 생성 | 읽기 권한(READ)으로 분류(블록 → 프로젝트 역추적), 다른 프로젝트·uuid가 아닌 문서 id는 404, SVG는 서버가 그린 것만 내보내고 `Content-Security-Policy: sandbox`·attachment로 내려보냄, 파일 이름은 Windows 금지 문자 치환·코드 포인트 단위로 자름(서로게이트 쌍을 자르면 인코딩 500), zip은 서버가 만든 SVG·PNG만 담고 300개 제한. 검토(security-reviewer)에서 나온 것도 조치: ① 렌더링 페이지 서버 전체 동시 실행 한도(`DIAGRAM_RENDER_CONCURRENCY`, 기본 3), 일괄은 사용자마다 한 번에 하나(429)·연결이 끊기면 중단, PNG 세로 10,000px 상한 ② Mermaid 이미지 노드의 http 주소로 서버 Chrome이 접속하던 것(저장·내보내기 모두): 렌더링 페이지에서 data: 외 요청 차단, 내보내는 SVG에서 외부 href 제거 ③ 목록.txt에 서버 오류 원문 대신 고정 문구. 일괄은 사용자별 한도(HEAVY_RATE_MAX)·PNG 한 장은 5분 120회, 일괄 내보내기는 감사 로그 | diagramExport.test(차단 시험은 차단을 끄면 실패하는 것을 확인), access.test, owasp(API9) |
 
 이미 갖추고 있던 것: 비밀번호 bcrypt 해시, 역할·프로젝트 참여자 기반 접근 통제와 "분류 없는 경로는 거절" 원칙, 모든 입력 zod 검증, SQL은 파라미터 바인딩(동적 SQL은 고정 문자열·검증된 숫자만 결합), 계정 잠금·토큰 무효화, 감사 로그, 마크다운 HTML 비활성(`html:false`), 서버가 만든 SVG만 저장(클라이언트 SVG 폐기), 비밀 정보 저장소 제외(`.env`).
 
@@ -38,28 +38,24 @@
 | 토큰 저장 | 로그인 토큰을 브라우저 localStorage에 둔다(XSS가 있으면 탈취 가능) | CSP·샌드박스로 XSS 가능성을 낮췄다. 더 높은 수준이 필요하면 HttpOnly 쿠키 + CSRF 방어로 전환 |
 | 로그아웃 | 로그아웃은 브라우저에서 토큰을 지우는 것뿐이다(서버에서 토큰을 폐기하지 않음, 최대 8시간 유효) | 필요하면 로그아웃 시 `token_version` 증가 |
 | 잠금 악용 | 남의 이메일로 5회 실패시켜 계정을 잠글 수 있다(15분) | 관리자 잠금 해제, IP 제한으로 완화. 필요하면 점진적 지연 방식으로 변경 |
-| 비밀번호 정책 | 8자 이상만 확인한다(복잡도·이력·만료 없음). 다중 인증 없음 | 기관 보안 규정에 맞춰 정책 추가 |
+| 비밀번호 정책 | 8자 이상만 확인한다(복잡도·이력·만료 없음). 다중 인증 없음 | 기관 보안 규정에 맞춰 정책 추가. bcrypt 비용(현재 10) 상향도 운영 전 결정 |
 | 감사 로그 변조 | 앱에는 수정·삭제 API가 없지만, DB 관리자는 직접 고칠 수 있다 | DB 계정 분리, 로그 별도 보관(외부 전송), 보관 기간 정책 |
 | 의존성(남은 `npm audit`, 2026-10-13 기준 서버 운영 의존성 4건·웹 0건) | `exceljs → uuid`(버퍼 인자 사용 시 범위 검사 누락), `pptxgenjs → image-size`(JXL/HEIF/ICNS 파서 무한 루프) | 이 앱에서는 해당 경로를 쓰지 않는다(uuid 버퍼 인자 미사용, 이미지는 PNG/JPEG/GIF/WEBP만 허용). 상위 패키지가 갱신되면 올린다 |
-| 예전 업로드 폴더 | (정리 완료 2026-10-04) 예전 방식으로 쌓인 파일 중 어디에서도 쓰이지 않는 임시·시험·PDF 파일 약 560개(약 170MB)를 삭제했고, 사람이 올린 그림일 수 있는 이미지 16개는 `server/uploads/_unreferenced/`에 보관했다. 쓰이는 이미지 1개는 그대로 둔다 | `_unreferenced/`는 확인 후 폴더째 삭제해도 된다. 시험·화면 시험·매뉴얼 캡처는 `UPLOAD_DIR` 환경변수의 임시 폴더를 써서 더는 실제 폴더에 파일을 남기지 않는다 |
+| 보관 중인 옛 업로드 | `server/uploads/_unreferenced/`에 사람이 올렸을 수 있는 이미지 16개가 남아 있다(정리 경위는 [history.md](history.md) 3.3) | 확인 후 폴더째 삭제 |
 | `unsafe-inline` 스타일 | CSP가 스타일 인라인을 허용한다(React `style` 속성, 문서 미리보기 `<style>`) | 스크립트는 허용하지 않으므로 영향이 낮다. 인라인 스타일을 클래스로 바꾸면 제거 가능 |
 | 서명자와 계정 | 서명자 명단은 계정과 연결되어 있지 않아, 작성자 권한이 있으면 아무 이름이나 서명자로 등록·서명시킬 수 있다 | 보류했던 C 항목(승인자가 본인 계정으로 서명)을 진행하면 해소 |
+| 경보 없음 | 잠김·권한 거부 급증을 알리는 장치가 없고 5xx는 표준 출력에만 남는다 | 로그 외부 보관과 경보 규칙 |
+| 프로세스 중단 | 처리되지 않은 Promise 거부에 대한 프로세스 수준 처리기가 없다(기본 동작은 종료) | 프로세스 관리자의 자동 재시작 |
+| 요청 한도 | 로그인·내보내기·AI 한도가 메모리 기반이라 서버 한 대를 전제한다 | 전체 IP 한도는 프록시에서 |
+| 도식의 외부 이미지 주소 | Mermaid 이미지 노드(`A@{ img: "http://…" }`)를 저장할 수 있고 저장된 SVG에 그 주소가 남는다. 화면(CSP img-src self)·PDF(img-src data:)·서버 렌더링(요청 차단)·내보내는 SVG(href 제거)에서는 막힌다 | 필요하면 저장할 때 http 이미지 노드를 거부 |
+| 공급망 | 개발 도구 의존성(vitest·tinypool 등)의 취약점, CI·SBOM·빌드 서명 없음 | 개발 의존성 주 버전 갱신, 배포 전 SBOM |
 
-## 4. 리팩토링 점검
-
-| 항목 | 상태 |
-|---|---|
-| 중복 제거 | 비밀번호·프로필 검증 규칙이 두 라우트에 중복 → `server/src/schemas.ts`로 모음. 업로드·검증·이미지 읽기를 `services/uploads.ts` 한곳으로 모음(라우트·렌더·발표자료가 같은 함수를 씀) |
-| 경계 | 접근 통제는 `access.ts`의 규칙표 + 미들웨어 한 곳, 권한표는 `permissions.ts`, 감사 로그는 `services/audit.ts`와 자동 기록 규칙표 `services/auditTrail.ts`. 새 라우트가 규칙표에 없으면 테스트가 실패한다 |
-| 웹 구조 | 도움말은 `help/`(상태·훅·패널·내용 분리), KRDS 입력은 `components/KrdsField.tsx`, 접근 권한은 `lib/useProjectAccess.ts`로 화면 코드에서 분리. 린트 경고 0 |
-| 알려진 숙제 | (해결 2026-10-13) `DocumentEditorPage.tsx`는 655줄→330줄(절·블록·버전 동작과 검토 창 분리), `routes/documents.ts`는 문서·절·버전 3파일로 분리했다. 남은 큰 파일: `ProjectHomePage.tsx`(428줄), `SectionTree.tsx`(319줄), `ScheduleCard.tsx`(284줄), 서버 `services/slides.ts`(285줄)·`diagramSpec.ts`(275줄)는 한 가지 일을 하는 파일이라 나누지 않았다 |
-| 테스트 | 서버 `npm test`, 웹 `npm run test:e2e`, 스모크. 보안 규칙은 변형 검사로 "끄면 실패"를 확인 |
-
-## 5. 재점검 방법
+## 4. 재점검 방법
 ```
-cd server && npm test                       # 접근 통제·보안·권한 테스트 포함
+cd server && npm test                       # 접근 통제·보안·권한·OWASP 침투성 시험 포함
+cd server && npx vitest run test/owasp.test.ts   # 침투성 시험만
 cd web && npm run test:e2e                  # CSP 위반·이미지·내보내기 등 화면 흐름
 cd server && npm audit --omit=dev           # 의존성
 cd web && npm audit --omit=dev
 ```
-새 라우트를 만들면 `server/src/access.ts`의 `RULES`에 분류를 추가하고, 파일을 받는 기능은 `services/uploads.ts`의 검증을 거치게 한다.
+새 라우트를 만들면 `routes/index.ts`의 `API_ROUTERS`, `access.ts`의 `RULES`, `api/openapi.yaml`에 모두 넣고(빠지면 시험이 실패한다), 파일을 받는 기능은 `services/uploads.ts`의 검증을 거치게 한다.

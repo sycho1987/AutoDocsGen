@@ -36,6 +36,7 @@
 
 .items-start { align-items: flex-start !important; }
 .items-center { align-items: center !important; }
+.items-end { align-items: flex-end !important; }
 .justify-end { justify-content: flex-end !important; }
 .justify-center { justify-content: center !important; }
 .text-right { text-align: right !important; }

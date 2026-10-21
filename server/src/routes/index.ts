@@ -5,6 +5,7 @@ import { auditRouter } from "./audit";
 import { blocksRouter } from "./blocks";
 import { configManagementRouter } from "./configManagement";
 import { devicesRouter } from "./devices";
+import { diagramExportRouter } from "./diagramExport";
 import { documentSectionsRouter } from "./documentSections";
 import { documentTypesRouter } from "./documentTypes";
 import { documentVersionsRouter } from "./documentVersions";
@@ -40,6 +41,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: devicesRouter },
   { prefix: "", router: artifactsRouter },
   { prefix: "", router: exportRouter },
+  { prefix: "", router: diagramExportRouter },
   { prefix: "", router: assetsRouter },
   { prefix: "/users", router: usersRouter },
   { prefix: "/audit-logs", router: auditRouter },

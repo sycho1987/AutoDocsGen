@@ -59,7 +59,8 @@ const docs = await api(`/projects/${P}/documents`);
 const docOf = (code, deviceId = null) => docs.find((d) => d.documentTypeCode === code && (d.deviceId ?? null) === deviceId);
 
 // ---- 화면 캡처 ----
-const browser = await chromium.launch({ channel: "chrome" });
+// 설치된 Google Chrome을 쓴다. CHROME_PATH가 있으면 그 실행 파일을 쓴다(서버의 PDF·도식 렌더링과 같은 변수).
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.5, locale: "ko-KR" });
 if (process.env.MANUAL_HC) await ctx.addInitScript(() => localStorage.setItem("autodocsgen_contrast", "high"));
 const page = await ctx.newPage();
@@ -131,6 +132,19 @@ await scheduleCard.getByRole("button", { name: "프로젝트 일정 편집" }).c
 await page.waitForTimeout(300);
 await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") });
 console.log("shot 25-schedule-edit");
+
+// 도식 카드: 한 문서(CSCI별 SDD)로 거른 목록과 내려받기 버튼
+await page.reload();
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+const diagramsCard = page.locator("#card-diagrams");
+await diagramsCard.getByLabel("문서").selectOption({ label: "SDD (감시정보 처리 서버)" }).catch(async () => {
+  const first = await diagramsCard.getByLabel("문서").locator("option").nth(1).getAttribute("value");
+  await diagramsCard.getByLabel("문서").selectOption(first);
+});
+await diagramsCard.scrollIntoViewIfNeeded();
+await page.waitForTimeout(500);
+await diagramsCard.screenshot({ path: path.join(outDir, "30-diagrams-card.png") });
+console.log("shot 30-diagrams-card");
 
 // 문서 편집기
 const open = async (doc, chapter) => {
