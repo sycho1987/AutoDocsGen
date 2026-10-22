@@ -6,6 +6,8 @@ name: Windows 설치 파일
 on:
   workflow_dispatch:
   push:
+    # tags만 쓰면 브랜치 푸시에서는 돌지 않으므로 branches도 함께 둔다(paths 조건은 브랜치 푸시에만 적용된다).
+    branches: ["**"]
     tags: ["v*"]
     paths:
       - "packaging/windows/**"
