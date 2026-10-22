@@ -43,3 +43,6 @@ playwright-report/
 # Python 캐시
 __pycache__/
 *.pyc
+
+# Windows 설치 파일 빌드 산출물(packaging/windows/build.mjs)
+/packaging/windows/out/

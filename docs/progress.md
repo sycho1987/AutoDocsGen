@@ -73,7 +73,7 @@
 | 구조 문서(화면 흐름·ERD) | ✅ | `architecture.md` |
 | macOS 이식 · PostgreSQL 전환 · SQLite 지원 | ✅ | |
 | 코드 리팩토링 | ✅ | 서버 라우트 분리·라우터 목록 단일화(`routes/index.ts`), 웹 큰 화면 파일 분리, 린트 경고 0. 동작 변경 없음 |
-| Windows standalone 데모 | ⏳ | 계획·인계 문서만 있음. `windows-standalone.md` |
+| Windows 설치판 | ✅ | Inno Setup·현재 사용자 설치, GitHub Actions에서 빌드하고 설치·기능 확인(smoke)까지 자동. 번들 Node v24.22.1(SHA-256 확인), 데이터는 `%LOCALAPPDATA%\AutoDocsGen`, 빌드 때의 데모 데이터 포함. 실제 PC 확인은 남음. `windows-standalone.md` |
 
 ## 2. 품질 현황
 
@@ -94,7 +94,7 @@
 | 1 | 도식 AI 초안 사용자 확인 | 실제 문서 설명으로 써 보고 모델·프롬프트 보정. 모델 비교는 `diagrams-guide.md` 4.4 |
 | 2 | 한글 내보내기를 한글에서 확인 | 서식·차례 재생성 확인(표·그림 차례 비트 값 2·4는 추정). 어긋나면 문서 종류별로 조정. `export-office.md` 3장 |
 | 3 | 한글(HWPX)에서 구성·식별자 가져오기 | 기존 SDD·SRS의 CSC/CSU 목록·요구사항 식별자 표를 머리글로 찾아 구조 데이터로 등록(선배 피드백 3, `history.md` 2장). 본문 전체 가져오기는 그 뒤에 판단 |
-| 4 | Windows standalone 데모 | 패키징 방식 등 미정 사항을 정한 뒤 구현. `windows-standalone.md` 4장 |
+| 4 | Windows 설치판 실제 PC 확인 | 갤럭시북 등에서 설치·시작 메뉴·브라우저·한글 파일 이름 내려받기·제거 확인. DB 구조가 바뀌는 업데이트의 자동 마이그레이션은 없음. `windows-standalone.md` 4장 |
 | 5 | 테일러링·절 분류 판단 반영 | `tailoring-rules.md` 3장과 `section-classification.md`의 "확인이 필요한 판단"을 사업관리부서 협의·사용자 결정 후 반영 |
 | 6 | 기관 PPT 양식 적용 | 마스터 슬라이드·로고·글꼴. 양식 파일 필요. LLM 기반 요약도 후보 |
 | 7 | 삽화(장비형상·개념도) 이미지 생성 | 로컬 확산 모델 도입 여부 결정 필요. 글자·선이 정확해야 하는 도식에는 쓰지 않는다(`diagrams-guide.md` 5.6) |

@@ -87,6 +87,14 @@
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
+## Windows 설치판
+- `packaging/windows/`의 `build.mjs`(빌드 → 데모 DB → 스테이징 → 번들 Node SHA-256 확인 → Inno Setup), `AutoDocsGen.iss`, `launcher/launcher.js`(start·stop·reset-demo·status), `smoke.mjs`(설치 후 기능 확인).
+  빌드는 GitHub Actions `.github/workflows/windows-installer.yml`(windows-latest)에서 하고, 설치 → smoke → 제거까지 확인한 뒤 설치 파일을 Artifacts로 올린다.
+  상세는 `docs/windows-standalone.md`.
+- 번들 Node 버전(`build.mjs`의 `NODE_VERSION`·SHA-256)과 워크플로의 `setup-node` 버전은 같아야 한다(better-sqlite3 네이티브 바이너리).
+  데이터는 `%LOCALAPPDATA%\AutoDocsGen`(DB·업로드·`config.json`의 포트·JWT 비밀키), 서버는 `HOST=127.0.0.1`로 띄운다.
+  런타임에 쓰는 새 파일·폴더가 생기면 `build.mjs`의 `stageFiles`에 넣는다.
+
 ## 프로젝트 일정 (간트·마일스톤)
 - 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다.
   테이블 `project_schedule_items`(마이그레이션 007), 라우트 `routes/schedule.ts`(`/projects/:id/schedule`, 접근 통제는 기존 `/projects/:id/...` 규칙).

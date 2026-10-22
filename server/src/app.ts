@@ -7,6 +7,7 @@ import { requireAuth } from "./auth";
 import { securityHeaders } from "./securityHeaders";
 import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
+import { closeDiagramRenderer } from "./services/diagramRender";
 
 const app = express();
 app.use(
@@ -90,5 +91,18 @@ export { app };
 // 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, ts-node-dev)만 포트를 연다.
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3001;
-  app.listen(port, () => console.log(`AutoDocsGen API listening on :${port}`));
+  // HOST를 주면 그 주소에서만 받는다(Windows 설치판은 127.0.0.1: 같은 PC에서만 접속, 방화벽 확인 창이 뜨지 않음). 없으면 모든 주소.
+  const host = process.env.HOST;
+  const onListen = () => console.log(`AutoDocsGen API listening on ${host ?? ""}:${port}`);
+  if (host) app.listen(port, host, onListen);
+  else app.listen(port, onListen);
+  // 종료 신호를 받으면 렌더링용 Chrome을 닫고 끝낸다. puppeteer가 Chrome을 띄울 때 자기 SIGTERM 처리기를 달아서
+  // Node의 기본 동작(신호를 받으면 종료)이 막히기 때문이다(그대로 두면 kill·서비스 중지에도 서버가 남는다).
+  const shutdown = (signal: string) => {
+    console.log(`AutoDocsGen API: ${signal} — 종료합니다.`);
+    setTimeout(() => process.exit(0), 5000).unref();
+    void closeDiagramRenderer().finally(() => process.exit(0));
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }

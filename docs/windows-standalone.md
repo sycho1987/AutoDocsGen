@@ -1,55 +1,62 @@
-# Windows standalone 데모
+# Windows 설치판(standalone)
 
-> 상태: **계획·인계 문서**(2026-10-14 작성).
-> 아래 "확정된 것"만 사실이고, "미정"은 Windows PC에서 새 세션이 사용자와 정해야 한다.
+> 상태: **설치 파일 빌드·설치 시험 구현**(2026-10-22).
+> 갤럭시북 등 실제 PC에서의 확인은 아직 하지 않았다(4장).
 
-## 1. 목표
-- Windows PC(삼성 갤럭시북3 프로)에서 **설치 없이**(Node·PostgreSQL·Python 미설치 가정) 더블클릭으로 서비스를 띄워 시연한다.
-- 인터넷이 없어도 동작한다(폐쇄망 전제, 외부 CDN 금지).
+## 1. 목표와 정한 것
+- Windows PC에서 Node·PostgreSQL·Python 없이 설치 파일 하나로 설치해 쓴다.
+  인터넷이 없어도 동작한다(폐쇄망 전제, 외부 CDN 없음).
+- 정한 것(2026-10-22, 사용자):
 
-## 2. 확정된 것 (코드·저장소로 확인됨)
-- **DB**: `DB=sqlite`이면 PostgreSQL이 필요 없다(`./start.sh`의 `DB=sqlite`, 서버 시험도 임시 SQLite).
-  데이터 파일은 `server/autodocsgen.sqlite3`.
-- **서빙**: 웹·서버를 빌드하면 서버가 같은 포트(기본 3001)에서 웹을 함께 서빙한다.
-- **시드**: `npm run seed`(문서 종류·절 규칙), 데모 프로젝트는 서버를 띄운 뒤 `npm run seed:demo`.
-- **PDF 내보내기·도식 저장**은 시스템에 설치된 Chrome(또는 Edge)을 `puppeteer-core`로 쓴다.
-  번들되지 않는다.
-- **Python 불필요(런타임)**: HWPX 서식 조각은 `server/assets/hwpx/`에 이미 들어 있다.
-  Python은 조각 재생성·분류표 생성 스크립트에만 쓴다.
-- **Ollama(AI 도식 초안)**: 선택.
-  없으면 해당 기능만 쓸 수 없다.
-- 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 **개발·시연 전용**.
+| 항목 | 결정 |
+|---|---|
+| 형태 | **설치형** (Inno Setup 6) |
+| 설치 범위 | **현재 사용자만**(관리자 권한 불필요): `%LOCALAPPDATA%\Programs\AutoDocsGen` |
+| 빌드 위치 | **GitHub Actions**(`windows-latest`) — 누가 빌드해도 같은 결과, 개발 PC가 없어도 된다 |
+| 내보내기 | **모두 허용**(PDF·한글·Word·발표자료·도식 이미지). PDF·도식은 Windows에 기본으로 있는 Edge(또는 Chrome)를 쓴다 |
+| 데모 데이터 | 빌드할 때 **그 버전의 "산출물 검증용" 프로젝트**를 만들어 넣고, 처음 실행할 때 데이터 폴더로 복사한다. 이후 실행·업데이트에서는 지우지 않는다 |
 
-## 3. 예전 포터블 데모에서 가져올 것
-- 예전 포터블 데모 `AutoDocsGen-Demo/`는 삭제되었고 만든 스크립트와 `.bat` 내용이 남아 있지 않다(경위는 [history.md](history.md) 2장).
-  패키징 절차는 **새로 정해야 한다**.
-- 갤럭시북으로 복사한 사본이 있으면 `run-demo.bat`·`reset-demo.bat`·`README.txt`를 읽어 이 문서에 반영한다.
+## 2. 구성
+| 파일 | 역할 |
+|---|---|
+| `packaging/windows/build.mjs` | 의존성 설치·빌드 → 서버 운영 의존성만 스테이징 → 데모 DB 생성(임시 서버에 `seed_demo_project.ts`) → 공식 Node(Windows x64) 내려받기·SHA-256 확인 → Inno Setup 컴파일 |
+| `packaging/windows/AutoDocsGen.iss` | 설치 스크립트: 사용자 단위 설치, 시작 메뉴(시작·종료·데모로 되돌리기·데이터 폴더·제거), 바탕 화면 바로가기(선택), 업데이트 전에 실행 중인 서버 끄기 |
+| `packaging/windows/launcher/launcher.js` | 설치된 `node\node.exe`로 실행: `start`·`stop`·`reset-demo`·`status` |
+| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·발표자료·PDF)·도식 PNG/zip·종료·데모 되돌리기를 확인 |
+| `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → 설치 파일을 Artifacts로 올림(14일) |
 
-## 4. 미정 (Windows에서 정할 것)
-1. 패키징: 포터블 zip(포터블 Node + 빌드 산출물, 더블클릭 실행) vs 설치형.
-2. PDF 내보내기를 데모에 포함할지(포함하면 Chrome/Edge 경로 탐색에 Windows 경로 추가, 없을 때 안내 문구).
-3. 시작 시 DB 초기화·시드·데모 프로젝트 생성을 자동으로 할지(`reset-demo`에 해당).
-4. 패키징 스크립트를 저장소에 둘 위치(예: `scripts/package-windows.*`).
+설치 폴더와 데이터 폴더는 나눈다.
 
-## 5. 점검할 Windows 호환 항목
-- `start.sh`·`run-dev.sh`는 bash용(`lsof` 등 macOS 명령 사용).
-  Windows용 `.bat`/PowerShell 또는 Node 런처가 필요하다.
-- Chrome/Edge 경로 탐색(`C:\Program Files\Google\Chrome\Application\chrome.exe`, `Microsoft\Edge\Application\msedge.exe`, 환경변수로 지정 가능한지).
-- 경로 구분자, 줄바꿈(CRLF)로 인한 스크립트·시험 오류.
-  한글 파일명의 유니코드 정규화(macOS 유래 NFD).
-- `NODE_ENV`: production이면 32자 이상 `JWT_SECRET`을 요구한다.
-  데모는 실행 시 임의 생성하도록 하는 것이 안전하다(고정 비밀값을 zip에 넣지 않는다).
-- `.claude/settings.json`의 허용 명령은 macOS·bash 기준이라 Windows 셸에 맞게 조정이 필요할 수 있다.
-- 서버 시험은 `Chrome 없으면 건너뜀`이지만, 경로가 달라 건너뛰는지 실패하는지 확인한다.
+| 위치 | 내용 |
+|---|---|
+| `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `VERSION` |
+| `%LOCALAPPDATA%\AutoDocsGen` | 데이터: `autodocsgen.sqlite3`, `uploads\`, `config.json`(포트·JWT 비밀키), `logs\server.log`, `server.pid`, `backup-날짜\`(되돌리기 전 데이터). 제거·업데이트해도 남는다 |
 
-## 6. 저장소에 없어서 따로 챙길 것
-- `Format/`, `Guide/`, `ADD CI/`(기관 로고 원본): `.gitignore` 제외.
-  데모 실행에는 불필요(로고·서체는 `web/public`에 포함).
-- `server/.env`: 새로 만든다.
-  `server/uploads`, `server/autodocsgen.sqlite3`: 데모에서는 시드로 다시 만든다.
+런처가 서버에 주는 설정: `NODE_ENV=production`, 설치마다 임의로 만든 `JWT_SECRET`(설치 파일에는 없다), `DB_DRIVER=sqlite`, `HOST=127.0.0.1`(이 PC에서만 접속, 방화벽 확인 창 없음), `PORT`(기본 3001, `config.json`에서 바꿈).
+포트를 다른 프로그램이 쓰고 있으면 로그에 안내를 남기고 메모장으로 연다.
 
-## 7. 새 세션 시작 방법
-1. `git clone`(또는 pull)로 `main`을 받는다.
-   `CLAUDE.md`가 자동으로 로드된다.
-2. 이 문서와 `docs/progress.md`를 읽는다.
-3. 4장의 미정 사항을 사용자에게 질문으로 확정한 뒤(CLAUDE.md "큰 기능은 구현 전에 범위를 질문으로 확정") 구현한다.
+## 3. 빌드와 설치
+- **빌드**: GitHub의 Actions → "Windows 설치 파일" → Run workflow(또는 `v`로 시작하는 태그를 올림).
+  끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup-<버전>.exe`를 받는다.
+  버전은 `server/package.json`의 버전 + 실행 번호(예: `0.1.0.12`).
+- **설치**: 설치 파일 실행 → 다음 → 설치.
+  코드 서명이 없어서 처음에 "Windows의 PC 보호"가 뜨면 "추가 정보 → 실행"을 누른다.
+- **처음 로그인**: `dev@autodocsgen.local` / `dev1234`(로그인 후 비밀번호를 바꾼다), 역할별 데모 사용자는 비밀번호 `demo-pass-1234`(매뉴얼 부록 C).
+- **다른 OS에서 점검**: `node packaging/windows/build.mjs --stage-only`로 스테이징까지 만들고 `node packaging/windows/smoke.mjs packaging/windows/out/stage/app`으로 확인한다(이 경우 better-sqlite3는 그 OS용이라 설치 파일로 쓰지 않는다).
+
+## 4. 남은 일과 한계
+- **실제 PC 확인**: 갤럭시북 등에서 설치·시작 메뉴·브라우저 열림·한글 파일 이름 내려받기·제거를 확인한다(GitHub Actions의 설치 시험은 화면 없이 API로만 확인한다).
+- **업데이트와 데이터 구조**: 업데이트해도 데이터 폴더는 그대로 쓴다.
+  DB 구조가 바뀐 버전(새 마이그레이션)으로 올리면 기존 SQLite에 자동으로 적용하지 않으므로, 그때는 "데모 데이터로 되돌리기"를 쓰거나 프로젝트 이전(zip)으로 옮긴다(`project-transfer.md`).
+  자동 마이그레이션은 아직 없다.
+- **코드 서명 없음**: SmartScreen 경고가 뜬다.
+  기관 배포라면 서명 인증서를 정해 빌드에 넣는다.
+- **기관 일괄 배포(MSI)**: 필요하면 WiX로 MSI를 따로 만든다(지금은 Inno Setup exe).
+- **AI 도식 초안**: Ollama는 넣지 않는다.
+  같은 PC에 Ollama를 설치하면 그대로 쓴다(없으면 그 기능만 안내가 나온다).
+- **개발 계정**: 설치판에도 `dev1234` 관리자 계정이 들어 있다(데모 데이터).
+  시연이 아닌 실제 사용이면 처음 로그인 후 바꾼다.
+
+## 5. 저장소에 없어서 따로 챙길 것
+- `Format/`, `Guide/`, `ADD CI/`(기관 로고 원본)는 `.gitignore`로 빠져 있다.
+  설치판에는 필요 없다(로고·서체는 `web/public`, 한글 서식 조각은 `server/assets/hwpx`에 들어 있다).
