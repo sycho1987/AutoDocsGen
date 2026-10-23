@@ -6,6 +6,7 @@
 | 문서 | 내용 |
 |---|---|
 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) | 사용자 매뉴얼. 도식(Mermaid) 작성 가이드는 부록 D, 데모 프로젝트는 부록 C |
+| [manual/windows-install.md](manual/windows-install.md) · [PDF](manual/AutoDocsGen-Windows-설치사용안내.pdf) | Windows 설치판 설치·사용 안내(5쪽, 설치 파일과 함께 배포). PDF는 `node server/scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf` |
 
 ## 현황 · 계획
 | 문서 | 내용 |

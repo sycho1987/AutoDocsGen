@@ -46,6 +46,8 @@
 - **처음 로그인**: `dev@autodocsgen.local` / `dev1234`(로그인 후 비밀번호를 바꾼다), 역할별 데모 사용자는 비밀번호 `demo-pass-1234`(매뉴얼 부록 C).
 - **다른 OS에서 점검**: `node packaging/windows/build.mjs --stage-only`로 스테이징까지 만들고 `node packaging/windows/smoke.mjs packaging/windows/out/stage/app`으로 확인한다(이 경우 better-sqlite3는 그 OS용이라 설치 파일로 쓰지 않는다).
 
+- **사용자 안내**: 설치 파일과 함께 [Windows 설치·사용 안내](manual/windows-install.md)(`docs/manual/AutoDocsGen-Windows-설치사용안내.pdf`)를 배포한다.
+
 ## 4. 남은 일과 한계
 - **실제 PC 확인**: 갤럭시북 등에서 설치·시작 메뉴·브라우저 열림·한글 파일 이름 내려받기·제거를 확인한다(GitHub Actions의 설치 시험은 화면 없이 API로만 확인한다).
 - **업데이트와 데이터 구조**: 업데이트해도 데이터 폴더는 그대로 쓴다.

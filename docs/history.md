@@ -13,6 +13,7 @@
   가져오기를 만들며 새 CSC/CSU의 자동 설계식별자가 파일의 식별자와 겹치던 순서 문제를 시험에서 발견해 고침(파일의 식별자를 먼저 넣고 번호를 붙인다).
   보안 검토에서 표 인식이 서버 본체에서 상한 없이 돌아 작은 파일 하나로 서버를 멈출 수 있는 문제(높음)를 찾아 상한·트랜잭션·압축 폭탄 검사를 더했고, 코드 검토에서 병합 칸·덮어쓰기 범위·설계식별자 변경 문제를 찾아 고쳤다(`security-review.md` 18).
   PostgreSQL로 확인하다 빈 DB에 `db/schema.sql`이 그대로 적용되지 않는 기존 문제를 발견(`progress.md` 3.4, 고치지 않음).
+- **Windows 설치·사용 안내**(`docs/manual/windows-install.md` + PDF 5쪽): 설치 파일과 함께 줄 짧은 안내. `build_manual.js`가 다른 md도 PDF로 만들 수 있게 인자를 받음.
 - **Windows 설치판 첫 빌드**: GitHub Actions에서 설치 파일(`AutoDocsGen-Setup-0.1.0.1.exe`, 약 76MB)을 만들고 조용히 설치 → 기능 확인(smoke) → 제거까지 모두 통과.
 
 ### 2026-10-22

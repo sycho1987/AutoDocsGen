@@ -1,4 +1,6 @@
 // docs/manual/manual.md → docs/manual/AutoDocsGen-사용자매뉴얼.pdf (markdown-it + 설치된 Chrome)
+// 다른 문서: node scripts/build_manual.js <docs/manual 안의 md 이름> <PDF 이름>
+//   예) node scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf
 const fs = require("fs");
 const path = require("path");
 const MarkdownIt = require("markdown-it");
@@ -12,8 +14,9 @@ const chrome = process.env.CHROME_PATH ?? [
 ].find((p) => fs.existsSync(p));
 if (!chrome) throw new Error("Chrome을 찾을 수 없습니다(CHROME_PATH 지정).");
 
+const [source = "manual.md", pdfName = "AutoDocsGen-사용자매뉴얼.pdf"] = process.argv.slice(2).map((a) => path.basename(a));
 const md = new MarkdownIt({ html: false, linkify: false });
-const body = md.render(fs.readFileSync(path.join(dir, "manual.md"), "utf-8"));
+const body = md.render(fs.readFileSync(path.join(dir, source), "utf-8"));
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><base href="file://${dir}/">
 <style>
 @page { size: A4; margin: 18mm 16mm; }
@@ -36,7 +39,7 @@ code { background: #f1f1f1; padding: 1px 4px; border-radius: 3px; font-size: 9.5
   const tmp = path.join(dir, ".manual.html");
   fs.writeFileSync(tmp, html);
   await page.goto("file://" + tmp, { waitUntil: "load" });
-  const out = path.join(dir, "AutoDocsGen-사용자매뉴얼.pdf");
+  const out = path.join(dir, pdfName);
   await page.pdf({ path: out, format: "A4", printBackground: true, displayHeaderFooter: true,
     headerTemplate: "<span></span>",
     footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#666"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });
