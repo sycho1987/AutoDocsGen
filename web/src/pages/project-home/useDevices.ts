@@ -78,6 +78,11 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
       });
     },
 
+    /** 펼친 CSCI의 CSC/CSU를 다시 읽는다(한글 문서 가져오기처럼 밖에서 구성이 바뀌었을 때). */
+    refreshUnits() {
+      return expandedDeviceId ? loadUnits(expandedDeviceId) : Promise.resolve();
+    },
+
     toggleDeviceExpand(deviceId: string) {
       if (expandedDeviceId === deviceId) {
         setExpandedDeviceId(null);

@@ -13,6 +13,7 @@
     "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts"
   },
   "dependencies": {
+    "@rhwp/core": "0.8.7",
     "@xmldom/xmldom": "0.9.12",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",

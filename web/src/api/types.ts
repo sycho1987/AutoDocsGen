@@ -401,3 +401,39 @@ export interface ImportPreview {
   /** 같은 프로젝트에서 나온 사본 중 내가 합칠 수 있는 프로젝트 */
   related: { id: string; name: string }[];
 }
+
+// ---------------- 한글 문서 가져오기(구성·식별자·추적표) ----------------
+export type HwpImportAction = "new" | "update" | "skip";
+export interface HwpImportSummary {
+  unitsNew: number;
+  unitsUpdate: number;
+  unitsSame: number;
+  itemsNew: number;
+  itemsUpdate: number;
+  itemsSkip: number;
+  byKind: Record<"requirement" | "design" | "test", { new: number; update: number; skip: number }>;
+  links: number;
+}
+export interface HwpImportPreview {
+  fileName: string;
+  format: "HWP" | "HWPX";
+  pageCount: number;
+  summary: HwpImportSummary;
+  tables: { heading: string; kind: "structure" | "trace" | "items" | "other"; rows: number }[];
+  structure: {
+    deviceId: string | null;
+    deviceName: string | null;
+    guessed: boolean;
+    units: { level: "CSC" | "CSU"; name: string; designIdentifier: string | null; parent: number | null; action: HwpImportAction }[];
+  };
+  items: { kind: "requirement" | "design" | "test"; id: string; name: string | null; action: HwpImportAction; reason?: string }[];
+  links: { requirementId: string; designId: string | null; testId: string | null }[];
+  replacedLinks: { requirements: number; removed: number };
+  notes: string[];
+}
+export interface HwpImportResult {
+  fileName: string;
+  summary: HwpImportSummary;
+  counts: { unitsAdded: number; unitsUpdated: number; itemsAdded: number; itemsUpdated: number; linksAdded: number; linksRemoved: number };
+  notes: string[];
+}

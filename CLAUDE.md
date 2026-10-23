@@ -137,6 +137,14 @@
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
 
+## 한글 문서 가져오기 · 한글 미리보기 (rhwp)
+- 파서는 `@rhwp/core`(MIT, Rust→WASM)이며 서버·웹이 **같은 고정 버전**(지금 0.8.7)을 쓴다. 올릴 때는 둘 다 함께 올리고 시험한다.
+- 가져오기: `server/src/services/hwpImport/` — `extract.ts`(작업 스레드에서 표 추출, 시간·동시 실행 한도 `HWP_IMPORT_TIMEOUT_MS`·`HWP_IMPORT_CONCURRENCY`), `recognize.ts`(구성표·식별자표·추적표 인식, 순수 함수), `apply.ts`(계획·적용, 같은 것은 덮어쓰기·다른 프로젝트 식별자는 건너뜀).
+  라우트 `routes/hwpImports.ts`(`POST /projects/:id/hwp-imports(/preview)`, EDIT), 화면 `pages/project-home/HwpImportCard.tsx`·`components/HwpImportDialog.tsx`, 매뉴얼 6.2.
+  시험 `test/hwpImport.test.ts`, 시험용 한글 파일은 `test/hwpFixture.ts`(우리 `buildHwpx`로 만든다), e2e 고정 파일은 `scripts/make_hwp_import_fixture.ts`로 다시 만든다.
+- 미리보기: `web/src/lib/rhwp.ts`(처음 열 때만 동적 import, WASM은 앱과 함께 배포)·`components/HwpPreview.tsx`. 그린 SVG는 `<img>`로만 보인다. 화면 CSP에 `'wasm-unsafe-eval'`이 필요하다(`securityHeaders.ts`).
+- 내보낸 HWPX는 `officeExport.test.ts`가 rhwp로 다시 열어 확인한다(줄 배치 lineseg 경고만 허용).
+
 ## 검증·시연용 샘플 프로젝트
 - "산출물 검증용" 프로젝트(기술문서 22종 + CSCI별 SDD·SRS = 문서 28개, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터)를 만든다.
   개별 서식이 있는 11종은 확정 버전·서명 포함, 표준 목차만 있는 새 11종은 일부러 **작성 중(미확정)** 으로 둔다(확정 없이 미리보기·내보내기 시연): 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략).

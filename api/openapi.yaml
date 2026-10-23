@@ -1800,6 +1800,54 @@ paths:
         "403": { description: "합칠 프로젝트의 소유자가 아님" }
         "422": { description: "이전 파일이 아니거나 손상됨 / 식별자 충돌 / 서버에 없는 문서 종류" }
 
+  /projects/{projectId}/hwp-imports/preview:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "한글 문서(HWP 5.0·HWPX) 가져오기 미리보기 — 표에서 구성(CSC/CSU)·요구사항·설계·시험 식별자·추적 연결을 읽어 무엇이 추가·변경되는지 보여 준다(저장하지 않음). 파서 @rhwp/core"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: "한글 파일(.hwp·.hwpx, 30MB 이하)" }
+                deviceId: { type: string, description: "구성표를 넣을 CSCI(없으면 설계식별자의 장비명으로 짐작)" }
+                structure: { type: boolean, default: true, description: "구성(CSC/CSU) 가져오기" }
+                items: { type: boolean, default: true, description: "식별자 표 가져오기" }
+                trace: { type: boolean, default: true, description: "추적표 가져오기(그 요구사항의 기존 연결은 파일 것으로 바뀜)" }
+      responses:
+        "200": { description: "{ fileName, format, pageCount, summary, tables, structure{deviceId, deviceName, guessed, units[]}, items[{kind, id, name, action(new|update|skip)}], links[], replacedLinks, notes[] }" }
+        "413": { description: 파일이 너무 큼 }
+        "422": { description: "한글 파일이 아님·암호 문서·읽을 수 없음 / 이 프로젝트의 CSCI가 아님" }
+        "429": { description: "같은 사용자의 가져오기가 진행 중이거나 서버가 다른 파일을 읽는 중" }
+
+  /projects/{projectId}/hwp-imports:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "한글 문서 가져오기 — 미리보기와 같은 파일·선택으로 실제로 넣는다. 같은 식별자·CSC/CSU가 있으면 파일 내용으로 덮어쓰고, 다른 프로젝트가 쓰는 식별자는 건너뛴다. 감사 로그 HWP_IMPORTED"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                deviceId: { type: string }
+                structure: { type: boolean, default: true }
+                items: { type: boolean, default: true }
+                trace: { type: boolean, default: true }
+      responses:
+        "200": { description: "{ fileName, format, summary, counts{unitsAdded, unitsUpdated, itemsAdded, itemsUpdated, linksAdded, linksRemoved}, notes[] }" }
+        "413": { description: 파일이 너무 큼 }
+        "422": { description: "한글 파일이 아님·암호 문서·읽을 수 없음" }
+        "429": { description: "진행 중인 가져오기가 있음" }
+
   /projects/{projectId}/schedule:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { downloadFile } from "../../api/client";
+import { downloadFile, fetchBytes } from "../../api/client";
+import { HwpPreview } from "../../components/HwpPreview";
 import type { DocumentVersion, ExportJob } from "../../api/types";
 
 // 미리보기·내보내기는 확정·검토·승인 없이도 쓸 수 있다. 기본 대상은 "지금 작성 중인 내용"이고,
@@ -27,6 +28,7 @@ export function ExportPanel({
   const [theme, setTheme] = useState("midnight");
   const [slidesBusy, setSlidesBusy] = useState(false);
   const [officeBusy, setOfficeBusy] = useState<"docx" | "hwpx" | null>(null);
+  const [hwpPreview, setHwpPreview] = useState(false);
 
   const useVersion = target !== DRAFT && latestVersion !== null;
   const base = useVersion ? `/document-versions/${latestVersion.id}` : `/documents/${documentId}`;
@@ -77,6 +79,12 @@ export function ExportPanel({
           </button>
         ))}
       </div>
+      <div className="row mt-2">
+        <button className="btn btn-tertiary" disabled={busy} onClick={() => setHwpPreview(true)}>
+          {label} 한글(HWPX) 미리보기
+        </button>
+      </div>
+      {hwpPreview && <HwpPreview title={`한글 미리보기 — ${label}`} load={() => fetchBytes(`${base}/hwpx`)} onClose={() => setHwpPreview(false)} />}
       <span className="hint">한글·Word에서 열 때 다시 조판되므로 쪽 나눔과 목차 쪽번호는 PDF와 다를 수 있습니다. 그림·도식은 이미지로 들어갑니다.</span>
       <div className="row mt-2">
         <select className="select" aria-label="발표자료 테마" value={theme} onChange={(e) => setTheme(e.target.value)}>

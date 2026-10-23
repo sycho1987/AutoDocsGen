@@ -11,6 +11,7 @@ import { documentTypesRouter } from "./documentTypes";
 import { documentVersionsRouter } from "./documentVersions";
 import { documentsRouter } from "./documents";
 import { exportRouter } from "./exportRoutes";
+import { hwpImportsRouter } from "./hwpImports";
 import { identifiersRouter } from "./identifiers";
 import { membersRouter } from "./members";
 import { progressRouter } from "./progress";
@@ -47,6 +48,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: diagramExportRouter },
   { prefix: "", router: assetsRouter },
   { prefix: "", router: projectPackagesRouter },
+  { prefix: "", router: hwpImportsRouter },
   { prefix: "/users", router: usersRouter },
   { prefix: "/audit-logs", router: auditRouter },
 ];

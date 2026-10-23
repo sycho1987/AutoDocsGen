@@ -6,6 +6,7 @@ import { testServer } from "./server";
 import { CHROME_PATH } from "../src/services/chrome";
 import { closeDiagramRenderer } from "../src/services/diagramRender";
 import { buildHwpx } from "../src/services/docExport/hwpx";
+import { extractHwpTables } from "../src/services/hwpImport/extract";
 import { buildExportDoc, markdownBlocks } from "../src/services/docExport/model";
 import { VersionData } from "../src/render/data";
 import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
@@ -100,6 +101,18 @@ describe.skipIf(!CHROME_PATH)("Word·한글 내려받기 (API)", () => {
     expect(section).toMatch(/outlineShapeIDRef="\d+"/);
     expect(Object.keys(zip.files).some((f) => /^BinData\/adgimg\d+\.png$/.test(f))).toBe(true);
     expect(Object.keys(zip.files).some((f) => f.endsWith("/"))).toBe(false); // 폴더 항목 없음
+  }, 60_000);
+
+  it("HWPX: 다른 한글 구현(rhwp)으로 다시 열어도 쪽·본문·표가 그대로 읽힌다", async () => {
+    const res = await fetchFile("hwpx").expect(200);
+    const doc = await extractHwpTables(res.body as Buffer, { text: true });
+    expect(doc.format).toBe("HWPX");
+    expect(doc.pageCount).toBeGreaterThan(3); // 표지·경고·이력·차례·본문
+    expect(doc.text).toContain("문서에 들어갈 문장 <&>");
+    expect(doc.text).toContain("한글내보내기체계");
+    expect(doc.tables.some((t) => t.rows[0]?.join("|").replace(/\s/g, "") === "제·개정일자|버전번호|개정내용|관련근거")).toBe(true);
+    // 줄 배치 정보(lineseg)를 쓰지 않는 것 말고는 구조 경고가 없어야 한다(한글이 열 때 줄 배치를 다시 계산한다).
+    expect(Object.keys(doc.warnings).filter((k) => !/lineseg/.test(k))).toEqual([]);
   }, 60_000);
 
   it("로그인 없이는 401, 없는 버전은 404", async () => {

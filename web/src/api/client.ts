@@ -136,3 +136,16 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   if (!res.ok) throw new ApiError(res.status, `파일을 불러오지 못했습니다 (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }
+
+/** 로그인이 필요한 파일의 내용을 바이트로 받는다(한글 미리보기 등). */
+export async function fetchBytes(path: string): Promise<Uint8Array> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, data?.title ?? `파일을 불러오지 못했습니다 (${res.status})`, data?.detail);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}

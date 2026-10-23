@@ -222,6 +222,11 @@ await page.getByRole("button", { name: /작성 중 HTML 미리보기/ }).click()
 await page.frameLocator("iframe.preview-frame").getByText("작성 중(미확정)").first().waitFor();
 await shot("34-preview-draft");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+// 한글(HWPX) 미리보기: 내보낼 한글 파일을 rhwp로 그린 쪽
+await page.getByRole("button", { name: /작성 중 한글\(HWPX\) 미리보기/ }).click();
+await page.getByRole("dialog", { name: /한글 미리보기/ }).getByRole("img", { name: /1쪽/ }).waitFor({ timeout: 60_000 });
+await shot("37-hwp-preview");
+await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
 await page.goto(`${BASE}/projects/${P}/traceability`);
@@ -241,6 +246,20 @@ await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).waitFo
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).getByRole("button", { name: /^R-SRV-SFR-101 수정$/ }).click(); // 식별자는 규칙대로 자동 부여된 것
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screenshot({ path: path.join(outDir, "23-trace-dialog.png") });
 console.log("shot 23-trace-dialog");
+await page.keyboard.press("Escape");
+
+// 한글 문서에서 가져오기: 데모의 CSCI별 SDD를 한글로 내보내 그대로 미리보기(저장하지 않음 — 같은 구성·식별자라 덮어씀으로 나온다)
+const csciSdd = docs.find((d) => d.documentTypeCode === "SDD" && d.deviceId);
+const sddHwpx = Buffer.from(await (await fetch(`${BASE}/api/v1/documents/${csciSdd.id}/hwpx`, { headers: { authorization: `Bearer ${token}` } })).arrayBuffer());
+await page.goto(`${BASE}/projects/${P}`);
+await page.locator("#card-hwp-import").getByRole("button", { name: "한글 파일에서 가져오기" }).click();
+const hwpDialog = page.getByRole("dialog", { name: "한글 문서에서 가져오기" });
+await hwpDialog.locator("input[type=file]").setInputFiles({ name: "SDD_통제서버.hwpx", mimeType: "application/hwp+zip", buffer: sddHwpx });
+await hwpDialog.getByRole("button", { name: "미리보기" }).click();
+await hwpDialog.getByText(/미리보기입니다/).waitFor({ timeout: 60_000 });
+await page.waitForTimeout(500);
+await hwpDialog.screenshot({ path: path.join(outDir, "36-hwp-import.png") });
+console.log("shot 36-hwp-import");
 await page.keyboard.press("Escape");
 
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.

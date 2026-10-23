@@ -26,6 +26,7 @@ import { ScheduleCard } from "./project-home/ScheduleCard";
 import { DiagramsCard } from "./project-home/DiagramsCard";
 import { MembersCard } from "./project-home/MembersCard";
 import { TransferCard } from "./project-home/TransferCard";
+import { HwpImportCard } from "./project-home/HwpImportCard";
 import { useDevices } from "./project-home/useDevices";
 import { DeviceManager } from "./project-home/DeviceManager";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
@@ -173,6 +174,7 @@ export function ProjectHomePage() {
     { id: "card-diagrams", title: "도식", summary: diagramCount === null ? "…" : `${diagramCount}개` },
     { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
     { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
+    { id: "card-hwp-import", title: "한글 문서에서 가져오기", summary: "구성 · 식별자 · 추적표" },
     { id: "card-members", title: "프로젝트 참여자", summary: counts ? `${counts.members}명` : "…" },
     { id: "card-transfer", title: "프로젝트 이전", summary: "내보내기 · 합치기" },
   ];
@@ -350,6 +352,7 @@ export function ProjectHomePage() {
         </EditCard>
       </fieldset>
 
+      {projectId && <HwpImportCard projectId={projectId} devices={dev.devices} canEdit={canEdit} onImported={() => { reload().then(dev.refreshUnits).catch(showError); }} />}
       {projectId && <MembersCard projectId={projectId} access={access} />}
       {projectId && <TransferCard projectId={projectId} projectName={project?.name ?? ""} isOwner={!!access?.isOwner} onMerged={() => reload().catch(showError)} />}
         </div>

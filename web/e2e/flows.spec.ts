@@ -492,6 +492,49 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   await page.goto(backTo);
 });
 
+test("한글 문서 가져오기: 한글 파일의 구성·식별자·추적표를 미리보기로 확인하고 가져오며, 원본을 브라우저에서 볼 수 있다", async () => {
+  const backTo = page.url();
+  const violations: string[] = [];
+  page.on("console", (m) => /Content Security Policy|Refused to/i.test(m.text()) && violations.push(m.text()));
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const headers = { authorization: `Bearer ${token}` };
+  const project = await (await page.request.post("/api/v1/projects", { headers, data: { name: "E2E 한글 가져오기" } })).json();
+  expect((await page.request.post(`/api/v1/projects/${project.id}/devices`, { headers, data: { id: "HWP-E2E", name: "가져오기 CSCI", idCode: "EHW" } })).ok()).toBeTruthy();
+
+  await page.goto(`/projects/${project.id}`);
+  const card = page.locator("#card-hwp-import");
+  await card.getByRole("button", { name: "한글 파일에서 가져오기" }).click();
+  const dialog = page.getByRole("dialog", { name: "한글 문서에서 가져오기" });
+  await dialog.locator("input[type=file]").setInputFiles("e2e/fixtures/hwp-import.hwpx"); // server/scripts/make_hwp_import_fixture.ts로 만든 파일
+  await expect(dialog.getByRole("button", { name: "가져오기(덮어쓰기)" })).toBeDisabled(); // 미리보기 전에는 실행할 수 없다
+
+  // 원본 보기: 한글 프로그램 없이 쪽 그림으로 본다(rhwp WASM)
+  await dialog.getByRole("button", { name: "원본 보기" }).click();
+  const viewer = page.getByRole("dialog", { name: /원본 — hwp-import\.hwpx/ });
+  const pageImg = viewer.getByRole("img", { name: /1쪽/ });
+  await expect(pageImg).toBeVisible();
+  await expect.poll(() => pageImg.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+
+  await dialog.getByRole("button", { name: "미리보기" }).click();
+  await expect(dialog.getByText(/미리보기입니다\(아직 저장하지 않았습니다\)/)).toBeVisible();
+  await expect(dialog.getByText(/가져오기 CSCI\(자동으로 찾음\)/)).toBeVisible();
+  await expect(dialog.getByRole("row", { name: "CSC/CSU 2 0 0 (같음)" })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: "요구사항 식별자 1 0 0" })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^추적 연결 1/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "가져오기(덮어쓰기)" }).click();
+  await expect(card.getByRole("status")).toContainText("CSC/CSU 추가 2");
+  await expect(card.getByRole("status")).toContainText("추적 연결 1건");
+
+  const matrix = await (await page.request.get(`/api/v1/projects/${project.id}/traceability-matrix`, { headers })).json();
+  expect(matrix.map((r: { requirement: { id: string; description: string }; designs: { id: string }[] }) => [r.requirement.id, r.requirement.description, r.designs.map((d) => d.id).join()])).toEqual([["R-EHW-SFR-001", "E2E 표적 추적", "D-EHW-SFR-101"]]);
+  expect(violations).toEqual([]);
+  page.removeAllListeners("console");
+
+  expect((await page.request.delete(`/api/v1/projects/${project.id}`, { headers })).ok()).toBeTruthy();
+  await page.goto(backTo);
+});
+
 test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF·한글로 내보낼 수 있다", async () => {
   await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
   const dialog = page.getByRole("dialog", { name: "미리보기 · 내보내기" });
@@ -508,6 +551,13 @@ test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF
   expect(pdf.suggestedFilename()).toMatch(/작성중\.pdf$/);
   const [hwpx] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "한글(HWPX) 내보내기" }).click()]);
   expect(hwpx.suggestedFilename()).toMatch(/작성중\.hwpx$/);
+  // 내보낼 한글 파일을 한글 프로그램 없이 브라우저에서 쪽을 넘겨 본다(rhwp)
+  await dialog.getByRole("button", { name: "작성 중 한글(HWPX) 미리보기" }).click();
+  const viewer = page.getByRole("dialog", { name: "한글 미리보기 — 작성 중" });
+  await expect(viewer.getByRole("img", { name: /작성 중 1쪽/ })).toBeVisible({ timeout: 60_000 });
+  await viewer.getByRole("button", { name: "다음 쪽" }).click();
+  await expect(viewer.getByRole("img", { name: /작성 중 2쪽/ })).toBeVisible();
+  await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
   await dialog.getByRole("button", { name: "닫기" }).click();
 });
 
