@@ -75,7 +75,7 @@
 | 구조 문서(화면 흐름·ERD) | ✅ | `architecture.md` |
 | macOS 이식 · PostgreSQL 전환 · SQLite 지원 | ✅ | |
 | 코드 리팩토링 | ✅ | 서버 라우트 분리·라우터 목록 단일화(`routes/index.ts`), 웹 큰 화면 파일 분리, 린트 경고 0. 동작 변경 없음 |
-| Windows 설치판 | ✅ | Inno Setup·현재 사용자 설치, GitHub Actions에서 빌드하고 설치·기능 확인(smoke)까지 자동. 번들 Node v24.22.1(SHA-256 확인), 데이터는 `%LOCALAPPDATA%\AutoDocsGen`, 빌드 때의 데모 데이터 포함. 실제 PC 확인은 남음. `windows-standalone.md` |
+| Windows 설치판 | ✅ | Inno Setup·현재 사용자 설치, GitHub Actions에서 빌드하고 설치·기능 확인(smoke)까지 자동(2026-10-22 첫 빌드 통과, 앱 기능만 바뀌면 Run workflow로 다시 빌드). 번들 Node v24.22.1(SHA-256 확인), 데이터는 `%LOCALAPPDATA%\AutoDocsGen`, 빌드 때의 데모 데이터 포함. 실제 PC 확인은 남음. `windows-standalone.md` |
 
 ## 2. 품질 현황
 

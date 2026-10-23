@@ -1,7 +1,8 @@
 # Windows 설치판(standalone)
 
-> 상태: **설치 파일 빌드·설치 시험 구현**(2026-10-22).
+> 상태: **설치 파일 빌드·설치 시험 통과**(2026-10-22 첫 빌드 `AutoDocsGen-Setup-0.1.0.1.exe`, 약 76MB — GitHub Actions에서 조용히 설치 → 기능 확인 → 제거까지 통과).
 > 갤럭시북 등 실제 PC에서의 확인은 아직 하지 않았다(4장).
+> 워크플로는 패키징 파일(`packaging/windows/**`)이 바뀐 푸시에서만 자동으로 돈다. 앱 기능만 바뀐 뒤에는 Actions에서 **Run workflow**로 다시 빌드해야 새 기능이 설치 파일에 들어간다.
 
 ## 1. 목표와 정한 것
 - Windows PC에서 Node·PostgreSQL·Python 없이 설치 파일 하나로 설치해 쓴다.
@@ -37,7 +38,8 @@
 
 ## 3. 빌드와 설치
 - **빌드**: GitHub의 Actions → "Windows 설치 파일" → Run workflow(또는 `v`로 시작하는 태그를 올림).
-  끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup-<버전>.exe`를 받는다.
+  끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup.zip`(안에 `AutoDocsGen-Setup-<버전>.exe`)을 받는다(GitHub에 로그인한 저장소 권한자만, 14일 보관).
+  오래 보관하거나 권한 없는 사람에게 주려면 GitHub Release에 올리거나 기관 배포 경로로 옮긴다.
   버전은 `server/package.json`의 버전 + 실행 번호(예: `0.1.0.12`).
 - **설치**: 설치 파일 실행 → 다음 → 설치.
   코드 서명이 없어서 처음에 "Windows의 PC 보호"가 뜨면 "추가 정보 → 실행"을 누른다.
