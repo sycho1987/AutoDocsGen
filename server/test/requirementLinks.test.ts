@@ -232,3 +232,36 @@ describe("요구사항 연계: SRS 반영", () => {
     expect(autoTable(await sectionOf("2"), "req-list")!.payload.rows!.some((r) => r[0] === renamed)).toBe(false);
   });
 });
+
+// 설계 결정사항(요구사항당 한 건) → SDD 2.7.x 기능구분별 표, 5장 추적성 표.
+describe("요구사항 연계: SDD 반영", () => {
+  it("결정사항을 적은 요구사항만 기능구분별 절의 표에 들어가고, 5장은 설계 식별자 기준으로 만들어진다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "SDD", { name: "SDD반영체계" });
+    const pid = project.id as string;
+    const dev = uniq("SDD-HW");
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "설계 CSCI", idCode: uniq("D").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+    type Sec = { chapterNo: string; blocks: { blockType: string; latestRevision: { payload: { rows?: string[][]; generator?: { kind: string } } } | null }[] };
+    const rowsOf = async (chapterNo: string, kind: string) =>
+      ((await getDocumentDetail(api, pid, doc.id)).sections as unknown as Sec[]).find((s) => s.chapterNo === chapterNo)?.blocks.find((b) => b.latestRevision?.payload.generator?.kind === kind)?.latestRevision?.payload.rows;
+
+    const r1 = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "에러정정 기능", designOverview: "FEC 모듈로 구현한다.", designDecisions: "RS 부호 사용\n○ 인터리빙 적용\n\n" }).expect(201)).body;
+    const r2 = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "결정 전 요구사항" }).expect(201)).body;
+    const q = (await api.post(`/projects/${pid}/requirements`, { category: "SQR", deviceId: dev, title: "신뢰성", designOverview: "양식에 칸이 없다" }).expect(201)).body;
+
+    expect(await rowsOf("2.7.1", "req-decision:2.7.1")).toEqual([[r1.id, "[요구사항 : 에러정정 기능]\nFEC 모듈로 구현한다.\n[설계결정사항]\n○ RS 부호 사용\n○ 인터리빙 적용"]]);
+    expect(await rowsOf("2.7.4", "req-decision:2.7.4")).toBeUndefined(); // 결정사항이 없는 절은 손대지 않는다
+    const all = ((await getDocumentDetail(api, pid, doc.id)).sections as unknown as Sec[]);
+    expect(all.find((s) => s.chapterNo === "2.7")!.blocks.filter((b) => b.blockType === "TABLE")).toHaveLength(0); // 2.7 머리의 예시 표는 지운다
+    expect(JSON.stringify(all)).not.toContain("양식에 칸이 없다"); // 품질·기타는 SDD에 칸이 없다
+
+    // 5장: 설계가 연결되면 그 식별자, 없으면 추후결정
+    const d = (await api.post(`/projects/${pid}/design-items`, { type: "STRUCTURE", category: "SFR", deviceId: dev }).expect(201)).body;
+    await api.post(`/traceability-links`, { requirementId: r1.id, designId: d.id }).expect(201);
+    expect(await rowsOf("5", "req-trace")).toEqual([[d.id, r1.id, "추후결정"], ...[r2.id, q.id].sort().map((id) => ["추후결정", id, "추후결정"])]);
+
+    // 결정사항을 비우면 표에서 빠지고, 남은 것이 없으면 "해당 사항 없음"
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(r1.id)}`, { designOverview: null, designDecisions: "" }).expect(200);
+    expect(await rowsOf("2.7.1", "req-decision:2.7.1")).toEqual([["해당 사항 없음", ""]]);
+  });
+});

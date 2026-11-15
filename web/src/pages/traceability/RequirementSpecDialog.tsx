@@ -4,7 +4,8 @@ import type { RequirementItem, RequirementMeta } from "../../api/traceability-ty
 import { Modal } from "../../components/Modal";
 import { sectionLabel } from "./sectionLabel";
 
-// 요구사항 한 건의 명세(제목·본문·출처·세부 구분). 저장하면 SRS 2장의 해당 절과 3장 추적성 표에 반영된다.
+// 요구사항 한 건의 명세(제목·본문·출처·세부 구분)와 설계 결정사항(요구사항당 한 건).
+// 저장하면 명세는 SRS 2장의 해당 절과 3장 추적성 표에, 설계 결정사항은 SDD 2.7.x의 표에 반영된다.
 const panelStyle = { width: "min(72rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
 
 export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClose }: {
@@ -22,7 +23,11 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
     description: legacy ? "" : item.description ?? "",
     source: item.source ?? "",
     subcategory: item.subcategory ?? "",
+    designOverview: item.designOverview ?? "",
+    designDecisions: item.designDecisions ?? "",
   });
+  // 설계 결정사항이 들어가는 SDD 절. 품질(SQR)·기타(ETR)는 양식에 칸이 없다.
+  const decisionSection = meta?.decisionSections[item.category];
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const options = (meta?.subcategories ?? []).filter((s) => s.category === item.category && (!s.systemOnly || !item.deviceId));
   const where = sectionLabel(meta, item, form.subcategory || null);
@@ -39,6 +44,7 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
               description: form.description.trim() || null,
               source: form.source.trim() || null,
               subcategory: form.subcategory || null,
+              ...(decisionSection ? { designOverview: form.designOverview.trim() || null, designDecisions: form.designDecisions.trim() || null } : {}),
             });
             onClose();
           });
@@ -74,6 +80,25 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
             </span>
           </div>
         </div>
+        {decisionSection ? (
+          <section className="stack" aria-labelledby="req-spec-decision-title">
+            <h3 id="req-spec-decision-title">설계 결정사항 (SDD {decisionSection})</h3>
+            <p className="hint">이 요구사항을 어떻게 구현할지 적습니다. 표에는 요구사항 제목이 자동으로 붙고, 둘 다 비워 두면 표에서 빠집니다.</p>
+            <div className="field">
+              <label htmlFor="req-spec-overview">구현 개요</label>
+              <textarea id="req-spec-overview" className="textarea" maxLength={20000} value={form.designOverview} onChange={(e) => set({ designOverview: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="req-spec-decisions">설계결정사항</label>
+              <textarea id="req-spec-decisions" className="textarea" maxLength={20000} aria-describedby="req-spec-decisions-hint" value={form.designDecisions} onChange={(e) => set({ designDecisions: e.target.value })} />
+              <span id="req-spec-decisions-hint" className="hint">
+                한 줄에 한 항목씩 적습니다. 문서에는 줄마다 ○가 붙습니다.
+              </span>
+            </div>
+          </section>
+        ) : (
+          meta && <p className="hint">기능구분 {item.category}은(는) 소프트웨어설계기술서(SDD)에 설계 결정사항 칸이 없습니다.</p>
+        )}
         <div className="row justify-end">
           <button type="button" className="btn btn-tertiary" onClick={onClose}>
             취소

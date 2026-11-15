@@ -1,14 +1,16 @@
 import { pool } from "../db";
 import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
 import { DesiredSection, keyOf, syncSections } from "./generatedSections";
-import { subcategoryOf, SUBCATEGORIES } from "./requirementSections";
+import { DECISION_SECTIONS, subcategoryOf, SUBCATEGORIES } from "./requirementSections";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
+//   SDD  2.7.1~2.7.5 요구사항에 대한 결정사항(기능구분별 표, 결정사항을 적은 요구사항만), 5장 추적성 표
 // 표는 자동 생성 블록의 공통 규칙을 따른다(services/generatedBlocks.ts): 사람이 표를 직접 고치면 그 표는 더 이상 덮어쓰지 않는다.
 // 절은 services/generatedSections.ts의 규칙을 따른다(확정본이 있으면 번호 고정, 사람이 쓴 절은 지우지 않음).
 
 export const REQ_SECTION_KIND = "req-item";
+const DOC_TYPES = ["SRS", "SDD"];
 const NONE = "해당 사항 없음";
 const TBD = "추후결정";
 
@@ -21,6 +23,8 @@ interface Req {
   source: string | null;
   parentId: string | null;
   deviceId: string | null;
+  designOverview: string | null;
+  designDecisions: string | null;
 }
 
 const nameOf = (r: Req) => (r.title || (r.description ?? "").split("\n")[0] || "").trim();
@@ -30,7 +34,7 @@ const srsChapterOf = (r: Req) => subcategoryOf(r.category, r.subcategory).srs ??
 
 /** 이 문서가 다루는 요구사항: CSCI 전용 문서는 그 CSCI의 것, 공통 문서는 CSCI가 정해진 것 전부(CSCI를 등록하지 않은 프로젝트는 전부). */
 async function loadRequirements(db: Queryable, doc: GeneratedDoc): Promise<Req[]> {
-  const columns = `id, category, subcategory, title, description, source, parent_requirement_id AS "parentId", device_id AS "deviceId"`;
+  const columns = `id, category, subcategory, title, description, source, parent_requirement_id AS "parentId", device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
   if (doc.deviceId) return (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 AND device_id = $2 ORDER BY id`, [doc.projectId, doc.deviceId])).rows as Req[];
   const all = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [doc.projectId])).rows as Req[];
   const hasDevices = Boolean((await db.query(`SELECT 1 AS x FROM devices WHERE project_id = $1 LIMIT 1`, [doc.projectId])).rows[0]);
@@ -94,6 +98,37 @@ function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, item
   return plan;
 }
 
+const DECISION_CAPTIONS: Record<string, string> = { "2.7.1": "기능요구 결정사항", "2.7.2": "내·외부 인터페이스 요구 결정사항", "2.7.3": "데이터 처리 요구 결정사항", "2.7.4": "안전·보안 요구 결정사항", "2.7.5": "환경·컴퓨터자원 요구 결정사항" };
+
+/** SDD 2.7.x 표의 "설계결정사항" 칸: [요구사항 : 제목] + 구현 개요, [설계결정사항] + ○ 항목들(양식의 모양). */
+export function decisionText(r: Pick<Req, "title" | "description" | "designOverview" | "designDecisions">): string {
+  const items = (r.designDecisions ?? "").split("\n").map((l) => l.trim().replace(/^[○◦\-•*]\s*/, "")).filter(Boolean);
+  return [
+    `[요구사항 : ${nameOf(r as Req) || "-"}]`,
+    (r.designOverview ?? "").trim(),
+    items.length ? "[설계결정사항]" : "",
+    ...items.map((i) => `○ ${i}`),
+  ].filter(Boolean).join("\n");
+}
+const hasDecision = (r: Req) => Boolean((r.designOverview ?? "").trim() || (r.designDecisions ?? "").trim());
+
+function sddPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>): Planned[] {
+  const plan: Planned[] = [];
+  const add = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) =>
+    plan.push({ def: tableDef("SDD", chapterNo, kind, caption, columns, rows.length ? rows : [emptyRow]), emptyOnly: rows.length === 0 });
+  for (const [category, chapterNo] of Object.entries(DECISION_SECTIONS)) {
+    const rows = reqs.filter((r) => r.category === category && hasDecision(r)).map((r) => [r.id, decisionText(r)]);
+    add(chapterNo, `req-decision:${chapterNo}`, DECISION_CAPTIONS[chapterNo], ["요구사항 식별자", "설계결정사항"], rows, [NONE, ""]);
+  }
+  // 5장: 설계 식별자 기준. 설계가 아직 연결되지 않은 요구사항은 "추후결정"으로 맨 뒤에 둔다.
+  const rows: string[][] = [];
+  for (const r of reqs) for (const d of links.design.get(r.id) ?? []) rows.push([d, r.id, links.test.get(r.id)?.join(", ") || TBD]);
+  rows.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  for (const r of reqs) if (!links.design.get(r.id)?.length) rows.push([TBD, r.id, links.test.get(r.id)?.join(", ") || TBD]);
+  add("5", "req-trace", "요구사항 추적성", ["SW 설계 식별자", "SW 요구사항 식별자", "SW 시험 식별자"], rows, [NONE, "", ""]);
+  return plan;
+}
+
 /** 요구사항마다 절을 만드는 절(SRS 2.2)에 남아 있는, 손대지 않은 양식 예시 표는 지운다 — 하위 절이 그 내용을 대신한다. */
 async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: string) {
   const rows = (
@@ -109,8 +144,13 @@ async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: st
 }
 
 async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: boolean }): Promise<Planned[]> {
-  if (doc.documentTypeCode !== "SRS") return [];
+  if (!DOC_TYPES.includes(doc.documentTypeCode)) return [];
   const reqs = await loadRequirements(db, doc);
+  if (doc.documentTypeCode === "SDD") {
+    // 2.7 머리에 남은 양식 예시 표는 하위 절(2.7.x)의 표가 대신한다.
+    if (opts.syncSections && reqs.some(hasDecision)) await removeUntouchedSample(db, doc.id, "2.7");
+    return sddPlan(reqs, await loadLinks(db, doc.projectId));
+  }
   const items = reqs.filter((r) => srsChapterOf(r) === "2.2");
   const itemChapters = new Map<string, string>();
   if (opts.syncSections) {
@@ -153,8 +193,6 @@ export async function regenerateRequirementBlock(db: Queryable, doc: GeneratedDo
   const found = (await plan(db, doc, { syncSections: false })).find((p) => p.def.kind === kind && p.def.chapterNo === chapterNo);
   return found ? upsertGeneratedBlock(db, doc, found.def, { force: true, blockId }) : false;
 }
-
-const DOC_TYPES = ["SRS"];
 
 /** 요구사항·설계·시험·추적 연결이 바뀌었을 때 프로젝트의 관련 문서를 맞춘다. 실패해도 호출한 요청은 막지 않는다. */
 export async function refreshRequirementDocs(projectId: string): Promise<void> {

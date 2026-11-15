@@ -639,9 +639,14 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(specDialog.getByLabel("요구사항 제목")).toHaveValue("E2E 요구사항");
   await specDialog.getByLabel("요구사항 본문").fill("E2E 요구사항의 본문");
   await specDialog.getByLabel("출처").fill("체계개발실행계획서");
+  await expect(row).toContainText("미작성"); // 설계 결정사항을 아직 적지 않았다
+  await specDialog.getByLabel("구현 개요").fill("E2E 모듈로 구현한다.");
+  await specDialog.getByLabel("설계결정사항", { exact: true }).fill("결정 하나\n결정 둘");
   await specDialog.getByRole("button", { name: "저장" }).click();
   await expect(specDialog).toHaveCount(0);
   await expect(row).toContainText(/S?SRS \d/);
+  await expect(row).toContainText("작성");
+  await expect(row).not.toContainText("미작성");
 
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
