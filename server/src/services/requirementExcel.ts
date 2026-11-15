@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { QueryableClient } from "../db";
 import { unprocessable } from "../http";
 import { isSafeId } from "../schemas";
-import { deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, nextId } from "./identifiers";
+import { deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, nextId, nextUseCaseCode } from "./identifiers";
 import { addParents, loadParents } from "./requirementParents";
 import { defaultSubcategory, SUBCATEGORIES, subcategoryProblem } from "./requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, MAX_CELL, MAX_STEPS, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, stepNumbers, TestSpec } from "./testSpec";
@@ -12,6 +12,7 @@ import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, MAX_CELL, MAX_ST
 //   시트 "시험"        시험 케이스(시험명·개요·결과 등)
 //   시트 "시험 절차"   시험마다 단계(가지·절차·예상결과·결과·비고)
 //   시트 "시험 고정표" 시험마다 선행 조건·입력자료·예상 결과·평가 기준(구분은 양식에 정해져 있다)
+//   시트 "Use Case"    Use Case(식별자·이름·기능구분·담당 CSCI). 요구사항 시트의 "관련 Use Case"가 이 식별자를 가리킨다
 //   시트 "안내"        쓰는 법과 고를 수 있는 값
 // 올릴 때의 규칙: 식별자가 이미 있으면 그 항목을 고치고(빈 칸은 그대로 둔다), 없으면 새로 만든다(식별자를 비우면 규칙대로 붙인다).
 // 아무것도 지우지 않는다. 연결은 더하기만 한다. 시험 절차는 그 시험의 행이 시트에 있으면 통째로 바꾼다.
@@ -20,8 +21,9 @@ import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, MAX_CELL, MAX_ST
 type Db = Pick<QueryableClient, "query">;
 const q = async (db: Db, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows as Record<string, any>[];
 
-export const SHEETS = { req: "요구사항", test: "시험", step: "시험 절차", fixed: "시험 고정표", guide: "안내" } as const;
-const REQ_COLS = ["식별자", "기능구분", "세부 구분", "담당 CSCI", "담당 CSC/CSU", "제목", "본문", "출처", "상위 요구사항", "구현 개요", "설계결정사항", "설계 식별자", "시험 식별자"];
+export const SHEETS = { req: "요구사항", test: "시험", step: "시험 절차", fixed: "시험 고정표", uc: "Use Case", guide: "안내" } as const;
+const REQ_COLS = ["식별자", "기능구분", "세부 구분", "담당 CSCI", "담당 CSC/CSU", "제목", "본문", "출처", "상위 요구사항", "구현 개요", "설계결정사항", "설계 식별자", "시험 식별자", "관련 Use Case"];
+const UC_COLS = ["식별자", "Use Case명", "기능구분", "담당 CSCI"];
 const TEST_COLS = ["식별자", "기능구분", "담당 CSCI", "담당 CSC/CSU", "시험명", "개요 및 목적", "가정 및 제약사항", "정지 시 행동", "시험일시", "시험장소", "시험수행자", "시험입회자", "결과 요약", "직면한 문제점"];
 const STEP_COLS = ["시험 식별자", "순번", "가지", "시험절차", "예상결과", "결과", "비고"];
 const FIXED_COLS = ["시험 식별자", "표", "구분", "조건", "내용"];
@@ -64,7 +66,12 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
   const testRows: (string | null)[][] = [];
   const stepRows: (string | null)[][] = [];
   const fixedRows: (string | null)[][] = [];
+  const ucRows: (string | null)[][] = [];
   if (filled) {
+    const useCases = await q(db, `SELECT id, code, name, category, device_id FROM use_cases WHERE project_id = $1 ORDER BY code`, [projectId]);
+    for (const u of useCases) ucRows.push([u.code, u.name, u.category, u.device_id ? codeOf.get(u.device_id) ?? u.device_id : ""]);
+    const ucLinks = await q(db, `SELECT ruc.requirement_id AS r, uc.code FROM requirement_use_cases ruc JOIN use_cases uc ON uc.id = ruc.use_case_id WHERE uc.project_id = $1 ORDER BY uc.code`, [projectId]);
+    const ucOf = (reqId: string) => ucLinks.filter((l) => l.r === reqId).map((l) => String(l.code)).join(", ");
     const links = await q(db, `SELECT tl.requirement_id AS r, tl.design_id AS d, tl.test_id AS t FROM traceability_links tl JOIN requirement_items ri ON ri.id = tl.requirement_id WHERE ri.project_id = $1 ORDER BY tl.design_id, tl.test_id`, [projectId]);
     const joined = (reqId: string, k: "d" | "t") => [...new Set(links.filter((l) => l.r === reqId && l[k]).map((l) => String(l[k])))].join(", ");
     const parents = await loadParents(db, projectId);
@@ -75,7 +82,7 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
     );
     for (const r of reqs) {
       reqRows.push([r.id, r.category, r.subcategory ? subLabel.get(r.subcategory) ?? "" : "", r.device_id ? codeOf.get(r.device_id) ?? r.device_id : "", r.unit_name, r.title, r.description, r.source, (parents.get(r.id) ?? []).join(", "),
-        r.design_overview, r.design_decisions, joined(r.id, "d"), joined(r.id, "t")]);
+        r.design_overview, r.design_decisions, joined(r.id, "d"), joined(r.id, "t"), ucOf(r.id)]);
     }
     const tests = await q(db, `SELECT t.*, su.name AS unit_name FROM test_cases t LEFT JOIN software_units su ON su.id = t.software_unit_id WHERE t.project_id = $1 ORDER BY t.id`, [projectId]);
     for (const t of tests) {
@@ -95,6 +102,7 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
   addSheet(wb, SHEETS.test, TEST_COLS, testRows);
   addSheet(wb, SHEETS.step, STEP_COLS, stepRows);
   addSheet(wb, SHEETS.fixed, FIXED_COLS, fixedRows);
+  addSheet(wb, SHEETS.uc, UC_COLS, ucRows);
 
   const guide: (string | null)[][] = [
     ["올릴 때", "식별자가 이미 있으면 그 항목을 고치고, 없으면 새로 만듭니다. 식별자를 비우면 규칙대로 자동으로 붙습니다(기능구분 필요)."],
@@ -102,6 +110,7 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
     ["다른 시트에서 가리키기", "새 시험·요구사항을 다른 시트에서 가리키려면 식별자를 직접 적으세요."],
     ["요구사항: 상위 요구사항", "체계 요구사항(담당 CSCI가 없는 요구사항)의 식별자를 쉼표로 여러 개 적을 수 있습니다. 적힌 것이 더해집니다."],
     ["요구사항: 설계·시험 식별자", "쉼표로 여러 개를 적습니다. 적힌 연결이 더해지고 기존 연결은 지워지지 않습니다. 설계 식별자는 이미 있는 것(CSC/CSU의 설계 식별자 등)만 연결됩니다."],
+    ["Use Case", "Use Case 시트에 식별자(비우면 자동)와 이름을 적고, 요구사항 시트의 '관련 Use Case'에 그 식별자를 쉼표로 적습니다. 식별자를 비운 Use Case는 다른 시트에서 가리킬 수 없습니다."],
     ["요구사항: 설계결정사항", "한 칸 안에서 줄을 바꿔(Alt+Enter) 한 줄에 한 항목씩 적습니다."],
     ["시험 절차", "한 시험의 행이 하나라도 있으면 그 시험의 절차 전체가 시트의 내용으로 바뀝니다. 순번 열은 읽지 않습니다(위에서 아래 순서). 가지 단계는 '가지'에 Y. 결과는 양호·불량 또는 빈 칸(시험 전)."],
     ["시험 고정표", `표는 ${FIXED_TABLES.map((t) => t.name).join(" · ")}. 구분은 양식에 정해진 이름 그대로 적습니다. 예상 결과·평가 기준은 '내용' 칸만 씁니다.`],
@@ -159,6 +168,7 @@ export interface ExcelImportReport {
   requirements: { added: number; updated: number; unchanged: number };
   tests: { added: number; updated: number; unchanged: number };
   links: { added: number };
+  useCases: { added: number; updated: number; unchanged: number };
   skipped: { sheet: string; row: number; reason: string }[];
 }
 
@@ -167,8 +177,8 @@ const list = (v: string) => [...new Set(v.split(/[,\n;]/).map((s) => s.trim()).f
 
 /** 엑셀의 내용을 프로젝트에 반영한다. 호출한 쪽이 트랜잭션을 연다(미리보기는 되돌린다). */
 export async function applyRequirementWorkbook(db: Db, projectId: string, wb: ExcelJS.Workbook): Promise<ExcelImportReport> {
-  if (!wb.getWorksheet(SHEETS.req) && !wb.getWorksheet(SHEETS.test)) throw unprocessable(`'${SHEETS.req}' 또는 '${SHEETS.test}' 시트가 없습니다. 이 화면에서 내려받은 양식을 쓰세요.`);
-  const report: ExcelImportReport = { requirements: { added: 0, updated: 0, unchanged: 0 }, tests: { added: 0, updated: 0, unchanged: 0 }, links: { added: 0 }, skipped: [] };
+  if (!wb.getWorksheet(SHEETS.req) && !wb.getWorksheet(SHEETS.test) && !wb.getWorksheet(SHEETS.uc)) throw unprocessable(`'${SHEETS.req}' 또는 '${SHEETS.test}' 시트가 없습니다. 이 화면에서 내려받은 양식을 쓰세요.`);
+  const report: ExcelImportReport = { requirements: { added: 0, updated: 0, unchanged: 0 }, tests: { added: 0, updated: 0, unchanged: 0 }, links: { added: 0 }, useCases: { added: 0, updated: 0, unchanged: 0 }, skipped: [] };
   const skip = (sheet: string, row: number, reason: string) => {
     if (report.skipped.length < 200) report.skipped.push({ sheet, row, reason });
   };
@@ -203,6 +213,35 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
     await db.query(`UPDATE ${table} SET ${changed.map(([k], i) => `${k} = $${i + 2}`).join(", ")} WHERE id = $1`, [id, ...changed.map(([, v]) => v)]);
     return true;
   };
+
+  // 0) Use Case (요구사항 시트가 식별자로 가리킨다). 식별자는 프로젝트 안에서만 유일하다.
+  for (const row of readSheet(wb, SHEETS.uc, UC_COLS)) {
+    let code = row.get("식별자");
+    const category = row.get("기능구분").toUpperCase();
+    const name = row.get("Use Case명");
+    const dv = row.get("담당 CSCI");
+    const device = dv ? findDevice(dv) : undefined;
+    const bad = category && !(FUNCTION_CODE_LIST as string[]).includes(category) ? `기능구분 '${category}'을(를) 알 수 없음`
+      : code && !isSafeId(code) ? "식별자에 쓸 수 없는 글자가 있음"
+      : dv && !device ? `담당 CSCI '${dv}'을(를) 찾을 수 없음`
+      : tooLong(name, SHORT) ? `'Use Case명'의 글자가 너무 김(최대 ${SHORT}자)` : "";
+    if (bad) {
+      skip(SHEETS.uc, row.number, bad);
+      continue;
+    }
+    const cur = code ? (await q(db, `SELECT id, name, category, device_id FROM use_cases WHERE project_id = $1 AND code = $2`, [projectId, code]))[0] : null;
+    if (cur) {
+      const next: Record<string, unknown> = {};
+      if (name) next.name = name;
+      if (category) next.category = category;
+      if (device) next.device_id = device.id;
+      report.useCases[(await update("use_cases", cur.id, cur, next)) ? "updated" : "unchanged"]++;
+    } else {
+      code = code || (await nextUseCaseCode(db, projectId, { category: category || null, deviceId: device?.id ?? null }));
+      await db.query(`INSERT INTO use_cases (project_id, code, name, category, device_id) VALUES ($1,$2,$3,$4,$5)`, [projectId, code, name || null, category || null, device?.id ?? null]);
+      report.useCases.added++;
+    }
+  }
 
   // 1) 시험 (요구사항 시트가 시험 식별자를 가리키므로 먼저)
   const stepRows = readSheet(wb, SHEETS.step, STEP_COLS);
@@ -410,6 +449,14 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
       await db.query(`INSERT INTO traceability_links (requirement_id, ${column}, device_id, software_unit_id) VALUES ($1,$2,$3,$4)`, [id, target, dev?.d ?? null, dev?.u ?? null]);
       report.links.added++;
     };
+    for (const code of list(row.get("관련 Use Case"))) {
+      const uc = (await q(db, `SELECT id FROM use_cases WHERE project_id = $1 AND code = $2`, [projectId, code]))[0];
+      if (!uc) skip(SHEETS.req, row.number, `Use Case '${code}'이(가) 이 프로젝트에 없어 연결하지 않음`);
+      else if (!(await q(db, `SELECT 1 AS x FROM requirement_use_cases WHERE requirement_id = $1 AND use_case_id = $2`, [id, uc.id]))[0]) {
+        await db.query(`INSERT INTO requirement_use_cases (requirement_id, use_case_id) VALUES ($1,$2)`, [id, uc.id]);
+        report.links.added++;
+      }
+    }
     for (const d of list(row.get("설계 식별자"))) await link("design_id", "design_items", d, "설계 식별자");
     for (const t of list(row.get("시험 식별자"))) await link("test_id", "test_cases", t, "시험 식별자");
   }

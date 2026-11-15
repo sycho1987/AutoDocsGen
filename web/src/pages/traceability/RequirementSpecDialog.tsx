@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api/client";
-import { type RequirementItem, type RequirementMeta, requirementName } from "../../api/traceability-types";
+import { type RequirementItem, type RequirementMeta, requirementName, type UseCase } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
 import { sectionLabel } from "./sectionLabel";
 
@@ -8,7 +8,9 @@ import { sectionLabel } from "./sectionLabel";
 // 저장하면 명세는 SRS 2장의 해당 절과 3장 추적성 표에, 설계 결정사항은 SDD 2.7.x의 표에 반영된다.
 const panelStyle = { width: "min(72rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
 
-export function RequirementSpecDialog({ projectId, item, requirements, meta, busy, run, onClose }: {
+export function RequirementSpecDialog({ projectId, item, requirements, useCases, meta, busy, run, onClose }: {
+  /** 프로젝트에 등록된 Use Case */
+  useCases: UseCase[];
   projectId: string;
   item: RequirementItem;
   /** 상위 요구사항으로 고를 수 있는 목록(프로젝트의 요구사항 전체) */
@@ -29,6 +31,7 @@ export function RequirementSpecDialog({ projectId, item, requirements, meta, bus
     designDecisions: item.designDecisions ?? "",
   });
   const [parents, setParents] = useState<string[]>(item.parentRequirementIds ?? (item.parentRequirementId ? [item.parentRequirementId] : []));
+  const [ucIds, setUcIds] = useState<string[]>(item.useCaseIds ?? []);
   // 상위 요구사항 후보: 체계 요구사항(담당 CSCI 없음)과 이미 골라 둔 것
   const candidates = requirements.filter((r) => r.id !== item.id && (!r.deviceId || parents.includes(r.id)));
   // 설계 결정사항이 들어가는 SDD 절. 품질(SQR)·기타(ETR)는 양식에 칸이 없다.
@@ -50,6 +53,7 @@ export function RequirementSpecDialog({ projectId, item, requirements, meta, bus
               source: form.source.trim() || null,
               subcategory: form.subcategory || null,
               parentRequirementIds: parents,
+              useCaseIds: ucIds,
               ...(decisionSection ? { designOverview: form.designOverview.trim() || null, designDecisions: form.designDecisions.trim() || null } : {}),
             });
             onClose();
@@ -105,6 +109,19 @@ export function RequirementSpecDialog({ projectId, item, requirements, meta, bus
           </section>
         ) : (
           <p className="hint">담당 CSCI가 없는 체계 요구사항입니다. 체계/부체계 요구사항명세서(SSRS) 3장의 해당 절에 들어가고, SW 요구사항에서 이 요구사항을 상위로 지정하면 할당된 것으로 봅니다.</p>
+        )}
+        {useCases.length > 0 && (
+          <section className="stack" aria-labelledby="req-spec-uc-title">
+            <h3 id="req-spec-uc-title">관련 Use Case</h3>
+            <div className="stack gap-1 scroll-y-30rem">
+              {useCases.map((u) => (
+                <label key={u.id} className="row gap-1">
+                  <input type="checkbox" checked={ucIds.includes(u.id)} onChange={(e) => setUcIds((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
+                  <strong>{u.code}</strong> {u.name}
+                </label>
+              ))}
+            </div>
+          </section>
         )}
         {decisionSection ? (
           <section className="stack" aria-labelledby="req-spec-decision-title">

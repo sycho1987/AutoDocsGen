@@ -387,3 +387,81 @@ describe("요구사항 연계: 체계 요구사항과 SSRS", () => {
     expect(after.parentRequirementId).toBe(renamed);
   });
 });
+
+// Use Case 등록·연결 → SRS "관련 Use Case" 칸과 부록A 목록. 그리고 자료가 빈 항목의 점검 경고.
+describe("요구사항 연계: Use Case와 점검", () => {
+  it("Use Case를 등록해 요구사항에 연결하면 SRS 표에 칸이 생기고 부록A에 목록이 들어간다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "SRS", { name: "UC반영체계" });
+    const pid = project.id as string;
+    const dev = uniq("UC-HW");
+    const code = uniq("U").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10);
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "UC CSCI", idCode: code }).expect(201);
+    type Sec = { chapterNo: string; blocks: { latestRevision: { payload: { columns?: string[]; rows?: string[][]; generator?: { kind: string } } } | null }[] };
+    const tableOf = async (chapterNo: string, kind: string) =>
+      ((await getDocumentDetail(api, pid, doc.id)).sections as unknown as Sec[]).find((s) => s.chapterNo === chapterNo)?.blocks.find((b) => b.latestRevision?.payload.generator?.kind === kind)?.latestRevision?.payload;
+
+    const req = (await api.post(`/projects/${pid}/requirements`, { category: "SSR", deviceId: dev, title: "접속 통제" }).expect(201)).body;
+    expect((await tableOf("2.7", "req-spec:2.7"))!.columns).toEqual(["식별자", "요구사항", "출처"]); // Use Case가 없으면 칸도 없다
+
+    expect((await api.get(`/projects/${pid}/use-cases/next-code?category=SSR&deviceId=${encodeURIComponent(dev)}`).expect(200)).body.code).toBe(`UC-${code}-SSR-001`);
+    const uc1 = (await api.post(`/projects/${pid}/use-cases`, { name: "로그인", category: "SSR", deviceId: dev }).expect(201)).body;
+    const uc2 = (await api.post(`/projects/${pid}/use-cases`, { name: "로그아웃", category: "SSR", deviceId: dev }).expect(201)).body;
+    expect([uc1.code, uc2.code]).toEqual([`UC-${code}-SSR-001`, `UC-${code}-SSR-002`]);
+    await api.post(`/projects/${pid}/use-cases`, { code: uc1.code, name: "겹침" }).expect(409);
+
+    const patched = (await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(req.id)}`, { useCaseIds: [uc1.id, uc2.id] }).expect(200)).body;
+    expect(patched.useCaseIds.sort()).toEqual([uc1.id, uc2.id].sort());
+    const spec = (await tableOf("2.7", "req-spec:2.7"))!;
+    expect(spec.columns).toEqual(["식별자", "요구사항", "출처", "관련 Use Case"]);
+    expect(spec.rows).toEqual([[req.id, "[접속 통제]", "", `${uc1.code}, ${uc2.code}`]]);
+    expect((await tableOf("부록A", "usecase-list"))!.rows).toEqual([[uc1.code, "로그인", req.id], [uc2.code, "로그아웃", req.id]]);
+    const listed = (await api.get(`/projects/${pid}/use-cases`).expect(200)).body as { id: string; requirementIds: string[] }[];
+    expect(listed.find((u) => u.id === uc1.id)!.requirementIds).toEqual([req.id]);
+
+    // 다른 프로젝트의 Use Case는 연결·수정·삭제할 수 없다
+    const other = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const foreign = (await api.post(`/projects/${other}/use-cases`, { name: "남의 것" }).expect(201)).body;
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(req.id)}`, { useCaseIds: [foreign.id] }).expect(422);
+    await api.patch(`/projects/${pid}/use-cases/${foreign.id}`, { name: "가로채기" }).expect(404);
+    await api.delete(`/projects/${pid}/use-cases/${foreign.id}`).expect(404);
+
+    // 이름을 바꾸면 목록이 따라가고, 지우면 연결과 함께 빠진다
+    await api.patch(`/projects/${pid}/use-cases/${uc2.id}`, { name: "로그아웃(자동)" }).expect(200);
+    expect((await tableOf("부록A", "usecase-list"))!.rows![1][1]).toBe("로그아웃(자동)");
+    await api.delete(`/projects/${pid}/use-cases/${uc2.id}`).expect(204);
+    expect((await tableOf("2.7", "req-spec:2.7"))!.rows![0][3]).toBe(uc1.code);
+
+    // 점검: 본문을 적지 않은 요구사항
+    const checks = (await api.get(`/projects/${pid}/documents/${doc.id}/checks`).expect(200)).body as { findings: { code: string; message: string }[] };
+    expect(checks.findings.find((f) => f.code === "REQUIREMENT_SPEC_INCOMPLETE")!.message).toContain(req.id);
+  });
+
+  it("SDD는 설계 결정사항이 없는 요구사항을, STD는 절차가 없거나 요구사항과 연결되지 않은 시험을 경고한다", async () => {
+    const api = await loginClient();
+    const { project, doc: sdd } = await createProjectWithDoc(api, "SDD", { name: "점검체계" });
+    const pid = project.id as string;
+    const dev = uniq("CHK-HW");
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "점검 CSCI", idCode: uniq("C").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+    const req = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "기능" }).expect(201)).body;
+    const quality = (await api.post(`/projects/${pid}/requirements`, { category: "SQR", deviceId: dev, title: "품질" }).expect(201)).body;
+    const test = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "시험" }).expect(201)).body;
+    const codes = async (docId: string) => ((await api.get(`/projects/${pid}/documents/${docId}/checks`).expect(200)).body.findings as { code: string; message: string }[]);
+
+    const missing = (await codes(sdd.id)).find((f) => f.code === "DESIGN_DECISION_MISSING")!;
+    expect(missing.message).toContain(req.id);
+    expect(missing.message).not.toContain(quality.id); // 품질 요구사항은 칸이 없다
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(req.id)}`, { designOverview: "모듈로 구현" }).expect(200);
+    expect((await codes(sdd.id)).some((f) => f.code === "DESIGN_DECISION_MISSING")).toBe(false);
+
+    await api.put(`/projects/${pid}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }, { documentTypeCode: "STD", status: "PLANNED" }]).expect(200);
+    const std = ((await api.get(`/projects/${pid}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((d) => d.documentTypeCode === "STD")!;
+    let found = await codes(std.id);
+    expect(found.find((f) => f.code === "TEST_PROCEDURE_MISSING")!.message).toContain(test.id);
+    expect(found.find((f) => f.code === "TEST_UNLINKED")!.message).toContain(test.id);
+    await api.patch(`/projects/${pid}/test-cases/${encodeURIComponent(test.id)}`, { spec: { steps: [{ procedure: "실행" }] } }).expect(200);
+    await api.post(`/traceability-links`, { requirementId: req.id, testId: test.id }).expect(201);
+    found = await codes(std.id);
+    expect(found.some((f) => f.code === "TEST_PROCEDURE_MISSING" || f.code === "TEST_UNLINKED")).toBe(false);
+  });
+});

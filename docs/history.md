@@ -37,6 +37,12 @@
   할당되지 않은 체계 요구사항은 추적표에 "미할당"으로 보이고 SSRS 점검이 경고한다(`REQUIREMENT_UNALLOCATED`).
   SSRS에는 기능 요구사항의 하위 절을 만들지 않고 3.2의 표에 넣는다(SSRS는 개별 서식이 없고 표준 목차만 있다).
   서버 447건, e2e 28건 통과.
+  **7단계(Use Case·점검)**: Use Case를 등록하고(`routes/useCases.ts`, 식별자 `UC-{약어}-{기능구분}-{번호}` 자동) 요구사항의 명세 창에서 연결한다.
+  Use Case 식별자는 요구사항·설계·시험과 달리 **프로젝트 안에서만 유일**하다(기본키는 UUID, 서버 전체 유일 구조를 넓히지 않으려고).
+  등록한 것이 있으면 SRS 요구사항 표에 "관련 Use Case" 칸이 붙고 부록A에 "Use Case 목록"이 들어간다. 명세·다이어그램은 다루지 않는다.
+  작성 규칙 점검에 자료 누락 경고를 더했다: SRS 본문 없는 요구사항(`REQUIREMENT_SPEC_INCOMPLETE`), SDD 설계 결정사항 없음(`DESIGN_DECISION_MISSING`), STD 절차 없음·요구사항 미연결(`TEST_PROCEDURE_MISSING`, `TEST_UNLINKED`).
+  엑셀에 Use Case 시트와 "관련 Use Case" 열을 넣었다.
+  서버 449건, e2e 28건 통과.
 - **보안 추가 점검**: 지난 점검에서 깊이 보지 않은 영역(SQLite 호환 계층, 한글·Word·발표자료 출력, 웹의 주소·HTML 처리)을 읽고 8건을 조치했다.
   식별자에 `/`·`..`를 넣어 화면이 다른 API를 호출하게 하는 경로 조작, 서명 후 서명자 이름 변경, API 응답 캐시, 감사 기록 5종 누락 등([security-review.md](security-review.md) 27번, [owasp-review.md](owasp-review.md) 1.1).
   한글·공백이 든 장비 식별자가 접근 통제의 하위 id 확인에서 404가 되던 결함도 고쳤다(경로 조각을 풀어서 비교).

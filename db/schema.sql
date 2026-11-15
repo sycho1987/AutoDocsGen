@@ -439,6 +439,24 @@ CREATE TABLE requirement_parents (
   UNIQUE (requirement_id, parent_requirement_id)
 );
 
+-- Use Case(등록·요구사항 연결·목록). 식별자(code)는 프로젝트 안에서만 유일하다(routes/useCases.ts).
+CREATE TABLE use_cases (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  code        TEXT NOT NULL, -- 'UC-AAA-SFR-001'
+  name        TEXT,
+  category    requirement_category,
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (project_id, code)
+);
+CREATE TABLE requirement_use_cases (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  use_case_id     UUID NOT NULL REFERENCES use_cases(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, use_case_id)
+);
+
 CREATE TABLE design_items (
   id          TEXT PRIMARY KEY, -- 'D-AAA-...'
   project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

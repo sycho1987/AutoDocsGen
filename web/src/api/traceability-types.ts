@@ -8,6 +8,8 @@ export interface RequirementItem {
   parentRequirementId: string | null;
   /** 상위 요구사항(체계 요구사항) 여러 개 */
   parentRequirementIds?: string[];
+  /** 관련 Use Case(id) */
+  useCaseIds?: string[];
   /** 이 요구사항을 상위로 둔 요구사항(체계 요구사항이 할당된 곳). 추적표 조회에만 있다 */
   allocatedTo?: string[];
   /** 요구사항 제목(SRS 표의 [제목]) */
@@ -88,6 +90,16 @@ export function stepNumbers(steps: { branch: boolean }[]): string[] {
   });
 }
 export const TEST_STATUS_LABEL: Record<TestStatus, string> = { NOT_STARTED: "시험 전", PASS: "양호", FAIL: "불량", BLOCKED: "보류" };
+export interface UseCase {
+  id: string;
+  projectId: string;
+  /** 식별자(UC-AAA-SFR-001). 프로젝트 안에서만 유일하다 */
+  code: string;
+  name: string | null;
+  category: string | null;
+  deviceId: string | null;
+  requirementIds: string[];
+}
 /** 화면이 쓰는 고정 목록(GET /projects/:id/requirement-meta) */
 export interface Subcategory {
   code: string;

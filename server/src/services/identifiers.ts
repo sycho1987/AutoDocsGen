@@ -205,6 +205,7 @@ export async function renameItem(db: Db, kind: Kind, projectId: string, oldId: s
   if (kind === "requirement") await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
   await db.query(`UPDATE traceability_links SET ${LINK_COLUMN[kind]} = $1 WHERE ${LINK_COLUMN[kind]} = $2`, [newId, oldId]);
   if (kind === "requirement") {
+    await db.query(`UPDATE requirement_use_cases SET requirement_id = $1 WHERE requirement_id = $2`, [newId, oldId]);
     // 상위 요구사항 목록(여러 개)의 양쪽 참조
     await db.query(`UPDATE requirement_parents SET requirement_id = $1 WHERE requirement_id = $2`, [newId, oldId]);
     await db.query(`UPDATE requirement_parents SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
@@ -368,4 +369,25 @@ export async function applyRenumber(db: Db, projectId: string, plan: Awaited<Ret
   for (const c of plan.creates) {
     await db.query(`INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,'STRUCTURE',$3,$4,$5,$6)`, [c.id, projectId, c.unit.name, DEFAULT_CATEGORY, c.unit.deviceId, c.unit.id]);
   }
+}
+
+// ───────────── Use Case 식별자 ─────────────
+
+export const USE_CASE_PREFIX = "UC";
+
+/** 다음 Use Case 식별자: UC-{CSCI 약어}-{기능구분}-{NNN}. 프로젝트 안에서 빈 번호 가운데 가장 작은 것(Use Case 식별자는 프로젝트 안에서만 유일하다). */
+export async function nextUseCaseCode(db: Db, projectId: string, a: { category?: string | null; deviceId?: string | null }): Promise<string> {
+  const { rules, system } = await loadRules(db, projectId);
+  let token = system;
+  if (a.deviceId) {
+    const dev = (await q(db, `SELECT id, id_code AS "idCode" FROM devices WHERE id = $1 AND project_id = $2`, [a.deviceId, projectId]))[0];
+    if (dev) token = deviceToken(dev as { id: string; idCode: string | null });
+  }
+  const prefix = [USE_CASE_PREFIX, token, a.category || DEFAULT_CATEGORY, ""].join(rules.separator);
+  const used = new Set<number>();
+  for (const r of await q(db, `SELECT code FROM use_cases WHERE project_id = $1`, [projectId])) {
+    const code = String(r.code);
+    if (code.startsWith(prefix) && /^\d{3,}$/.test(code.slice(prefix.length))) used.add(Number(code.slice(prefix.length)));
+  }
+  return prefix + String(pickNumber(used, 0)).padStart(3, "0");
 }

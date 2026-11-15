@@ -6,7 +6,7 @@ export type Row = Record<string, unknown>;
 /** 참조 대상의 종류. user·org는 계정·기관이라 이메일·이름으로 맞추고, 나머지는 프로젝트 안의 행이다. */
 export type RefType =
   | "project" | "device" | "unit" | "library" | "file" | "document" | "section" | "block" | "revision" | "version" | "baseline"
-  | "cr" | "decision" | "requirement" | "design" | "test" | "user" | "org";
+  | "cr" | "decision" | "requirement" | "design" | "test" | "usecase" | "user" | "org";
 
 /** 기본키가 사람이 정한 문자열(CR 번호·요구사항 식별자 등)이라 서버 사이에서도 같은 값을 쓰는 종류 */
 export const TEXT_KEY_TYPES: readonly RefType[] = ["cr", "requirement", "design", "test"];
@@ -109,6 +109,11 @@ export const SPECS: Spec[] = [
   { table: "requirement_parents", pk: "id", cols: ["requirement_id", "parent_requirement_id"], refs: { requirement_id: "requirement", parent_requirement_id: "requirement" },
     scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`, natural: ["requirement_id", "parent_requirement_id"], keep: true,
     label: (r) => `상위 요구사항 ${s(r.requirement_id)} ← ${s(r.parent_requirement_id)}`, order: "t.requirement_id, t.parent_requirement_id" },
+  { table: "use_cases", ref: "usecase", pk: "id", projectCol: "project_id", cols: ["code", "name", "category", "device_id", "created_at"], refs: { device_id: "device" },
+    scope: `t.project_id = $1`, natural: ["code"], label: (r) => s(r.code), order: "t.created_at, t.code" },
+  { table: "requirement_use_cases", pk: "id", cols: ["requirement_id", "use_case_id"], refs: { requirement_id: "requirement", use_case_id: "usecase" },
+    scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`, natural: ["requirement_id", "use_case_id"], keep: true,
+    label: (r) => `Use Case 연결 ${s(r.requirement_id)}`, order: "t.requirement_id, t.use_case_id" },
   { table: "design_items", ref: "design", pk: "id", projectCol: "project_id", cols: ["type", "description", "category", "device_id", "software_unit_id", "created_at"],
     refs: { device_id: "device", software_unit_id: "unit" }, scope: `t.project_id = $1`, label: (r) => s(r.id), order: "t.created_at, t.id" },
   { table: "test_cases", ref: "test", pk: "id", projectCol: "project_id", cols: ["status", "description", "category", "device_id", "software_unit_id", "created_at", "purpose", "assumptions", "problems", "test_date", "test_place", "tester", "witness", "result_summary", "test_spec"],

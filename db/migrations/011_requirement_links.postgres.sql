@@ -25,3 +25,20 @@ CREATE TABLE IF NOT EXISTS requirement_parents (
 INSERT INTO requirement_parents (requirement_id, parent_requirement_id)
   SELECT id, parent_requirement_id FROM requirement_items WHERE parent_requirement_id IS NOT NULL
   ON CONFLICT DO NOTHING;
+-- Use Case(등록·요구사항 연결·목록). 식별자(code)는 프로젝트 안에서만 유일하다.
+CREATE TABLE IF NOT EXISTS use_cases (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  code        TEXT NOT NULL,
+  name        TEXT,
+  category    requirement_category,
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (project_id, code)
+);
+CREATE TABLE IF NOT EXISTS requirement_use_cases (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  use_case_id     UUID NOT NULL REFERENCES use_cases(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, use_case_id)
+);

@@ -695,6 +695,22 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await excelDialog.getByRole("button", { name: "반영" }).click();
   await expect(excelCard.getByRole("status")).toContainText("엑셀을 반영했습니다");
 
+  // Use Case: 등록하면 식별자가 자동으로 붙고, 요구사항의 명세 창에서 연결한다.
+  await page.getByRole("button", { name: "Use Case 편집" }).click();
+  const ucDialog = page.getByRole("dialog", { name: "Use Case 관리" });
+  await expect(ucDialog.getByLabel("새 Use Case 다음 식별자")).toHaveText(/^UC-[A-Z0-9]+-SFR-001$/);
+  await ucDialog.getByLabel("새 Use Case명").fill("E2E Use Case");
+  await ucDialog.getByRole("button", { name: "+ 추가" }).click();
+  await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText("미연결");
+  await ucDialog.getByRole("button", { name: "닫기" }).click();
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  await specDialog.getByRole("checkbox", { name: /E2E Use Case/ }).check();
+  await specDialog.getByRole("button", { name: "저장" }).click();
+  await expect(specDialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Use Case 편집" }).click();
+  await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText(reqId);
+  await ucDialog.getByRole("button", { name: "닫기" }).click();
+
   // 식별자를 직접 고치면 연결이 따라가고, 식별자 규칙 점검이 위반으로 알려 주며, 일괄 재부여가 규칙에 맞게 되돌린다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   await reqDialog.getByRole("button", { name: `${reqId} 수정` }).click();

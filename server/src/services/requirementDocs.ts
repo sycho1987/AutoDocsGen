@@ -8,6 +8,7 @@ import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_R
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
+//        Use Case를 등록한 프로젝트는 요구사항 표에 "관련 Use Case" 칸이 붙고 부록A에 "Use Case 목록"이 들어간다
 //   SSRS 3.1~3.16 체계 요구사항(담당 CSCI가 없는 요구사항)의 절별 표, 5장 추적성 표(체계 요구사항 → 할당된 SW 요구사항)
 //   STD  4.2 시험 목록, 7.n 시험 케이스마다 절(요구사항·선행 조건·입력자료·예상 결과·평가 기준·절차·가정·결과·문제점), 9장 추적성 표
 //        신뢰성 시험(기능구분 SQR)은 구성이 달라 7장의 절을 만들지 않는다(목록과 추적성 표에는 들어간다).
@@ -93,23 +94,51 @@ const SRS_SPEC_COLUMNS = ["식별자", "요구사항", "출처"];
 /** SRS 2장에서 절마다 표 하나로 적는 절(2.2는 요구사항마다 하위 절을 만든다) */
 const SRS_TABLE_SECTIONS = [...new Map(SUBCATEGORIES.filter((s) => s.srs && s.srs !== "2.2").map((s) => [s.srs!, s.label])).entries()];
 
-function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, parents: Map<string, string[]>, itemChapters: Map<string, string>): Planned[] {
+interface UseCases {
+  /** 프로젝트에 등록된 Use Case(식별자 순) */
+  list: { id: string; code: string; name: string | null; deviceId: string | null }[];
+  /** 요구사항 식별자 → 관련 Use Case 식별자 */
+  ofRequirement: Map<string, string[]>;
+  /** Use Case id → 관련 요구사항 식별자 */
+  requirementsOf: Map<string, string[]>;
+}
+async function loadUseCases(db: Queryable, projectId: string): Promise<UseCases> {
+  const list = (await db.query(`SELECT id, code, name, device_id AS "deviceId" FROM use_cases WHERE project_id = $1 ORDER BY code`, [projectId])).rows as UseCases["list"];
+  const codeOf = new Map(list.map((u) => [u.id, u.code]));
+  const rows = (await db.query(`SELECT ruc.requirement_id AS r, ruc.use_case_id AS u FROM requirement_use_cases ruc JOIN use_cases uc ON uc.id = ruc.use_case_id WHERE uc.project_id = $1 ORDER BY uc.code, ruc.requirement_id`, [projectId])).rows as { r: string; u: string }[];
+  const ofRequirement = new Map<string, string[]>();
+  const requirementsOf = new Map<string, string[]>();
+  for (const { r, u } of rows) {
+    (ofRequirement.get(r) ?? ofRequirement.set(r, []).get(r)!).push(codeOf.get(u)!);
+    (requirementsOf.get(u) ?? requirementsOf.set(u, []).get(u)!).push(r);
+  }
+  return { list, ofRequirement, requirementsOf };
+}
+
+function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, parents: Map<string, string[]>, itemChapters: Map<string, string>, uc: UseCases, deviceId: string | null): Planned[] {
+  // Use Case를 하나도 등록하지 않은 프로젝트는 "관련 Use Case" 칸을 두지 않는다.
+  const withUc = uc.list.length > 0;
+  const ucCell = (r: Req) => (withUc ? [uc.ofRequirement.get(r.id)?.join(", ") || "-"] : []);
   const plan: Planned[] = [];
   const add = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) =>
     plan.push({ def: tableDef("SRS", chapterNo, kind, caption, columns, rows.length ? rows : [emptyRow]), emptyOnly: rows.length === 0 });
 
   add("2", "req-list", "요구사항 목록", ["요구사항 식별자", "요구사항 식별자명"], reqs.map((r) => [r.id, nameOf(r)]), [NONE, ""]);
   for (const [chapterNo, label] of SRS_TABLE_SECTIONS) {
-    const rows = reqs.filter((r) => srsChapterOf(r) === chapterNo).map((r) => [r.id, specText(r), r.source ?? ""]);
-    add(chapterNo, `req-spec:${chapterNo}`, `${label} 요구사항`, SRS_SPEC_COLUMNS, rows, [NONE, "", ""]);
+    const rows = reqs.filter((r) => srsChapterOf(r) === chapterNo).map((r) => [r.id, specText(r), r.source ?? "", ...ucCell(r)]);
+    add(chapterNo, `req-spec:${chapterNo}`, `${label} 요구사항`, withUc ? [...SRS_SPEC_COLUMNS, "관련 Use Case"] : SRS_SPEC_COLUMNS, rows, [NONE, "", "", ...(withUc ? [""] : [])]);
   }
   for (const r of reqs) {
     const chapterNo = itemChapters.get(r.id);
     if (!chapterNo) continue;
-    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", r.source ?? ""]]), emptyOnly: false });
+    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", r.source ?? ""], ...(withUc ? [["관련 Use Case", ucCell(r)[0]]] : [])]), emptyOnly: false });
   }
   const trace = reqs.map((r) => [r.id, parents.get(r.id)?.join(", ") || "-", links.design.get(r.id)?.join(", ") || TBD, links.test.get(r.id)?.join(", ") || TBD]);
   add("3", "req-trace", "요구사항 추적성", ["SW 요구사항 식별자", "체계 요구사항 식별자", "SW 설계 식별자", "SW 시험 식별자"], trace, [NONE, "", "", ""]);
+  // 부록A: 이 문서의 CSCI에 딸린 Use Case(공통 문서는 전부). 관련 요구사항은 이 문서가 다루는 것만 적는다.
+  const mine = new Set(reqs.map((r) => r.id));
+  const listed = uc.list.filter((u) => !deviceId || u.deviceId === deviceId || (uc.requirementsOf.get(u.id) ?? []).some((r) => mine.has(r)));
+  add("부록A", "usecase-list", "Use Case 목록", ["Use Case", "Use Case 명", "관련 요구사항 식별자"], listed.map((u) => [u.code, u.name ?? "", (uc.requirementsOf.get(u.id) ?? []).filter((r) => mine.has(r)).join(", ") || "-"]), [NONE, "", ""]);
   return plan;
 }
 
@@ -350,7 +379,7 @@ async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: bool
     const rows = (await db.query(`SELECT generated_key AS k, chapter_no AS c FROM document_sections WHERE project_document_id = $1 AND generated_kind = $2`, [doc.id, REQ_SECTION_KIND])).rows as { k: string; c: string }[];
     for (const r of rows) itemChapters.set(r.k, r.c);
   }
-  return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters);
+  return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters, await loadUseCases(db, doc.projectId), doc.deviceId);
 }
 
 /** 문서 하나를 요구사항 자료에 맞춘다(절을 맞추고 표를 갱신한다). 쓴 표의 수를 돌려준다. */
@@ -368,7 +397,7 @@ export async function syncRequirementDocs(db: Queryable, doc: GeneratedDoc): Pro
 
 /** 사용자가 "다시 생성"을 누른 표를 요구사항 자료에서 다시 만든다. 이 모듈의 표가 아니면 null. */
 export async function regenerateRequirementBlock(db: Queryable, doc: GeneratedDoc, kind: string, blockId: string): Promise<boolean | null> {
-  if (!kind.startsWith("req-") && !kind.startsWith(TEST_KIND_PREFIX)) return null;
+  if (!kind.startsWith("req-") && !kind.startsWith(TEST_KIND_PREFIX) && kind !== "usecase-list") return null;
   const chapterNo = (
     await db.query(`SELECT ds.chapter_no AS c FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id WHERE sbb.block_id = $1 AND ds.project_document_id = $2`, [blockId, doc.id])
   ).rows[0]?.c as string | undefined;

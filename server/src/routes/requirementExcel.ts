@@ -46,7 +46,7 @@ requirementExcelRouter.post("/projects/:projectId/requirements-excel/import", sh
   });
   if (!dryRun) {
     await refreshRequirementDocs(projectId);
-    await auditReq(req, "REQUIREMENTS_EXCEL_IMPORTED", { targetType: "project", targetId: projectId, projectId, detail: { requirements: report.requirements, tests: report.tests, links: report.links.added, skipped: report.skipped.length } });
+    await auditReq(req, "REQUIREMENTS_EXCEL_IMPORTED", { targetType: "project", targetId: projectId, projectId, detail: { requirements: report.requirements, tests: report.tests, useCases: report.useCases, links: report.links.added, skipped: report.skipped.length } });
   }
   res.json({ dryRun, ...report });
 }));

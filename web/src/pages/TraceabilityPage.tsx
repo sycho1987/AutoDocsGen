@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
+import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../api/traceability-types";
 import type { Device } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useProjectName } from "../lib/useProjectName";
@@ -19,6 +19,7 @@ import { LinkDialog } from "./traceability/LinkDialog";
 import { RequirementDialog } from "./traceability/RequirementDialog";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
 import { TestCaseTable } from "./traceability/TestCaseTable";
+import { UseCaseDialog } from "./traceability/UseCaseDialog";
 import { TestDialog } from "./traceability/TestDialog";
 import { TestSpecDialog } from "./traceability/TestSpecDialog";
 
@@ -46,7 +47,8 @@ export function TraceabilityPage() {
   const [designItems, setDesignItems] = useState<DesignItem[]>([]);
   const [testCases, setTestCases] = useState<TestCase[]>([]);
   const [links, setLinks] = useState<TraceLink[]>([]);
-  const [dialog, setDialog] = useState<"requirement" | "design" | "test" | "link" | "rules" | null>(null);
+  const [dialog, setDialog] = useState<"requirement" | "design" | "test" | "link" | "rules" | "usecase" | null>(null);
+  const [useCases, setUseCases] = useState<UseCase[]>([]);
   const [deviceFilter, setDeviceFilter] = useState("");
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [ruleInfo, setRuleInfo] = useState<{ example: string; violations: number } | null>(null);
@@ -72,6 +74,7 @@ export function TraceabilityPage() {
     setDesignItems(await api.get<DesignItem[]>(`/projects/${projectId}/design-items`));
     setTestCases(await api.get<TestCase[]>(`/projects/${projectId}/test-cases`));
     setLinks(await api.get<TraceLink[]>(`/projects/${projectId}/traceability-links`));
+    setUseCases(await api.get<UseCase[]>(`/projects/${projectId}/use-cases`));
   }
 
   useEffect(() => {
@@ -144,6 +147,10 @@ export function TraceabilityPage() {
           <strong>{links.length}건</strong>
           <span className="hint block">요구사항 ↔ 설계 ↔ 시험</span>
         </EditCard>
+        <EditCard title="Use Case" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("usecase")} className="mb-0">
+          <strong>{useCases.length}건</strong>
+          <span className="hint block">식별자·이름 (SRS 부록A)</span>
+        </EditCard>
       </div>
 
       <EditCard
@@ -213,7 +220,8 @@ export function TraceabilityPage() {
         <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />
       )}
       {dialog === "rules" && <IdRulesDialog {...dialogProps} onChanged={() => void Promise.all([reload(), reloadRegistered(), api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices)])} />}
-      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} requirements={requirements} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
+      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} requirements={requirements} useCases={useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
+      {dialog === "usecase" && <UseCaseDialog {...dialogProps} items={useCases} />}
       {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}
       {dialog === "design" && <DesignDialog {...dialogProps} items={designItems} />}
       {dialog === "test" && <TestDialog {...dialogProps} items={testCases} />}

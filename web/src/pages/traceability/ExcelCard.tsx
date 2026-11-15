@@ -15,6 +15,7 @@ interface Report {
   requirements: Counts;
   tests: Counts;
   links: { added: number };
+  useCases: Counts;
   skipped: { sheet: string; row: number; reason: string }[];
 }
 const panelStyle = { width: "min(80rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
@@ -104,7 +105,11 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
                     <td>{countText(pending.report.tests)}</td>
                   </tr>
                   <tr>
-                    <th scope="row">추적 연결</th>
+                    <th scope="row">Use Case</th>
+                    <td>{countText(pending.report.useCases)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">연결(설계·시험·Use Case)</th>
                     <td>새로 {pending.report.links.added}건</td>
                   </tr>
                 </tbody>
@@ -146,7 +151,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
                   act(async () => {
                     const r = await send(pending.file, false);
                     setPending(null);
-                    setDone(`엑셀을 반영했습니다. 요구사항 ${countText(r.requirements)}, 시험 ${countText(r.tests)}, 추적 연결 새로 ${r.links.added}건${r.skipped.length ? `, 건너뛴 행 ${r.skipped.length}건` : ""}.`);
+                    setDone(`엑셀을 반영했습니다. 요구사항 ${countText(r.requirements)}, 시험 ${countText(r.tests)}, Use Case ${countText(r.useCases)}, 연결 새로 ${r.links.added}건${r.skipped.length ? `, 건너뛴 행 ${r.skipped.length}건` : ""}.`);
                     await onImported();
                   })
                 }

@@ -44,9 +44,9 @@ describe("요구사항 엑셀", () => {
     await api.post(`/projects/${pid}/devices`, { id: dev, name: "엑셀 CSCI", idCode: code }).expect(201);
   });
 
-  it("빈 양식에는 다섯 시트와 머리글, 안내가 있다", async () => {
+  it("빈 양식에는 여섯 시트와 머리글, 안내가 있다", async () => {
     const wb = await download(false);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(["요구사항", "시험", "시험 절차", "시험 고정표", "안내"]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["요구사항", "시험", "시험 절차", "시험 고정표", "Use Case", "안내"]);
     expect((wb.getWorksheet("요구사항")!.getRow(1).values as string[]).slice(1)).toContain("설계결정사항");
     expect(wb.getWorksheet("요구사항")!.rowCount).toBe(1);
     expect(JSON.stringify(rowsOf(wb, "안내"))).toContain(code);
@@ -56,7 +56,9 @@ describe("요구사항 엑셀", () => {
     const design = (await api.post(`/projects/${pid}/design-items`, { type: "STRUCTURE", category: "SFR", deviceId: dev }).expect(201)).body;
     const tid = uniq("T-XL");
     const wb = await download(false);
-    addRow(wb, "요구사항", { 기능구분: "SFR", "담당 CSCI": code, 제목: "엑셀 기능", 본문: "엑셀로 올린 요구사항", 출처: "계획서", "구현 개요": "모듈로 구현", 설계결정사항: "결정 하나\n결정 둘", "설계 식별자": `${design.id}, D-NOPE-1`, "시험 식별자": tid });
+    addRow(wb, "요구사항", { 기능구분: "SFR", "담당 CSCI": code, 제목: "엑셀 기능", 본문: "엑셀로 올린 요구사항", 출처: "계획서", "구현 개요": "모듈로 구현", 설계결정사항: "결정 하나\n결정 둘", "설계 식별자": `${design.id}, D-NOPE-1`, "시험 식별자": tid, "관련 Use Case": "UC-XL-1, UC-NOPE" });
+    addRow(wb, "Use Case", { 식별자: "UC-XL-1", "Use Case명": "엑셀 Use Case", 기능구분: "SFR", "담당 CSCI": code });
+    addRow(wb, "Use Case", { "Use Case명": "식별자 없는 Use Case", "담당 CSCI": code });
     addRow(wb, "요구사항", { 기능구분: "SSR", "담당 CSCI": code, "세부 구분": "보안", 제목: "엑셀 보안" });
     addRow(wb, "요구사항", { 기능구분: "SFR", "담당 CSCI": code, "세부 구분": "보안", 제목: "맞지 않는 세부 구분" });
     addRow(wb, "요구사항", { 기능구분: "XXX", 제목: "모르는 기능구분" });
@@ -70,14 +72,17 @@ describe("요구사항 엑셀", () => {
     addRow(wb, "시험 고정표", { "시험 식별자": tid, 표: "선행 조건", 구분: "없는 구분", 내용: "x" });
 
     const preview = (await upload(wb, true).then((r) => r)).body;
-    expect(preview).toMatchObject({ dryRun: true, requirements: { added: 2 }, tests: { added: 1 }, links: { added: 2 } });
+    expect(preview).toMatchObject({ dryRun: true, requirements: { added: 2 }, tests: { added: 1 }, links: { added: 3 }, useCases: { added: 2 } });
     expect((await api.get(`/projects/${pid}/requirements`).expect(200)).body).toHaveLength(0); // 미리보기는 저장하지 않는다
 
     const res = await upload(wb);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ dryRun: false, requirements: { added: 2, updated: 0 }, tests: { added: 1 }, links: { added: 2 } });
+    expect(res.body).toMatchObject({ dryRun: false, requirements: { added: 2, updated: 0 }, tests: { added: 1 }, links: { added: 3 }, useCases: { added: 2 } });
+    const ucs = (await api.get(`/projects/${pid}/use-cases`).expect(200)).body as { code: string; name: string; requirementIds: string[] }[];
+    expect(ucs.map((u) => u.code).sort()).toEqual(["UC-XL-1", `UC-${code}-SFR-001`].sort());
+    expect(ucs.find((u) => u.code === "UC-XL-1")!.requirementIds).toHaveLength(1);
     const reasons = (res.body.skipped as { reason: string }[]).map((s) => s.reason).join(" | ");
-    for (const part of ["D-NOPE-1", "기능구분 SFR에 없음", "XXX", "없는장비", "OK", "없는 구분"]) expect(reasons).toContain(part);
+    for (const part of ["UC-NOPE", "D-NOPE-1", "기능구분 SFR에 없음", "XXX", "없는장비", "OK", "없는 구분"]) expect(reasons).toContain(part);
 
     const reqs = (await api.get(`/projects/${pid}/requirements`).expect(200)).body as Record<string, string>[];
     const fn = reqs.find((r) => r.title === "엑셀 기능")!;
@@ -105,7 +110,7 @@ describe("요구사항 엑셀", () => {
     expect(rowsOf(wb, "시험 고정표")).toHaveLength(27); // 5 + 9 + 4 + 9
 
     const same = (await upload(wb)).body;
-    expect(same).toMatchObject({ requirements: { added: 0, updated: 0, unchanged: 2 }, tests: { added: 0, updated: 0, unchanged: 1 }, links: { added: 0 }, skipped: [] });
+    expect(same).toMatchObject({ requirements: { added: 0, updated: 0, unchanged: 2 }, tests: { added: 0, updated: 0, unchanged: 1 }, links: { added: 0 }, useCases: { added: 0, updated: 0, unchanged: 2 }, skipped: [] });
 
     // 제목 하나를 고치고 본문은 비운다(빈 칸은 그대로 둔다)
     const ws = wb.getWorksheet("요구사항")!;

@@ -537,6 +537,8 @@ components:
         subcategory: { type: string, nullable: true, description: "세부 구분(기능구분에 딸린 구분, SRS·SSRS의 절을 정한다). GET /projects/{projectId}/requirement-meta의 subcategories" }
         designOverview: { type: string, nullable: true, description: "설계 결정사항의 구현 개요(SDD 2.7.x)" }
         designDecisions: { type: string, nullable: true, description: "설계 결정사항(한 줄에 한 항목)" }
+        parentRequirementIds: { type: array, items: { type: string }, description: "상위 요구사항(체계 요구사항) 여러 개. parentRequirementId는 그 가운데 첫 번째" }
+        useCaseIds: { type: array, items: { type: string, format: uuid }, description: "관련 Use Case" }
 
     DesignItem:
       type: object
@@ -1624,6 +1626,46 @@ paths:
       tags: [Traceability]
       summary: 요구사항 세부 구분(문서의 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름
       responses: { "200": { description: OK } }
+
+  /projects/{projectId}/use-cases:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "Use Case 목록(연결된 요구사항 식별자 requirementIds 포함)"
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Traceability]
+      summary: "Use Case 등록. code를 생략하면 UC-{CSCI 약어}-{기능구분}-{NNN}으로 붙는다. 식별자는 프로젝트 안에서만 유일하다"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { code: { type: string }, name: { type: string }, category: { $ref: "#/components/schemas/RequirementCategory" }, deviceId: { type: string } } } } }
+      responses: { "201": { description: Created }, "409": { description: 같은 식별자가 이미 있음 } }
+
+  /projects/{projectId}/use-cases/next-code:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: 다음 Use Case 식별자 미리보기(저장하지 않는다)
+      parameters:
+        - { name: category, in: query, schema: { $ref: "#/components/schemas/RequirementCategory" } }
+        - { name: deviceId, in: query, schema: { type: string } }
+      responses: { "200": { description: "{ code }" } }
+
+  /projects/{projectId}/use-cases/{useCaseId}:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: useCaseId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Traceability]
+      summary: Use Case 수정(식별자·이름·기능구분·담당 CSCI)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses: { "200": { description: OK }, "404": { description: Not Found } }
+    delete:
+      tags: [Traceability]
+      summary: Use Case 삭제(요구사항과의 연결도 함께 지워진다)
+      responses: { "204": { description: No Content } }
 
   /projects/{projectId}/requirements-excel:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
