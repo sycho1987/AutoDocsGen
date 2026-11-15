@@ -683,6 +683,18 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(testRow).toContainText("2단계");
   await expect(testRow).toContainText("불량");
 
+  // 엑셀: 지금 내용을 내려받아 그대로 올리면 바뀌는 것이 없다고 미리 알려 주고, [반영]을 눌러야 저장한다.
+  const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "엑셀로 한꺼번에" }) });
+  const [xlsx] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "지금 내용 내려받기" }).click()]);
+  expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+  const xlsxPath = await xlsx.path();
+  await excelCard.locator('input[type="file"]').setInputFiles({ name: "requirements.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: (await import("node:fs")).readFileSync(xlsxPath) });
+  const excelDialog = page.getByRole("dialog", { name: /엑셀 올리기/ });
+  await expect(excelDialog.getByRole("row", { name: /요구사항/ })).toContainText("새로 0건 · 수정 0건 · 그대로 1건");
+  await expect(excelDialog.getByRole("row", { name: /^시험/ })).toContainText("그대로 1건");
+  await excelDialog.getByRole("button", { name: "반영" }).click();
+  await expect(excelCard.getByRole("status")).toContainText("엑셀을 반영했습니다");
+
   // 식별자를 직접 고치면 연결이 따라가고, 식별자 규칙 점검이 위반으로 알려 주며, 일괄 재부여가 규칙에 맞게 되돌린다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   await reqDialog.getByRole("button", { name: `${reqId} 수정` }).click();

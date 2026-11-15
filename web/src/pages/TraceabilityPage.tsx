@@ -13,6 +13,7 @@ import { useProjectAccess } from "../lib/useProjectAccess";
 import { deviceCode } from "../lib/identifiers";
 import { CoverageTable } from "./traceability/CoverageTable";
 import { DesignDialog } from "./traceability/DesignDialog";
+import { ExcelCard } from "./traceability/ExcelCard";
 import { IdRulesDialog } from "./traceability/IdRulesDialog";
 import { LinkDialog } from "./traceability/LinkDialog";
 import { RequirementDialog } from "./traceability/RequirementDialog";
@@ -161,6 +162,8 @@ export function TraceabilityPage() {
           {ruleInfo && (ruleInfo.violations === 0 ? <span className="badge badge-success">규칙 위반 없음</span> : <span className="badge badge-warning">규칙 위반 {ruleInfo.violations}건</span>)}
         </div>
       </EditCard>
+
+      <ExcelCard projectId={projectId} canEdit={can("EDIT")} onImported={() => Promise.all([reload(), reloadRegistered()])} />
 
       <div className="card mb-5">
         <h2>CSCI별 현황</h2>

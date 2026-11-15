@@ -1625,6 +1625,27 @@ paths:
       summary: 요구사항 세부 구분(문서의 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름
       responses: { "200": { description: OK } }
 
+  /projects/{projectId}/requirements-excel:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "요구사항–설계 결정사항–설계–시험 엑셀 내려받기. filled=true면 지금 자료가 채워진 파일, 아니면 빈 양식(시트: 요구사항·시험·시험 절차·시험 고정표·안내)"
+      parameters:
+        - { name: filled, in: query, schema: { type: boolean } }
+      responses: { "200": { description: xlsx 파일 } }
+
+  /projects/{projectId}/requirements-excel/import:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "엑셀을 올려 요구사항·시험·연결을 반영한다. 식별자가 있으면 고치고(빈 칸은 그대로) 없으면 만든다. 삭제는 하지 않는다. dryRun=true는 결과만 알려 주고 저장하지 않는다. 감사 로그 REQUIREMENTS_EXCEL_IMPORTED"
+      parameters:
+        - { name: dryRun, in: query, schema: { type: boolean } }
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } }
+      responses: { "200": { description: "{ dryRun, requirements{added,updated,unchanged}, tests{…}, links{added}, skipped[{sheet,row,reason}] }" } }
+
   /projects/{projectId}/requirements:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:

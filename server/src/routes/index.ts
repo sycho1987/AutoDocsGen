@@ -19,6 +19,7 @@ import { projectPackagesRouter } from "./projectPackages";
 import { projectsRouter } from "./projects";
 import { reviewRouter } from "./review";
 import { scheduleRouter } from "./schedule";
+import { requirementExcelRouter } from "./requirementExcel";
 import { traceabilityRouter } from "./traceability";
 import { traceabilityItemsRouter } from "./traceabilityItems";
 import { usersRouter } from "./users";
@@ -41,6 +42,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: identifiersRouter },
   { prefix: "", router: hwpImportRouter },
   { prefix: "", router: traceabilityRouter },
+  { prefix: "", router: requirementExcelRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: scheduleRouter },
   { prefix: "", router: configManagementRouter },
