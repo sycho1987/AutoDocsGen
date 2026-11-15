@@ -43,3 +43,6 @@ playwright-report/
 # Python 캐시
 __pycache__/
 *.pyc
+
+# 외부 도구(rhwp CLI 등, 내려받은 바이너리)
+server/tools/

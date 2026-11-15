@@ -4,7 +4,7 @@ import { pool } from "../db";
 import { asyncHandler, conflictOnUnique, notFound, parseBody, unprocessable } from "../http";
 
 // 추적 연결(요구사항↔설계↔시험)과 추적성 매트릭스. 식별자 관리는 traceabilityItems.ts.
-export const traceabilityRouter = Router();
+export const traceabilityRouter = Router({ caseSensitive: true });
 
 const LinkUpdate = z.object({
   requirementId: z.string().min(1).optional(),

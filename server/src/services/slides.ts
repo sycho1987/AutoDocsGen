@@ -102,7 +102,7 @@ export function planSlides(data: VersionData): SlidePlan[] {
       const allColumns = ((p.columns as unknown[]) ?? []).map(String);
       const keep = Math.min(allColumns.length, MAX_TABLE_COLUMNS);
       const columns = allColumns.slice(0, keep);
-      const rows = usableRows(p.rows as string[][]).map((r) => r.slice(0, keep).map((c) => clip(String(c ?? ""), MAX_CELL_CHARS)));
+      const rows = usableRows((p.rows as unknown[]).filter(Array.isArray) as string[][]).map((r) => r.slice(0, keep).map((c) => clip(String(c ?? ""), MAX_CELL_CHARS)));
       const perSlide = keep >= 6 ? MAX_TABLE_ROWS_PER_SLIDE - 2 : MAX_TABLE_ROWS_PER_SLIDE;
       chunk(rows, perSlide).forEach((r, i) => content.push({ chapter, plan: { kind: "table", heading, caption, columns, rows: r, cont: i > 0 } }));
     } else if (typeof p.svg === "string" && p.svg) {

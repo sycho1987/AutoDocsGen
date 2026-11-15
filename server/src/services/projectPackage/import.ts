@@ -5,6 +5,9 @@ import { pool, QueryableClient } from "../../db";
 import { conflict, notFound, unprocessable } from "../../http";
 import { USER_ROLES } from "../../permissions";
 import { ASSET_DIR } from "../uploads";
+import { projectsUsingAsset } from "../blocks";
+import { DiagramCache, prepareImportedPayload } from "../revisionPayload";
+import { chapterNoSchema, isSafeId } from "../../schemas";
 import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } from "./common";
 import { lineageOf } from "./export";
 import { IGNORE_DIFF, LIMITS, PROJECT_COLS, RefType, Row, Spec, SPECS } from "./spec";
@@ -43,7 +46,7 @@ class Importer {
   private readonly sectionLabel = new Map<string, string>();
   private renamedIds = 0;
 
-  constructor(private readonly db: Db, private readonly pkg: ParsedPackage, private readonly opts: ImportOptions, dryRun: boolean) {
+  constructor(private readonly db: Db, private readonly pkg: ParsedPackage, private readonly opts: ImportOptions, dryRun: boolean, private readonly diagramCache: DiagramCache = new Map()) {
     this.report = {
       dryRun, mode: opts.mode, policy: opts.policy,
       package: { projectName: String(pkg.data.project.name ?? pkg.manifest.project?.name ?? ""), exportedAt: pkg.manifest.exportedAt ?? null, exportedBy: pkg.manifest.exportedBy ?? null, appVersion: pkg.manifest.appVersion ?? null },
@@ -233,6 +236,11 @@ class Importer {
     const rows = this.rows(spec.table);
     const count = this.count(spec.table);
     const isText = spec.ref ? isPortableRef(spec.ref) : false;
+    // 사람이 정한 식별자·장절번호는 화면 입력과 같은 규칙으로 확인한다(경로를 바꾸는 글자가 든 값이 파일로 들어오지 않게).
+    for (const row of this.rows(spec.table)) {
+      if ((isText || spec.table === "devices") && !isSafeId(String(row[spec.pk] ?? row.id ?? ""))) throw unprocessable(`이전 파일을 읽을 수 없습니다: ${spec.table}에 쓸 수 없는 식별자가 있습니다.`);
+      if (spec.table === "document_sections" && !chapterNoSchema.safeParse(row.chapter_no).success) throw unprocessable("이전 파일을 읽을 수 없습니다: 장절번호가 올바르지 않습니다.");
+    }
     for (const row of this.ordered(spec, rows)) {
       const gid = String(row.id ?? "");
       if (!gid || gid.length > LIMITS.maxIdLength) {
@@ -389,6 +397,7 @@ class Importer {
   }
 
   private async importRevisions() {
+    await this.assertAssetsOwned();
     const count = this.count("content_block_revisions");
     const byBlock = new Map<string, Row[]>();
     for (const r of this.rows("content_block_revisions")) {
@@ -397,6 +406,16 @@ class Importer {
     }
     const blockRows = new Map(this.rows("content_blocks").map((b) => [String(b.id), b]));
     let authorSubstituted = 0;
+    // 파일의 payload는 믿지 않는다: svg는 버리고 서버가 다시 그리며 assetUrl·ai 표시를 검증한다(services/revisionPayload.ts).
+    // 도식은 트랜잭션을 열기 전에 미리 그려 둔 것(diagramCache)만 쓴다 — 트랜잭션 안에서 Chrome을 기다리지 않는다.
+    let notRendered = 0;
+    let repaired = 0;
+    const payloadOf = async (r: Row) => {
+      const out = await prepareImportedPayload(r.payload, { render: false, cache: this.diagramCache });
+      if (!out.rendered && !this.report.dryRun) notRendered++;
+      if (out.repaired) repaired++;
+      return out.payload;
+    };
     for (const [blockGid, revs] of byBlock) {
       const block = this.resolve("block", blockGid);
       if (!block) {
@@ -412,7 +431,7 @@ class Importer {
       if (isNewBlock) {
         for (const r of revs) {
           const id = crypto.randomUUID();
-          await this.db.query(`INSERT INTO content_block_revisions (id, block_id, revision_no, payload, author_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)`, [id, block, Number(r.revision_no), r.payload, await authorOf(r), r.created_at ?? new Date().toISOString()]);
+          await this.db.query(`INSERT INTO content_block_revisions (id, block_id, revision_no, payload, author_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)`, [id, block, Number(r.revision_no), await payloadOf(r), await authorOf(r), r.created_at ?? new Date().toISOString()]);
           await this.register("content_block_revisions", String(r.id), id, true);
           count.added++;
         }
@@ -444,7 +463,7 @@ class Importer {
         const it = seq[i];
         if (it.kind === "new") {
           const id = crypto.randomUUID();
-          await this.db.query(`INSERT INTO content_block_revisions (id, block_id, revision_no, payload, author_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)`, [id, block, i + 1, it.row.payload, await authorOf(it.row), it.row.created_at ?? new Date().toISOString()]);
+          await this.db.query(`INSERT INTO content_block_revisions (id, block_id, revision_no, payload, author_id, created_at) VALUES ($1,$2,$3,$4,$5,$6)`, [id, block, i + 1, await payloadOf(it.row), await authorOf(it.row), it.row.created_at ?? new Date().toISOString()]);
           await this.register("content_block_revisions", String(it.row.id), id, true);
           count.added++;
         }
@@ -461,6 +480,8 @@ class Importer {
         this.addConflict("content_block_revisions", label, ["내용"], last.kind === "new" ? "incoming" : "local");
       }
     }
+    if (repaired > 0) this.warn(`모양이 올바르지 않은 블록 내용 ${repaired}건을 고쳐서 가져왔습니다(표의 행·칸, 형식이 틀린 이미지 주소 등). 해당 블록을 확인하세요.`);
+    if (notRendered > 0) this.warn(`도식 ${notRendered}건은 이 서버에서 다시 그리지 못해 그림 없이 가져왔습니다(코드는 그대로입니다). 편집기에서 다시 저장하면 그려집니다.`);
     if (authorSubstituted > 0) this.warn(`작성자 계정을 이 서버에서 찾을 수 없는 리비전 ${authorSubstituted}건은 가져온 사람이 작성한 것으로 기록됩니다. 참여자 계정을 먼저 만들면 원래 작성자로 연결됩니다.`);
   }
 
@@ -574,7 +595,8 @@ class Importer {
         count.unchanged++;
         continue;
       }
-      const role = typeof m.role === "string" && (USER_ROLES as readonly string[]).includes(m.role) ? m.role : null;
+      // 프로젝트 안의 역할로 전체 관리자(ADMIN)는 줄 수 없다(routes/members.ts와 같은 규칙).
+      const role = typeof m.role === "string" && m.role !== "ADMIN" && (USER_ROLES as readonly string[]).includes(m.role) ? m.role : null;
       await this.db.query(`INSERT INTO project_members (project_id, user_id, role, is_owner) VALUES ($1,$2,$3,$4)`, [this.projectId, user, role, false]);
       count.added++;
     }
@@ -594,20 +616,42 @@ class Importer {
       // 같은 서버에 원본이 있어도 id가 겹치지 않게 새 id를 쓰고, 행위자 id는 다른 서버의 것이라 비우고 이름·역할만 남긴다.
       const id = crypto.randomUUID();
       await this.db.query(`INSERT INTO audit_logs (id, at, actor_id, actor_name, actor_role, action, target_type, target_id, project_id, detail, ip) VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10)`, [
-        id, a.at ?? new Date().toISOString(), a.actor_name ?? null, a.actor_role ?? null, a.action, a.target_type ?? null, a.target_id ?? null, this.projectId, a.detail ?? null, a.ip ?? null,
+        id, a.at ?? new Date().toISOString(), a.actor_name ?? null, a.actor_role ?? null, a.action, a.target_type ?? null, a.target_id ?? null, this.projectId, importedDetail(a.detail), a.ip ?? null,
       ]);
       await this.register("audit_logs", gid, id, true);
       count.added++;
     }
   }
 
-  private checkAssets() {
+  /**
+   * 이 서버에 이미 있는 이미지 이름을 가리키려면 그 이미지를 실제로 갖고 있어야 한다(파일에 같은 내용이 들어 있거나, 대상 프로젝트가 이미 쓰는 이미지).
+   * 이름만 적은 파일로 다른 프로젝트의 이미지를 "쓰는 프로젝트"가 되어 내려받는 것을 막는다. 리비전을 넣기 전에 확인한다(넣은 뒤에는 이 프로젝트도 쓰는 것으로 잡힌다).
+   */
+  private async assertAssetsOwned() {
+    for (const n of this.usedAssetNames()) {
+      const file = path.join(ASSET_DIR, n);
+      if (!fs.existsSync(file)) continue;
+      const bytes = this.pkg.assets.get(n);
+      const same = bytes ? bytes.equals(fs.readFileSync(file)) : (await projectsUsingAsset(n, this.db)).includes(this.projectId);
+      if (!same) throw unprocessable(`이전 파일을 읽을 수 없습니다: 이미지 ${n}이 이 서버의 다른 이미지와 이름이 겹칩니다.`);
+    }
+  }
+
+  private usedAssetNames(): Set<string> {
     const used = new Set<string>();
     for (const r of this.rows("content_block_revisions")) for (const n of assetNamesIn(r.payload)) used.add(n);
+    return used;
+  }
+
+  private checkAssets() {
+    const used = this.usedAssetNames();
     for (const n of used) {
+      const onDisk = fs.existsSync(path.join(ASSET_DIR, n));
       if (this.pkg.assets.has(n)) {
-        if (fs.existsSync(path.join(ASSET_DIR, n))) this.report.assets.existing++;
+        if (onDisk) this.report.assets.existing++;
         else this.report.assets.added++;
+      } else if (onDisk) {
+        this.report.assets.existing++;
       } else {
         this.report.assets.missing++;
         this.warn(`이미지 파일 ${n}이 이전 파일에 없습니다(그림이 비어 보일 수 있음).`);
@@ -616,14 +660,39 @@ class Importer {
   }
 }
 
+/** 이전 파일에서 온 감사 기록에는 표시(imported)를 붙인다 — 이 서버에서 생긴 기록과 구분되고, 파일은 서명되지 않아 내용을 보증할 수 없다. */
+function importedDetail(detail: unknown): Record<string, unknown> {
+  let d = detail;
+  if (typeof d === "string") {
+    try {
+      d = JSON.parse(d);
+    } catch {
+      d = { text: detail };
+    }
+  }
+  return { ...(d && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : {}), imported: true };
+}
+
 /** 가져오기를 실행한다. dryRun이면 같은 코드를 실행한 뒤 모두 되돌린다(미리보기). */
+/** 그림이 있던 도식을 미리 그려 둔다(가져오기 트랜잭션 밖에서 — Chrome을 기다리는 동안 DB를 잡고 있지 않게). */
+async function prerenderDiagrams(pkg: ParsedPackage): Promise<DiagramCache> {
+  const cache: DiagramCache = new Map();
+  const rows = pkg.data.tables.content_block_revisions;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    // 올바르지 않은 payload는 트랜잭션 안의 같은 검사에서 거절된다.
+    await prepareImportedPayload((r as Row).payload, { render: true, cache }).catch(() => undefined);
+  }
+  return cache;
+}
+
 export async function runImport(pkg: ParsedPackage, opts: ImportOptions, dryRun: boolean): Promise<ImportReport> {
+  const diagramCache = dryRun ? new Map() : await prerenderDiagrams(pkg);
   const client = await pool.connect();
   let report: ImportReport;
   try {
     await client.query("BEGIN");
     try {
-      report = await new Importer(client, pkg, opts, dryRun).run();
+      report = await new Importer(client, pkg, opts, dryRun, diagramCache).run();
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;

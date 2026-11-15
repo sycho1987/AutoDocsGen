@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { pool } from "./db";
+import { isUuid } from "./http";
 import { Capability, can, ROLE_LABELS, rolesWith, UserRole } from "./permissions";
 
 // 접근 통제: 모든 /api/v1 요청(로그인·관리자 전용 라우터 제외)을 (프로젝트, 필요한 능력)으로 분류해 검사한다.
@@ -128,7 +129,6 @@ async function projectOf(kind: LookupKind, id: string | undefined, req: Request)
   return row?.p ?? null;
 }
 
-const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 /** 사용자의 이 프로젝트에서의 유효 역할과 소유자 여부. 참여자가 아니면 null. */
 export async function accessOf(userId: string, globalRole: string, projectId: string): Promise<ProjectAccess | null> {
@@ -156,7 +156,14 @@ async function nestedIdsBelong(path: string, projectId: string): Promise<boolean
   }
   const device = path.match(/^\/projects\/[^/]+\/devices\/([^/]+)/);
   if (device && device[1] !== "import") {
-    if (!(await pool.query(`SELECT 1 FROM devices WHERE id = $1 AND project_id = $2`, [device[1], projectId])).rows[0]) return false;
+    // 경로는 인코딩된 그대로라(req.path) 한글·공백이 든 식별자는 풀어서 비교한다. 잘못된 인코딩은 거절.
+    let deviceId: string;
+    try {
+      deviceId = decodeURIComponent(device[1]);
+    } catch {
+      return false;
+    }
+    if (!(await pool.query(`SELECT 1 FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId])).rows[0]) return false;
   }
   return true;
 }
@@ -167,7 +174,14 @@ export async function authorize(req: Request, res: Response, next: NextFunction)
     const user = req.user!;
     const found = classify(req.method, req.path.replace(/\/+$/, "") || "/");
     if (!found) return deny(res, 403, "허용되지 않은 경로입니다.");
-    const { rule, id } = found;
+    const { rule } = found;
+    // 경로 조각은 인코딩된 그대로다. 사람이 정한 식별자(장비 id 등)는 풀어서 조회한다(라우트의 req.params와 같은 값). 잘못된 인코딩은 대상 없음.
+    let id = found.id;
+    try {
+      if (id !== undefined) id = decodeURIComponent(id);
+    } catch {
+      return deny(res, 404, "대상을 찾을 수 없습니다.");
+    }
     if (rule.need === "NONE") return next();
 
     // 전체 역할 기준 능력(프로젝트 만들기)

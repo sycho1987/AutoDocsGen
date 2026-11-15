@@ -8,7 +8,7 @@ import { asyncHandler, notFound, parseBody } from "../http";
 
 
 // 문서 버전 확정·조회·미리보기·작성 규칙 점검.
-export const documentVersionsRouter = Router();
+export const documentVersionsRouter = Router({ caseSensitive: true });
 // 작성자/검토자/승인자는 버전 확정과 별개로, 문서 편집기의 별도 팝업(서명자 관리)에서 관리한다
 // (server/src/routes/review.ts의 document_version_signers CRUD).
 const DocumentVersionCreate = z.object({

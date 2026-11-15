@@ -52,8 +52,9 @@ export function renderBlockHtml(payload: Record<string, unknown>, counters: Capt
   }
   if (Array.isArray(payload.rows)) {
     counters.table += 1;
-    const columns = (payload.columns as string[]) ?? [];
-    const rows = payload.rows as string[][];
+    // 저장할 때 모양을 검증하지만(revisionPayload.ts), 예전에 저장된 깨진 표 하나가 문서 전체 출력을 막지 않게 여기서도 걸러 낸다.
+    const columns = Array.isArray(payload.columns) ? (payload.columns as unknown[]).map(String) : [];
+    const rows = (payload.rows as unknown[]).filter(Array.isArray) as unknown[][];
     const longTable = rows.length > LONG_TABLE_ROWS;
     return `<figure class="doc-figure${longTable ? " doc-table-long" : ""}">
       <figcaption class="doc-caption">${captionText("표", counters.table)}</figcaption>

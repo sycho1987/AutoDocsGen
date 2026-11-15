@@ -137,3 +137,10 @@
   body.help-open .app-shell { margin-right: 38rem; }
 }
 @media (max-width: 767px) { .krds-help-panel { width: 100vw; } .krds-help-open { bottom: var(--krds-padding-7); } }
+
+/* ---------- KRDS 탭(_tab.scss) — 페이지 본문용 ---------- */
+.krds-tabs { display: flex; gap: var(--krds-gap-2); margin-bottom: var(--space-5); border-bottom: 0.1rem solid var(--color-border-strong); overflow-x: auto; }
+.krds-tab { display: inline-flex; align-items: center; justify-content: center; gap: var(--krds-gap-3); flex: 0 0 auto; height: var(--krds-size-height-6); padding: 0 var(--krds-padding-6); border: 0; border-bottom: 0.3rem solid transparent; background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; white-space: nowrap; }
+.krds-tab:hover { background: var(--color-action-hover); }
+.krds-tab.active { border-bottom-color: var(--color-action-active); color: var(--color-text-secondary); }
+.krds-tab-badge { font: var(--font-body-small); font-weight: 400; color: var(--color-text-muted); }

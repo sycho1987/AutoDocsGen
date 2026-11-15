@@ -5,7 +5,7 @@ import { AssignFields, IdInput } from "./AssignFields";
 import { type Assign, EMPTY_ASSIGN } from "./assign";
 import { assignLabel } from "./assignLabel";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
-import { deleteWithConfirm } from "./deleteWithConfirm";
+import { deleteWithConfirm } from "../../lib/deleteWithConfirm";
 
 // ───────────────────────── 시험 식별자 ─────────────────────────
 export function TestDialog({ projectId, devices, busy, run, onClose, items }: Common & { items: TestCase[] }) {
@@ -78,7 +78,7 @@ export function TestDialog({ projectId, devices, busy, run, onClose, items }: Co
                       busy={busy}
                       label={t.id}
                       onEdit={() => setEdit({ id: t.id, newId: t.id, assign: { category: t.category ?? "", deviceId: t.deviceId ?? "", unitId: t.softwareUnitId ?? "" } })}
-                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(t.id)}`, `시험 식별자 '${t.id}'`)))}
+                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(t.id)}`, `시험 식별자 '${t.id}'을(를) 삭제할까요?`)))}
                     />
                   </td>
                 </tr>

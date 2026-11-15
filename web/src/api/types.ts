@@ -370,6 +370,13 @@ export interface ProjectProgress {
   approvedCount: number;
 }
 
+/** 프로젝트 홈 개요: 문서별 작성 규칙 점검 건수 */
+export interface DocumentCheckSummary {
+  documentId: string;
+  errors: number;
+  warnings: number;
+}
+
 export interface ScheduleItem {
   id: string;
   kind: "TASK" | "MILESTONE";
@@ -400,4 +407,16 @@ export interface ImportPreview {
   report: ImportReport;
   /** 같은 프로젝트에서 나온 사본 중 내가 합칠 수 있는 프로젝트 */
   related: { id: string; name: string }[];
+}
+
+// ── 한글 문서(.hwp/.hwpx)에서 구성·요구사항 가져오기 ──
+export interface HwpImportPlan {
+  format: "hwp" | "hwpx";
+  pages: number | null;
+  tablesScanned: number;
+  deviceId: string | null;
+  units: { level: "CSC" | "CSU"; name: string; parentName: string | null; designId: string | null; status: "new" | "exists" }[];
+  requirements: { id: string; name: string; category: string; deviceId: string | null; status: "new" | "exists" | "conflict" }[];
+  warnings: string[];
+  added?: { units: number; requirements: number };
 }

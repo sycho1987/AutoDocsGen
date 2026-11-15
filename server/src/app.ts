@@ -9,6 +9,10 @@ import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
 
 const app = express();
+// 경로의 대소문자를 구분한다. 접근 통제(access.ts RULES)와 감사 기록(auditTrail)은 경로를 대소문자 그대로 분류하므로,
+// 라우터가 /projects/:id/Package 같은 변형을 받아 주면 전용 규칙(소유자 전용 등)을 지나쳐 일반 규칙으로 통과한다.
+// 라우터마다 Router({ caseSensitive: true })로 만들고(test/access.test.ts가 검사), 앱 자체의 라우터도 같은 설정을 쓴다.
+app.set("case sensitive routing", true);
 app.use(
   cors({
     origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
@@ -90,5 +94,9 @@ export { app };
 // 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, ts-node-dev)만 포트를 연다.
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3001;
-  app.listen(port, () => console.log(`AutoDocsGen API listening on :${port}`));
+  // HOST를 지정하면 그 주소에서만 받는다(예: 127.0.0.1 — 이 컴퓨터에서만). 지정하지 않으면 모든 네트워크 인터페이스.
+  const host = process.env.HOST;
+  const onReady = () => console.log(`AutoDocsGen API listening on ${host ?? ""}:${port}`);
+  if (host) app.listen(port, host, onReady);
+  else app.listen(port, onReady);
 }

@@ -10,7 +10,7 @@ import {
 
 // 식별자 부여 규칙(프로젝트 설정), 다음 식별자 추천, 규칙 점검, 일괄 재부여, CSCI별 현황. 규칙과 번호 체계는 services/identifiers.ts.
 // 접근 규칙은 기존 /projects/:id/… 분류(조회 READ, 변경 EDIT)를 따른다.
-export const identifiersRouter = Router();
+export const identifiersRouter = Router({ caseSensitive: true });
 
 async function rulesPayload(projectId: string) {
   const { rules, system } = await loadRules(pool, projectId);

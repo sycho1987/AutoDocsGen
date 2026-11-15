@@ -87,6 +87,11 @@
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
+## 프로젝트 홈 (탭)
+- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요·문서·구성·추적·도식·일정·설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|docs|config|trace|schedule|settings`).
+  **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
+- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
+
 ## 프로젝트 일정 (간트·마일스톤)
 - 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다.
   테이블 `project_schedule_items`(마이그레이션 007), 라우트 `routes/schedule.ts`(`/projects/:id/schedule`, 접근 통제는 기존 `/projects/:id/...` 규칙).
@@ -169,9 +174,13 @@
 - 점검 결과와 남은 위험은 `docs/security-review.md`.
   파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.
 - 새 라우트는 `access.ts` RULES에 분류를 넣고 `routes/index.ts`·`api/openapi.yaml`에 등록한다.
+  라우터는 `Router({ caseSensitive: true })`로 만든다(규칙이 경로의 대소문자를 구분하므로 라우터도 같아야 한다, `test/securityRegression.test.ts`).
+  요청으로 받은 장비·문서 등의 id는 저장 전에 같은 프로젝트의 것인지 확인하고(`services/ownership.ts`), 프로젝트 이전 파일의 payload는 `prepareImportedPayload`를 거친다.
+  사람이 정하는 식별자는 `schemas.ts`의 `idSchema`, 장절번호는 `chapterNoSchema`로 받고, 화면은 주소에 넣을 때 `encodeURIComponent`를 쓴다.
+  UPDATE의 SET 절은 `http.ts`의 `updateSet`, 내려받기 파일 이름은 `attachment`, 동시 실행 제한은 `services/concurrency.ts`를 쓴다.
   5xx 응답에는 원문 오류를 싣지 않는다.
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
 - 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `TRUST_PROXY`(예: `1`, 설정하면 HTTPS 응답에 HSTS), `NODE_ENV=production`, 32자 이상 `JWT_SECRET`을 설정한다.
-  내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회).
+  내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회), PDF 동시 생성은 `PDF_RENDER_CONCURRENCY`(기본 2), 비밀번호 변경 시도는 `PASSWORD_CHANGE_RATE_MAX`(기본 5분 10회), 받는 주소는 `HOST`(`run-dev.sh` 기본 127.0.0.1).
   OWASP 점검표는 `docs/owasp-review.md`.

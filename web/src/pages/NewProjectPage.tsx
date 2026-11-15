@@ -1,5 +1,4 @@
 import { newProjectHelp } from "../help/content";
-import { Breadcrumb } from "../components/Breadcrumb";
 import { useHelp } from "../help/useHelp";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -57,7 +56,6 @@ export function NewProjectPage() {
 
   return (
     <div>
-      <Breadcrumb items={[{ label: "새 프로젝트" }]} />
       <div className="page-header">
         <div>
           <h1>새 프로젝트</h1>

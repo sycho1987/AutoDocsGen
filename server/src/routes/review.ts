@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
-import { asyncHandler, HttpError, notFound, conflict, parseBody, unprocessable } from "../http";
+import { asyncHandler, HttpError, notFound, conflict, parseBody, unprocessable, updateSet } from "../http";
 import { runVersionChecks } from "../services/documentChecks";
 import { applyTransition, latestState, REVIEW_STATES } from "../services/reviewWorkflow";
 
-export const reviewRouter = Router();
+export const reviewRouter = Router({ caseSensitive: true });
 
 const TransitionRequest = z.object({
   toState: z.enum(REVIEW_STATES),
@@ -107,25 +107,21 @@ reviewRouter.post("/document-versions/:versionId/signers", asyncHandler(async (r
 
 reviewRouter.patch("/signers/:signerId", asyncHandler(async (req, res) => {
   const fields = parseBody(SignerUpdate, req.body);
-  const columnMap: Record<string, string> = { org: "org", dept: "dept", title: "title", name: "name", orderIndex: "order_index" };
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  for (const [key, column] of Object.entries(columnMap)) {
-    if (key in fields && (fields as any)[key] !== undefined) {
-      values.push((fields as any)[key]);
-      sets.push(`${column} = $${values.length}`);
-    }
-  }
-  if (sets.length === 0) {
-    throw unprocessable("변경할 필드가 없습니다");
-  }
-  values.push(req.params.signerId);
+  // 서명한 뒤에는 이름·소속을 바꿀 수 없다(서명한 사람이 다른 사람으로 바뀌는 것을 막는다). 순서만 바꿀 수 있고, 고치려면 지우고 다시 등록해 서명받는다.
+  // 확인과 수정을 한 문장으로 한다(수정 요청과 서명 요청이 겹쳐도 서명된 행의 이름은 바뀌지 않는다).
+  const changesIdentity = fields.org !== undefined || fields.dept !== undefined || fields.title !== undefined || fields.name !== undefined;
+  const u = updateSet({ org: fields.org, dept: fields.dept, title: fields.title, name: fields.name, order_index: fields.orderIndex });
+  if (u.empty) throw unprocessable("변경할 필드가 없습니다");
   const { rows } = await pool.query(
-    `UPDATE document_version_signers SET ${sets.join(", ")} WHERE id = $${values.length}
+    `UPDATE document_version_signers SET ${u.sql} WHERE id = ${u.next()}${changesIdentity ? " AND signed_date IS NULL" : ""}
      RETURNING ${SIGNER_COLUMNS}`,
-    values
+    [...u.values, req.params.signerId]
   );
-  if (!rows[0]) throw notFound();
+  if (!rows[0]) {
+    const exists = (await pool.query(`SELECT 1 AS x FROM document_version_signers WHERE id = $1`, [req.params.signerId])).rows[0];
+    if (!exists) throw notFound();
+    throw conflict("이미 서명한 서명자의 이름·소속은 바꿀 수 없습니다. 지우고 다시 등록하세요.");
+  }
   res.json(rows[0]);
 }));
 

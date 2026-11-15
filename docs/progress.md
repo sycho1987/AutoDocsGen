@@ -33,6 +33,7 @@
 | 프로젝트 개념도 → 표지 + SDP 1.2 | ✅ | 공유 블록, 기본 캡션 "체계운용개념도" |
 | 다이어그램 렌더링 | ✅ | 서버가 SVG로 렌더링해 리비전에 고정, Mermaid 12.2.0(서버·웹 동일 버전 시험), CDN 없음, 유형 9종 선택 |
 | 도식 AI 초안(로컬 LLM) | ✅ | LLM은 구조(JSON)만, 서버가 Mermaid로 변환·검증. 구성 이름 자동 주입, "AI 생성 초안" 표시·확인 점검, 로컬 Ollama만. 기본 모델 `gemma4:26b-mlx`. 실사용 확인은 남음(3.1) |
+| 프로젝트 홈 탭 구성 | ✅ | 개요·문서·구성·추적·도식·일정·설정 6탭, 개요(시작 안내·진도·점검 오류 문서), 문서 개발 단계별 묶음·상태 거르기. 탭은 `?tab=`로 유지. `GET /projects/:id/checks-summary`, `components/Tabs.tsx`, `pages/project-home/OverviewTab.tsx` |
 | 도식 이미지 내보내기 | ✅ | 블록마다 SVG·PNG, 프로젝트 홈 "도식" 카드에서 목록·zip 일괄(문서별 폴더 + 목록.txt). 최신 저장본 기준, PNG는 본문 폭 155mm·300dpi(해상도 기록), SVG는 다른 프로그램용 SVG 글자. 읽기 권한으로 사용. `services/diagramExport.ts`, `routes/diagramExport.ts` |
 | 도식 작성 가이드 | ✅ | 매뉴얼 부록 D(예시 9개는 `test/manualDiagrams.test.ts`가 렌더링해 검증), 도움 패널 "도식 만들기" |
 
@@ -61,7 +62,7 @@
 | KRDS 엄격 적용 | ✅ | 공식 토큰 원본 + 시맨틱 변수 자동 생성, 공식 글자 크기·포커스·컴포넌트 규격, `npm run check:krds`. `krds-compliance.md` |
 | 서체·고대비·접근성 | ✅ | Pretendard GOV 로컬 내장(CDN 없음), 선명한 화면 모드, 화면별 제목·포커스 이동, 레이블·aria, 반응형 |
 | 도움 패널 | ✅ | 모든 화면의 도움말·따라하기, 편집기는 선택한 절의 작성 가이드를 맨 앞에 |
-| 메뉴·브레드크럼·사이드 메뉴 | ✅ | 주 메뉴 현재 위치 표시, 브레드크럼, 홈 사이드 메뉴, 키보드로 쓰는 목차, 관리자 전용 **관리** 하위 메뉴 |
+| 메뉴·탭·홈 링크 | ✅ | 주 메뉴 현재 위치 표시, 프로젝트 홈 탭, 추적표·편집기의 "프로젝트 홈" 링크(브레드크럼은 2026-10-24에 모든 화면에서 삭제), 키보드로 쓰는 목차, 관리자 전용 **관리** 하위 메뉴 |
 | 편집 경험 통일 | ✅ | 홈 카드·편집기 블록·추적표가 "읽기 → 편집 → 저장/취소", 이동 버튼은 "… →". `components/EditCard.tsx` |
 | 헤더 사용자 표시 | ✅ | 이메일 대신 이름(이메일은 마우스를 올리면 보임) |
 
@@ -79,8 +80,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안·OWASP 침투성 | 397 | `cd server && npm test` |
-| e2e(Playwright) | 27 | `cd web && npm run test:e2e` |
+| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·데모·사용자·접근 통제·보안·OWASP 침투성·보안 회귀 | 432 | `cd server && npm test` |
+| e2e(Playwright) | 28 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 변형 검사(기능을 일부러 끄고 테스트가 실패하는지 확인)로 "표 저장 시 도식 갱신", 보호 규칙, 접근 통제·잠금·토큰 무효화 등을 검증했다.
@@ -127,6 +128,12 @@
 - `server/uploads/_unreferenced/`: 쓰이지 않던 업로드 중 사람이 올렸을 수 있는 이미지 16개를 보관 중.
   확인 후 폴더째 삭제한다.
 - 개발 의존성(vitest·tinypool 등)의 주 버전 갱신(`owasp-review.md` 4장).
+
+### 3.2.2 rhwp(한글 문서 읽기) 작업 중 — 이어서 할 일
+- 만든 것(커밋 전): `services/rhwp.ts`(CLI 실행기), `services/hwpImport.ts`(표 해석), `services/units.ts`(CSC/CSU 생성 공통화), `routes/hwpImport.ts`(상태·미리보기·반영), `scripts/install_rhwp.sh`, 웹 `HwpImportCard`(구성 탭), 시험 `hwpImport.test.ts`·`rhwpVerify.test.ts`(서버 시험은 통과).
+  rhwp 바이너리는 `server/tools/rhwp-v0.8.7/`(저장소 제외)에 있다.
+- **남은 일**: ① ~~e2e "한글 문서 가져오기" 실패~~ — 해결(2026-11-13, 시험의 경쟁 상태였다) ② `docs/rhwp.md`(사용법·검증 결과·한계) 작성, `CLAUDE.md`·매뉴얼(구성 탭)·도움말·`security-review.md`·`history.md` 반영 ③ 전체 시험 재실행 ④ 커밋·푸시(요청 시).
+- 확인한 것: rhwp가 우리가 내보낸 HWPX 28개(22종 + CSCI별)를 모두 열고(쪽 수·문단 수 읽기), 바이너리 `.hwp` 서식 원본의 표도 읽는다. 한컴과 같은 모양이라는 보장은 없다.
 
 ## 4. 알려진 한계
 - 내부 인터페이스 구성도: 양식에 출발 CSC 열이 없어 모든 선이 CSCI 중심에서 나간다.

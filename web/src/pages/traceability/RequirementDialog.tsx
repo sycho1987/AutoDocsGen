@@ -4,7 +4,7 @@ import type { RequirementItem } from "../../api/traceability-types";
 import { AssignFields, IdInput } from "./AssignFields";
 import { type Assign, EMPTY_ASSIGN } from "./assign";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
-import { deleteWithConfirm } from "./deleteWithConfirm";
+import { deleteWithConfirm } from "../../lib/deleteWithConfirm";
 import { assignLabel } from "./assignLabel";
 
 // ───────────────────────── 요구사항 ─────────────────────────
@@ -115,7 +115,7 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
                       busy={busy}
                       label={r.id}
                       onEdit={() => setEdit({ id: r.id, newId: r.id, assign: { category: r.category, deviceId: r.deviceId ?? "", unitId: r.softwareUnitId ?? "" }, name: r.description ?? "", parent: r.parentRequirementId ?? "" })}
-                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(r.id)}`, `요구사항 '${r.id}'`)))}
+                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(r.id)}`, `요구사항 '${r.id}'을(를) 삭제할까요?`)))}
                     />
                   </td>
                 </tr>

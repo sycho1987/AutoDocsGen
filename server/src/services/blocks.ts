@@ -3,6 +3,46 @@ import { notFound, unprocessable, withTransaction } from "../http";
 import { syncConceptImage } from "./conceptImage";
 import { refreshFromTable } from "./generators";
 import { prepareRevisionPayload } from "./revisionPayload";
+import { assetNameOf } from "./uploads";
+
+/**
+ * 이 이미지를 쓰는 프로젝트들(이미지 접근 권한과 재사용 확인의 기준). "쓴다"는 리비전 payload의 최상위 assetUrl이 그 이미지를 가리키는 것이다 —
+ * 본문 글이나 다른 칸에 이름을 적어 넣는 것으로는 쓰는 프로젝트가 되지 않는다. 이름으로 후보를 추린 뒤(LIKE) 값을 정확히 비교한다.
+ */
+export async function projectsUsingAsset(name: string, db: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> } = pool): Promise<string[]> {
+  const { rows } = await db.query(
+    `SELECT COALESCE(cb.owner_project_id, pd.project_id) AS p, r.payload
+     FROM content_block_revisions r
+     JOIN content_blocks cb ON cb.id = r.block_id
+     LEFT JOIN document_sections ds ON ds.id = cb.owner_section_id
+     LEFT JOIN project_documents pd ON pd.id = ds.project_document_id
+     WHERE CAST(r.payload AS TEXT) LIKE $1`,
+    [`%${name}%`]
+  );
+  const out = new Set<string>();
+  for (const r of rows as { p: string | null; payload: unknown }[]) {
+    if (r.p && r.payload && typeof r.payload === "object" && assetNameOf((r.payload as { assetUrl?: unknown }).assetUrl) === name) out.add(r.p);
+  }
+  return [...out];
+}
+
+/**
+ * 이미 다른 프로젝트에서만 쓰는 이미지를 이 블록에 적어 넣지 못하게 한다. 이미지 접근은 "그 이미지를 쓰는 프로젝트의 참여자"로 판단하므로,
+ * 이름만 아는 사람(예: 빠진 참여자)이 자기 프로젝트 블록에 그 이름을 적어 다시 받는 것을 막는다. 방금 올린 이미지(아직 아무도 안 씀)와 같은 프로젝트의 이미지는 허용.
+ */
+async function assertAssetUsable(blockId: string, payload: unknown): Promise<void> {
+  const name = payload && typeof payload === "object" ? assetNameOf((payload as { assetUrl?: unknown }).assetUrl) : null;
+  if (!name) return;
+  const users = await projectsUsingAsset(name);
+  if (users.length === 0) return;
+  const own = (
+    await pool.query(
+      `SELECT COALESCE(cb.owner_project_id, (SELECT pd.project_id FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id WHERE ds.id = cb.owner_section_id)) AS p FROM content_blocks cb WHERE cb.id = $1`,
+      [blockId]
+    )
+  ).rows[0] as { p: string | null } | undefined;
+  if (!own?.p || !users.includes(own.p)) throw unprocessable("assetUrl 형식이 올바르지 않습니다(업로드한 이미지만 쓸 수 있습니다).");
+}
 
 export const BLOCK_TYPES = ["TEXT", "TABLE", "IMAGE", "DIAGRAM"] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
@@ -14,6 +54,7 @@ const REVISION_COLUMNS = `id, block_id AS "blockId", revision_no AS "revisionNo"
 
 export async function insertRevision(blockId: string, rawPayload: unknown, authorId?: string | null) {
   const payload = await prepareRevisionPayload(rawPayload);
+  await assertAssetUsable(blockId, payload);
   const { rows } = await pool.query(
     `INSERT INTO content_block_revisions (block_id, revision_no, payload, author_id)
      VALUES ($1, (SELECT COALESCE(MAX(revision_no),0)+1 FROM content_block_revisions WHERE block_id = $1), $2, $3)

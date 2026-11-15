@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Breadcrumb } from "../components/Breadcrumb";
 import { Navigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { AuditLogEntry } from "../api/types";
@@ -17,10 +16,11 @@ const ACTION_LABELS: Record<string, string> = {
   MEMBER_ADDED: "참여자 추가", MEMBER_UPDATED: "참여자 변경", MEMBER_REMOVED: "참여자 제거",
   DOCUMENTS_SELECTED: "산출물 선택 변경", DOCUMENT_ADDED: "CSCI별 문서 추가", DOCUMENT_DELETED: "CSCI별 문서 삭제",
   SECTION_REMOVED: "절 삭제", SECTION_RESTORED: "절 복원", SECTION_MARKED_NA: "절 해당없음", SECTION_NA_CLEARED: "해당없음 해제",
-  VERSION_CONFIRMED: "버전 확정", VERSION_WORKFLOW: "검토·승인", SIGNER_ADDED: "서명자 추가", SIGNER_REMOVED: "서명자 삭제", SIGNED: "서명",
+  VERSION_CONFIRMED: "버전 확정", VERSION_WORKFLOW: "검토·승인", SIGNER_ADDED: "서명자 추가", SIGNER_REMOVED: "서명자 삭제", SIGNER_UPDATED: "서명자 수정", SIGNED: "서명", BASELINE_SET: "기준선 지정",
   DEVICE_DELETED: "CSCI/장비 삭제", DEVICE_UPDATED: "CSCI/장비 수정", BLOCK_DELETED: "블록 삭제",
   DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
-  CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정",
+  HWP_IMPORTED: "한글 문서 가져오기",
+  CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정", CR_OPINION_ADDED: "위원 의견 등록", CR_IMPACT_ANALYSIS: "영향 분석 저장", CR_DETAIL_ADDED: "변경 내역 추가",
 };
 const label = (action: string) => ACTION_LABELS[action] ?? action;
 const PAGE_SIZE = 50;
@@ -60,7 +60,6 @@ export function AuditLogPage() {
 
   return (
     <div>
-      <Breadcrumb items={[{ label: "감사 로그" }]} />
       <div className="page-header">
         <div>
           <h1>감사 로그</h1>

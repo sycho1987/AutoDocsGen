@@ -10,7 +10,7 @@ import { asyncHandler, conflictOnUnique, notFound, parseBody, withTransaction } 
 
 
 // 프로젝트의 산출문서: 목록·CSCI 전용 문서 추가/삭제·테일러링(PUT)·상세 조회. 절은 documentSections.ts, 버전·점검은 documentVersions.ts.
-export const documentsRouter = Router();
+export const documentsRouter = Router({ caseSensitive: true });
 const PROJECT_DOC_STATUS = [
   "TAILORED_OUT",
   "PLANNED",

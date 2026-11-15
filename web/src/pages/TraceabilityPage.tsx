@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
 import type { Device } from "../api/types";
-import { Breadcrumb } from "../components/Breadcrumb";
+import { BackLink } from "../components/BackLink";
 import { useProjectName } from "../lib/useProjectName";
 import { EditCard } from "../components/EditCard";
 import { traceabilityHelp } from "../help/content";
@@ -86,9 +86,9 @@ export function TraceabilityPage() {
 
   return (
     <div>
-      <Breadcrumb items={[{ label: projectName, to: `/projects/${projectId}` }, { label: "요구사항 추적표" }]} />
       <div className="page-header">
         <div>
+          <BackLink to={`/projects/${projectId}`} label={`${projectName || "프로젝트"} 홈`} />
           <h1>요구사항 추적표</h1>
           <p>요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다.</p>
         </div>

@@ -104,15 +104,22 @@ await shot("03-new-project");
 await page.goto(`${BASE}/projects/${P}`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await shot("04-project-home", { fullPage: true });
+// 문서 탭: 개발 단계별로 묶인 문서 목록(상태 거르기)
+await page.goto(`${BASE}/projects/${P}?tab=docs`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+await page.getByLabel("상태로 거르기").waitFor();
+await shot("36-home-docs");
 
 // CSCI/장비: [편집] 상태 + 행 수정 입력 + CSC/CSU 구성 펼침
+await page.goto(`${BASE}/projects/${P}?tab=config`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
 await page.locator("tr", { has: page.getByRole("button", { name: "VAL-HW-001 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
 await page.locator(".sunken").first().waitFor();
 await page.getByRole("button", { name: "VAL-HW-001 수정" }).click();
 await page.locator(".card", { has: page.getByRole("heading", { name: "CSCI/장비 목록" }) }).last().screenshot({ path: path.join(outDir, "17-devices.png") });
 console.log("shot 17-devices");
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=docs`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 
 await page.getByRole("button", { name: "산출물 현황 편집" }).click();
@@ -121,7 +128,7 @@ await page.locator(".card", { has: page.getByRole("heading", { name: "산출물 
 console.log("shot 05-tailoring-edit");
 
 // 프로젝트 일정 카드: 읽기(간트 타임라인 + 표)와 편집 상태
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=schedule`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const scheduleCard = page.locator("#card-schedule");
 await scheduleCard.scrollIntoViewIfNeeded();
@@ -134,7 +141,7 @@ await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") 
 console.log("shot 25-schedule-edit");
 
 // 도식 카드: 한 문서(CSCI별 SDD)로 거른 목록과 내려받기 버튼
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=trace`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const diagramsCard = page.locator("#card-diagrams");
 await diagramsCard.getByLabel("문서").selectOption({ label: "SDD (감시정보 처리 서버)" }).catch(async () => {
@@ -147,7 +154,7 @@ await diagramsCard.screenshot({ path: path.join(outDir, "30-diagrams-card.png") 
 console.log("shot 30-diagrams-card");
 
 // 프로젝트 이전 카드와 합치기 미리보기: 이 서버에서 내보낸 파일을 같은 프로젝트에 합쳐 보는 화면(바뀐 것이 없으면 모두 "같음")
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=settings`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const transferCard = page.locator("#card-transfer");
 await transferCard.scrollIntoViewIfNeeded();

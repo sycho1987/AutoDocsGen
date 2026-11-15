@@ -31,7 +31,7 @@ export function LinkDialog({
 
   async function ensureUnits(deviceId: string) {
     if (!deviceId || unitsByDevice[deviceId]) return;
-    const units = await api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${deviceId}/units`);
+    const units = await api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}/units`);
     setUnitsByDevice((prev) => ({ ...prev, [deviceId]: units }));
   }
 

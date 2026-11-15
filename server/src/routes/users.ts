@@ -4,12 +4,12 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { pool } from "../db";
 import { requireAdmin } from "../auth";
-import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable } from "../http";
+import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable, updateSet } from "../http";
 import { auditReq } from "../services/audit";
 import { orNull, passwordSchema, profileFields } from "../schemas";
 
 // 사용자 관리는 관리자 전용이다(app.ts에서 requireAuth가 먼저 적용됨).
-export const usersRouter = Router();
+export const usersRouter = Router({ caseSensitive: true });
 usersRouter.use(requireAdmin);
 
 const USER_ROLES = ["AUTHOR", "REVIEWER", "APPROVER", "COMMITTEE_MEMBER", "REQUESTER", "ADMIN"] as const;
@@ -81,26 +81,20 @@ usersRouter.patch("/:userId", asyncHandler(async (req, res) => {
   const losesAdmin = current.role === "ADMIN" && Boolean(current.active) && ((d.role !== undefined && d.role !== "ADMIN") || d.active === false);
   if (losesAdmin) await assertNotLastAdmin(current.id);
 
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  const set = (column: string, value: unknown) => {
-    values.push(value);
-    sets.push(`${column} = $${values.length}`);
-  };
-  if (d.name !== undefined) set("name", d.name);
-  if (d.email !== undefined) set("email", d.email);
-  if (d.role !== undefined) set("role", d.role);
-  if (d.active !== undefined) set("active", d.active);
-  if (d.affiliation !== undefined) set("affiliation", orNull(d.affiliation));
-  if (d.department !== undefined) set("department", orNull(d.department));
-  if (d.jobTitle !== undefined) set("job_title", orNull(d.jobTitle));
-  if (d.unlock) {
-    set("failed_login_count", 0);
-    set("locked_until", null);
-  }
-  values.push(req.params.userId);
+  const u = updateSet({
+    name: d.name,
+    email: d.email,
+    role: d.role,
+    active: d.active,
+    affiliation: orNull(d.affiliation),
+    department: orNull(d.department),
+    job_title: orNull(d.jobTitle),
+    // 잠금 해제: 실패 횟수를 지우고 잠금 시각을 비운다
+    ...(d.unlock ? { failed_login_count: 0, locked_until: null } : {}),
+  });
+  if (u.empty) throw unprocessable("수정할 필드가 없습니다.");
   const { rows } = await pool
-    .query(`UPDATE users SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING ${USER_COLUMNS}`, values)
+    .query(`UPDATE users SET ${u.sql} WHERE id = ${u.next()} RETURNING ${USER_COLUMNS}`, [...u.values, req.params.userId])
     .catch(conflictOnUnique("이미 등록된 이메일입니다."));
   // 무엇이 어떻게 바뀌었는지(이전 → 이후)를 남긴다.
   const changes: Record<string, unknown> = {};

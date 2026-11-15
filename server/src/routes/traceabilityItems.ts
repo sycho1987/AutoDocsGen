@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
+import { idSchema } from "../schemas";
+import { deviceInProject, requirementInProject } from "../services/ownership";
 import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
 import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
@@ -7,21 +9,21 @@ import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../service
 // 요구사항·설계·시험 식별자: 목록·등록·수정(식별자 변경 포함)·삭제. 추적 연결과 매트릭스는 traceability.ts.
 // 식별자(id)를 생략하고 등록하면 프로젝트의 식별자 규칙(services/identifiers.ts)대로 다음 번호를 붙인다.
 // 각 항목은 담당 CSCI(deviceId)·CSC/CSU(softwareUnitId)를 선택적으로 가진다(지정하지 않으면 체계 수준).
-export const traceabilityItemsRouter = Router();
+export const traceabilityItemsRouter = Router({ caseSensitive: true });
 
 const CATEGORY = z.enum(FUNCTION_CODE_LIST);
 const DESIGN_TYPES = ["STRUCTURE", "INTERFACE", "DATABASE"] as const;
 const ASSIGN = { deviceId: z.string().min(1).optional(), softwareUnitId: z.string().uuid().optional() };
 const ASSIGN_UPDATE = { deviceId: z.string().nullable().optional(), softwareUnitId: z.string().uuid().nullable().optional() };
 
-const RequirementCreate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY, description: z.string().optional(), parentRequirementId: z.string().optional(), ...ASSIGN });
-const DesignItemCreate = z.object({ id: z.string().trim().min(1).optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
-const TestCaseCreate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
+const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: z.string().optional(), parentRequirementId: z.string().optional(), ...ASSIGN });
+const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
+const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
 
 // 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
-const RequirementUpdate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.optional(), description: z.string().nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...ASSIGN_UPDATE });
-const DesignItemUpdate = z.object({ id: z.string().trim().min(1).optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
-const TestCaseUpdate = z.object({ id: z.string().trim().min(1).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
 
 const ASSIGN_COLUMNS = `device_id AS "deviceId", software_unit_id AS "softwareUnitId"`;
 const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${ASSIGN_COLUMNS}`;
@@ -33,8 +35,7 @@ async function resolveAssignment(projectId: string, deviceId: string | null | un
   let device = deviceId || null;
   const unit = unitId || null;
   if (device) {
-    const d = (await pool.query(`SELECT 1 AS x FROM devices WHERE id = $1 AND project_id = $2`, [device, projectId])).rows[0];
-    if (!d) throw unprocessable("담당 CSCI가 이 프로젝트의 것이 아닙니다.");
+    if (!(await deviceInProject(device, projectId))) throw unprocessable("담당 CSCI가 이 프로젝트의 것이 아닙니다.");
   }
   if (unit) {
     const u = (await pool.query(`SELECT su.device_id AS "deviceId" FROM software_units su JOIN devices d ON d.id = su.device_id WHERE su.id = $1 AND d.project_id = $2`, [unit, projectId])).rows[0] as { deviceId: string } | undefined;
@@ -55,6 +56,9 @@ traceabilityItemsRouter.get("/projects/:projectId/requirements", asyncHandler(as
 
 traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementCreate, req.body);
+  if (body.parentRequirementId) {
+    if (!(await requirementInProject(body.parentRequirementId, req.params.projectId))) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
+  }
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
   const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
   const { rows } = await pool.query(

@@ -28,5 +28,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   // HTTPS로 들어온 요청에만 HSTS를 붙인다(HTTP 개발 환경에 영향이 없고, 프록시 뒤에서는 TRUST_PROXY가 필요하다).
   if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   if (!req.path.startsWith("/api/")) res.setHeader("Content-Security-Policy", CSP);
+  // API 응답(문서 내용·참여자 정보 등)은 브라우저·중간 프록시가 저장하지 않게 한다. 이미지처럼 따로 정하는 라우트는 이 값을 덮어쓴다.
+  else res.setHeader("Cache-Control", "no-store");
   next();
 }

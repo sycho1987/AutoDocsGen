@@ -1822,6 +1822,42 @@ paths:
       summary: "일정 항목 삭제"
       responses: { "204": { description: 삭제됨 }, "404": { description: 없음 } }
 
+  /projects/{projectId}/hwp-import/status:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: 한글 문서 읽기 도구(rhwp) 설치 여부
+      responses: { "200": { description: "{ available, message }" } }
+
+  /projects/{projectId}/hwp-import/preview:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: 한글 문서(.hwp/.hwpx)에서 읽은 CSC/CSU 구성과 요구사항을 저장 없이 보여 준다. 편집 권한, 사용자별 요청 한도
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string, description: CSC/CSU를 반영할 CSCI } }, required: [file] }
+      responses: { "200": { description: 추가될 항목 목록 }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
+
+  /projects/{projectId}/hwp-import:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: 한글 문서에서 읽은 CSC/CSU(선택한 CSCI 아래)와 요구사항을 프로젝트에 더한다. 이미 있는 항목은 건드리지 않는다
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string } }, required: [file] }
+      responses: { "201": { description: 반영 결과(added) }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
+
+  /projects/{projectId}/checks-summary:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: 프로젝트 홈 개요용 — 작성 대상 문서별 작성 규칙 점검의 오류·경고 건수(현재 편집 중인 내용 기준)
+      responses: { "200": { description: "[{ documentId, errors, warnings }]" } }
+
   /projects/{projectId}/documents/{documentId}/progress:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: documentId, in: path, required: true, schema: { type: string } }]
     get:
@@ -1968,16 +2004,15 @@ paths:
     parameters: [{ $ref: "#/components/parameters/decisionId" }]
     post:
       tags: [Configuration Management]
-      summary: 심의위원 의견 등록
+      summary: "심의위원 의견 등록 — 로그인한 사용자의 의견으로 기록한다(다른 사람의 memberId는 전체 관리자만, 그 외 403)"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [memberId]
               properties:
-                memberId: { type: string, format: uuid }
+                memberId: { type: string, format: uuid, description: "생략하면 로그인한 사용자" }
                 opinion: { type: string }
                 signed: { type: boolean }
       responses:
