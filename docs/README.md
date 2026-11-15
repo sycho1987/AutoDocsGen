@@ -12,6 +12,7 @@
 |---|---|
 | [progress.md](progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
 | [history.md](history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
+| [release-notes.md](release-notes.md) | 버전 이력: 버전별 변경 요약(보고·공유용) |
 | [windows-standalone.md](windows-standalone.md) | Windows standalone 데모 계획(확정된 것·미정 사항·점검 목록) |
 | [identifier-rules.md](identifier-rules.md) | 요구사항·설계·시험 식별자 규칙(형식, 백·십·일자리 번호 체계, 구성 연결, 일괄 재부여) |
 | [project-transfer.md](project-transfer.md) | 프로젝트 이전(내보내기·가져오기·합치기): 파일 형식, 합치기 규칙, 한계 |
