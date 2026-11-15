@@ -2,15 +2,19 @@ import { pool } from "../db";
 import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
 import { DesiredSection, keyOf, syncSections } from "./generatedSections";
 import { DECISION_SECTIONS, subcategoryOf, SUBCATEGORIES } from "./requirementSections";
+import { stubMermaidFor } from "./diagram";
+import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, stepNumbers, TestSpec } from "./testSpec";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
+//   STD  4.2 시험 목록, 7.n 시험 케이스마다 절(요구사항·선행 조건·입력자료·예상 결과·평가 기준·절차·가정·결과·문제점), 9장 추적성 표
+//        신뢰성 시험(기능구분 SQR)은 구성이 달라 7장의 절을 만들지 않는다(목록과 추적성 표에는 들어간다).
 //   SDD  2.7.1~2.7.5 요구사항에 대한 결정사항(기능구분별 표, 결정사항을 적은 요구사항만), 5장 추적성 표
 // 표는 자동 생성 블록의 공통 규칙을 따른다(services/generatedBlocks.ts): 사람이 표를 직접 고치면 그 표는 더 이상 덮어쓰지 않는다.
 // 절은 services/generatedSections.ts의 규칙을 따른다(확정본이 있으면 번호 고정, 사람이 쓴 절은 지우지 않음).
 
 export const REQ_SECTION_KIND = "req-item";
-const DOC_TYPES = ["SRS", "SDD"];
+const DOC_TYPES = ["SRS", "SDD", "STD"];
 const NONE = "해당 사항 없음";
 const TBD = "추후결정";
 
@@ -68,6 +72,11 @@ interface Planned {
   /** 원천 자료가 없어 "해당 사항 없음"만 적는 표: 이미 자동 생성해 둔 표만 고친다(양식 예시는 그대로 둔다) */
   emptyOnly: boolean;
 }
+
+const textDef = (docType: string, chapterNo: string, kind: string, markdown: string): GeneratorDef => ({
+  kind, docType, chapterNo, blockType: "TEXT", caption: "", trigger: "requirements",
+  build: async () => ({ payload: { markdown } }),
+});
 
 const tableDef = (docType: string, chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][]): GeneratorDef => ({
   kind, docType, chapterNo, blockType: "TABLE", caption, trigger: "requirements",
@@ -129,6 +138,148 @@ function sddPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>): Pla
   return plan;
 }
 
+// ───────────── STD: 시험 케이스 ─────────────
+
+interface TestRow {
+  id: string;
+  category: string | null;
+  name: string | null;
+  deviceId: string | null;
+  deviceName: string | null;
+  unitName: string | null;
+  purpose: string | null;
+  assumptions: string | null;
+  problems: string | null;
+  testDate: string | null;
+  testPlace: string | null;
+  tester: string | null;
+  witness: string | null;
+  resultSummary: string | null;
+  spec: TestSpec;
+}
+
+async function loadTests(db: Queryable, doc: GeneratedDoc): Promise<TestRow[]> {
+  const rows = (
+    await db.query(
+      `SELECT t.id, t.category, t.description AS name, t.device_id AS "deviceId", d.name AS "deviceName", su.name AS "unitName", t.purpose, t.assumptions, t.problems,
+              t.test_date AS "testDate", t.test_place AS "testPlace", t.tester, t.witness, t.result_summary AS "resultSummary", t.test_spec
+       FROM test_cases t LEFT JOIN devices d ON d.id = t.device_id LEFT JOIN software_units su ON su.id = t.software_unit_id
+       WHERE t.project_id = $1 ${doc.deviceId ? "AND t.device_id = $2" : ""} ORDER BY t.id`,
+      doc.deviceId ? [doc.projectId, doc.deviceId] : [doc.projectId]
+    )
+  ).rows as (Omit<TestRow, "spec"> & { test_spec: unknown })[];
+  return rows.map(({ test_spec, ...r }) => ({ ...r, spec: normalizeSpec(test_spec) }));
+}
+
+const TEST_KIND_PREFIX = "test-";
+/** 시험 케이스 하나의 절 구성(STD 7.n의 아홉 단락). [종류, 상대 번호, 제목] — 상대 번호가 ""이면 시험 케이스의 절 자체. */
+const TEST_PARTS: [string, string, string][] = [
+  ["test-case", "", ""],
+  ["test-req", "1", "요구사항"],
+  ["test-pre", "2", "선행 조건"],
+  ["test-pre-fig", "2.1", "하드웨어/소프트웨어 구성도"],
+  ["test-pre-table", "2.2", "시험 수행을 위한 선행조건"],
+  ["test-input", "3", "시험 입력자료"],
+  ["test-expected", "4", "시험 예상 결과"],
+  ["test-criteria", "5", "결과 평가를 위한 기준"],
+  ["test-proc", "6", "시험 절차"],
+  ["test-proc-steps", "6.1", "시험절차"],
+  ["test-proc-halt", "6.2", "프로그램 정지나 결함발생 시 취해야 할 행동"],
+  ["test-assume", "7", "가정 및 제약사항"],
+  ["test-result", "8", "시험결과"],
+  ["test-problem", "9", "직면한 문제점"],
+];
+const hasSections = (t: TestRow) => t.category !== "SQR";
+const testTitle = (t: TestRow) => `${t.id}(${(t.name ?? "").trim() || "시험명"})`;
+const RESULT_LABEL: Record<string, string> = { PASS: "양호", FAIL: "불량", "": "시험 전" };
+const orTbd = (v: string | null | undefined) => (v ?? "").trim() || TBD;
+const orNone = (v: string | null | undefined) => (v ?? "").trim() || NONE;
+
+function desiredTestSections(tests: TestRow[]): DesiredSection[] {
+  const out: DesiredSection[] = [];
+  tests.filter(hasSections).forEach((t, i) => {
+    const base = `7.${i + 1}`;
+    for (const [kind, rel, title] of TEST_PARTS) {
+      const chapterNo = rel ? `${base}.${rel}` : base;
+      const parent = rel ? (rel.includes(".") ? `${base}.${rel.split(".")[0]}` : base) : "7";
+      out.push({
+        key: keyOf(kind, t.id), kind, unitId: null, itemKey: t.id, chapterNo, title: title || testTitle(t), parentChapterNo: parent,
+        // 구성도는 사람이 그린다: 처음 만들 때 빈 도식을 하나 넣어 둔다.
+        blocks: kind === "test-pre-fig" ? [{ blockType: "DIAGRAM", payload: { diagramType: "flowchart", mermaidSource: stubMermaidFor("flowchart", "시험 구성"), caption: `${(t.name ?? "").trim() || t.id} 시험 하드웨어/소프트웨어 구성도` } }] : [],
+      });
+    }
+  });
+  return out;
+}
+
+function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<string, string[]>, links: Awaited<ReturnType<typeof loadLinks>>, chapters: Map<string, string>): Planned[] {
+  const plan: Planned[] = [];
+  const table = (chapterNo: string | undefined, kind: string, caption: string, columns: string[], rows: string[][], emptyRow?: string[]) => {
+    if (!chapterNo) return;
+    plan.push({ def: tableDef("STD", chapterNo, kind, caption, columns, rows.length || !emptyRow ? rows : [emptyRow]), emptyOnly: rows.length === 0 && !!emptyRow });
+  };
+  const text = (chapterNo: string | undefined, kind: string, markdown: string) => {
+    if (chapterNo) plan.push({ def: textDef("STD", chapterNo, kind, markdown), emptyOnly: false });
+  };
+
+  table("4.2", "test-list", "시험 목록", ["항목구분", "부체계명", "시험명", "시험 식별자"], tests.map((t) => [t.deviceName ?? "체계", t.unitName ?? "-", (t.name ?? "").trim() || TBD, t.id]), [NONE, "", "", ""]);
+  if (tests.some(hasSections)) text("7", "test-intro", "각 시험에 대한 세부 시험절차 및 결과는 다음과 같다.");
+
+  for (const t of tests.filter(hasSections)) {
+    const at = (kind: string) => chapters.get(keyOf(kind, t.id));
+    const label = (t.name ?? "").trim() || t.id;
+    const s = t.spec;
+    text(at("test-case"), "test-purpose", orTbd(t.purpose));
+    const reqs = (testReqs.get(t.id) ?? []).map((id) => reqById.get(id)).filter((r): r is Req => !!r);
+    table(at("test-req"), "test-req", `${label} 관련 요구사항`, ["식별자", "요구사항"], reqs.length ? reqs.map((r) => [r.id, specText(r)]) : [[TBD, ""]]);
+    const pairs = (labels: readonly string[], values: TestSpec["inputs"]) => labels.map((l, i) => [l, values[i].condition.trim() || (values[i].content.trim() ? "" : TBD), values[i].content.trim()]);
+    table(at("test-pre-table"), "test-pre", "시험 수행 전 수립되어야 할 선행조건", ["구분", "조건", "내용"], pairs(PRECONDITION_ROWS, s.preconditions));
+    table(at("test-input"), "test-input", "시험 입력자료", ["구분", "조건", "내용"], pairs(INPUT_ROWS, s.inputs));
+    table(at("test-expected"), "test-expected", "시험예상 결과", ["구분", "예상 결과"], EXPECTED_ROWS.map((l, i) => [l, orTbd(s.expected[i])]));
+    table(at("test-criteria"), "test-criteria", "결과 평가를 위한 기준", ["구분", "기준내용"], CRITERIA_ROWS.map((l, i) => [l, orTbd(s.criteria[i])]));
+    const numbers = stepNumbers(s.steps);
+    table(at("test-proc-steps"), "test-steps", `${label} 시험절차`, ["순번", "시험절차", "예상결과"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, st.expected]) : [[TBD, "", ""]]);
+    const halt = s.haltActions.split("\n").map((l) => l.trim().replace(/^\d+[.)]\s*/, "")).filter(Boolean);
+    text(at("test-proc-halt"), "test-halt", halt.length ? halt.map((l, i) => `${i + 1}. ${l}`).join("\n") : TBD);
+    text(at("test-assume"), "test-assume", orNone(t.assumptions));
+    const result = at("test-result");
+    text(result, "test-result-summary", (t.resultSummary ?? "").trim() || "시험 전");
+    table(result, "test-result-info", `${label} 시험 수행 정보`, ["시험일시", "시험장소", "시험수행자", "시험입회자"], [[orTbd(t.testDate), orTbd(t.testPlace), orTbd(t.tester), orTbd(t.witness)]]);
+    table(result, "test-result-steps", `${label} 시험 결과`, ["순번", "시험 항목", "결과", "비고"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, RESULT_LABEL[st.result], st.note]) : [[TBD, "", "시험 전", ""]]);
+    text(at("test-problem"), "test-problem", orNone(t.problems));
+  }
+
+  // 9장: 시험 기준. 요구사항이 연결되지 않은 시험은 "추후결정".
+  const trace: string[][] = [];
+  for (const t of tests) {
+    const reqIds = testReqs.get(t.id) ?? [];
+    if (reqIds.length === 0) trace.push([t.id, TBD, TBD]);
+    for (const r of reqIds) trace.push([t.id, r, links.design.get(r)?.join(", ") || TBD]);
+  }
+  table("9", "req-trace", "요구사항 추적성", ["SW 시험 식별자", "SW 요구사항 식별자", "SW 설계 식별자"], trace, [NONE, "", ""]);
+  return plan;
+}
+
+async function stdDocPlan(db: Queryable, doc: GeneratedDoc, sync: boolean): Promise<Planned[]> {
+  const tests = await loadTests(db, doc);
+  const chapters = new Map<string, string>();
+  if (sync) {
+    const synced = await syncSections(db, doc.id, desiredTestSections(tests), (kind) => kind.startsWith(TEST_KIND_PREFIX));
+    for (const [key, placed] of synced.placed) chapters.set(key, placed.chapterNo);
+  } else {
+    const rows = (await db.query(`SELECT generated_kind AS kind, generated_key AS k, chapter_no AS c FROM document_sections WHERE project_document_id = $1 AND generated_key IS NOT NULL`, [doc.id])).rows as { kind: string; k: string; c: string }[];
+    for (const r of rows) chapters.set(keyOf(r.kind, r.k), r.c);
+  }
+  // 요구사항은 프로젝트 전체에서 찾는다(시험이 다른 CSCI·체계 요구사항을 확인할 수 있다).
+  const columns = `id, category, subcategory, title, description, source, parent_requirement_id AS "parentId", device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+  const reqs = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1`, [doc.projectId])).rows as Req[];
+  const links = await loadLinks(db, doc.projectId);
+  const testReqs = new Map<string, string[]>();
+  for (const [reqId, testIds] of links.test) for (const t of testIds) (testReqs.get(t) ?? testReqs.set(t, []).get(t)!).push(reqId);
+  for (const list of testReqs.values()) list.sort();
+  return stdPlan(tests, new Map(reqs.map((r) => [r.id, r])), testReqs, links, chapters);
+}
+
 /** 요구사항마다 절을 만드는 절(SRS 2.2)에 남아 있는, 손대지 않은 양식 예시 표는 지운다 — 하위 절이 그 내용을 대신한다. */
 async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: string) {
   const rows = (
@@ -145,6 +296,7 @@ async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: st
 
 async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: boolean }): Promise<Planned[]> {
   if (!DOC_TYPES.includes(doc.documentTypeCode)) return [];
+  if (doc.documentTypeCode === "STD") return stdDocPlan(db, doc, opts.syncSections);
   const reqs = await loadRequirements(db, doc);
   if (doc.documentTypeCode === "SDD") {
     // 2.7 머리에 남은 양식 예시 표는 하위 절(2.7.x)의 표가 대신한다.
@@ -186,7 +338,7 @@ export async function syncRequirementDocs(db: Queryable, doc: GeneratedDoc): Pro
 
 /** 사용자가 "다시 생성"을 누른 표를 요구사항 자료에서 다시 만든다. 이 모듈의 표가 아니면 null. */
 export async function regenerateRequirementBlock(db: Queryable, doc: GeneratedDoc, kind: string, blockId: string): Promise<boolean | null> {
-  if (!kind.startsWith("req-")) return null;
+  if (!kind.startsWith("req-") && !kind.startsWith(TEST_KIND_PREFIX)) return null;
   const chapterNo = (
     await db.query(`SELECT ds.chapter_no AS c FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id WHERE sbb.block_id = $1 AND ds.project_document_id = $2`, [blockId, doc.id])
   ).rows[0]?.c as string | undefined;

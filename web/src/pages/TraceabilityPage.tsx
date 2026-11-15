@@ -17,7 +17,9 @@ import { IdRulesDialog } from "./traceability/IdRulesDialog";
 import { LinkDialog } from "./traceability/LinkDialog";
 import { RequirementDialog } from "./traceability/RequirementDialog";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
+import { TestCaseTable } from "./traceability/TestCaseTable";
 import { TestDialog } from "./traceability/TestDialog";
+import { TestSpecDialog } from "./traceability/TestSpecDialog";
 
 interface SummaryRow {
   deviceId: string | null;
@@ -49,6 +51,8 @@ export function TraceabilityPage() {
   const [ruleInfo, setRuleInfo] = useState<{ example: string; violations: number } | null>(null);
   const [meta, setMeta] = useState<RequirementMeta | null>(null);
   const [specOf, setSpecOf] = useState<RequirementItem | null>(null);
+  const [testSpecId, setTestSpecId] = useState<string | null>(null);
+  const testSpecOf = testCases.find((t) => t.id === testSpecId) ?? null;
 
   async function reload() {
     const q = new URLSearchParams();
@@ -133,7 +137,7 @@ export function TraceabilityPage() {
         </EditCard>
         <EditCard title="시험 식별자" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("test")} className="mb-0">
           <strong>{testCases.length}건</strong>
-          <span className="hint block">식별자</span>
+          <span className="hint block">식별자·시험명</span>
         </EditCard>
         <EditCard title="추적 연결" editing={false} canEdit={can("EDIT")} editTitle="이 프로젝트에서 내 역할에는 수정 권한이 없습니다" onEdit={() => setDialog("link")} className="mb-0">
           <strong>{links.length}건</strong>
@@ -188,13 +192,23 @@ export function TraceabilityPage() {
         </div>
       </div>
 
-      <div className="row items-start gap-4">
+      <div className="row items-start gap-4 mb-5">
         <div className="card flex-1">
           <h2>추적표</h2>
           <CoverageTable matrix={matrix} devices={devices} meta={meta} onSpec={can("EDIT") ? setSpecOf : undefined} />
         </div>
       </div>
 
+      <div className="card">
+        <h2>시험 케이스</h2>
+        <p className="hint">시험마다 <strong>명세</strong>에서 선행 조건·입력자료·예상 결과·평가 기준·절차와 결과를 적으면 소프트웨어통합시험서(STD)의 시험 목록, 7장, 추적성 표에 들어갑니다.</p>
+        <TestCaseTable tests={testCases} requirements={requirements} links={links} onSpec={can("EDIT") ? (t) => setTestSpecId(t.id) : undefined} />
+      </div>
+
+      {testSpecOf && (
+        // 요구사항을 연결하면 목록이 다시 읽히지만 창은 그대로 둔다(key로 시험이 바뀔 때만 새로 연다).
+        <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />
+      )}
       {dialog === "rules" && <IdRulesDialog {...dialogProps} onChanged={() => void Promise.all([reload(), reloadRegistered(), api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices)])} />}
       {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
       {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}

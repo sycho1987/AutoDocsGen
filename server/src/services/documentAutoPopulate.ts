@@ -110,7 +110,7 @@ export async function autoPopulateTraceabilitySections(
   deviceId: string | null,
   projectId: string
 ) {
-  // SRS: 요구사항 자료에서 2장(목록·절별 표·기능 요구사항 절)과 3장 추적성 표를 만든다(services/requirementDocs.ts).
+  // SRS·SDD·STD: 요구사항·시험 자료에서 해당 장절과 추적성 표를 만든다(services/requirementDocs.ts).
   await syncRequirementDocs(client, { id: documentId, projectId, documentTypeCode, deviceId });
   if (!deviceId) return;
 
@@ -141,20 +141,6 @@ export async function autoPopulateTraceabilitySections(
       columns: ["요구사항ID", "데이터베이스/소프트웨어 단위"],
       rows: rows.rows.map((r) => [r.requirementId, r.unitName]),
       caption: "요구사항 추적표 예시",
-    });
-  }
-
-  if (documentTypeCode === "STD") {
-    const rows = await client.query(
-      `SELECT DISTINCT test_id AS "testId", requirement_id AS "requirementId"
-       FROM traceability_links WHERE device_id = $1 AND test_id IS NOT NULL ORDER BY test_id`,
-      [deviceId]
-    );
-    if (rows.rowCount === 0) return;
-    await addGeneratedBlock(client, documentId, "9", "TABLE", {
-      columns: ["시험ID", "CSCI 요구사항ID"],
-      rows: rows.rows.map((r) => [r.testId, r.requirementId]),
-      caption: "요구사항-시험 추적 예시",
     });
   }
 }

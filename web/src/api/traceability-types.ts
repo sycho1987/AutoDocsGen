@@ -28,14 +28,61 @@ export interface DesignItem {
   deviceId: string | null;
   softwareUnitId: string | null;
 }
+export type StepResult = "" | "PASS" | "FAIL";
+export interface SpecPair {
+  condition: string;
+  content: string;
+}
+export interface SpecStep {
+  /** 가지 단계(앞 단계의 다른 경우, 순번 "4-1") */
+  branch: boolean;
+  procedure: string;
+  expected: string;
+  /** 비어 있으면 시험 전 */
+  result: StepResult;
+  note: string;
+}
+/** 시험 명세(STD 7장)의 고정 표와 절차. 표의 행 이름은 RequirementMeta.testSpecRows */
+export interface TestSpec {
+  preconditions: SpecPair[];
+  inputs: SpecPair[];
+  expected: string[];
+  criteria: string[];
+  steps: SpecStep[];
+  haltActions: string;
+}
+export type TestStatus = "NOT_STARTED" | "PASS" | "FAIL" | "BLOCKED";
 export interface TestCase {
   id: string;
   projectId: string;
   category: string | null;
+  /** 시험명 */
   description: string | null;
   deviceId: string | null;
   softwareUnitId: string | null;
+  status: TestStatus;
+  purpose: string | null;
+  assumptions: string | null;
+  problems: string | null;
+  testDate: string | null;
+  testPlace: string | null;
+  tester: string | null;
+  witness: string | null;
+  resultSummary: string | null;
+  spec: TestSpec;
 }
+/** 절차의 순번: 본 단계 1, 2, 3…, 가지 단계는 앞 본 단계 번호에 -1, -2…(서버 services/testSpec.ts와 같은 규칙) */
+export function stepNumbers(steps: { branch: boolean }[]): string[] {
+  let main = 0;
+  let sub = 0;
+  return steps.map((s) => {
+    if (s.branch && main > 0) return `${main}-${++sub}`;
+    main += 1;
+    sub = 0;
+    return String(main);
+  });
+}
+export const TEST_STATUS_LABEL: Record<TestStatus, string> = { NOT_STARTED: "시험 전", PASS: "양호", FAIL: "불량", BLOCKED: "보류" };
 /** 화면이 쓰는 고정 목록(GET /projects/:id/requirement-meta) */
 export interface Subcategory {
   code: string;

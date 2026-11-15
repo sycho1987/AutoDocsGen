@@ -81,9 +81,9 @@
 
 ## 요구사항 연계 (명세 · 설계 결정사항 · 시험 명세 → 문서 장절)
 - 요구사항(제목·본문·출처·세부 구분·설계 결정사항)과 시험(시험 명세 `test_spec`)의 자료에서 문서의 장절을 만든다.
-  세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, 지금은 SRS 2장·3장과 SDD 2.7.x·5장).
+  세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장).
   **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
-- 자료에서 만드는 절(SDD의 CSC/CSU 절, SRS 2.2.n)은 `services/generatedSections.ts`의 `syncSections`를 쓴다.
+- 자료에서 만드는 절(SDD의 CSC/CSU 절, SRS 2.2.n, STD 7.n)은 `services/generatedSections.ts`의 `syncSections`를 쓴다.
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 진행 중인 기능이다. 결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15.
   새 마이그레이션 `011_requirement_links`(단계가 진행되면 같은 파일에 덧붙인다).

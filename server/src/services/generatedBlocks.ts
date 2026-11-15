@@ -9,7 +9,7 @@ import { prepareRevisionPayload } from "./revisionPayload";
 //  - force(사용자가 "다시 생성"을 누름)는 지정한 블록을 무조건 대체한다. 이전 리비전은 남는다.
 
 export type Queryable = Pick<QueryableClient, "query">;
-export type GeneratedBlockType = "DIAGRAM" | "TABLE";
+export type GeneratedBlockType = "DIAGRAM" | "TABLE" | "TEXT";
 
 export interface GeneratedDoc {
   id: string;
@@ -78,12 +78,13 @@ export async function upsertGeneratedBlock(
   const target = opts.force
     ? (blocks.find((b) => b.id === opts.blockId) ?? blocks.find(isAuto) ?? blocks[0])
     : (blocks.find(isAuto) ?? blocks.find(isUntouchedSample));
-  if (!target && blocks.length > 0) return false; // 사용자가 직접 만든(또는 고친) 블록만 있으면 존중한다
+  // 사용자가 직접 만든(또는 고친) 블록이 있으면 존중한다. 다른 종류의 자동 생성 블록만 있으면 그 뒤에 새로 만든다(한 절에 자동 표가 둘 이상인 경우).
+  if (!target && blocks.some((b) => !b.payload?.generator)) return false;
   // onlyAuto: 이미 자동 생성해 둔 블록만 고친다(예시를 대체하거나 새로 만들지 않는다) — 원천 자료가 비었을 때 옛 내용을 지우는 데 쓴다.
   if (opts.onlyAuto && !(target && isAuto(target))) return false;
 
   let payload: Record<string, unknown> = {
-    caption: def.caption,
+    ...(def.blockType === "TEXT" ? {} : { caption: def.caption }),
     ...built.payload,
     generator: { kind: def.kind, ...built.info },
   };
@@ -97,7 +98,7 @@ export async function upsertGeneratedBlock(
   }
 
   // 표는 내용이 그대로면 리비전을 새로 쌓지 않는다(원천 자료를 고칠 때마다 문서 전체를 다시 맞추므로).
-  if (def.blockType === "TABLE" && target && !opts.force && isAuto(target) && stable(target.payload) === stable(payload)) return false;
+  if (def.blockType !== "DIAGRAM" && target && !opts.force && isAuto(target) && stable(target.payload) === stable(payload)) return false;
 
   let blockId: string;
   if (target) {

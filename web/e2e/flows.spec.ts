@@ -629,7 +629,9 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   const testId = testIds[testIds.length - 1].trim();
   await testDialog.getByRole("button", { name: "닫기" }).click();
 
-  const row = page.getByRole("row", { name: new RegExp(reqId) });
+  // 요구사항 식별자는 아래 "시험 케이스" 목록에도 보이므로 추적표 카드 안에서 찾는다.
+  const traceCard = page.locator(".card", { has: page.getByRole("heading", { name: "추적표", exact: true }) });
+  const row = traceCard.getByRole("row", { name: new RegExp(reqId) });
   await expect(row).toContainText("E2E 요구사항");
   await expect(row).toContainText("갭"); // 아직 연결 전
 
@@ -659,6 +661,28 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(row).toContainText("연결됨");
   await expect(page.getByText("규칙 위반 없음")).toBeVisible(); // 규칙대로 부여한 식별자
 
+  // 시험 명세: 시험 케이스 목록의 [명세]에서 시험명·절차·결과를 적으면 상태가 정해진다.
+  const testCard = page.locator(".card", { has: page.getByRole("heading", { name: "시험 케이스" }) });
+  const testRow = testCard.getByRole("row", { name: new RegExp(testId) });
+  await expect(testRow).toContainText("시험 전");
+  await expect(testRow).toContainText(reqId); // 위에서 연결한 요구사항
+  await testRow.getByRole("button", { name: `${testId} 시험 명세` }).click();
+  const testSpec = page.getByRole("dialog", { name: new RegExp(`시험 명세.*${testId}`) });
+  await testSpec.getByLabel("시험명").fill("E2E 시험");
+  await testSpec.getByLabel("통제 인자, 또는 초기자료 조건").fill("전원 인가");
+  await testSpec.getByRole("button", { name: "+ 단계 추가", exact: true }).click();
+  await testSpec.getByLabel("1단계 시험절차", { exact: true }).fill("프로그램을 실행한다.");
+  await testSpec.getByRole("button", { name: "+ 가지 단계 추가" }).click();
+  await expect(testSpec.getByLabel("1-1단계 시험절차", { exact: true })).toBeVisible(); // 가지 단계의 순번
+  await testSpec.getByLabel("1-1단계 시험절차", { exact: true }).fill("실행에 실패한 경우");
+  await testSpec.getByLabel("1단계 결과", { exact: true }).selectOption("PASS");
+  await testSpec.getByLabel("1-1단계 결과", { exact: true }).selectOption("FAIL");
+  await testSpec.getByRole("button", { name: "저장" }).click();
+  await expect(testSpec).toHaveCount(0);
+  await expect(testRow).toContainText("E2E 시험");
+  await expect(testRow).toContainText("2단계");
+  await expect(testRow).toContainText("불량");
+
   // 식별자를 직접 고치면 연결이 따라가고, 식별자 규칙 점검이 위반으로 알려 주며, 일괄 재부여가 규칙에 맞게 되돌린다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   await reqDialog.getByRole("button", { name: `${reqId} 수정` }).click();
@@ -676,7 +700,7 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await rulesDialog.getByRole("button", { name: "재부여 실행" }).click();
   await expect(rulesDialog.getByText("식별자를 규칙대로 다시 부여했습니다.")).toBeVisible();
   await rulesDialog.getByRole("button", { name: "닫기" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
+  await expect(traceCard.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
 
   // 삭제는 영향을 알린 뒤 한다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
