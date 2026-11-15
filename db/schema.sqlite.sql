@@ -124,6 +124,7 @@ CREATE TABLE document_sections (
   order_index            INT NOT NULL DEFAULT 0,
   generated_kind         TEXT,
   generated_unit_id      TEXT REFERENCES software_units(id) ON DELETE SET NULL,
+  generated_key          TEXT, -- 자동 생성 절의 대상이 요구사항·시험일 때 그 식별자(services/requirementDocs.ts)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT (now()),
   UNIQUE (project_document_id, chapter_no)
 );
@@ -377,6 +378,11 @@ CREATE TABLE requirement_items (
   parent_requirement_id  TEXT REFERENCES requirement_items(id) ON DELETE SET NULL,
   device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
   software_unit_id TEXT REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
+  title            TEXT, -- 요구사항 제목(SRS 표의 [제목]). 본문은 description
+  source           TEXT, -- 출처
+  subcategory      TEXT, -- 세부 구분(SRS의 절을 정한다, services/requirementSections.ts)
+  design_overview  TEXT, -- 설계 결정사항: 구현 개요(SDD 2.7.x)
+  design_decisions TEXT, -- 설계 결정사항: 한 줄에 한 항목
   created_at             TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
 
@@ -399,6 +405,15 @@ CREATE TABLE test_cases (
   category    TEXT CHECK (category IN ('SFR','IEIR','IDR','SSR','ECRR','SQR','ETR')), -- 기능구분(식별자에 들어간다)
   device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
   software_unit_id TEXT REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
+  purpose        TEXT, -- 개요 및 목적. 시험명은 description
+  assumptions    TEXT, -- 가정 및 제약사항
+  problems       TEXT, -- 직면한 문제점
+  test_date      TEXT, -- 시험일시(적은 그대로)
+  test_place     TEXT,
+  tester         TEXT,
+  witness        TEXT,
+  result_summary TEXT, -- 시험결과 요약
+  test_spec      TEXT, -- 고정 표(선행 조건·입력자료·예상 결과·평가 기준)와 시험 절차(services/testSpec.ts)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
 

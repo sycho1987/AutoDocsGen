@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api/client";
-import type { RequirementItem } from "../../api/traceability-types";
+import { type RequirementItem, requirementName } from "../../api/traceability-types";
 import { AssignFields, IdInput } from "./AssignFields";
 import { type Assign, EMPTY_ASSIGN } from "./assign";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
@@ -35,7 +35,7 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
           disabled={busy || manualId === ""}
           onClick={() =>
             run(async () => {
-              await api.post(base, { id: manualId?.trim() || undefined, category: assign.category, description: add.name.trim() || undefined, parentRequirementId: add.parent || undefined, deviceId: assign.deviceId || undefined, softwareUnitId: assign.unitId || undefined });
+              await api.post(base, { id: manualId?.trim() || undefined, category: assign.category, title: add.name.trim() || undefined, parentRequirementId: add.parent || undefined, deviceId: assign.deviceId || undefined, softwareUnitId: assign.unitId || undefined });
               setAdd({ name: "", parent: "" });
               setManualId(null);
             })
@@ -93,7 +93,9 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
                           await api.patch(`${base}/${encodeURIComponent(r.id)}`, {
                             id: edit.newId.trim() !== r.id ? edit.newId.trim() : undefined,
                             category: edit.assign.category,
-                            description: edit.name.trim() || null,
+                            title: edit.name.trim() || null,
+                            // 제목이 없던 예전 항목은 본문 칸에 요구사항명이 들어 있었다. 제목으로 옮기면서 겹치는 본문은 비운다.
+                            ...(!r.title && r.description === requirementName(r) ? { description: null } : {}),
                             parentRequirementId: edit.parent || null,
                             deviceId: edit.assign.deviceId || null,
                             softwareUnitId: edit.assign.unitId || null,
@@ -108,13 +110,13 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
                 <tr key={r.id}>
                   <td>{r.id}</td>
                   <td>{r.category} · {assignLabel(r, devices)}</td>
-                  <td>{r.description ?? "-"}</td>
+                  <td>{requirementName(r) || "-"}</td>
                   <td>{r.parentRequirementId ?? "-"}</td>
                   <td>
                     <RowActions
                       busy={busy}
                       label={r.id}
-                      onEdit={() => setEdit({ id: r.id, newId: r.id, assign: { category: r.category, deviceId: r.deviceId ?? "", unitId: r.softwareUnitId ?? "" }, name: r.description ?? "", parent: r.parentRequirementId ?? "" })}
+                      onEdit={() => setEdit({ id: r.id, newId: r.id, assign: { category: r.category, deviceId: r.deviceId ?? "", unitId: r.softwareUnitId ?? "" }, name: requirementName(r), parent: r.parentRequirementId ?? "" })}
                       onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(r.id)}`, `요구사항 '${r.id}'을(를) 삭제할까요?`)))}
                     />
                   </td>

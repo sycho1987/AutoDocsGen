@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { DesignItem, RequirementItem, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
+import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink } from "../api/traceability-types";
 import type { Device } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useProjectName } from "../lib/useProjectName";
@@ -16,6 +16,7 @@ import { DesignDialog } from "./traceability/DesignDialog";
 import { IdRulesDialog } from "./traceability/IdRulesDialog";
 import { LinkDialog } from "./traceability/LinkDialog";
 import { RequirementDialog } from "./traceability/RequirementDialog";
+import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
 import { TestDialog } from "./traceability/TestDialog";
 
 interface SummaryRow {
@@ -46,6 +47,8 @@ export function TraceabilityPage() {
   const [deviceFilter, setDeviceFilter] = useState("");
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [ruleInfo, setRuleInfo] = useState<{ example: string; violations: number } | null>(null);
+  const [meta, setMeta] = useState<RequirementMeta | null>(null);
+  const [specOf, setSpecOf] = useState<RequirementItem | null>(null);
 
   async function reload() {
     const q = new URLSearchParams();
@@ -70,6 +73,7 @@ export function TraceabilityPage() {
     reload();
     reloadRegistered();
     api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices);
+    api.get<RequirementMeta>(`/projects/${projectId}/requirement-meta`).then(setMeta);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, gapOnly, deviceFilter]);
 
@@ -90,7 +94,7 @@ export function TraceabilityPage() {
         <div>
           <BackLink to={`/projects/${projectId}`} label={`${projectName || "프로젝트"} 홈`} />
           <h1>요구사항 추적표</h1>
-          <p>요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다.</p>
+          <p>요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 요구사항 명세와 추적표가 각 SW기술문서의 해당 절에 자동으로 들어갑니다.</p>
         </div>
         <div className="row">
           <select className="select" aria-label="담당 CSCI로 거르기" value={deviceFilter} onChange={(e) => setDeviceFilter(e.target.value)}>
@@ -187,11 +191,12 @@ export function TraceabilityPage() {
       <div className="row items-start gap-4">
         <div className="card flex-1">
           <h2>추적표</h2>
-          <CoverageTable matrix={matrix} devices={devices} />
+          <CoverageTable matrix={matrix} devices={devices} meta={meta} onSpec={can("EDIT") ? setSpecOf : undefined} />
         </div>
       </div>
 
       {dialog === "rules" && <IdRulesDialog {...dialogProps} onChanged={() => void Promise.all([reload(), reloadRegistered(), api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices)])} />}
+      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
       {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}
       {dialog === "design" && <DesignDialog {...dialogProps} items={designItems} />}
       {dialog === "test" && <TestDialog {...dialogProps} items={testCases} />}

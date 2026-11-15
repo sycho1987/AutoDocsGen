@@ -1,3 +1,4 @@
+import { refreshRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -120,11 +121,12 @@ hwpImportRouter.post("/projects/:projectId/hwp-import", heavyLimiter, upload.sin
       }
     }
     for (const r of p.requirements.filter((x) => x.status === "new")) {
-      await client.query(`INSERT INTO requirement_items (id, project_id, category, description, device_id) VALUES ($1,$2,$3,$4,$5)`, [r.id, projectId, r.category, r.name || null, r.deviceId]);
+      await client.query(`INSERT INTO requirement_items (id, project_id, category, title, device_id) VALUES ($1,$2,$3,$4,$5)`, [r.id, projectId, r.category, r.name || null, r.deviceId]);
       added.requirements++;
     }
   }).catch(conflictOnUnique("가져오는 사이에 같은 식별자가 다른 곳에 등록되었습니다. 다시 미리보기부터 진행하세요."));
   if (added.units > 0) await refreshStructureBlocks(projectId);
+  if (added.requirements > 0) await refreshRequirementDocs(projectId);
   await auditReq(req, "HWP_IMPORTED", { targetType: "project", targetId: projectId, projectId, detail: { format: p.format, units: added.units, requirements: added.requirements } });
   res.status(201).json({ ...p, added });
 }));

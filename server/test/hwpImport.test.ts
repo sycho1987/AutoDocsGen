@@ -143,8 +143,8 @@ describe.skipIf(!rhwpAvailable())("한글 문서 가져오기(rhwp 설치됨)", 
     expect(preview.requirements.map((r) => `${r.id}:${r.status}:${r.category}`)).toEqual(expect.arrayContaining([`${ids![0]}:new:SFR`, `${ids![1]}:new:IEIR`]));
     const done = (await upload(`/projects/${dst.project.id}/hwp-import`, file).expect(201)).body as { added: { requirements: number } };
     expect(done.added.requirements).toBe(2);
-    const rows = (await api.get(`/projects/${dst.project.id}/requirements`).expect(200)).body as { id: string; description: string }[];
-    expect(rows.find((r) => r.id === ids![0])?.description).toContain("한글 가져오기 시험 요구사항 하나");
+    const rows = (await api.get(`/projects/${dst.project.id}/requirements`).expect(200)).body as { id: string; title: string }[];
+    expect(rows.find((r) => r.id === ids![0])?.title).toContain("한글 가져오기 시험 요구사항 하나"); // 요구사항명은 제목 칸에 들어간다
     // 같은 프로젝트에서 다시: 있음 → 추가 0. 다른 프로젝트에서: 식별자가 이미 쓰이고 있어 충돌 → 건너뜀
     const again = (await upload(`/projects/${dst.project.id}/hwp-import`, file).expect(201)).body as { added: { requirements: number } };
     expect(again.added.requirements).toBe(0);

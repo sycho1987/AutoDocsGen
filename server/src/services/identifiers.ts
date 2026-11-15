@@ -188,9 +188,9 @@ export async function nextUnitDesignId(db: Db, projectId: string, unit: { device
 // ───────────── 식별자 바꾸기(참조를 함께 옮긴다) ─────────────
 
 const COPY_COLUMNS: Record<Kind, string> = {
-  requirement: "project_id, category, description, device_id, software_unit_id, created_at",
+  requirement: "project_id, category, description, device_id, software_unit_id, created_at, title, source, subcategory, design_overview, design_decisions",
   design: "project_id, type, description, category, device_id, software_unit_id, created_at",
-  test: "project_id, description, category, device_id, software_unit_id, created_at",
+  test: "project_id, status, description, category, device_id, software_unit_id, created_at, purpose, assumptions, problems, test_date, test_place, tester, witness, result_summary, test_spec",
 };
 const LINK_COLUMN: Record<Kind, string> = { requirement: "requirement_id", design: "design_id", test: "test_id" };
 
@@ -204,6 +204,13 @@ export async function renameItem(db: Db, kind: Kind, projectId: string, oldId: s
   await db.query(`INSERT INTO ${t} (id, ${COPY_COLUMNS[kind]}) SELECT $1, ${COPY_COLUMNS[kind]} FROM ${t} WHERE id = $2`, [newId, oldId]);
   if (kind === "requirement") await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
   await db.query(`UPDATE traceability_links SET ${LINK_COLUMN[kind]} = $1 WHERE ${LINK_COLUMN[kind]} = $2`, [newId, oldId]);
+  // 이 항목에서 자동으로 만든 문서 절(SRS 2.2.n, STD 7.n)도 새 식별자를 따라간다.
+  if (kind !== "design") {
+    await db.query(
+      `UPDATE document_sections SET generated_key = $1 WHERE generated_key = $2 AND generated_kind LIKE $3 AND project_document_id IN (SELECT id FROM project_documents WHERE project_id = $4)`,
+      [newId, oldId, kind === "requirement" ? "req-%" : "test-%", projectId]
+    );
+  }
   await db.query(`DELETE FROM ${t} WHERE id = $1`, [oldId]);
   if (kind === "requirement" && parent) await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE id = $2`, [parent === oldId ? newId : parent, newId]);
 }

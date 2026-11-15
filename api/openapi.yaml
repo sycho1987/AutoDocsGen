@@ -532,6 +532,11 @@ components:
         category: { $ref: "#/components/schemas/RequirementCategory" }
         description: { type: string, nullable: true }
         parentRequirementId: { type: string, nullable: true, description: "NULL이면 최상위(체계) 요구사항, 값이 있으면 그 상위 요구사항의 하위(CSCI) 요구사항" }
+        title: { type: string, nullable: true, description: "요구사항 제목(SRS 표의 [제목]). 본문은 description" }
+        source: { type: string, nullable: true, description: "출처" }
+        subcategory: { type: string, nullable: true, description: "세부 구분(기능구분에 딸린 구분, SRS·SSRS의 절을 정한다). GET /projects/{projectId}/requirement-meta의 subcategories" }
+        designOverview: { type: string, nullable: true, description: "설계 결정사항의 구현 개요(SDD 2.7.x)" }
+        designDecisions: { type: string, nullable: true, description: "설계 결정사항(한 줄에 한 항목)" }
 
     DesignItem:
       type: object
@@ -546,7 +551,38 @@ components:
       properties:
         id: { type: string, example: "T-AAA-001" }
         projectId: { type: string, format: uuid }
-        description: { type: string, nullable: true }
+        description: { type: string, nullable: true, description: "시험명" }
+        status: { type: string, enum: [NOT_STARTED, PASS, FAIL, BLOCKED], description: "보내지 않으면 절차별 결과에서 정한다(불량이 있으면 FAIL, 모두 양호면 PASS)" }
+        purpose: { type: string, nullable: true, description: "개요 및 목적" }
+        assumptions: { type: string, nullable: true, description: "가정 및 제약사항" }
+        problems: { type: string, nullable: true, description: "직면한 문제점" }
+        testDate: { type: string, nullable: true }
+        testPlace: { type: string, nullable: true }
+        tester: { type: string, nullable: true }
+        witness: { type: string, nullable: true }
+        resultSummary: { type: string, nullable: true, description: "시험결과 요약" }
+        spec: { $ref: "#/components/schemas/TestSpec" }
+
+    TestSpec:
+      type: object
+      description: "시험 명세(STD 7장)의 고정 표와 시험 절차. 표의 행 이름은 requirement-meta의 testSpecRows. 응답은 항상 행 수를 맞춰 준다."
+      properties:
+        preconditions: { type: array, maxItems: 5, items: { type: object, properties: { condition: { type: string }, content: { type: string } } } }
+        inputs: { type: array, maxItems: 9, items: { type: object, properties: { condition: { type: string }, content: { type: string } } } }
+        expected: { type: array, maxItems: 4, items: { type: string } }
+        criteria: { type: array, maxItems: 9, items: { type: string } }
+        steps:
+          type: array
+          maxItems: 300
+          items:
+            type: object
+            properties:
+              branch: { type: boolean, description: "가지 단계(앞 단계의 다른 경우, 순번 4-1)" }
+              procedure: { type: string }
+              expected: { type: string }
+              result: { type: string, enum: ["", PASS, FAIL], description: "비어 있으면 시험 전" }
+              note: { type: string }
+        haltActions: { type: string, description: "프로그램 정지나 결함발생 시 취해야 할 행동(한 줄에 한 항목)" }
 
     TraceabilityLink:
       type: object
@@ -1580,6 +1616,13 @@ paths:
     get:
       tags: [Traceability]
       summary: "CSCI별 현황(체계 수준 포함): 요구사항·설계·시험 수와 설계·시험이 없는 요구사항 수"
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/requirement-meta:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: 요구사항 세부 구분(문서의 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름
       responses: { "200": { description: OK } }
 
   /projects/{projectId}/requirements:

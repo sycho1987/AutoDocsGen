@@ -1,4 +1,5 @@
-import type { TraceabilityMatrixRow } from "../../api/traceability-types";
+import { type RequirementItem, type RequirementMeta, requirementName, type TraceabilityMatrixRow } from "../../api/traceability-types";
+import { sectionLabel } from "./sectionLabel";
 import type { Device } from "../../api/types";
 import { deviceCode } from "../../lib/identifiers";
 import { DESIGN_TYPES } from "./constants";
@@ -15,7 +16,7 @@ const lines = (items: string[]) =>
     </div>
   );
 
-export function CoverageTable({ matrix, devices }: { matrix: TraceabilityMatrixRow[] | null; devices: Device[] }) {
+export function CoverageTable({ matrix, devices, meta, onSpec }: { matrix: TraceabilityMatrixRow[] | null; devices: Device[]; meta: RequirementMeta | null; /** 명세 창을 연다(수정 권한이 없으면 없음) */ onSpec?: (r: RequirementItem) => void }) {
   return (
     <div className="table-wrap">
       <table>
@@ -25,6 +26,7 @@ export function CoverageTable({ matrix, devices }: { matrix: TraceabilityMatrixR
             <th scope="col">종류</th>
             <th scope="col">담당</th>
             <th scope="col">요구사항명</th>
+            <th scope="col">반영 절</th>
             <th scope="col">상위 요구사항</th>
             <th scope="col">설계 식별자</th>
             <th scope="col">설계 종류</th>
@@ -50,7 +52,15 @@ export function CoverageTable({ matrix, devices }: { matrix: TraceabilityMatrixR
                   <span className="hint">체계</span>
                 )}
               </td>
-              <td>{row.requirement.description ?? "-"}</td>
+              <td>
+                {requirementName(row.requirement) || "-"}
+                {onSpec && (
+                  <button className="btn btn-ghost" aria-label={`${row.requirement.id} 명세`} onClick={() => onSpec(row.requirement)}>
+                    명세
+                  </button>
+                )}
+              </td>
+              <td>{sectionLabel(meta, row.requirement) || "-"}</td>
               <td>{row.requirement.parentRequirementId ?? "-"}</td>
               <td>{lines(row.designs.map((d) => d.id))}</td>
               <td>{lines(row.designs.map((d) => DESIGN_TYPES[d.type] ?? d.type))}</td>

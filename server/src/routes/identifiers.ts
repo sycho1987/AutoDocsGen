@@ -1,3 +1,4 @@
+import { refreshRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -72,6 +73,7 @@ identifiersRouter.post("/projects/:projectId/identifiers/renumber", asyncHandler
       await applyRenumber(client, projectId, p);
     });
     await refreshIdRuleBlocks(projectId);
+    await refreshRequirementDocs(projectId);
     await auditReq(req, "IDENTIFIERS_RENUMBERED", { targetType: "project", targetId: projectId, projectId, detail: { changes: changes.length } });
   }
   res.json({ applied: apply && changes.length > 0, changes });

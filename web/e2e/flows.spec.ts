@@ -633,6 +633,16 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(row).toContainText("E2E 요구사항");
   await expect(row).toContainText("갭"); // 아직 연결 전
 
+  // 명세 창에서 본문을 적는다. 추적표에는 이 요구사항이 들어갈 문서의 절이 보인다.
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  const specDialog = page.getByRole("dialog", { name: new RegExp(`요구사항 명세.*${reqId}`) });
+  await expect(specDialog.getByLabel("요구사항 제목")).toHaveValue("E2E 요구사항");
+  await specDialog.getByLabel("요구사항 본문").fill("E2E 요구사항의 본문");
+  await specDialog.getByLabel("출처").fill("체계개발실행계획서");
+  await specDialog.getByRole("button", { name: "저장" }).click();
+  await expect(specDialog).toHaveCount(0);
+  await expect(row).toContainText(/S?SRS \d/);
+
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
   await linkDialog.getByLabel("새 연결 요구사항").selectOption(reqId);

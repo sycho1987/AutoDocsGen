@@ -5,10 +5,15 @@ import { deviceInProject, requirementInProject } from "../services/ownership";
 import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
 import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
+import { refreshRequirementDocs } from "../services/requirementDocs";
+import { DECISION_SECTIONS, SUBCATEGORIES, subcategoryProblem } from "../services/requirementSections";
+import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, TestSpecInput } from "../services/testSpec";
 
 // 요구사항·설계·시험 식별자: 목록·등록·수정(식별자 변경 포함)·삭제. 추적 연결과 매트릭스는 traceability.ts.
 // 식별자(id)를 생략하고 등록하면 프로젝트의 식별자 규칙(services/identifiers.ts)대로 다음 번호를 붙인다.
 // 각 항목은 담당 CSCI(deviceId)·CSC/CSU(softwareUnitId)를 선택적으로 가진다(지정하지 않으면 체계 수준).
+// 요구사항은 명세(제목·본문·출처·세부 구분)와 설계 결정사항(요구사항당 한 건)을, 시험은 시험 명세(STD 7장)를 함께 가진다.
+// 문서의 어느 절에 들어가는지는 services/requirementSections.ts, 시험 명세의 모양은 services/testSpec.ts.
 export const traceabilityItemsRouter = Router({ caseSensitive: true });
 
 const CATEGORY = z.enum(FUNCTION_CODE_LIST);
@@ -16,19 +21,40 @@ const DESIGN_TYPES = ["STRUCTURE", "INTERFACE", "DATABASE"] as const;
 const ASSIGN = { deviceId: z.string().min(1).optional(), softwareUnitId: z.string().uuid().optional() };
 const ASSIGN_UPDATE = { deviceId: z.string().nullable().optional(), softwareUnitId: z.string().uuid().nullable().optional() };
 
-const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: z.string().optional(), parentRequirementId: z.string().optional(), ...ASSIGN });
+const SHORT = z.string().max(300);
+const LONG = z.string().max(20000);
+const TEST_STATUS = z.enum(["NOT_STARTED", "PASS", "FAIL", "BLOCKED"]);
+// 요구사항 명세·설계 결정사항. description이 요구사항 본문이다.
+const REQ_TEXT = { title: SHORT, source: SHORT, subcategory: z.string().max(40), designOverview: LONG, designDecisions: LONG };
+// 시험 명세. description이 시험명이다.
+const TEST_TEXT = { purpose: LONG, assumptions: LONG, problems: LONG, testDate: SHORT, testPlace: SHORT, tester: SHORT, witness: SHORT, resultSummary: LONG };
+const optional = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.optional()])) as { [K in keyof T]: z.ZodOptional<T[K]> };
+const nullable = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.nullable().optional()])) as { [K in keyof T]: z.ZodOptional<z.ZodNullable<T[K]>> };
+
+const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), ...optional(REQ_TEXT), ...ASSIGN });
 const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
-const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
+const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.optional(), ...optional(TEST_TEXT), ...ASSIGN });
 
 // 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
-const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
 const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
-const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
+const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.nullable().optional(), ...nullable(TEST_TEXT), ...ASSIGN_UPDATE });
 
 const ASSIGN_COLUMNS = `device_id AS "deviceId", software_unit_id AS "softwareUnitId"`;
-const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${ASSIGN_COLUMNS}`;
+const REQ_FIELDS = { title: "title", source: "source", subcategory: "subcategory", designOverview: "design_overview", designDecisions: "design_decisions" } as const;
+const TEST_FIELDS = { purpose: "purpose", assumptions: "assumptions", problems: "problems", testDate: "test_date", testPlace: "test_place", tester: "tester", witness: "witness", resultSummary: "result_summary" } as const;
+const aliased = (fields: Record<string, string>) => Object.entries(fields).map(([key, col]) => `${col} AS "${key}"`).join(", ");
+const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${aliased(REQ_FIELDS)}, ${ASSIGN_COLUMNS}`;
 const DESIGN_COLUMNS = `id, project_id AS "projectId", type, category, description, ${ASSIGN_COLUMNS}`;
-const TEST_COLUMNS = `id, project_id AS "projectId", category, description, ${ASSIGN_COLUMNS}`;
+const TEST_COLUMNS = `id, project_id AS "projectId", category, description, status, ${aliased(TEST_FIELDS)}, test_spec AS "spec", ${ASSIGN_COLUMNS}`;
+
+const blank = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v ?? null);
+/** 시험 명세를 저장할 모양으로(아무것도 적지 않았으면 NULL). 읽을 때는 항상 고정 표의 행 수를 맞춰 돌려준다. */
+const specToStore = (raw: unknown) => {
+  const spec = normalizeSpec(raw);
+  return isEmptySpec(spec) ? null : spec;
+};
+const withSpec = <T extends Record<string, any>>(row: T): T => ({ ...row, spec: normalizeSpec(row.spec) });
 
 /** 담당 CSCI·CSC/CSU가 이 프로젝트의 것이고 서로 맞는지 확인하고 (CSCI, 구성 단위)를 돌려준다. CSC/CSU만 주면 그 CSCI가 담당 CSCI가 된다. */
 async function resolveAssignment(projectId: string, deviceId: string | null | undefined, unitId: string | null | undefined): Promise<{ deviceId: string | null; unitId: string | null }> {
@@ -50,6 +76,15 @@ async function idFor(kind: Kind, projectId: string, given: string | undefined, c
   return given ?? (await nextId(pool, projectId, kind, { category, deviceId: a.deviceId, unitId: a.unitId }));
 }
 
+// 화면이 쓰는 고정 목록: 세부 구분(→ SRS·SSRS 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름.
+traceabilityItemsRouter.get("/projects/:projectId/requirement-meta", asyncHandler(async (_req, res) => {
+  res.json({
+    subcategories: SUBCATEGORIES,
+    decisionSections: DECISION_SECTIONS,
+    testSpecRows: { preconditions: PRECONDITION_ROWS, inputs: INPUT_ROWS, expected: EXPECTED_ROWS, criteria: CRITERIA_ROWS },
+  });
+}));
+
 traceabilityItemsRouter.get("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
   res.json((await pool.query(`SELECT ${REQ_COLUMNS} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
 }));
@@ -60,11 +95,15 @@ traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(a
     if (!(await requirementInProject(body.parentRequirementId, req.params.projectId))) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
   }
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
+  const problem = subcategoryProblem(body.category, body.subcategory, Boolean(a.deviceId));
+  if (problem) throw unprocessable(problem);
   const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
   const { rows } = await pool.query(
-    `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${REQ_COLUMNS}`,
-    [id, req.params.projectId, body.category, body.description ?? null, body.parentRequirementId ?? null, a.deviceId, a.unitId]
+    `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id, device_id, software_unit_id, ${Object.values(REQ_FIELDS).join(", ")})
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${REQ_COLUMNS}`,
+    [id, req.params.projectId, body.category, blank(body.description), body.parentRequirementId ?? null, a.deviceId, a.unitId, ...Object.keys(REQ_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
   );
+  await refreshRequirementDocs(req.params.projectId);
   res.status(201).json(rows[0]);
 }));
 
@@ -80,22 +119,27 @@ traceabilityItemsRouter.post("/projects/:projectId/design-items", asyncHandler(a
     `INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${DESIGN_COLUMNS}`,
     [id, req.params.projectId, body.type, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
   );
+  await refreshRequirementDocs(req.params.projectId);
   res.status(201).json(rows[0]);
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/test-cases", asyncHandler(async (req, res) => {
-  res.json((await pool.query(`SELECT ${TEST_COLUMNS} FROM test_cases WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
+  res.json((await pool.query(`SELECT ${TEST_COLUMNS} FROM test_cases WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows.map(withSpec));
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/test-cases", asyncHandler(async (req, res) => {
   const body = parseBody(TestCaseCreate, req.body);
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
   const id = await idFor("test", req.params.projectId, body.id, body.category, a);
+  const spec = specToStore(body.spec);
   const { rows } = await pool.query(
-    `INSERT INTO test_cases (id, project_id, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${TEST_COLUMNS}`,
-    [id, req.params.projectId, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
+    `INSERT INTO test_cases (id, project_id, description, category, device_id, software_unit_id, status, test_spec, ${Object.values(TEST_FIELDS).join(", ")})
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING ${TEST_COLUMNS}`,
+    [id, req.params.projectId, body.description ?? null, body.category ?? null, a.deviceId, a.unitId, body.status ?? statusFromSteps(spec?.steps ?? []), spec,
+      ...Object.keys(TEST_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
   );
-  res.status(201).json(rows[0]);
+  await refreshRequirementDocs(req.params.projectId);
+  res.status(201).json(withSpec(rows[0]));
 }));
 
 async function countLinks(column: "requirement_id" | "design_id" | "test_id", id: string): Promise<number> {
@@ -146,12 +190,31 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
       values.push(v);
       sets.push(`${col} = $${values.length}`);
     };
-    for (const [key, col] of Object.entries(fields)) if (body[key] !== undefined) set(col, key === "description" ? body[key] || null : body[key] ?? null);
+    for (const [key, col] of Object.entries(fields)) if (body[key] !== undefined) set(col, blank(body[key]));
+    let deviceId: string | null = cur.device_id ?? null;
     if (body.deviceId !== undefined || body.softwareUnitId !== undefined) {
       const a = await resolveAssignment(projectId, body.deviceId === undefined ? cur.device_id : body.deviceId, body.softwareUnitId === undefined ? cur.software_unit_id : body.softwareUnitId);
       // 구성 단위만 바꾸고 CSCI는 그대로 두었는데 서로 다르면(다른 CSCI의 단위) resolveAssignment가 거절한다. CSCI를 비우면 구성 단위도 비운다.
       set("device_id", a.deviceId);
       set("software_unit_id", body.deviceId === null && body.softwareUnitId === undefined ? null : a.unitId);
+      deviceId = a.deviceId;
+    }
+    if (kind === "requirement") {
+      // 세부 구분은 기능구분에 딸려 있다. 직접 준 값은 검사하고, 기능구분·담당만 바꿔서 맞지 않게 된 옛 값은 비운다(기본 절로 간다).
+      const category = body.category ?? cur.category;
+      const problem = subcategoryProblem(category, body.subcategory === undefined ? cur.subcategory : body.subcategory, Boolean(deviceId));
+      if (problem && body.subcategory) throw unprocessable(problem);
+      if (problem) set("subcategory", null);
+    }
+    if (kind === "test") {
+      if (body.spec !== undefined) {
+        const spec = specToStore(body.spec);
+        set("test_spec", spec);
+        // 절차별 결과를 고치면 시험 상태가 따라간다. 사람이 "보류"로 둔 것은 결과가 나오기 전까지 그대로 둔다.
+        const derived = statusFromSteps(spec?.steps ?? []);
+        if (body.status === undefined && !(cur.status === "BLOCKED" && derived === "NOT_STARTED")) set("status", derived);
+      }
+      if (body.status !== undefined) set("status", body.status);
     }
     if (sets.length) {
       values.push(id);
@@ -159,36 +222,46 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
     }
     const newId = body.id && body.id !== id ? body.id : id;
     if (newId !== id) await renameItem(client, kind, projectId, id, newId);
-    return (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];
+    const row = (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];
+    return kind === "test" ? withSpec(row) : row;
   });
 }
 
 traceabilityItemsRouter.patch("/projects/:projectId/requirements/:id", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementUpdate, req.body);
-  res.json(await updateItem("requirement", req.params.projectId, req.params.id, body, REQ_COLUMNS, { category: "category", description: "description", parentRequirementId: "parent_requirement_id" }));
+  const updated = await updateItem("requirement", req.params.projectId, req.params.id, body, REQ_COLUMNS, { category: "category", description: "description", parentRequirementId: "parent_requirement_id", ...REQ_FIELDS });
+  await refreshRequirementDocs(req.params.projectId);
+  res.json(updated);
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/requirements/:id", asyncHandler(async (req, res) => {
   await deleteEntity("requirement", req.params.projectId, req.params.id, req.query.confirm === "true");
+  await refreshRequirementDocs(req.params.projectId);
   res.status(204).send();
 }));
 
 traceabilityItemsRouter.patch("/projects/:projectId/design-items/:id", asyncHandler(async (req, res) => {
   const body = parseBody(DesignItemUpdate, req.body);
-  res.json(await updateItem("design", req.params.projectId, req.params.id, body, DESIGN_COLUMNS, { type: "type", category: "category", description: "description" }));
+  const updated = await updateItem("design", req.params.projectId, req.params.id, body, DESIGN_COLUMNS, { type: "type", category: "category", description: "description" });
+  await refreshRequirementDocs(req.params.projectId);
+  res.json(updated);
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/design-items/:id", asyncHandler(async (req, res) => {
   await deleteEntity("design", req.params.projectId, req.params.id, req.query.confirm === "true");
+  await refreshRequirementDocs(req.params.projectId);
   res.status(204).send();
 }));
 
 traceabilityItemsRouter.patch("/projects/:projectId/test-cases/:id", asyncHandler(async (req, res) => {
   const body = parseBody(TestCaseUpdate, req.body);
-  res.json(await updateItem("test", req.params.projectId, req.params.id, body, TEST_COLUMNS, { category: "category", description: "description" }));
+  const updated = await updateItem("test", req.params.projectId, req.params.id, body, TEST_COLUMNS, { category: "category", description: "description", ...TEST_FIELDS });
+  await refreshRequirementDocs(req.params.projectId);
+  res.json(updated);
 }));
 
 traceabilityItemsRouter.delete("/projects/:projectId/test-cases/:id", asyncHandler(async (req, res) => {
   await deleteEntity("test", req.params.projectId, req.params.id, req.query.confirm === "true");
+  await refreshRequirementDocs(req.params.projectId);
   res.status(204).send();
 }));

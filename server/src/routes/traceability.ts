@@ -1,3 +1,4 @@
+import { refreshRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -30,6 +31,7 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
 
   const reqParams: any[] = [req.params.projectId];
   let reqSql = `SELECT r.id, r.project_id AS "projectId", r.category, r.description, r.parent_requirement_id AS "parentRequirementId",
+       r.title, r.source, r.subcategory, r.design_overview AS "designOverview", r.design_decisions AS "designDecisions",
        r.device_id AS "deviceId", r.software_unit_id AS "softwareUnitId", d.name AS "deviceName", su.name AS "softwareUnitName"
      FROM requirement_items r LEFT JOIN devices d ON d.id = r.device_id LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1`;
   if (categoryFilter) {
@@ -116,11 +118,13 @@ traceabilityRouter.post("/traceability-links", asyncHandler(async (req, res) => 
                device_id AS "deviceId", software_unit_id AS "softwareUnitId", source_file_id AS "sourceFileId"`,
     [requirementId, designId ?? null, testId ?? null, deviceId ?? null, softwareUnitId ?? null, sourceFileId ?? null]
   );
+  if (projectId) await refreshRequirementDocs(projectId);
   res.status(201).json(rows[0]);
 }));
 
 traceabilityRouter.delete("/traceability-links/:linkId", asyncHandler(async (req, res) => {
   await pool.query(`DELETE FROM traceability_links WHERE id = $1`, [req.params.linkId]);
+  if (req.access?.projectId) await refreshRequirementDocs(req.access.projectId);
   res.status(204).send();
 }));
 
@@ -175,5 +179,6 @@ traceabilityRouter.patch("/traceability-links/:linkId", asyncHandler(async (req,
       [next.requirementId, next.designId, next.testId, next.deviceId, next.softwareUnitId, req.params.linkId]
     )
     .catch(conflictOnUnique("같은 내용의 추적 연결이 이미 있습니다."));
+  if (req.access?.projectId) await refreshRequirementDocs(req.access.projectId);
   res.json(rows[0]);
 }));

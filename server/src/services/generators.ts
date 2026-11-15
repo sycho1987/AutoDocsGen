@@ -6,6 +6,7 @@ import { scheduleGenerators } from "./scheduleDiagrams";
 import { structureGenerators } from "./structureDiagrams";
 import { tableGenerators } from "./tableDiagrams";
 import { syncUnitSections } from "./unitSections";
+import { regenerateRequirementBlock } from "./requirementDocs";
 
 // 등록된 모든 자동 생성 규칙과 그것을 실행하는 진입점.
 //  - 문서를 만들 때: 그 문서 종류의 규칙 전부
@@ -125,5 +126,7 @@ export async function findGeneratedContext(blockId: string): Promise<{ doc: Gene
 export async function regenerateBlock(blockId: string): Promise<boolean | "not-generated"> {
   const ctx = await findGeneratedContext(blockId);
   if (!ctx) return "not-generated";
+  const fromRequirements = await regenerateRequirementBlock(pool, ctx.doc, ctx.kind, blockId); // 요구사항 자료에서 만든 표(services/requirementDocs.ts)
+  if (fromRequirements !== null) return fromRequirements;
   return (await runGenerators(pool, ctx.doc, { kinds: [ctx.kind], force: true, blockId })) > 0;
 }

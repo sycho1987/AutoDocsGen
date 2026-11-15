@@ -12,6 +12,8 @@ import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } fr
 import { lineageOf } from "./export";
 import { IGNORE_DIFF, LIMITS, PROJECT_COLS, RefType, Row, Spec, SPECS } from "./spec";
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
+import { isEmptySpec, normalizeSpec } from "../testSpec";
+import { subcategoryProblem } from "../requirementSections";
 
 export type { EntityCount, ImportOptions, ImportReport, ParsedPackage, Policy } from "./types";
 export { parsePackage } from "./parse";
@@ -260,6 +262,12 @@ class Importer {
         } else vals[c] = c === "cr_no" && v != null ? this.resolve("cr", String(v)) : v;
       }
       if (spec.table === "committee_opinions" && vals.member_id == null) skip = "위원 계정을 이 서버에서 찾을 수 없음";
+      // 파일의 시험 명세·세부 구분은 믿지 않는다: 정해진 모양으로 맞추고, 모르는 세부 구분은 비운다(기본 절로 간다).
+      if (spec.table === "test_cases") {
+        const ts = vals.test_spec == null ? null : normalizeSpec(vals.test_spec);
+        vals.test_spec = ts && !isEmptySpec(ts) ? ts : null;
+      }
+      if (spec.table === "requirement_items" && subcategoryProblem(String(vals.category), vals.subcategory == null ? null : String(vals.subcategory), false)?.startsWith("알 수 없는")) vals.subcategory = null;
       if (skip) {
         count.skipped++;
         this.warn(`${spec.label(row)}: ${skip}`);
