@@ -15,3 +15,13 @@ ALTER TABLE test_cases ADD COLUMN IF NOT EXISTS witness TEXT;
 ALTER TABLE test_cases ADD COLUMN IF NOT EXISTS result_summary TEXT;           -- 시험결과 요약
 ALTER TABLE test_cases ADD COLUMN IF NOT EXISTS test_spec JSONB;               -- 고정 표(선행 조건·입력자료·예상 결과·평가 기준)와 시험 절차(services/testSpec.ts)
 ALTER TABLE document_sections ADD COLUMN IF NOT EXISTS generated_key TEXT;      -- 자동 생성 절의 대상이 요구사항·시험일 때 그 식별자
+-- 상위 요구사항을 여러 개 둘 수 있다(체계 요구사항 → SW 요구사항 할당). requirement_items.parent_requirement_id는 첫 상위 요구사항으로 계속 맞춰 둔다.
+CREATE TABLE IF NOT EXISTS requirement_parents (
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requirement_id         TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  parent_requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, parent_requirement_id)
+);
+INSERT INTO requirement_parents (requirement_id, parent_requirement_id)
+  SELECT id, parent_requirement_id FROM requirement_items WHERE parent_requirement_id IS NOT NULL
+  ON CONFLICT DO NOTHING;

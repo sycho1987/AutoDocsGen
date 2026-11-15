@@ -386,6 +386,14 @@ CREATE TABLE requirement_items (
   created_at             TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
 
+-- 상위 요구사항(여러 개). requirement_items.parent_requirement_id는 첫 상위 요구사항으로 맞춰 둔다(services/requirementParents.ts).
+CREATE TABLE requirement_parents (
+  id                     TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  requirement_id         TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  parent_requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, parent_requirement_id)
+);
+
 CREATE TABLE design_items (
   id          TEXT PRIMARY KEY,
   project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

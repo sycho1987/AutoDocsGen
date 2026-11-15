@@ -4,7 +4,12 @@ export interface RequirementItem {
   category: string;
   /** 요구사항 본문. 제목(title)이 없는 예전 항목은 여기에 요구사항명이 들어 있다 */
   description: string | null;
+  /** 첫 상위 요구사항(예전 칸). 목록은 parentRequirementIds */
   parentRequirementId: string | null;
+  /** 상위 요구사항(체계 요구사항) 여러 개 */
+  parentRequirementIds?: string[];
+  /** 이 요구사항을 상위로 둔 요구사항(체계 요구사항이 할당된 곳). 추적표 조회에만 있다 */
+  allocatedTo?: string[];
   /** 요구사항 제목(SRS 표의 [제목]) */
   title: string | null;
   source: string | null;

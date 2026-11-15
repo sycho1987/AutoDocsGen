@@ -28,7 +28,7 @@ export function CoverageTable({ matrix, devices, meta, onSpec }: { matrix: Trace
             <th scope="col">요구사항명</th>
             <th scope="col">반영 절</th>
             <th scope="col">설계 결정</th>
-            <th scope="col">상위 요구사항</th>
+            <th scope="col">상위 요구사항 · 할당</th>
             <th scope="col">설계 식별자</th>
             <th scope="col">설계 종류</th>
             <th scope="col">시험 식별자</th>
@@ -71,7 +71,15 @@ export function CoverageTable({ matrix, devices, meta, onSpec }: { matrix: Trace
                   <span className="badge badge-warning">미작성</span>
                 )}
               </td>
-              <td>{row.requirement.parentRequirementId ?? "-"}</td>
+              <td>
+                {row.requirement.deviceId ? (
+                  lines(row.requirement.parentRequirementIds ?? [])
+                ) : (row.requirement.allocatedTo ?? []).length > 0 ? (
+                  <span className="hint">할당 {row.requirement.allocatedTo!.length}건</span>
+                ) : (
+                  <span className="badge badge-warning">미할당</span>
+                )}
+              </td>
               <td>{lines(row.designs.map((d) => d.id))}</td>
               <td>{lines(row.designs.map((d) => DESIGN_TYPES[d.type] ?? d.type))}</td>
               <td>{lines(row.tests.map((t) => t.id))}</td>

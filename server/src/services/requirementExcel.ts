@@ -3,6 +3,7 @@ import { QueryableClient } from "../db";
 import { unprocessable } from "../http";
 import { isSafeId } from "../schemas";
 import { deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, nextId } from "./identifiers";
+import { addParents, loadParents } from "./requirementParents";
 import { defaultSubcategory, SUBCATEGORIES, subcategoryProblem } from "./requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, MAX_CELL, MAX_STEPS, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, stepNumbers, TestSpec } from "./testSpec";
 
@@ -66,13 +67,14 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
   if (filled) {
     const links = await q(db, `SELECT tl.requirement_id AS r, tl.design_id AS d, tl.test_id AS t FROM traceability_links tl JOIN requirement_items ri ON ri.id = tl.requirement_id WHERE ri.project_id = $1 ORDER BY tl.design_id, tl.test_id`, [projectId]);
     const joined = (reqId: string, k: "d" | "t") => [...new Set(links.filter((l) => l.r === reqId && l[k]).map((l) => String(l[k])))].join(", ");
+    const parents = await loadParents(db, projectId);
     const reqs = await q(
       db,
       `SELECT r.*, su.name AS unit_name FROM requirement_items r LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1 ORDER BY r.id`,
       [projectId]
     );
     for (const r of reqs) {
-      reqRows.push([r.id, r.category, r.subcategory ? subLabel.get(r.subcategory) ?? "" : "", r.device_id ? codeOf.get(r.device_id) ?? r.device_id : "", r.unit_name, r.title, r.description, r.source, r.parent_requirement_id,
+      reqRows.push([r.id, r.category, r.subcategory ? subLabel.get(r.subcategory) ?? "" : "", r.device_id ? codeOf.get(r.device_id) ?? r.device_id : "", r.unit_name, r.title, r.description, r.source, (parents.get(r.id) ?? []).join(", "),
         r.design_overview, r.design_decisions, joined(r.id, "d"), joined(r.id, "t")]);
     }
     const tests = await q(db, `SELECT t.*, su.name AS unit_name FROM test_cases t LEFT JOIN software_units su ON su.id = t.software_unit_id WHERE t.project_id = $1 ORDER BY t.id`, [projectId]);
@@ -98,6 +100,7 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
     ["올릴 때", "식별자가 이미 있으면 그 항목을 고치고, 없으면 새로 만듭니다. 식별자를 비우면 규칙대로 자동으로 붙습니다(기능구분 필요)."],
     ["빈 칸", "빈 칸은 '그대로 둔다'는 뜻입니다. 내용을 지우려면 화면에서 지우세요. 아무 항목도 삭제되지 않습니다."],
     ["다른 시트에서 가리키기", "새 시험·요구사항을 다른 시트에서 가리키려면 식별자를 직접 적으세요."],
+    ["요구사항: 상위 요구사항", "체계 요구사항(담당 CSCI가 없는 요구사항)의 식별자를 쉼표로 여러 개 적을 수 있습니다. 적힌 것이 더해집니다."],
     ["요구사항: 설계·시험 식별자", "쉼표로 여러 개를 적습니다. 적힌 연결이 더해지고 기존 연결은 지워지지 않습니다. 설계 식별자는 이미 있는 것(CSC/CSU의 설계 식별자 등)만 연결됩니다."],
     ["요구사항: 설계결정사항", "한 칸 안에서 줄을 바꿔(Alt+Enter) 한 줄에 한 항목씩 적습니다."],
     ["시험 절차", "한 시험의 행이 하나라도 있으면 그 시험의 절차 전체가 시트의 내용으로 바뀝니다. 순번 열은 읽지 않습니다(위에서 아래 순서). 가지 단계는 '가지'에 Y. 결과는 양호·불량 또는 빈 칸(시험 전)."],
@@ -391,11 +394,12 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
   }
   // 3) 상위 요구사항과 연결(모든 요구사항을 만든 뒤)
   for (const { id, row } of pending) {
-    const parent = row.get("상위 요구사항");
-    if (parent) {
+    const good: string[] = [];
+    for (const parent of list(row.get("상위 요구사항"))) {
       if (parent === id || (await exists("requirement_items", parent)) !== "here") skip(SHEETS.req, row.number, `상위 요구사항 '${parent}'을(를) 이 프로젝트에서 찾을 수 없음`);
-      else await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE id = $2 AND (parent_requirement_id IS NULL OR parent_requirement_id <> $1)`, [parent, id]);
+      else good.push(parent);
     }
+    if (good.length) await addParents(db, projectId, id, good);
     const dev = (await q(db, `SELECT device_id AS d, software_unit_id AS u FROM requirement_items WHERE id = $1`, [id]))[0];
     const link = async (column: "design_id" | "test_id", table: string, target: string, what: string) => {
       if ((await exists(table, target)) !== "here") {

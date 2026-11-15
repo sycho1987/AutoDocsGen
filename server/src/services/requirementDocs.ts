@@ -3,10 +3,12 @@ import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./g
 import { DesiredSection, keyOf, syncSections } from "./generatedSections";
 import { DECISION_SECTIONS, subcategoryOf, SUBCATEGORIES } from "./requirementSections";
 import { stubMermaidFor } from "./diagram";
+import { loadParents } from "./requirementParents";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, stepNumbers, TestSpec } from "./testSpec";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
+//   SSRS 3.1~3.16 체계 요구사항(담당 CSCI가 없는 요구사항)의 절별 표, 5장 추적성 표(체계 요구사항 → 할당된 SW 요구사항)
 //   STD  4.2 시험 목록, 7.n 시험 케이스마다 절(요구사항·선행 조건·입력자료·예상 결과·평가 기준·절차·가정·결과·문제점), 9장 추적성 표
 //        신뢰성 시험(기능구분 SQR)은 구성이 달라 7장의 절을 만들지 않는다(목록과 추적성 표에는 들어간다).
 //   SDD  2.7.1~2.7.5 요구사항에 대한 결정사항(기능구분별 표, 결정사항을 적은 요구사항만), 5장 추적성 표
@@ -14,7 +16,7 @@ import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_R
 // 절은 services/generatedSections.ts의 규칙을 따른다(확정본이 있으면 번호 고정, 사람이 쓴 절은 지우지 않음).
 
 export const REQ_SECTION_KIND = "req-item";
-const DOC_TYPES = ["SRS", "SDD", "STD"];
+const DOC_TYPES = ["SRS", "SDD", "STD", "SSRS"];
 const NONE = "해당 사항 없음";
 const TBD = "추후결정";
 
@@ -25,7 +27,6 @@ interface Req {
   title: string | null;
   description: string | null;
   source: string | null;
-  parentId: string | null;
   deviceId: string | null;
   designOverview: string | null;
   designDecisions: string | null;
@@ -36,11 +37,16 @@ const nameOf = (r: Req) => (r.title || (r.description ?? "").split("\n")[0] || "
 const specText = (r: Req) => [r.title ? `[${r.title.trim()}]` : "", (r.description ?? "").trim()].filter(Boolean).join("\n");
 const srsChapterOf = (r: Req) => subcategoryOf(r.category, r.subcategory).srs ?? "2.12";
 
-/** 이 문서가 다루는 요구사항: CSCI 전용 문서는 그 CSCI의 것, 공통 문서는 CSCI가 정해진 것 전부(CSCI를 등록하지 않은 프로젝트는 전부). */
+/**
+ * 이 문서가 다루는 요구사항.
+ *  - SSRS: 체계 요구사항(담당 CSCI가 없는 것)
+ *  - 그 밖: CSCI 전용 문서는 그 CSCI의 것, 공통 문서는 CSCI가 정해진 것 전부(CSCI를 등록하지 않은 프로젝트는 전부)
+ */
 async function loadRequirements(db: Queryable, doc: GeneratedDoc): Promise<Req[]> {
-  const columns = `id, category, subcategory, title, description, source, parent_requirement_id AS "parentId", device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+  const columns = `id, category, subcategory, title, description, source, device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
   if (doc.deviceId) return (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 AND device_id = $2 ORDER BY id`, [doc.projectId, doc.deviceId])).rows as Req[];
   const all = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [doc.projectId])).rows as Req[];
+  if (doc.documentTypeCode === "SSRS") return all.filter((r) => !r.deviceId);
   const hasDevices = Boolean((await db.query(`SELECT 1 AS x FROM devices WHERE project_id = $1 LIMIT 1`, [doc.projectId])).rows[0]);
   return hasDevices ? all.filter((r) => r.deviceId) : all;
 }
@@ -87,7 +93,7 @@ const SRS_SPEC_COLUMNS = ["식별자", "요구사항", "출처"];
 /** SRS 2장에서 절마다 표 하나로 적는 절(2.2는 요구사항마다 하위 절을 만든다) */
 const SRS_TABLE_SECTIONS = [...new Map(SUBCATEGORIES.filter((s) => s.srs && s.srs !== "2.2").map((s) => [s.srs!, s.label])).entries()];
 
-function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, itemChapters: Map<string, string>): Planned[] {
+function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, parents: Map<string, string[]>, itemChapters: Map<string, string>): Planned[] {
   const plan: Planned[] = [];
   const add = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) =>
     plan.push({ def: tableDef("SRS", chapterNo, kind, caption, columns, rows.length ? rows : [emptyRow]), emptyOnly: rows.length === 0 });
@@ -102,8 +108,26 @@ function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, item
     if (!chapterNo) continue;
     plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", r.source ?? ""]]), emptyOnly: false });
   }
-  const trace = reqs.map((r) => [r.id, r.parentId ?? "-", links.design.get(r.id)?.join(", ") || TBD, links.test.get(r.id)?.join(", ") || TBD]);
+  const trace = reqs.map((r) => [r.id, parents.get(r.id)?.join(", ") || "-", links.design.get(r.id)?.join(", ") || TBD, links.test.get(r.id)?.join(", ") || TBD]);
   add("3", "req-trace", "요구사항 추적성", ["SW 요구사항 식별자", "체계 요구사항 식별자", "SW 설계 식별자", "SW 시험 식별자"], trace, [NONE, "", "", ""]);
+  return plan;
+}
+
+// ───────────── SSRS: 체계 요구사항 ─────────────
+
+/** SSRS 3장에서 표를 두는 절(세부 구분 → 절). 같은 절로 가는 구분이 여럿이면 첫 이름을 쓴다. */
+const SSRS_TABLE_SECTIONS = [...new Map([...SUBCATEGORIES].reverse().map((s) => [s.ssrs, s.label])).entries()].reverse();
+
+function ssrsPlan(reqs: Req[], children: Map<string, string[]>): Planned[] {
+  const plan: Planned[] = [];
+  const add = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) =>
+    plan.push({ def: tableDef("SSRS", chapterNo, kind, caption, columns, rows.length ? rows : [emptyRow]), emptyOnly: rows.length === 0 });
+  for (const [chapterNo, label] of SSRS_TABLE_SECTIONS) {
+    const rows = reqs.filter((r) => subcategoryOf(r.category, r.subcategory).ssrs === chapterNo).map((r) => [r.id, specText(r), r.source ?? ""]);
+    add(chapterNo, `req-spec:${chapterNo}`, `${label} 요구사항`, SRS_SPEC_COLUMNS, rows, [NONE, "", ""]);
+  }
+  // 5장: 체계 요구사항이 어느 SW 요구사항에 할당되었는가. 할당되지 않은 것은 "추후결정"(작성 규칙 점검이 경고한다).
+  add("5", "req-trace", "요구사항 추적성", ["체계 요구사항 식별자", "요구사항", "할당된 SW 요구사항 식별자"], reqs.map((r) => [r.id, nameOf(r), children.get(r.id)?.join(", ") || TBD]), [NONE, "", ""]);
   return plan;
 }
 
@@ -271,7 +295,7 @@ async function stdDocPlan(db: Queryable, doc: GeneratedDoc, sync: boolean): Prom
     for (const r of rows) chapters.set(keyOf(r.kind, r.k), r.c);
   }
   // 요구사항은 프로젝트 전체에서 찾는다(시험이 다른 CSCI·체계 요구사항을 확인할 수 있다).
-  const columns = `id, category, subcategory, title, description, source, parent_requirement_id AS "parentId", device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+  const columns = `id, category, subcategory, title, description, source, device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
   const reqs = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1`, [doc.projectId])).rows as Req[];
   const links = await loadLinks(db, doc.projectId);
   const testReqs = new Map<string, string[]>();
@@ -298,6 +322,12 @@ async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: bool
   if (!DOC_TYPES.includes(doc.documentTypeCode)) return [];
   if (doc.documentTypeCode === "STD") return stdDocPlan(db, doc, opts.syncSections);
   const reqs = await loadRequirements(db, doc);
+  if (doc.documentTypeCode === "SSRS") {
+    const children = new Map<string, string[]>();
+    for (const [child, list] of await loadParents(db, doc.projectId)) for (const p of list) (children.get(p) ?? children.set(p, []).get(p)!).push(child);
+    for (const list of children.values()) list.sort();
+    return ssrsPlan(reqs, children);
+  }
   if (doc.documentTypeCode === "SDD") {
     // 2.7 머리에 남은 양식 예시 표는 하위 절(2.7.x)의 표가 대신한다.
     if (opts.syncSections && reqs.some(hasDecision)) await removeUntouchedSample(db, doc.id, "2.7");
@@ -320,7 +350,7 @@ async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: bool
     const rows = (await db.query(`SELECT generated_key AS k, chapter_no AS c FROM document_sections WHERE project_document_id = $1 AND generated_kind = $2`, [doc.id, REQ_SECTION_KIND])).rows as { k: string; c: string }[];
     for (const r of rows) itemChapters.set(r.k, r.c);
   }
-  return srsPlan(reqs, await loadLinks(db, doc.projectId), itemChapters);
+  return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters);
 }
 
 /** 문서 하나를 요구사항 자료에 맞춘다(절을 맞추고 표를 갱신한다). 쓴 표의 수를 돌려준다. */

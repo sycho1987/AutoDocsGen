@@ -96,7 +96,8 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
                             title: edit.name.trim() || null,
                             // 제목이 없던 예전 항목은 본문 칸에 요구사항명이 들어 있었다. 제목으로 옮기면서 겹치는 본문은 비운다.
                             ...(!r.title && r.description === requirementName(r) ? { description: null } : {}),
-                            parentRequirementId: edit.parent || null,
+                            // 상위 요구사항이 여러 개면(명세 창에서 지정) 여기서 바꾸지 않았을 때 그대로 둔다.
+                            ...(edit.parent !== (r.parentRequirementId ?? "") ? { parentRequirementId: edit.parent || null } : {}),
                             deviceId: edit.assign.deviceId || null,
                             softwareUnitId: edit.assign.unitId || null,
                           });
@@ -111,7 +112,7 @@ export function RequirementDialog({ projectId, devices, busy, run, onClose, item
                   <td>{r.id}</td>
                   <td>{r.category} · {assignLabel(r, devices)}</td>
                   <td>{requirementName(r) || "-"}</td>
-                  <td>{r.parentRequirementId ?? "-"}</td>
+                  <td>{(r.parentRequirementIds ?? []).join(", ") || "-"}</td>
                   <td>
                     <RowActions
                       busy={busy}

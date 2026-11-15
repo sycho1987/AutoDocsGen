@@ -81,7 +81,8 @@
 
 ## 요구사항 연계 (명세 · 설계 결정사항 · 시험 명세 → 문서 장절)
 - 요구사항(제목·본문·출처·세부 구분·설계 결정사항)과 시험(시험 명세 `test_spec`)의 자료에서 문서의 장절을 만든다.
-  세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장).
+  세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장, SSRS 3장·5장).
+  상위 요구사항은 여러 개이며 `services/requirementParents.ts`(`setParents`)로만 바꾼다 — `parent_requirement_id` 열은 첫 상위 요구사항으로 맞춰 두는 호환용이다.
   **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
 - 엑셀 내려받기·올리기는 `services/requirementExcel.ts`(시트·열 이름과 반영 규칙이 한곳에 있다, 화면은 `pages/traceability/ExcelCard.tsx`).
   요구사항·시험에 새 칸을 만들면 엑셀의 열에도 넣는다.

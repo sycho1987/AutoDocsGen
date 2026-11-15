@@ -204,6 +204,11 @@ export async function renameItem(db: Db, kind: Kind, projectId: string, oldId: s
   await db.query(`INSERT INTO ${t} (id, ${COPY_COLUMNS[kind]}) SELECT $1, ${COPY_COLUMNS[kind]} FROM ${t} WHERE id = $2`, [newId, oldId]);
   if (kind === "requirement") await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
   await db.query(`UPDATE traceability_links SET ${LINK_COLUMN[kind]} = $1 WHERE ${LINK_COLUMN[kind]} = $2`, [newId, oldId]);
+  if (kind === "requirement") {
+    // 상위 요구사항 목록(여러 개)의 양쪽 참조
+    await db.query(`UPDATE requirement_parents SET requirement_id = $1 WHERE requirement_id = $2`, [newId, oldId]);
+    await db.query(`UPDATE requirement_parents SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
+  }
   // 이 항목에서 자동으로 만든 문서 절(SRS 2.2.n, STD 7.n)도 새 식별자를 따라간다.
   if (kind !== "design") {
     await db.query(

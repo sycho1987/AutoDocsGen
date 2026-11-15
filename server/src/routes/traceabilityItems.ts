@@ -6,6 +6,7 @@ import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
 import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 import { refreshRequirementDocs } from "../services/requirementDocs";
+import { loadParents, setParents } from "../services/requirementParents";
 import { DECISION_SECTIONS, SUBCATEGORIES, subcategoryProblem } from "../services/requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, TestSpecInput } from "../services/testSpec";
 
@@ -31,12 +32,12 @@ const TEST_TEXT = { purpose: LONG, assumptions: LONG, problems: LONG, testDate: 
 const optional = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.optional()])) as { [K in keyof T]: z.ZodOptional<T[K]> };
 const nullable = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.nullable().optional()])) as { [K in keyof T]: z.ZodOptional<z.ZodNullable<T[K]>> };
 
-const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), ...optional(REQ_TEXT), ...ASSIGN });
+const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), parentRequirementIds: z.array(z.string().min(1)).max(50).optional(), ...optional(REQ_TEXT), ...ASSIGN });
 const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
 const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.optional(), ...optional(TEST_TEXT), ...ASSIGN });
 
 // 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
-const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
+const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), parentRequirementIds: z.array(z.string().min(1)).max(50).optional(), ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
 const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
 const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.nullable().optional(), ...nullable(TEST_TEXT), ...ASSIGN_UPDATE });
 
@@ -86,13 +87,17 @@ traceabilityItemsRouter.get("/projects/:projectId/requirement-meta", asyncHandle
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
-  res.json((await pool.query(`SELECT ${REQ_COLUMNS} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows);
+  const parents = await loadParents(pool, req.params.projectId);
+  const rows = (await pool.query(`SELECT ${REQ_COLUMNS} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows;
+  res.json(rows.map((r) => ({ ...r, parentRequirementIds: parents.get(r.id) ?? [] })));
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementCreate, req.body);
-  if (body.parentRequirementId) {
-    if (!(await requirementInProject(body.parentRequirementId, req.params.projectId))) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
+  // 상위 요구사항: 여러 개(parentRequirementIds) 또는 하나(parentRequirementId, 예전 방식)
+  const parentIds = body.parentRequirementIds ?? (body.parentRequirementId ? [body.parentRequirementId] : []);
+  for (const p of parentIds) {
+    if (!(await requirementInProject(p, req.params.projectId))) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
   }
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
   const problem = subcategoryProblem(body.category, body.subcategory, Boolean(a.deviceId));
@@ -101,10 +106,11 @@ traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(a
   const { rows } = await pool.query(
     `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id, device_id, software_unit_id, ${Object.values(REQ_FIELDS).join(", ")})
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${REQ_COLUMNS}`,
-    [id, req.params.projectId, body.category, blank(body.description), body.parentRequirementId ?? null, a.deviceId, a.unitId, ...Object.keys(REQ_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
+    [id, req.params.projectId, body.category, blank(body.description), null, a.deviceId, a.unitId, ...Object.keys(REQ_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
   );
+  if (parentIds.length) await setParents(pool, req.params.projectId, id, parentIds);
   await refreshRequirementDocs(req.params.projectId);
-  res.status(201).json(rows[0]);
+  res.status(201).json({ ...rows[0], parentRequirementId: parentIds.slice().sort()[0] ?? null, parentRequirementIds: [...new Set(parentIds)].sort() });
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/design-items", asyncHandler(async (req, res) => {
@@ -176,14 +182,6 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
   return withTransaction(async (client) => {
     const cur = (await client.query(`SELECT * FROM ${table} WHERE id = $1 AND project_id = $2`, [id, projectId])).rows[0];
     if (!cur) throw notFound(`${kind === "requirement" ? "요구사항" : kind === "design" ? "설계 식별자" : "시험 식별자"}를 찾을 수 없습니다.`);
-    if (kind === "requirement") {
-      const parent = body.parentRequirementId === undefined ? cur.parent_requirement_id : body.parentRequirementId || null;
-      if (parent === id || (body.id && parent === body.id)) throw unprocessable("상위 요구사항이 자기 자신일 수 없습니다.");
-      if (parent) {
-        const p = (await client.query(`SELECT project_id AS p FROM requirement_items WHERE id = $1`, [parent])).rows[0];
-        if (!p || p.p !== projectId) throw unprocessable("상위 요구사항이 이 프로젝트의 것이 아닙니다.");
-      }
-    }
     const sets: string[] = [];
     const values: unknown[] = [];
     const set = (col: string, v: unknown) => {
@@ -220,16 +218,23 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
       values.push(id);
       await client.query(`UPDATE ${table} SET ${sets.join(", ")} WHERE id = $${values.length}`, values);
     }
+    if (kind === "requirement" && (body.parentRequirementIds !== undefined || body.parentRequirementId !== undefined)) {
+      await setParents(client, projectId, id, body.parentRequirementIds ?? (body.parentRequirementId ? [body.parentRequirementId] : []));
+    }
     const newId = body.id && body.id !== id ? body.id : id;
     if (newId !== id) await renameItem(client, kind, projectId, id, newId);
     const row = (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];
+    if (kind === "requirement") {
+      const parents = (await client.query(`SELECT parent_requirement_id AS p FROM requirement_parents WHERE requirement_id = $1 ORDER BY parent_requirement_id`, [newId])).rows.map((r: { p: string }) => r.p);
+      return { ...row, parentRequirementIds: parents };
+    }
     return kind === "test" ? withSpec(row) : row;
   });
 }
 
 traceabilityItemsRouter.patch("/projects/:projectId/requirements/:id", asyncHandler(async (req, res) => {
   const body = parseBody(RequirementUpdate, req.body);
-  const updated = await updateItem("requirement", req.params.projectId, req.params.id, body, REQ_COLUMNS, { category: "category", description: "description", parentRequirementId: "parent_requirement_id", ...REQ_FIELDS });
+  const updated = await updateItem("requirement", req.params.projectId, req.params.id, body, REQ_COLUMNS, { category: "category", description: "description", ...REQ_FIELDS });
   await refreshRequirementDocs(req.params.projectId);
   res.json(updated);
 }));

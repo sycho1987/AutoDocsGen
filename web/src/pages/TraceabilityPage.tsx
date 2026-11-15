@@ -213,7 +213,7 @@ export function TraceabilityPage() {
         <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />
       )}
       {dialog === "rules" && <IdRulesDialog {...dialogProps} onChanged={() => void Promise.all([reload(), reloadRegistered(), api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices)])} />}
-      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
+      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} requirements={requirements} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
       {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}
       {dialog === "design" && <DesignDialog {...dialogProps} items={designItems} />}
       {dialog === "test" && <TestDialog {...dialogProps} items={testCases} />}

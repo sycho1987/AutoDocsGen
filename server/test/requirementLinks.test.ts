@@ -337,3 +337,53 @@ describe("요구사항 연계: STD 반영", () => {
     expect(block(all, "4.2", "test-list")!.rows).toEqual([["시험 CSCI", "-", "신뢰성 시험", rel.id]]);
   });
 });
+
+// 체계 요구사항(담당 CSCI 없음)과 상위 요구사항 여러 개 → SSRS 3장·5장, SRS 3장, 할당 누락 점검.
+describe("요구사항 연계: 체계 요구사항과 SSRS", () => {
+  it("체계 요구사항은 SSRS의 절에 들어가고, SW 요구사항은 상위 요구사항을 여러 개 가질 수 있다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "SSRS", { name: "SSRS반영체계" });
+    const pid = project.id as string;
+    const dev = uniq("SYS-HW");
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "체계 CSCI", idCode: uniq("Y").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+    type Sec = { chapterNo: string; blocks: { latestRevision: { payload: { rows?: string[][]; generator?: { kind: string } } } | null }[] };
+    const rowsOf = async (chapterNo: string, kind: string) =>
+      ((await getDocumentDetail(api, pid, doc.id)).sections as unknown as Sec[]).find((s) => s.chapterNo === chapterNo)?.blocks.find((b) => b.latestRevision?.payload.generator?.kind === kind)?.latestRevision?.payload.rows;
+
+    const s1 = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "체계 능력", description: "체계가 통신한다." }).expect(201)).body;
+    const s2 = (await api.post(`/projects/${pid}/requirements`, { category: "ETR", subcategory: "PACKAGING", title: "포장" }).expect(201)).body;
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "송신 기능", parentRequirementIds: [s1.id, s2.id] }).expect(201)).body;
+    expect(sw.parentRequirementIds).toEqual([s1.id, s2.id].sort());
+    expect(sw.parentRequirementId).toBe([s1.id, s2.id].sort()[0]); // 예전 칸은 첫 상위 요구사항
+
+    // SSRS: 세부 구분이 절을 정하고, SW 요구사항은 넣지 않는다
+    expect(await rowsOf("3.2", "req-spec:3.2")).toEqual([[s1.id, "[체계 능력]\n체계가 통신한다.", ""]]);
+    expect(await rowsOf("3.15", "req-spec:3.15")).toEqual([[s2.id, "[포장]", ""]]);
+    expect(await rowsOf("5", "req-trace")).toEqual([[s1.id, "체계 능력", sw.id], [s2.id, "포장", sw.id]].sort((a, b) => a[0].localeCompare(b[0])));
+
+    // 목록·추적표에 여러 상위 요구사항과 할당 대상이 나온다
+    const listed = ((await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; parentRequirementIds: string[] }[]).find((r) => r.id === sw.id)!;
+    expect(listed.parentRequirementIds).toEqual([s1.id, s2.id].sort());
+    const matrix = (await api.get(`/projects/${pid}/traceability-matrix`).expect(200)).body as { requirement: { id: string; allocatedTo: string[] } }[];
+    expect(matrix.find((m) => m.requirement.id === s1.id)!.requirement.allocatedTo).toEqual([sw.id]);
+
+    // 상위 요구사항을 하나로 줄이면 할당되지 않은 체계 요구사항이 생기고 점검이 경고한다
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { parentRequirementIds: [s1.id] }).expect(200);
+    expect((await rowsOf("5", "req-trace"))!.find((r) => r[0] === s2.id)![2]).toBe("추후결정");
+    const checks = (await api.get(`/projects/${pid}/documents/${doc.id}/checks`).expect(200)).body as { findings: { code: string; message: string }[] };
+    expect(checks.findings.find((f) => f.code === "REQUIREMENT_UNALLOCATED")!.message).toContain(s2.id);
+
+    // 자기 자신·다른 프로젝트의 요구사항은 상위로 둘 수 없다
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { parentRequirementIds: [sw.id] }).expect(422);
+    const other = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const foreign = (await api.post(`/projects/${other}/requirements`, { category: "SFR", title: "남의 것" }).expect(201)).body;
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { parentRequirementIds: [foreign.id] }).expect(422);
+
+    // 체계 요구사항의 식별자를 바꾸면 상위 요구사항 목록이 따라간다
+    const renamed = uniq("R-SYS");
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(s1.id)}`, { id: renamed }).expect(200);
+    const after = ((await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; parentRequirementIds: string[]; parentRequirementId: string }[]).find((r) => r.id === sw.id)!;
+    expect(after.parentRequirementIds).toEqual([renamed]);
+    expect(after.parentRequirementId).toBe(renamed);
+  });
+});

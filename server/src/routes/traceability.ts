@@ -1,4 +1,5 @@
 import { refreshRequirementDocs } from "../services/requirementDocs";
+import { loadParents } from "../services/requirementParents";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -68,7 +69,13 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   const designById = new Map(designs.map((d) => [d.id, d]));
   const testById = new Map(tests.map((t) => [t.id, t]));
 
-  let rows = requirements.rows.map((requirement) => {
+  // 상위 요구사항(여러 개)과, 이 요구사항을 상위로 둔 요구사항(체계 요구사항의 할당 대상)
+  const parents = await loadParents(pool, req.params.projectId);
+  const children = new Map<string, string[]>();
+  for (const [child, list] of parents) for (const p of list) (children.get(p) ?? children.set(p, []).get(p)!).push(child);
+
+  let rows = requirements.rows.map((r) => {
+    const requirement = { ...r, parentRequirementIds: parents.get(r.id) ?? [], allocatedTo: (children.get(r.id) ?? []).sort() };
     const myLinks = links.filter((l) => l.requirementId === requirement.id);
     const rowDesigns = [...new Set(myLinks.map((l) => l.designId).filter(Boolean))].map((id) => designById.get(id));
     const rowTests = [...new Set(myLinks.map((l) => l.testId).filter(Boolean))].map((id) => testById.get(id));

@@ -14,6 +14,7 @@ import { IGNORE_DIFF, LIMITS, PROJECT_COLS, RefType, Row, Spec, SPECS } from "./
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
 import { subcategoryProblem } from "../requirementSections";
+import { backfillParents } from "../requirementParents";
 
 export type { EntityCount, ImportOptions, ImportReport, ParsedPackage, Policy } from "./types";
 export { parsePackage } from "./parse";
@@ -108,6 +109,7 @@ class Importer {
         await this.importSpec(spec);
       }
     }
+    await backfillParents(this.db, this.projectId); // 예전 형식의 파일은 상위 요구사항이 열에만 있다
     await this.fixRenamedDesignIdentifiers();
     await this.importSnapshots();
     await this.importBaselineVersions();

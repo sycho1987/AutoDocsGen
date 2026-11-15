@@ -20,6 +20,7 @@ const ACTION_LABELS: Record<string, string> = {
   DEVICE_DELETED: "CSCI/장비 삭제", DEVICE_UPDATED: "CSCI/장비 수정", BLOCK_DELETED: "블록 삭제",
   DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
   HWP_IMPORTED: "한글 문서 가져오기",
+  REQUIREMENTS_EXCEL_IMPORTED: "요구사항 엑셀 올리기",
   CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정", CR_OPINION_ADDED: "위원 의견 등록", CR_IMPACT_ANALYSIS: "영향 분석 저장", CR_DETAIL_ADDED: "변경 내역 추가",
 };
 const label = (action: string) => ACTION_LABELS[action] ?? action;

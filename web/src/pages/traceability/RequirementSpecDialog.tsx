@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api/client";
-import type { RequirementItem, RequirementMeta } from "../../api/traceability-types";
+import { type RequirementItem, type RequirementMeta, requirementName } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
 import { sectionLabel } from "./sectionLabel";
 
@@ -8,9 +8,11 @@ import { sectionLabel } from "./sectionLabel";
 // 저장하면 명세는 SRS 2장의 해당 절과 3장 추적성 표에, 설계 결정사항은 SDD 2.7.x의 표에 반영된다.
 const panelStyle = { width: "min(72rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
 
-export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClose }: {
+export function RequirementSpecDialog({ projectId, item, requirements, meta, busy, run, onClose }: {
   projectId: string;
   item: RequirementItem;
+  /** 상위 요구사항으로 고를 수 있는 목록(프로젝트의 요구사항 전체) */
+  requirements: RequirementItem[];
   meta: RequirementMeta | null;
   busy: boolean;
   run: (action: () => Promise<void>) => Promise<void>;
@@ -26,6 +28,9 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
     designOverview: item.designOverview ?? "",
     designDecisions: item.designDecisions ?? "",
   });
+  const [parents, setParents] = useState<string[]>(item.parentRequirementIds ?? (item.parentRequirementId ? [item.parentRequirementId] : []));
+  // 상위 요구사항 후보: 체계 요구사항(담당 CSCI 없음)과 이미 골라 둔 것
+  const candidates = requirements.filter((r) => r.id !== item.id && (!r.deviceId || parents.includes(r.id)));
   // 설계 결정사항이 들어가는 SDD 절. 품질(SQR)·기타(ETR)는 양식에 칸이 없다.
   const decisionSection = meta?.decisionSections[item.category];
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -44,6 +49,7 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
               description: form.description.trim() || null,
               source: form.source.trim() || null,
               subcategory: form.subcategory || null,
+              parentRequirementIds: parents,
               ...(decisionSection ? { designOverview: form.designOverview.trim() || null, designDecisions: form.designDecisions.trim() || null } : {}),
             });
             onClose();
@@ -80,6 +86,26 @@ export function RequirementSpecDialog({ projectId, item, meta, busy, run, onClos
             </span>
           </div>
         </div>
+        {item.deviceId ? (
+          <section className="stack" aria-labelledby="req-spec-parent-title">
+            <h3 id="req-spec-parent-title">상위 요구사항 (체계 요구사항)</h3>
+            {candidates.length === 0 ? (
+              <p className="hint">등록된 체계 요구사항이 없습니다. 담당 CSCI를 고르지 않고 등록한 요구사항이 체계 요구사항입니다.</p>
+            ) : (
+              <div className="stack gap-1 scroll-y-30rem">
+                {candidates.map((r) => (
+                  <label key={r.id} className="row gap-1">
+                    <input type="checkbox" checked={parents.includes(r.id)} onChange={(e) => setParents((p) => (e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id)))} />
+                    <strong>{r.id}</strong> {requirementName(r)}
+                  </label>
+                ))}
+              </div>
+            )}
+            <span className="hint">여러 개를 고를 수 있습니다. SRS 3장 추적성 표의 "체계 요구사항"과 SSRS 5장에 들어갑니다.</span>
+          </section>
+        ) : (
+          <p className="hint">담당 CSCI가 없는 체계 요구사항입니다. 체계/부체계 요구사항명세서(SSRS) 3장의 해당 절에 들어가고, SW 요구사항에서 이 요구사항을 상위로 지정하면 할당된 것으로 봅니다.</p>
+        )}
         {decisionSection ? (
           <section className="stack" aria-labelledby="req-spec-decision-title">
             <h3 id="req-spec-decision-title">설계 결정사항 (SDD {decisionSection})</h3>

@@ -221,6 +221,19 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   if (excluded.length > 0) {
     add("WARNING", "REQUIRED_DOC_EXCLUDED", `필수 규격화 대상 문서가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
   }
+  if (doc.code === "SSRS") {
+    // 체계 요구사항(담당 CSCI 없음) 가운데 어느 SW 요구사항에도 할당되지 않은 것
+    const unallocated = (
+      await pool.query(
+        `SELECT ri.id FROM requirement_items ri WHERE ri.project_id = $1 AND ri.device_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM requirement_parents rp WHERE rp.parent_requirement_id = ri.id) ORDER BY ri.id`,
+        [doc.projectId]
+      )
+    ).rows.map((r) => r.id as string);
+    if (unallocated.length > 0) {
+      add("WARNING", "REQUIREMENT_UNALLOCATED", `SW 요구사항에 할당되지 않은 체계 요구사항이 ${unallocated.length}건 있습니다(예: ${unallocated.slice(0, 3).join(", ")}). 요구사항 추적표에서 SW 요구사항의 상위 요구사항으로 지정하세요.`);
+    }
+  }
   if (TRACEABILITY_DOCS.has(doc.code)) {
     const gaps = await countCoverageGaps(doc.projectId);
     if (gaps > 0) add("WARNING", "COVERAGE_GAP", `설계·시험과 연결되지 않은 요구사항이 ${gaps}건 있습니다(요구사항 추적표에서 연결).`);
