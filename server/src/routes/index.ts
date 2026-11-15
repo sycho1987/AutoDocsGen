@@ -20,6 +20,7 @@ import { projectsRouter } from "./projects";
 import { reviewRouter } from "./review";
 import { scheduleRouter } from "./schedule";
 import { requirementExcelRouter } from "./requirementExcel";
+import { requirementHarvestRouter } from "./requirementHarvest";
 import { traceabilityRouter } from "./traceability";
 import { useCasesRouter } from "./useCases";
 import { traceabilityItemsRouter } from "./traceabilityItems";
@@ -44,6 +45,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: hwpImportRouter },
   { prefix: "", router: traceabilityRouter },
   { prefix: "", router: requirementExcelRouter },
+  { prefix: "", router: requirementHarvestRouter },
   { prefix: "", router: useCasesRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: scheduleRouter },

@@ -684,7 +684,7 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(testRow).toContainText("불량");
 
   // 엑셀: 지금 내용을 내려받아 그대로 올리면 바뀌는 것이 없다고 미리 알려 주고, [반영]을 눌러야 저장한다.
-  const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "엑셀로 한꺼번에" }) });
+  const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "한꺼번에 넣기 · 내려받기" }) });
   const [xlsx] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "지금 내용 내려받기" }).click()]);
   expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
   const xlsxPath = await xlsx.path();
@@ -694,6 +694,12 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(excelDialog.getByRole("row", { name: /^시험/ })).toContainText("그대로 1건");
   await excelDialog.getByRole("button", { name: "반영" }).click();
   await expect(excelCard.getByRole("status")).toContainText("엑셀을 반영했습니다");
+
+  // 문서의 표에서 읽어 들이기: 손으로 고쳐 쓴 표가 없으면 읽을 것이 없다고 알려 준다.
+  await excelCard.getByRole("button", { name: "문서의 표에서 읽어 들이기" }).click();
+  const harvestDialog = page.getByRole("dialog", { name: "문서의 표에서 읽어 들이기" });
+  await expect(harvestDialog.getByText(/읽을 표가 없습니다|읽은 표 \d+개/)).toBeVisible();
+  await harvestDialog.getByRole("button", { name: "닫기" }).last().click();
 
   // Use Case: 등록하면 식별자가 자동으로 붙고, 요구사항의 명세 창에서 연결한다.
   await page.getByRole("button", { name: "Use Case 편집" }).click();

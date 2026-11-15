@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, ApiError, downloadFile } from "../../api/client";
 import { FileUploadButton } from "../../components/FileUploadButton";
 import { Modal } from "../../components/Modal";
+import { HarvestDialog } from "./HarvestDialog";
 
 // 요구사항–설계 결정사항–설계–시험의 관계를 엑셀로 내려받고 올린다.
 // 올리면 먼저 무엇이 바뀔지(미리보기)를 보여 주고, [반영]을 눌러야 저장한다.
@@ -26,6 +27,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [pending, setPending] = useState<{ file: File; report: Report } | null>(null);
+  const [harvest, setHarvest] = useState(false);
   const base = `/projects/${projectId}/requirements-excel`;
 
   async function act(action: () => Promise<void>) {
@@ -47,7 +49,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
 
   return (
     <div className="card mb-5">
-      <h2>엑셀로 한꺼번에</h2>
+      <h2>한꺼번에 넣기 · 내려받기</h2>
       <p className="hint">요구사항 명세, 설계 결정사항, 연결된 설계·시험 식별자, 시험 명세와 절차를 엑셀 한 파일로 내려받고 올립니다. 올릴 때 식별자가 이미 있으면 그 항목을 고치고(빈 칸은 그대로 둡니다) 없으면 새로 만듭니다. 삭제는 하지 않습니다.</p>
       <div className="row">
         <button className="btn btn-secondary" disabled={busy} onClick={() => act(() => downloadFile(`${base}?filled=true`, "요구사항-설계-시험.xlsx"))}>
@@ -69,7 +71,13 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
             }
           />
         )}
+        {canEdit && (
+          <button className="btn btn-tertiary" disabled={busy} onClick={() => setHarvest(true)}>
+            문서의 표에서 읽어 들이기
+          </button>
+        )}
       </div>
+      {harvest && <HarvestDialog projectId={projectId} onClose={() => setHarvest(false)} onChanged={onImported} />}
       {error && (
         <div role="alert" className="banner banner-danger mt-3">
           {error}

@@ -43,6 +43,11 @@
   작성 규칙 점검에 자료 누락 경고를 더했다: SRS 본문 없는 요구사항(`REQUIREMENT_SPEC_INCOMPLETE`), SDD 설계 결정사항 없음(`DESIGN_DECISION_MISSING`), STD 절차 없음·요구사항 미연결(`TEST_PROCEDURE_MISSING`, `TEST_UNLINKED`).
   엑셀에 Use Case 시트와 "관련 Use Case" 열을 넣었다.
   서버 449건, e2e 28건 통과.
+  **8단계(손글 읽어 들이기)**: 문서에 직접 적어 둔 표(SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·9장)를 자료로 읽는다(`services/requirementHarvest.ts`, `POST /projects/:id/requirements-harvest`).
+  사람이 고친 표만 읽고(손대지 않은 양식 예시와 자동 생성 표는 제외), 덮어쓰지 않으며(없는 항목은 만들고 있는 항목은 빈 칸만 채운다), 자리표시자 행과 "추후결정"은 건너뛴다.
+  반영한 뒤 읽은 표를 자동 생성 표로 바꿀 수 있다(`…/convert`, 이전 내용은 리비전으로 남는다). SRS 2.2의 표는 요구사항마다 절이 만들어지므로 바꾸지 않는다.
+  실제로 손으로 쓴 문서의 표 모양(머리글 이름, 한 칸에 여러 식별자를 적는 방식)과 얼마나 맞는지는 확인하지 못했다 — 양식의 머리글을 기준으로 만들었다.
+  서버 450건, e2e 28건 통과.
 - **보안 추가 점검**: 지난 점검에서 깊이 보지 않은 영역(SQLite 호환 계층, 한글·Word·발표자료 출력, 웹의 주소·HTML 처리)을 읽고 8건을 조치했다.
   식별자에 `/`·`..`를 넣어 화면이 다른 API를 호출하게 하는 경로 조작, 서명 후 서명자 이름 변경, API 응답 캐시, 감사 기록 5종 누락 등([security-review.md](security-review.md) 27번, [owasp-review.md](owasp-review.md) 1.1).
   한글·공백이 든 장비 식별자가 접근 통제의 하위 id 확인에서 404가 되던 결함도 고쳤다(경로 조각을 풀어서 비교).

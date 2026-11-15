@@ -405,6 +405,17 @@ export async function regenerateRequirementBlock(db: Queryable, doc: GeneratedDo
   return found ? upsertGeneratedBlock(db, doc, found.def, { force: true, blockId }) : false;
 }
 
+/** 사람이 쓴 표를 그 절의 자동 생성 표로 바꾼다(손글을 자료로 읽어 들인 뒤). 그 절에 자동 생성 표가 하나로 정해질 때만 바꾼다. 이전 내용은 리비전으로 남는다. */
+export async function convertToGenerated(db: Queryable, doc: GeneratedDoc, blockId: string): Promise<boolean> {
+  const chapterNo = (
+    await db.query(`SELECT ds.chapter_no AS c FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id WHERE sbb.block_id = $1 AND ds.project_document_id = $2`, [blockId, doc.id])
+  ).rows[0]?.c as string | undefined;
+  if (!chapterNo) return false;
+  const defs = (await plan(db, doc, { syncSections: false })).filter((p) => p.def.chapterNo === chapterNo && p.def.blockType === "TABLE");
+  if (defs.length !== 1) return false;
+  return upsertGeneratedBlock(db, doc, defs[0].def, { force: true, blockId });
+}
+
 /** 요구사항·설계·시험·추적 연결이 바뀌었을 때 프로젝트의 관련 문서를 맞춘다. 실패해도 호출한 요청은 막지 않는다. */
 export async function refreshRequirementDocs(projectId: string): Promise<void> {
   try {

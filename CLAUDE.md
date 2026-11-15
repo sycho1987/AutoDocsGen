@@ -86,6 +86,7 @@
   **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
 - 엑셀 내려받기·올리기는 `services/requirementExcel.ts`(시트·열 이름과 반영 규칙이 한곳에 있다, 화면은 `pages/traceability/ExcelCard.tsx`).
   요구사항·시험에 새 칸을 만들면 엑셀의 열에도 넣는다.
+- 문서의 손글 표를 자료로 읽어 들이는 것은 `services/requirementHarvest.ts`(읽는 절과 머리글 규칙이 한곳에 있다, 화면은 `pages/traceability/HarvestDialog.tsx`).
 - 자료에서 만드는 절(SDD의 CSC/CSU 절, SRS 2.2.n, STD 7.n)은 `services/generatedSections.ts`의 `syncSections`를 쓴다.
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 진행 중인 기능이다. 결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15.

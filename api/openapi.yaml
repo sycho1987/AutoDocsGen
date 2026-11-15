@@ -1667,6 +1667,25 @@ paths:
       summary: Use Case 삭제(요구사항과의 연결도 함께 지워진다)
       responses: { "204": { description: No Content } }
 
+  /projects/{projectId}/requirements-harvest:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "문서에 손으로 적어 둔 표(SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·9장)를 요구사항 자료로 읽어 들인다. 덮어쓰지 않는다(없는 항목은 만들고 있는 항목은 빈 칸만 채운다). dryRun=true는 결과만 알려 준다. 감사 로그 REQUIREMENTS_HARVESTED"
+      parameters:
+        - { name: dryRun, in: query, schema: { type: boolean } }
+      responses: { "200": { description: "{ dryRun, requirements{added,filled,unchanged}, tests{…}, links{added}, tables[{blockId,document,chapterNo,caption,rows,convertible}], skipped[] }" } }
+
+  /projects/{projectId}/requirements-harvest/convert:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "읽어 들인 표를 자동 생성 표로 바꾼다(이후 자료를 따라 갱신). 이전 내용은 리비전으로 남는다"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [blockIds], properties: { blockIds: { type: array, items: { type: string, format: uuid } } } } } }
+      responses: { "200": { description: "{ converted, notConverted[] }" } }
+
   /projects/{projectId}/requirements-excel:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
