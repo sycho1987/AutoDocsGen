@@ -94,6 +94,8 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
         const p = b.latestRevision?.payload;
         if (!p) continue;
         if (p.generator) generated += 1;
+        // 요구사항 자료에서 만든 표의 [제목]·[요구사항 : …]·[설계결정사항]은 양식의 표기이지 자리표시자가 아니다.
+        if (p.generator && /^(req-|test-|usecase-)/.test(String(p.generator.kind))) continue;
         const text = typeof p.markdown === "string" ? p.markdown : Array.isArray(p.rows) ? JSON.stringify([p.columns, p.rows]) : "";
         const bad = text.match(/\[[^\]\d"][^\]]*\]/g)?.filter((m) => !m.includes('","'));
         if (bad?.length) leftovers.push(`${d.documentTypeCode} ${s.chapterNo}: ${bad[0]}`);
@@ -109,6 +111,15 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
     expect(matrix).toHaveLength(11);
     // 갭 시연용으로 연결을 비워 둔 요구사항(기타 요구사항)은 통신 중계 장치(RLY) 직속이라 R-RLY-ETR-001이다.
     expect(matrix.filter((r) => r.hasCoverageGap).map((r) => r.requirement.id)).toEqual(["R-RLY-ETR-001"]);
+    // 요구사항 연계 자료: 제목·설계 결정사항, 시험 절차와 결과에서 정해진 상태, Use Case
+    const reqs = (await api.get(`/projects/${result.projectId}/requirements`).expect(200)).body as { title: string | null; designOverview: string | null; useCaseIds: string[] }[];
+    expect(reqs.every((r) => r.title)).toBe(true);
+    expect(reqs.filter((r) => r.designOverview).length).toBe(9);
+    expect(reqs.filter((r) => r.useCaseIds.length > 0).length).toBe(3);
+    const tests = (await api.get(`/projects/${result.projectId}/test-cases`).expect(200)).body as { status: string; spec: { steps: unknown[] } }[];
+    expect(tests.every((t) => t.spec.steps.length === 3)).toBe(true);
+    expect(tests.map((t) => t.status).sort()).toEqual(["BLOCKED", "FAIL", "NOT_STARTED", "NOT_STARTED", "PASS", "PASS", "PASS", "PASS", "PASS"]);
+    expect((await api.get(`/projects/${result.projectId}/use-cases`).expect(200)).body).toHaveLength(2);
   });
 
   it("식별자는 규칙대로 자동 부여되어 있다: CSCI 약어, CSC=백자리·CSU=일자리, 요구사항은 담당 CSC 구간", async () => {
