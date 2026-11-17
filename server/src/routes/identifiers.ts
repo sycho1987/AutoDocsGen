@@ -91,7 +91,8 @@ identifiersRouter.get("/projects/:projectId/traceability-summary", asyncHandler(
       (
         await pool.query(
           `SELECT COUNT(*) AS n FROM requirement_items r WHERE r.project_id = $1 AND ${deviceId ? "r.device_id = $2" : "r.device_id IS NULL"}
-             AND NOT EXISTS (SELECT 1 FROM traceability_links l WHERE l.requirement_id = r.id AND (l.design_id IS NOT NULL OR l.test_id IS NOT NULL))`,
+             AND NOT EXISTS (SELECT 1 FROM traceability_links l WHERE l.requirement_id = r.id AND (l.design_id IS NOT NULL OR l.test_id IS NOT NULL))
+             AND NOT EXISTS (SELECT 1 FROM requirement_parents rp WHERE rp.parent_requirement_id = r.id)`, // 할당된 체계 요구사항은 갭이 아니다
           deviceId ? [projectId, deviceId] : [projectId]
         )
       ).rows[0].n

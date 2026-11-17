@@ -114,6 +114,17 @@ const REQUIREMENTS: [string, "SFR" | "IEIR" | "IDR" | "SSR" | "SQR" | "ETR", str
   ["R-VCS-ETR-001", "ETR", "링크 단절 시 3회까지 자동 재접속을 시도하여야 한다."], // 일부러 설계·시험 연결을 비워 둔다(갭 시연)
 ];
 
+// 체계 요구사항(담당 CSCI 없음, SSRS 3·4·5장): [열쇠, 기능구분, 세부 구분, 제목, 본문, 출처 항목, 검증 방법, 할당할 SW 요구사항 열쇠]
+// 출처는 시연용 가상의 "제안요청서" 조항이다. 체계 포장은 하드웨어에만 해당해 SW 요구사항에 할당하지 않는다(준비도 "확인" 시연).
+const SYSTEM_REQUIREMENTS: [string, "SFR" | "SSR" | "ETR", string | null, string, string, string, string[], string[]][] = [
+  ["SYS-1", "SFR", null, "표적 탐지·추적", "체계는 센서 정보를 융합하여 표적을 탐지·추적하여야 한다.", "3.2.1", ["TEST", "DEMO"], ["R-VCS-SFR-001", "R-VCS-SFR-002", "R-VCS-IEIR-001", "R-VCS-SQR-001"]],
+  ["SYS-2", "SFR", null, "위협 대응 지원", "체계는 위협을 경보하고 운용자의 교전 명령을 사격통제 장비에 전달하여야 한다.", "3.2.2", ["TEST"], ["R-VCS-SFR-003", "R-VCS-SFR-004", "R-VCS-IEIR-002", "R-VCS-ETR-001"]],
+  ["SYS-3", "SSR", "SECURITY", "자료 보호", "체계는 장비 간 통신과 저장 자료를 보호하여야 한다.", "3.8.1", ["INSPECTION", "ANALYSIS"], ["R-VCS-SSR-001", "R-VCS-IDR-001", "R-VCS-SFR-005"]],
+  ["SYS-4", "ETR", "PACKAGING", "체계 포장", "체계 구성품은 운반 중 충격으로부터 보호되도록 포장되어야 한다.", "3.15", ["INSPECTION"], []],
+];
+// SW 요구사항의 검증 방법(SSRS 4장과 같은 이름: 데모·시험·분석·검사). 기타 요구사항은 일부러 비워 둔다(준비도 "미비" 시연).
+const VERIFICATION: Record<string, string[]> = { SFR: ["TEST"], IEIR: ["TEST"], IDR: ["INSPECTION", "TEST"], SSR: ["TEST", "ANALYSIS"], SQR: ["TEST", "ANALYSIS"] };
+
 // 요구사항 명세의 제목과 설계 결정사항(요구사항 연계 시연). 품질·기타 요구사항은 SDD에 설계 결정사항 칸이 없어 비워 둔다.
 const REQUIREMENT_DETAILS: Record<string, { title: string; overview?: string; decisions?: string[] }> = {
   "R-VCS-SFR-001": { title: "표적 정보 융합", overview: "센서별 표적 보고를 시각·위치 기준으로 연관시켜 하나의 궤적으로 합친다.", decisions: ["연관 판단은 거리·속도 창(gate) 방식으로 한다", "융합 주기는 1초로 한다"] },
@@ -219,9 +230,13 @@ const SCHEDULE: [kind: "TASK" | "MILESTONE", name: string, start: string, end: s
   ["TASK", "설계", "2026-05-01", "2026-06-30", "빌드1"],
   ["TASK", "구현·단위시험", "2026-07-01", "2026-09-30", "빌드2"],
   ["TASK", "통합시험", "2026-10-01", "2026-11-30", "빌드3"],
+  // 검토회의는 이름에 약어를 넣어 요구사항 공학 화면의 준비도에 날짜가 붙게 한다
   ["MILESTONE", "착수회의", "2026-03-02", "", ""],
-  ["MILESTONE", "설계검토회", "2026-06-25", "", ""],
-  ["MILESTONE", "시험준비검토회", "2026-09-25", "", ""],
+  ["MILESTONE", "SRR(체계요구사항검토회의)", "2026-03-27", "", ""],
+  ["MILESTONE", "SSR(소프트웨어요구사항검토회의)", "2026-04-28", "", ""],
+  ["MILESTONE", "PDR(기본설계검토회의)", "2026-05-29", "", ""],
+  ["MILESTONE", "CDR(상세설계검토회의)", "2026-06-25", "", ""],
+  ["MILESTONE", "TRR(시험준비검토회의)", "2026-09-25", "", ""],
   ["MILESTONE", "최종 보고회", "2026-12-10", "", ""],
 ];
 
@@ -290,6 +305,13 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
     const uc = await api.post(`/projects/${P}/use-cases`, { name, category, deviceId: firstCsu(reqKeys[0])?.deviceId });
     for (const k of reqKeys) useCaseOf.set(k, [...(useCaseOf.get(k) ?? []), uc.id]);
   }
+  // 체계 요구사항(SSRS): 담당 CSCI 없이 만들고, 아래 SW 요구사항이 상위로 가리킨다
+  const systemId = new Map<string, string>();
+  for (const [key, category, subcategory, title, description, sourceRef, verificationMethods] of SYSTEM_REQUIREMENTS) {
+    const created = await api.post(`/projects/${P}/requirements`, { category, subcategory: subcategory ?? undefined, title, description, source: "제안요청서", sourceRef, verificationMethods });
+    systemId.set(key, created.id);
+  }
+  const parentsOf = (key: string) => SYSTEM_REQUIREMENTS.filter((s) => s[7].includes(key)).map((s) => systemId.get(s[0])!);
   const reqId = new Map<string, string>();
   for (const [key, category, description] of REQUIREMENTS) {
     const at = firstCsu(key);
@@ -299,10 +321,14 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
       category, title: detail?.title, description, source: "체계개발실행계획서 표 3. 소프트웨어 목표성능",
       ...(detail?.overview ? { designOverview: detail.overview } : {}), ...(detail?.decisions ? { designDecisions: detail.decisions.join("\n") } : {}),
       ...(useCaseOf.has(key) ? { useCaseIds: useCaseOf.get(key) } : {}),
+      ...(VERIFICATION[category] ? { verificationMethods: VERIFICATION[category] } : {}),
+      ...(parentsOf(key).length ? { parentRequirementIds: parentsOf(key) } : {}),
       ...(at ? { softwareUnitId: at.cscId } : { deviceId: CSCIS[2].id }),
     });
     reqId.set(key, created.id);
   }
+  // SSR을 마친 시점의 요구사항 기준선. 이후의 설계 할당·시험 연결이 "기준선 후 변경"으로 보인다.
+  await api.post(`/projects/${P}/requirement-baselines`, { milestone: "SSR", note: "SSR 회의 결과 반영(시연)" });
   const testId = new Map<string, string>();
   for (const [key, status, description] of TESTS) {
     const owner = LINKS.find((l) => l[2] === key);
@@ -332,7 +358,7 @@ export async function createValidationProject(api: DemoApi, options: DemoOptions
       await api.post("/traceability-links", { requirementId: reqId.get(reqKey), designId: csuIds.get(name), ...(i === 0 && tKey ? { testId: testId.get(tKey) } : {}), deviceId: info.deviceId, softwareUnitId: info.unitId });
     }
   }
-  log(`추적성: 요구사항 ${REQUIREMENTS.length}, 설계 ${csuIds.size}, 시험 ${TESTS.length}, Use Case ${USE_CASES.length}`);
+  log(`추적성: 체계 요구사항 ${SYSTEM_REQUIREMENTS.length}, SW 요구사항 ${REQUIREMENTS.length}, 설계 ${csuIds.size}, 시험 ${TESTS.length}, Use Case ${USE_CASES.length}, 기준선 1(SSR)`);
 
   // 3) 산출물: 모든 문서를 작성 대상으로 + CSCI별 SDD·SRS
   const ALL_DOCS = ((await api.get("/document-types")) as { code: string }[]).map((t) => t.code);

@@ -84,7 +84,8 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
       requirement,
       designs: rowDesigns,
       tests: rowTests,
-      hasCoverageGap: rowDesigns.length === 0 && rowTests.length === 0,
+      // 체계 요구사항은 SW 요구사항에 할당되면(하위 요구사항이 있으면) 추적이 이어진 것으로 본다(설계·시험은 SW 요구사항 쪽에서 잇는다).
+      hasCoverageGap: rowDesigns.length === 0 && rowTests.length === 0 && requirement.allocatedTo.length === 0,
     };
   });
 
