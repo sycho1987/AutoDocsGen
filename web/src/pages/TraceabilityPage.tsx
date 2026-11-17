@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DesignItem, MilestoneReadiness, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../api/traceability-types";
 import type { Device } from "../api/types";
@@ -110,6 +110,9 @@ export function TraceabilityPage() {
           <p>요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 요구사항 명세와 추적표가 각 SW기술문서의 해당 절에 자동으로 들어갑니다.</p>
         </div>
         <div className="row">
+          <Link className="btn btn-secondary" to={`/projects/${projectId}/requirements`}>
+            요구사항 공학(검토회의별)
+          </Link>
           <select className="select" aria-label="담당 CSCI로 거르기" value={deviceFilter} onChange={(e) => setDeviceFilter(e.target.value)}>
             <option value="">모든 CSCI</option>
             <option value="none">체계 수준(CSCI 미지정)</option>

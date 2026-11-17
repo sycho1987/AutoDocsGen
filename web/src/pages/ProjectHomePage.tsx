@@ -326,6 +326,15 @@ export function ProjectHomePage() {
             >
               <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
             </EditCard>
+            <EditCard
+              anchorId="card-requirements"
+              title="요구사항 공학 (검토회의별)"
+              hint="SRR·SFR → SSR → PDR·CDR → TRR 순서로 체계 요구사항, SW 요구사항, 설계 결정·할당, 시험을 이어서 작성하고 회의별 준비도를 봅니다."
+              editing={false}
+              headerExtra={<OpenLink to={`/projects/${projectId}/requirements`}>요구사항 공학 열기</OpenLink>}
+            >
+              <span className="hint">SSRS·SRS·SDD·STD의 해당 장절과 추적성 표가 자동으로 맞춰집니다.</span>
+            </EditCard>
             {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있다. */}
             {projectId && <DiagramsCard projectId={projectId} refreshKey={documents} />}
           </>

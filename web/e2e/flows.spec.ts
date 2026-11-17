@@ -766,6 +766,59 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await reqDialog.getByRole("button", { name: "닫기" }).click();
 });
 
+test("요구사항 공학: 체계 요구사항 → SW 요구사항 → 할당 → 시험을 단계 탭에서 이어서 작성한다", async () => {
+  const projectId = page.url().match(/projects\/([^/?]+)/)![1];
+  await page.goto(`/projects/${projectId}/requirements`);
+  await expect(page.getByRole("heading", { name: "요구사항 공학", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^체계 요구사항/ })).toHaveAttribute("aria-selected", "true");
+  const rowOf = (title: string) => page.locator("tbody tr", { has: page.locator(`input[value="${title}"]`) });
+  const idOf = async (row: ReturnType<typeof rowOf>) => (await row.locator("td").first().innerText()).replace(/명세\s*$/, "").trim();
+
+  // 체계 요구사항: 추가하고 표에서 바로 출처·검증 방법을 고친다(고르는 즉시 저장)
+  await page.getByLabel("새 체계 요구사항 제목").fill("E2E 체계 요구사항");
+  await page.getByRole("button", { name: "+ 체계 요구사항 추가" }).click();
+  const sysRow = rowOf("E2E 체계 요구사항");
+  await expect(sysRow).toContainText("미할당");
+  const sysId = await idOf(sysRow);
+  await sysRow.getByLabel(`${sysId} 출처`, { exact: true }).fill("제안요청서");
+  await sysRow.getByLabel(`${sysId} 출처`, { exact: true }).press("Enter");
+  await sysRow.getByRole("group", { name: `${sysId} 검증 방법` }).getByLabel("시험").check();
+  await expect(sysRow.getByRole("group", { name: `${sysId} 검증 방법` }).getByLabel("시험")).toBeChecked();
+  await expect(sysRow.getByLabel(`${sysId} 출처`, { exact: true })).toHaveValue("제안요청서");
+
+  // SW 요구사항: CSCI와 상위 체계 요구사항을 골라 추가하면 체계 요구사항이 할당된 것으로 바뀐다
+  await page.getByRole("tab", { name: /^SW 요구사항/ }).click();
+  await page.getByLabel("새 SW 요구사항 CSCI").selectOption("HDEV-E2E");
+  await page.getByLabel("새 SW 요구사항 제목").fill("E2E SW 요구사항");
+  await page.getByLabel("새 SW 요구사항 상위 체계 요구사항").selectOption(sysId);
+  await page.getByRole("button", { name: "+ SW 요구사항 추가" }).click();
+  const swRow = rowOf("E2E SW 요구사항");
+  await expect(swRow).toContainText(sysId);
+  const swId = await idOf(swRow);
+  await swRow.getByRole("group", { name: `${swId} 검증 방법` }).getByLabel("시험").check();
+  await expect(swRow.getByRole("group", { name: `${swId} 검증 방법` }).getByLabel("시험")).toBeChecked();
+  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
+  await expect(rowOf("E2E 체계 요구사항")).toContainText(swId);
+
+  // 설계: CSC에 할당
+  await page.getByRole("tab", { name: /^설계 결정/ }).click();
+  const designRow = page.locator("tbody tr", { hasText: swId });
+  await designRow.getByRole("button", { name: `${swId} 할당 편집` }).click();
+  await designRow.getByLabel(/E2E 제어 CSC/).check();
+  await expect(designRow).toContainText("CSC E2E 제어 CSC");
+  await expect(designRow).not.toContainText("미할당");
+
+  // 시험: 검증 방법이 시험인데 시험이 없으면 표시되고, + 시험으로 만들면 시험 명세 창이 열린다
+  await page.getByRole("tab", { name: /^시험/ }).click();
+  const testRow = page.locator("tbody tr", { hasText: swId });
+  await expect(testRow).toContainText("시험 없음");
+  await testRow.getByRole("button", { name: `${swId}에 시험 추가` }).click();
+  await expect(page.getByRole("dialog", { name: /시험 명세/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(testRow).not.toContainText("시험 없음");
+  await expect(testRow.getByRole("button", { name: /시험 명세$/ })).toContainText("시험 전");
+});
+
 test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리도에 계층이 반영된다", async () => {
   const projectId = page.url().match(/projects\/([^/]+)\//)![1];
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
