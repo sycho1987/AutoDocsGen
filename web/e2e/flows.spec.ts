@@ -671,6 +671,15 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(row).toContainText("연결됨");
   await expect(page.getByText("규칙 위반 없음")).toBeVisible(); // 규칙대로 부여한 식별자
 
+  // 마일스톤 준비도: 회의를 고르면 그 회의의 확인 항목과 매뉴얼 근거가 보이고, 요구사항 식별자를 누르면 명세 창이 열린다.
+  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "마일스톤 준비도" }) });
+  await readiness.getByRole("button", { name: /^PDR/ }).click();
+  await expect(readiness.getByRole("button", { name: /^PDR/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(readiness).toContainText("기본설계검토회의");
+  await readiness.getByRole("button", { name: /^SSR/ }).click();
+  await expect(readiness).toContainText("소프트웨어요구사항검토회의");
+  await expect(readiness).toContainText("근거: 매뉴얼"); // 이 흐름의 요구사항은 상위 체계 요구사항이 없다
+
   // 시험 명세: 시험 케이스 목록의 [명세]에서 시험명·절차·결과를 적으면 상태가 정해진다.
   const testCard = page.locator(".card", { has: page.getByRole("heading", { name: "시험 케이스" }) });
   const testRow = testCard.getByRole("row", { name: new RegExp(testId) });

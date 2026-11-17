@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../api/traceability-types";
+import type { DesignItem, MilestoneReadiness, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../api/traceability-types";
 import type { Device } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useProjectName } from "../lib/useProjectName";
@@ -18,6 +18,7 @@ import { IdRulesDialog } from "./traceability/IdRulesDialog";
 import { LinkDialog } from "./traceability/LinkDialog";
 import { RequirementDialog } from "./traceability/RequirementDialog";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
+import { ReadinessCard } from "./traceability/ReadinessCard";
 import { TestCaseTable } from "./traceability/TestCaseTable";
 import { UseCaseDialog } from "./traceability/UseCaseDialog";
 import { TestDialog } from "./traceability/TestDialog";
@@ -53,6 +54,7 @@ export function TraceabilityPage() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [ruleInfo, setRuleInfo] = useState<{ example: string; violations: number } | null>(null);
   const [meta, setMeta] = useState<RequirementMeta | null>(null);
+  const [readiness, setReadiness] = useState<MilestoneReadiness[]>([]);
   // 명세 창은 요구사항 목록의 항목으로 연다(추적표의 행에는 할당·Use Case 등이 다 들어 있지 않다).
   const [specId, setSpecId] = useState<string | null>(null);
   const specOf = specId ? requirements.find((r) => r.id === specId) ?? null : null;
@@ -77,6 +79,7 @@ export function TraceabilityPage() {
     setTestCases(await api.get<TestCase[]>(`/projects/${projectId}/test-cases`));
     setLinks(await api.get<TraceLink[]>(`/projects/${projectId}/traceability-links`));
     setUseCases(await api.get<UseCase[]>(`/projects/${projectId}/use-cases`));
+    setReadiness((await api.get<{ milestones: MilestoneReadiness[] }>(`/projects/${projectId}/milestone-readiness`)).milestones);
   }
 
   useEffect(() => {
@@ -203,6 +206,15 @@ export function TraceabilityPage() {
           </table>
         </div>
       </div>
+
+      <ReadinessCard
+        milestones={readiness}
+        onOpen={
+          can("EDIT")
+            ? (id) => (requirements.some((r) => r.id === id) ? () => setSpecId(id) : testCases.some((t) => t.id === id) ? () => setTestSpecId(id) : undefined)
+            : undefined
+        }
+      />
 
       <div className="row items-start gap-4 mb-5">
         <div className="card flex-1">

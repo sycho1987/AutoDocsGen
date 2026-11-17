@@ -156,3 +156,76 @@ describe("요구사항 공학: 엑셀의 새 열", () => {
     expect(same.skipped).toEqual([]);
   });
 });
+
+// 2단계: 마일스톤별 준비도 점검(SRR·SFR·SSR·PDR·CDR·TRR)
+describe("요구사항 공학: 마일스톤 준비도", () => {
+  type Finding = { code: string; severity: string; basis: string; items: string[] };
+  type M = { code: string; status: string; date: string | null; findings: Finding[] };
+  const load = async (api: Api, pid: string) => ((await api.get(`/projects/${pid}/milestone-readiness`).expect(200)).body.milestones as M[]);
+  const of = (ms: M[], code: string) => ms.find((m) => m.code === code)!;
+  const codes = (m: M) => m.findings.map((f) => f.code).sort();
+
+  it("자료를 채워 갈수록 회의별 항목이 풀리고, 각 항목에는 매뉴얼 근거가 붙는다", async () => {
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    let ms = await load(api, pid);
+    expect(ms.map((m) => m.code)).toEqual(["SRR", "SFR", "SSR", "PDR", "CDR", "TRR"]);
+    expect(codes(of(ms, "SRR"))).toEqual(["SYSTEM_REQUIREMENT_NONE"]);
+    expect(codes(of(ms, "SFR"))).toEqual(["CSCI_NONE"]);
+    expect(ms.every((m) => m.findings.every((f) => f.basis.startsWith("매뉴얼")))).toBe(true);
+
+    // SRR: 체계 요구사항과 검증 방법·출처
+    const sys = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "탐지" }).expect(201)).body;
+    ms = await load(api, pid);
+    expect(of(ms, "SRR")).toMatchObject({ status: "blocked" });
+    expect(codes(of(ms, "SRR"))).toEqual(["SOURCE_MISSING", "VERIFICATION_MISSING"]);
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sys.id)}`, { verificationMethods: ["TEST"], source: "제안요청서" }).expect(200);
+    expect(of(await load(api, pid), "SRR").status).toBe("ready");
+
+    // SFR·SSR: CSCI와 SW 요구사항(상위·검증 방법)
+    const dev = await newDevice(api, pid, "RDY");
+    ms = await load(api, pid);
+    expect(codes(of(ms, "SFR"))).toEqual(["SYSTEM_UNALLOCATED"]);
+    expect(of(ms, "SFR").status).toBe("warnings");
+    expect(codes(of(ms, "SSR"))).toEqual(["CSCI_WITHOUT_REQUIREMENT", "SYSTEM_UNALLOCATED"]);
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "탐지 처리" }).expect(201)).body;
+    expect(of(await load(api, pid), "SSR").findings.find((f) => f.code === "PARENT_MISSING")!.items).toEqual([sw.id]);
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { parentRequirementIds: [sys.id], verificationMethods: ["TEST"], description: "본문" }).expect(200);
+    ms = await load(api, pid);
+    expect(of(ms, "SFR").status).toBe("ready");
+    expect(of(ms, "SSR").status).toBe("ready");
+
+    // PDR: CSC, 설계 결정사항, 할당
+    expect(codes(of(ms, "PDR"))).toEqual(["ALLOCATION_MISSING", "CSC_NONE", "DECISION_MISSING"]);
+    const csc = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "탐지 CSC" }).expect(201)).body;
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { designOverview: "필터로 구현", allocatedUnitIds: [csc.id] }).expect(200);
+    ms = await load(api, pid);
+    expect(of(ms, "PDR").status).toBe("ready");
+
+    // CDR: CSU, CSU까지 할당
+    expect(codes(of(ms, "CDR"))).toEqual(["CSU_ALLOCATION_MISSING", "CSU_NONE"]);
+    const csu = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSU", name: "필터 CSU", parentUnitId: csc.id }).expect(201)).body;
+    ms = await load(api, pid);
+    expect(codes(of(ms, "CDR"))).toEqual(["CSU_ALLOCATION_MISSING"]);
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { allocatedUnitIds: [csc.id, csu.id] }).expect(200);
+    expect(of(await load(api, pid), "CDR").status).toBe("ready");
+
+    // TRR: 시험 연결·절차·기준, 체계 요구사항까지 이어짐, 신뢰성 시험
+    ms = await load(api, pid);
+    expect(codes(of(ms, "TRR"))).toEqual(["SYSTEM_UNTESTED", "TEST_MISSING"]);
+    const test = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "탐지 시험" }).expect(201)).body;
+    ms = await load(api, pid);
+    expect(codes(of(ms, "TRR"))).toEqual(["RELIABILITY_TEST_NONE", "SYSTEM_UNTESTED", "TEST_CRITERIA_MISSING", "TEST_MISSING", "TEST_PROCEDURE_MISSING", "TEST_UNLINKED"]);
+    await api.post(`/traceability-links`, { requirementId: sw.id, testId: test.id }).expect(201);
+    await api.patch(`/projects/${pid}/test-cases/${encodeURIComponent(test.id)}`, { spec: { steps: [{ procedure: "실행한다" }], criteria: ["표적이 보인다"] } }).expect(200);
+    ms = await load(api, pid);
+    expect(codes(of(ms, "TRR"))).toEqual(["RELIABILITY_TEST_NONE"]);
+    expect(of(ms, "TRR").status).toBe("warnings");
+
+    // 일정의 마일스톤 이름에 회의 약어가 있으면 날짜가 붙는다
+    await api.post(`/projects/${pid}/schedule`, { kind: "MILESTONE", name: "PDR(기본설계검토)", startDate: "2027-03-02" }).expect(201);
+    ms = await load(api, pid);
+    expect(of(ms, "PDR").date).toBe("2027-03-02");
+    expect(of(ms, "CDR").date).toBeNull();
+  });
+});

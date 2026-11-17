@@ -15,6 +15,7 @@ import { hwpImportRouter } from "./hwpImport";
 import { identifiersRouter } from "./identifiers";
 import { membersRouter } from "./members";
 import { progressRouter } from "./progress";
+import { milestonesRouter } from "./milestones";
 import { projectPackagesRouter } from "./projectPackages";
 import { projectsRouter } from "./projects";
 import { reviewRouter } from "./review";
@@ -48,6 +49,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: requirementHarvestRouter },
   { prefix: "", router: useCasesRouter },
   { prefix: "", router: progressRouter },
+  { prefix: "", router: milestonesRouter },
   { prefix: "", router: scheduleRouter },
   { prefix: "", router: configManagementRouter },
   { prefix: "", router: devicesRouter },

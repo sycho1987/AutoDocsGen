@@ -142,3 +142,13 @@ export interface TraceabilityMatrixRow {
   tests: TestCase[];
   hasCoverageGap: boolean;
 }
+
+/** 마일스톤(검토회의)별 준비도(GET /projects/:id/milestone-readiness) */
+export interface MilestoneReadiness {
+  code: "SRR" | "SFR" | "SSR" | "PDR" | "CDR" | "TRR";
+  name: string;
+  docs: string[];
+  date: string | null;
+  status: "ready" | "warnings" | "blocked";
+  findings: { code: string; severity: "error" | "warning"; message: string; basis: string; items: string[]; count: number }[];
+}

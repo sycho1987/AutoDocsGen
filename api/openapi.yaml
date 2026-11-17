@@ -1986,6 +1986,14 @@ paths:
       summary: 프로젝트 홈 개요용 — 작성 대상 문서별 작성 규칙 점검의 오류·경고 건수(현재 편집 중인 내용 기준)
       responses: { "200": { description: "[{ documentId, errors, warnings }]" } }
 
+  /projects/{projectId}/milestone-readiness:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도 점검 — 요구사항·설계·시험 자료가 그 검토회의에서 확인하는 것을 갖추었는가"
+      description: "항목은 무기체계 소프트웨어 개발 및 관리 매뉴얼의 단계별 '산출물 검토시 고려할 사항' 가운데 자료로 판단할 수 있는 것이고, 각 항목에 근거(basis)가 있다. 회의 날짜는 일정의 마일스톤 이름에 회의 약어가 들어 있는 것에서 읽는다."
+      responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog }" } }
+
   /projects/{projectId}/documents/{documentId}/progress:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: documentId, in: path, required: true, schema: { type: string } }]
     get:
