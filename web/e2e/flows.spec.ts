@@ -706,10 +706,16 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "한꺼번에 넣기 · 내려받기" }) });
   const [xlsx] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "지금 내용 내려받기" }).click()]);
   expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+  // 범위를 고르면 그 검토회의까지의 시트만 담은 파일 이름이 된다
+  await excelCard.getByLabel("내려받을 범위").selectOption("SSR");
+  const [scoped] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "빈 양식 내려받기" }).click()]);
+  expect(scoped.suggestedFilename()).toBe("요구사항-설계-시험-SSR까지-양식.xlsx");
+  await excelCard.getByLabel("내려받을 범위").selectOption("");
   const xlsxPath = await xlsx.path();
   await excelCard.locator('input[type="file"]').setInputFiles({ name: "requirements.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: (await import("node:fs")).readFileSync(xlsxPath) });
   const excelDialog = page.getByRole("dialog", { name: /엑셀 올리기/ });
-  await expect(excelDialog.getByRole("row", { name: /요구사항/ })).toContainText("새로 0건 · 수정 0건 · 그대로 1건");
+  await expect(excelDialog.getByRole("row", { name: /^요구사항/ })).toContainText("새로 0건 · 수정 0건 · 그대로 1건");
+  await expect(excelDialog.getByRole("row", { name: /^설계/ })).toContainText("수정 0건");
   await expect(excelDialog.getByRole("row", { name: /^시험/ })).toContainText("그대로 1건");
   await excelDialog.getByRole("button", { name: "반영" }).click();
   await expect(excelCard.getByRole("status")).toContainText("엑셀을 반영했습니다");

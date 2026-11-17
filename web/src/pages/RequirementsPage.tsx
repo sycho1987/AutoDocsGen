@@ -12,6 +12,7 @@ import { useProjectAccess } from "../lib/useProjectAccess";
 import { useProjectName } from "../lib/useProjectName";
 import { BaselineCard } from "./requirements/BaselineCard";
 import { DesignTab, DeviceFilter, type Patch, SoftwareTab, SystemTab, TestTab } from "./requirements/StageTabs";
+import { ExcelCard } from "./traceability/ExcelCard";
 import { ReadinessCard } from "./traceability/ReadinessCard";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
 import { TestSpecDialog } from "./traceability/TestSpecDialog";
@@ -158,6 +159,7 @@ export function RequirementsPage() {
             {stage === "design" && <DesignTab {...common} reqs={software} units={units} />}
             {stage === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} />}
           </section>
+          <ExcelCard projectId={projectId} canEdit={canEdit} onImported={reload} />
           <BaselineCard key={stage} projectId={projectId} baselines={baselines} defaultMilestone={current.milestones[current.milestones.length - 1]} canEdit={canEdit} busy={busy} run={run} />
         </div>
       </Tabs>

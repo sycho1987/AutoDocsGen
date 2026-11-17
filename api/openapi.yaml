@@ -1693,9 +1693,10 @@ paths:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
       tags: [Traceability]
-      summary: "요구사항–설계 결정사항–설계–시험 엑셀 내려받기. filled=true면 지금 자료가 채워진 파일, 아니면 빈 양식(시트: 요구사항·시험·시험 절차·시험 고정표·안내)"
+      summary: "검토회의 단계별 시트(체계 요구사항·SW 요구사항·설계·시험 항목·시험 절차·시험 고정표·Use Case·안내, 채워진 파일에는 읽기 전용 추적 매트릭스)의 엑셀 내려받기. filled=true면 지금 자료가 채워진 파일, 아니면 빈 양식"
       parameters:
         - { name: filled, in: query, schema: { type: boolean } }
+        - { name: scope, in: query, schema: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }, description: "그 검토회의까지의 시트만(SRR·SFR: 체계 요구사항, SSR: +SW 요구사항·Use Case, PDR·CDR: +설계, TRR: +시험). 없으면 전부" }
       responses: { "200": { description: xlsx 파일 } }
 
   /projects/{projectId}/requirements-excel/import:
@@ -1708,7 +1709,7 @@ paths:
       requestBody:
         required: true
         content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } }
-      responses: { "200": { description: "{ dryRun, requirements{added,updated,unchanged}, tests{…}, links{added}, skipped[{sheet,row,reason}] }" } }
+      responses: { "200": { description: "{ dryRun, requirements{added,updated,unchanged}, design{…}, tests{…}, useCases{…}, links{added}, skipped[{sheet,row,reason}] }. 예전(0.8) 한 장짜리 양식은 422" } }
 
   /projects/{projectId}/requirements:
     parameters: [{ $ref: "#/components/parameters/projectId" }]

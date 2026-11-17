@@ -4,7 +4,7 @@ import { FileUploadButton } from "../../components/FileUploadButton";
 import { Modal } from "../../components/Modal";
 import { HarvestDialog } from "./HarvestDialog";
 
-// 요구사항–설계 결정사항–설계–시험의 관계를 엑셀로 내려받고 올린다.
+// 체계 요구사항 → SW 요구사항 → 설계 → 시험 항목을 검토회의 단계별 시트로 내려받고 올린다(시트는 서버 services/requirementExcel.ts).
 // 올리면 먼저 무엇이 바뀔지(미리보기)를 보여 주고, [반영]을 눌러야 저장한다.
 interface Counts {
   added: number;
@@ -14,12 +14,21 @@ interface Counts {
 interface Report {
   dryRun: boolean;
   requirements: Counts;
+  design: Counts;
   tests: Counts;
   links: { added: number };
   useCases: Counts;
   skipped: { sheet: string; row: number; reason: string }[];
 }
 const panelStyle = { width: "min(80rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
+// 내려받을 범위: 그 검토회의까지의 시트만(SRR·SFR: 체계 요구사항, SSR: +SW 요구사항·Use Case, PDR·CDR: +설계, TRR: +시험)
+const SCOPES = [
+  { value: "", label: "전체(모든 시트)" },
+  { value: "SFR", label: "SRR·SFR까지 — 체계 요구사항" },
+  { value: "SSR", label: "SSR까지 — + SW 요구사항" },
+  { value: "CDR", label: "PDR·CDR까지 — + 설계" },
+  { value: "TRR", label: "TRR까지 — + 시험" },
+] as const;
 const countText = (c: Counts) => `새로 ${c.added}건 · 수정 ${c.updated}건 · 그대로 ${c.unchanged}건`;
 
 export function ExcelCard({ projectId, canEdit, onImported }: { projectId: string; canEdit: boolean; /** 반영이 끝나면 목록을 다시 읽는다 */ onImported: () => Promise<unknown> }) {
@@ -28,6 +37,9 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
   const [done, setDone] = useState<string | null>(null);
   const [pending, setPending] = useState<{ file: File; report: Report } | null>(null);
   const [harvest, setHarvest] = useState(false);
+  const [scope, setScope] = useState("");
+  const scopeQuery = scope ? `scope=${scope}` : "";
+  const fileName = (filled: boolean) => `요구사항-설계-시험${scope ? `-${scope}까지` : ""}${filled ? "" : "-양식"}.xlsx`;
   const base = `/projects/${projectId}/requirements-excel`;
 
   async function act(action: () => Promise<void>) {
@@ -50,12 +62,22 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
   return (
     <div className="card mb-5">
       <h2>한꺼번에 넣기 · 내려받기</h2>
-      <p className="hint">요구사항 명세, 설계 결정사항, 연결된 설계·시험 식별자, 시험 명세와 절차를 엑셀 한 파일로 내려받고 올립니다. 올릴 때 식별자가 이미 있으면 그 항목을 고치고(빈 칸은 그대로 둡니다) 없으면 새로 만듭니다. 삭제는 하지 않습니다.</p>
-      <div className="row">
-        <button className="btn btn-secondary" disabled={busy} onClick={() => act(() => downloadFile(`${base}?filled=true`, "요구사항-설계-시험.xlsx"))}>
+      <p className="hint">검토회의 순서의 시트(체계 요구사항 → SW 요구사항 → 설계 → 시험 항목, 시험 절차·고정표, Use Case)로 내려받고 올립니다. 시트끼리는 식별자 열(상위 요구사항, 요구사항 식별자, 확인하는 요구사항)로 잇고, 지금 내용에는 읽기 전용 추적 매트릭스가 붙습니다. 올릴 때 식별자가 이미 있으면 그 항목을 고치고(빈 칸은 그대로 둡니다) 없으면 새로 만듭니다. 삭제는 하지 않습니다.</p>
+      <div className="row items-end">
+        <div className="field">
+          <label htmlFor="excel-scope">내려받을 범위</label>
+          <select id="excel-scope" className="select" value={scope} onChange={(e) => setScope(e.target.value)}>
+            {SCOPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button className="btn btn-secondary" disabled={busy} onClick={() => act(() => downloadFile(`${base}?filled=true${scopeQuery ? `&${scopeQuery}` : ""}`, fileName(true)))}>
           지금 내용 내려받기
         </button>
-        <button className="btn btn-tertiary" disabled={busy} onClick={() => act(() => downloadFile(base, "요구사항-설계-시험-양식.xlsx"))}>
+        <button className="btn btn-tertiary" disabled={busy} onClick={() => act(() => downloadFile(`${base}${scopeQuery ? `?${scopeQuery}` : ""}`, fileName(false)))}>
           빈 양식 내려받기
         </button>
         {canEdit && (
@@ -109,6 +131,10 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
                     <td>{countText(pending.report.requirements)}</td>
                   </tr>
                   <tr>
+                    <th scope="row">설계(결정사항·할당)</th>
+                    <td>수정 {pending.report.design.updated}건 · 그대로 {pending.report.design.unchanged}건</td>
+                  </tr>
+                  <tr>
                     <th scope="row">시험</th>
                     <td>{countText(pending.report.tests)}</td>
                   </tr>
@@ -117,7 +143,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
                     <td>{countText(pending.report.useCases)}</td>
                   </tr>
                   <tr>
-                    <th scope="row">연결(설계·시험·Use Case)</th>
+                    <th scope="row">연결(상위 요구사항·할당·설계·시험·Use Case)</th>
                     <td>새로 {pending.report.links.added}건</td>
                   </tr>
                 </tbody>
@@ -159,7 +185,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
                   act(async () => {
                     const r = await send(pending.file, false);
                     setPending(null);
-                    setDone(`엑셀을 반영했습니다. 요구사항 ${countText(r.requirements)}, 시험 ${countText(r.tests)}, Use Case ${countText(r.useCases)}, 연결 새로 ${r.links.added}건${r.skipped.length ? `, 건너뛴 행 ${r.skipped.length}건` : ""}.`);
+                    setDone(`엑셀을 반영했습니다. 요구사항 ${countText(r.requirements)}, 설계 수정 ${r.design.updated}건, 시험 ${countText(r.tests)}, Use Case ${countText(r.useCases)}, 연결 새로 ${r.links.added}건${r.skipped.length ? `, 건너뛴 행 ${r.skipped.length}건` : ""}.`);
                     await onImported();
                   })
                 }

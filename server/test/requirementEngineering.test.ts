@@ -124,16 +124,18 @@ describe("요구사항 공학: 엑셀의 새 열", () => {
       }).expect(200);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body as Buffer);
-    const ws = wb.getWorksheet("요구사항")!;
+    const ws = wb.getWorksheet("SW 요구사항")!;
     const header = (ws.getRow(1).values as string[]).slice(1);
     const cell = (row: number, col: string) => String(ws.getRow(row).getCell(header.indexOf(col) + 1).value ?? "");
     expect(cell(2, "출처 항목")).toBe("4.2");
     expect(cell(2, "검증 방법")).toBe("검사");
-    expect(cell(2, "할당 CSC/CSU")).toBe("엑셀 CSC");
+    const dws = wb.getWorksheet("설계")!;
+    const dheader = (dws.getRow(1).values as string[]).slice(1);
+    expect(String(dws.getRow(2).getCell(dheader.indexOf("할당 CSC/CSU") + 1).value)).toBe("엑셀 CSC");
 
     // 올리기: 검증 방법을 바꾸고, 모르는 방법은 그 행을 건너뛴다
     ws.getRow(2).getCell(header.indexOf("검증 방법") + 1).value = "시험, 분석";
-    const bad = header.map((h) => (h === "기능구분" ? "SFR" : h === "검증 방법" ? "시뮬레이션" : h === "제목" ? "잘못" : ""));
+    const bad = header.map((h) => (h === "기능구분" ? "SFR" : h === "검증 방법" ? "시뮬레이션" : h === "제목" ? "잘못" : h === "CSCI" ? cell(2, "CSCI") : ""));
     ws.addRow(bad);
     const up = (await request(testServer).post(`/api/v1/projects/${pid}/requirements-excel/import`).set("Authorization", `Bearer ${api.token}`)
       .attach("file", Buffer.from(await wb.xlsx.writeBuffer()), { filename: "r.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }).expect(200)).body;
