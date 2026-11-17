@@ -1,4 +1,5 @@
 import { refreshRequirementDocs } from "../services/requirementDocs";
+import { parseMethods } from "../services/verification";
 import { loadParents } from "../services/requirementParents";
 import { Router } from "express";
 import { z } from "zod";
@@ -32,7 +33,7 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
 
   const reqParams: any[] = [req.params.projectId];
   let reqSql = `SELECT r.id, r.project_id AS "projectId", r.category, r.description, r.parent_requirement_id AS "parentRequirementId",
-       r.title, r.source, r.subcategory, r.design_overview AS "designOverview", r.design_decisions AS "designDecisions",
+       r.title, r.source, r.source_ref AS "sourceRef", r.verification_methods AS "verificationMethods", r.subcategory, r.design_overview AS "designOverview", r.design_decisions AS "designDecisions",
        r.device_id AS "deviceId", r.software_unit_id AS "softwareUnitId", d.name AS "deviceName", su.name AS "softwareUnitName"
      FROM requirement_items r LEFT JOIN devices d ON d.id = r.device_id LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1`;
   if (categoryFilter) {
@@ -75,7 +76,7 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   for (const [child, list] of parents) for (const p of list) (children.get(p) ?? children.set(p, []).get(p)!).push(child);
 
   let rows = requirements.rows.map((r) => {
-    const requirement = { ...r, parentRequirementIds: parents.get(r.id) ?? [], allocatedTo: (children.get(r.id) ?? []).sort() };
+    const requirement = { ...r, verificationMethods: parseMethods(r.verificationMethods), parentRequirementIds: parents.get(r.id) ?? [], allocatedTo: (children.get(r.id) ?? []).sort() };
     const myLinks = links.filter((l) => l.requirementId === requirement.id);
     const rowDesigns = [...new Set(myLinks.map((l) => l.designId).filter(Boolean))].map((id) => designById.get(id));
     const rowTests = [...new Set(myLinks.map((l) => l.testId).filter(Boolean))].map((id) => testById.get(id));

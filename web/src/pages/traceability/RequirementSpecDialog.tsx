@@ -3,9 +3,11 @@ import { api } from "../../api/client";
 import { type RequirementItem, type RequirementMeta, requirementName, type UseCase } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
 import { sectionLabel } from "./sectionLabel";
+import { useUnits } from "./useUnits";
 
 // 요구사항 한 건의 명세(제목·본문·출처·세부 구분)와 설계 결정사항(요구사항당 한 건).
 // 저장하면 명세는 SRS 2장의 해당 절과 3장 추적성 표에, 설계 결정사항은 SDD 2.7.x의 표에 반영된다.
+// 검증 방법은 SSRS 4장(체계 요구사항), 설계 할당(CSC/CSU)은 추적 연결로 저장되어 SRS 3장·SDD 5장 추적성 표에 들어간다.
 const panelStyle = { width: "min(72rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" } as const;
 
 export function RequirementSpecDialog({ projectId, item, requirements, useCases, meta, busy, run, onClose }: {
@@ -26,12 +28,17 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
     title: item.title ?? (legacy ? item.description ?? "" : ""),
     description: legacy ? "" : item.description ?? "",
     source: item.source ?? "",
+    sourceRef: item.sourceRef ?? "",
     subcategory: item.subcategory ?? "",
     designOverview: item.designOverview ?? "",
     designDecisions: item.designDecisions ?? "",
   });
   const [parents, setParents] = useState<string[]>(item.parentRequirementIds ?? (item.parentRequirementId ? [item.parentRequirementId] : []));
   const [ucIds, setUcIds] = useState<string[]>(item.useCaseIds ?? []);
+  const [methods, setMethods] = useState<string[]>(item.verificationMethods ?? []);
+  const [allocated, setAllocated] = useState<string[]>(item.allocatedUnitIds ?? []);
+  const units = useUnits(projectId, item.deviceId ?? "");
+  const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
   // 상위 요구사항 후보: 체계 요구사항(담당 CSCI 없음)과 이미 골라 둔 것
   const candidates = requirements.filter((r) => r.id !== item.id && (!r.deviceId || parents.includes(r.id)));
   // 설계 결정사항이 들어가는 SDD 절. 품질(SQR)·기타(ETR)는 양식에 칸이 없다.
@@ -51,6 +58,9 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
               title: form.title.trim() || null,
               description: form.description.trim() || null,
               source: form.source.trim() || null,
+              sourceRef: form.sourceRef.trim() || null,
+              verificationMethods: methods,
+              ...(item.deviceId ? { allocatedUnitIds: allocated } : {}),
               subcategory: form.subcategory || null,
               parentRequirementIds: parents,
               useCaseIds: ucIds,
@@ -74,7 +84,17 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
         <div className="row items-start">
           <div className="field flex-1">
             <label htmlFor="req-spec-source">출처</label>
-            <input id="req-spec-source" className="input" maxLength={300} value={form.source} onChange={(e) => set({ source: e.target.value })} />
+            <input id="req-spec-source" className="input" maxLength={300} aria-describedby="req-spec-source-hint" value={form.source} onChange={(e) => set({ source: e.target.value })} />
+            <span id="req-spec-source-hint" className="hint">
+              근거 문서(제안요청서·ROC·체계 규격 등)
+            </span>
+          </div>
+          <div className="field flex-1">
+            <label htmlFor="req-spec-source-ref">출처 항목</label>
+            <input id="req-spec-source-ref" className="input" maxLength={300} aria-describedby="req-spec-source-ref-hint" value={form.sourceRef} onChange={(e) => set({ sourceRef: e.target.value })} />
+            <span id="req-spec-source-ref-hint" className="hint">
+              그 문서의 조항·항목 번호
+            </span>
           </div>
           <div className="field flex-1">
             <label htmlFor="req-spec-sub">세부 구분</label>
@@ -90,6 +110,18 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
             </span>
           </div>
         </div>
+        <section className="stack" aria-labelledby="req-spec-verify-title">
+          <h3 id="req-spec-verify-title">검증 방법</h3>
+          <div className="row gap-3">
+            {(meta?.verificationMethods ?? []).map((m) => (
+              <label key={m.code} className="row gap-1">
+                <input type="checkbox" checked={methods.includes(m.code)} onChange={(e) => setMethods((p) => toggle(p, m.code, e.target.checked))} />
+                {m.label}
+              </label>
+            ))}
+          </div>
+          <span className="hint">시험평가 때 이 요구사항의 만족여부를 무엇으로 판단할지 고릅니다(여러 개 가능). 체계 요구사항은 SSRS 4장 표에 들어갑니다.</span>
+        </section>
         {item.deviceId ? (
           <section className="stack" aria-labelledby="req-spec-parent-title">
             <h3 id="req-spec-parent-title">상위 요구사항 (체계 요구사항)</h3>
@@ -99,7 +131,7 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
               <div className="stack gap-1 scroll-y-30rem">
                 {candidates.map((r) => (
                   <label key={r.id} className="row gap-1">
-                    <input type="checkbox" checked={parents.includes(r.id)} onChange={(e) => setParents((p) => (e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id)))} />
+                    <input type="checkbox" checked={parents.includes(r.id)} onChange={(e) => setParents((p) => toggle(p, r.id, e.target.checked))} />
                     <strong>{r.id}</strong> {requirementName(r)}
                   </label>
                 ))}
@@ -110,13 +142,31 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
         ) : (
           <p className="hint">담당 CSCI가 없는 체계 요구사항입니다. 체계/부체계 요구사항명세서(SSRS) 3장의 해당 절에 들어가고, SW 요구사항에서 이 요구사항을 상위로 지정하면 할당된 것으로 봅니다.</p>
         )}
+        {item.deviceId && (
+          <section className="stack" aria-labelledby="req-spec-alloc-title">
+            <h3 id="req-spec-alloc-title">설계 할당 (CSC/CSU)</h3>
+            {units.length === 0 ? (
+              <p className="hint">담당 CSCI에 등록된 CSC/CSU가 없습니다. 프로젝트 홈의 구성 탭에서 먼저 등록하세요.</p>
+            ) : (
+              <div className="stack gap-1 scroll-y-30rem">
+                {units.map((u) => (
+                  <label key={u.id} className={u.level === "CSU" ? "row gap-1 pl-5" : "row gap-1"}>
+                    <input type="checkbox" checked={allocated.includes(u.id)} onChange={(e) => setAllocated((p) => toggle(p, u.id, e.target.checked))} />
+                    <strong>{u.level}</strong> {u.name} {u.designIdentifier && <span className="hint">({u.designIdentifier})</span>}
+                  </label>
+                ))}
+              </div>
+            )}
+            <span className="hint">PDR까지는 CSC, CDR까지는 CSU에 할당합니다(여러 개 가능). 할당은 그 CSC/CSU의 설계 식별자로 가는 추적 연결로 저장되어 SRS 3장·SDD 5장 추적성 표에 들어갑니다.</span>
+          </section>
+        )}
         {useCases.length > 0 && (
           <section className="stack" aria-labelledby="req-spec-uc-title">
             <h3 id="req-spec-uc-title">관련 Use Case</h3>
             <div className="stack gap-1 scroll-y-30rem">
               {useCases.map((u) => (
                 <label key={u.id} className="row gap-1">
-                  <input type="checkbox" checked={ucIds.includes(u.id)} onChange={(e) => setUcIds((p) => (e.target.checked ? [...p, u.id] : p.filter((x) => x !== u.id)))} />
+                  <input type="checkbox" checked={ucIds.includes(u.id)} onChange={(e) => setUcIds((p) => toggle(p, u.id, e.target.checked))} />
                   <strong>{u.code}</strong> {u.name}
                 </label>
               ))}

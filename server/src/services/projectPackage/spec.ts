@@ -104,7 +104,7 @@ export const SPECS: Spec[] = [
   { table: "committee_opinions", pk: "id", cols: ["decision_id", "member_id", "opinion", "signed"],
     refs: { decision_id: "decision", member_id: "user" }, scope: `t.decision_id IN (SELECT d.id FROM control_board_decisions d WHERE d.cr_no IN (${PROJ_CRS}))`, keep: true,
     label: () => "위원 의견", order: "t.decision_id, t.id" },
-  { table: "requirement_items", ref: "requirement", pk: "id", projectCol: "project_id", cols: ["category", "description", "parent_requirement_id", "device_id", "software_unit_id", "created_at", "title", "source", "subcategory", "design_overview", "design_decisions"],
+  { table: "requirement_items", ref: "requirement", pk: "id", projectCol: "project_id", cols: ["category", "description", "parent_requirement_id", "device_id", "software_unit_id", "created_at", "title", "source", "subcategory", "design_overview", "design_decisions", "source_ref", "verification_methods"],
     refs: { parent_requirement_id: "requirement", device_id: "device", software_unit_id: "unit" }, scope: `t.project_id = $1`, selfRef: "parent_requirement_id", label: (r) => s(r.id), order: "t.created_at, t.id" },
   { table: "requirement_parents", pk: "id", cols: ["requirement_id", "parent_requirement_id"], refs: { requirement_id: "requirement", parent_requirement_id: "requirement" },
     scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`, natural: ["requirement_id", "parent_requirement_id"], keep: true,

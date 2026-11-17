@@ -539,6 +539,9 @@ components:
         designDecisions: { type: string, nullable: true, description: "설계 결정사항(한 줄에 한 항목)" }
         parentRequirementIds: { type: array, items: { type: string }, description: "상위 요구사항(체계 요구사항) 여러 개. parentRequirementId는 그 가운데 첫 번째" }
         useCaseIds: { type: array, items: { type: string, format: uuid }, description: "관련 Use Case" }
+        sourceRef: { type: string, nullable: true, description: "출처의 항목 번호(제안요청서·ROC 등의 조항)" }
+        verificationMethods: { type: array, items: { type: string, enum: [DEMO, TEST, ANALYSIS, INSPECTION] }, description: "검증 방법(만족여부 판단 방법: 데모·시험·분석·검사). SSRS 4장 표에 들어간다" }
+        allocatedUnitIds: { type: array, items: { type: string, format: uuid }, description: "설계 할당(CSC/CSU). 담당 CSCI의 구성 단위만. 추적 연결(요구사항 → 그 CSC/CSU의 구조 설계 식별자)로 저장된다" }
 
     DesignItem:
       type: object

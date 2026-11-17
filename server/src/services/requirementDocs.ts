@@ -4,12 +4,13 @@ import { DesiredSection, keyOf, syncSections } from "./generatedSections";
 import { DECISION_SECTIONS, subcategoryOf, SUBCATEGORIES } from "./requirementSections";
 import { stubMermaidFor } from "./diagram";
 import { loadParents } from "./requirementParents";
+import { methodLabels } from "./verification";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, stepNumbers, TestSpec } from "./testSpec";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
 //        Use Case를 등록한 프로젝트는 요구사항 표에 "관련 Use Case" 칸이 붙고 부록A에 "Use Case 목록"이 들어간다
-//   SSRS 3.1~3.16 체계 요구사항(담당 CSCI가 없는 요구사항)의 절별 표, 5장 추적성 표(체계 요구사항 → 할당된 SW 요구사항)
+//   SSRS 3.1~3.16 체계 요구사항(담당 CSCI가 없는 요구사항)의 절별 표, 4장 만족여부 판단 방법(검증 방법) 표, 5장 추적성 표(체계 요구사항 → 할당된 SW 요구사항)
 //   STD  4.2 시험 목록, 7.n 시험 케이스마다 절(요구사항·선행 조건·입력자료·예상 결과·평가 기준·절차·가정·결과·문제점), 9장 추적성 표
 //        신뢰성 시험(기능구분 SQR)은 구성이 달라 7장의 절을 만들지 않는다(목록과 추적성 표에는 들어간다).
 //   SDD  2.7.1~2.7.5 요구사항에 대한 결정사항(기능구분별 표, 결정사항을 적은 요구사항만), 5장 추적성 표
@@ -28,11 +29,16 @@ interface Req {
   title: string | null;
   description: string | null;
   source: string | null;
+  sourceRef: string | null;
+  verificationMethods: string | null;
   deviceId: string | null;
   designOverview: string | null;
   designDecisions: string | null;
 }
 
+const REQ_COLUMNS = `id, category, subcategory, title, description, source, source_ref AS "sourceRef", verification_methods AS "verificationMethods", device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+/** "출처" 칸: 근거 문서와 항목 번호 */
+const sourceText = (r: Req) => [r.source?.trim(), r.sourceRef?.trim()].filter(Boolean).join(" ");
 const nameOf = (r: Req) => (r.title || (r.description ?? "").split("\n")[0] || "").trim();
 /** SRS 표의 "요구사항" 칸: [제목] 다음 줄에 본문 */
 const specText = (r: Req) => [r.title ? `[${r.title.trim()}]` : "", (r.description ?? "").trim()].filter(Boolean).join("\n");
@@ -44,7 +50,7 @@ const srsChapterOf = (r: Req) => subcategoryOf(r.category, r.subcategory).srs ??
  *  - 그 밖: CSCI 전용 문서는 그 CSCI의 것, 공통 문서는 CSCI가 정해진 것 전부(CSCI를 등록하지 않은 프로젝트는 전부)
  */
 async function loadRequirements(db: Queryable, doc: GeneratedDoc): Promise<Req[]> {
-  const columns = `id, category, subcategory, title, description, source, device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+  const columns = REQ_COLUMNS;
   if (doc.deviceId) return (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 AND device_id = $2 ORDER BY id`, [doc.projectId, doc.deviceId])).rows as Req[];
   const all = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [doc.projectId])).rows as Req[];
   if (doc.documentTypeCode === "SSRS") return all.filter((r) => !r.deviceId);
@@ -125,13 +131,13 @@ function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, pare
 
   add("2", "req-list", "요구사항 목록", ["요구사항 식별자", "요구사항 식별자명"], reqs.map((r) => [r.id, nameOf(r)]), [NONE, ""]);
   for (const [chapterNo, label] of SRS_TABLE_SECTIONS) {
-    const rows = reqs.filter((r) => srsChapterOf(r) === chapterNo).map((r) => [r.id, specText(r), r.source ?? "", ...ucCell(r)]);
+    const rows = reqs.filter((r) => srsChapterOf(r) === chapterNo).map((r) => [r.id, specText(r), sourceText(r), ...ucCell(r)]);
     add(chapterNo, `req-spec:${chapterNo}`, `${label} 요구사항`, withUc ? [...SRS_SPEC_COLUMNS, "관련 Use Case"] : SRS_SPEC_COLUMNS, rows, [NONE, "", "", ...(withUc ? [""] : [])]);
   }
   for (const r of reqs) {
     const chapterNo = itemChapters.get(r.id);
     if (!chapterNo) continue;
-    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", r.source ?? ""], ...(withUc ? [["관련 Use Case", ucCell(r)[0]]] : [])]), emptyOnly: false });
+    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", sourceText(r)], ...(withUc ? [["관련 Use Case", ucCell(r)[0]]] : [])]), emptyOnly: false });
   }
   const trace = reqs.map((r) => [r.id, parents.get(r.id)?.join(", ") || "-", links.design.get(r.id)?.join(", ") || TBD, links.test.get(r.id)?.join(", ") || TBD]);
   add("3", "req-trace", "요구사항 추적성", ["SW 요구사항 식별자", "체계 요구사항 식별자", "SW 설계 식별자", "SW 시험 식별자"], trace, [NONE, "", "", ""]);
@@ -152,9 +158,11 @@ function ssrsPlan(reqs: Req[], children: Map<string, string[]>): Planned[] {
   const add = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) =>
     plan.push({ def: tableDef("SSRS", chapterNo, kind, caption, columns, rows.length ? rows : [emptyRow]), emptyOnly: rows.length === 0 });
   for (const [chapterNo, label] of SSRS_TABLE_SECTIONS) {
-    const rows = reqs.filter((r) => subcategoryOf(r.category, r.subcategory).ssrs === chapterNo).map((r) => [r.id, specText(r), r.source ?? ""]);
+    const rows = reqs.filter((r) => subcategoryOf(r.category, r.subcategory).ssrs === chapterNo).map((r) => [r.id, specText(r), sourceText(r)]);
     add(chapterNo, `req-spec:${chapterNo}`, `${label} 요구사항`, SRS_SPEC_COLUMNS, rows, [NONE, "", ""]);
   }
+  // 4장: 요구사항 만족여부 판단 방법(데모·시험·분석·검사). 정하지 않은 것은 "추후결정"(준비도 점검이 알린다).
+  add("4", "req-verify", "요구사항 만족여부 판단 방법", ["체계 요구사항 식별자", "요구사항", "판단 방법"], reqs.map((r) => [r.id, nameOf(r), methodLabels(r.verificationMethods) || TBD]), [NONE, "", ""]);
   // 5장: 체계 요구사항이 어느 SW 요구사항에 할당되었는가. 할당되지 않은 것은 "추후결정"(작성 규칙 점검이 경고한다).
   add("5", "req-trace", "요구사항 추적성", ["체계 요구사항 식별자", "요구사항", "할당된 SW 요구사항 식별자"], reqs.map((r) => [r.id, nameOf(r), children.get(r.id)?.join(", ") || TBD]), [NONE, "", ""]);
   return plan;
@@ -324,7 +332,7 @@ async function stdDocPlan(db: Queryable, doc: GeneratedDoc, sync: boolean): Prom
     for (const r of rows) chapters.set(keyOf(r.kind, r.k), r.c);
   }
   // 요구사항은 프로젝트 전체에서 찾는다(시험이 다른 CSCI·체계 요구사항을 확인할 수 있다).
-  const columns = `id, category, subcategory, title, description, source, device_id AS "deviceId", design_overview AS "designOverview", design_decisions AS "designDecisions"`;
+  const columns = REQ_COLUMNS;
   const reqs = (await db.query(`SELECT ${columns} FROM requirement_items WHERE project_id = $1`, [doc.projectId])).rows as Req[];
   const links = await loadLinks(db, doc.projectId);
   const testReqs = new Map<string, string[]>();

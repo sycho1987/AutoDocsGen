@@ -53,7 +53,9 @@ export function TraceabilityPage() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [ruleInfo, setRuleInfo] = useState<{ example: string; violations: number } | null>(null);
   const [meta, setMeta] = useState<RequirementMeta | null>(null);
-  const [specOf, setSpecOf] = useState<RequirementItem | null>(null);
+  // 명세 창은 요구사항 목록의 항목으로 연다(추적표의 행에는 할당·Use Case 등이 다 들어 있지 않다).
+  const [specId, setSpecId] = useState<string | null>(null);
+  const specOf = specId ? requirements.find((r) => r.id === specId) ?? null : null;
   const [testSpecId, setTestSpecId] = useState<string | null>(null);
   const testSpecOf = testCases.find((t) => t.id === testSpecId) ?? null;
 
@@ -205,7 +207,7 @@ export function TraceabilityPage() {
       <div className="row items-start gap-4 mb-5">
         <div className="card flex-1">
           <h2>추적표</h2>
-          <CoverageTable matrix={matrix} devices={devices} meta={meta} onSpec={can("EDIT") ? setSpecOf : undefined} />
+          <CoverageTable matrix={matrix} devices={devices} meta={meta} onSpec={can("EDIT") ? (r) => setSpecId(r.id) : undefined} />
         </div>
       </div>
 
@@ -220,7 +222,7 @@ export function TraceabilityPage() {
         <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />
       )}
       {dialog === "rules" && <IdRulesDialog {...dialogProps} onChanged={() => void Promise.all([reload(), reloadRegistered(), api.get<Device[]>(`/projects/${projectId}/devices`).then(setDevices)])} />}
-      {specOf && <RequirementSpecDialog projectId={projectId} item={specOf} requirements={requirements} useCases={useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecOf(null)} />}
+      {specOf && <RequirementSpecDialog key={specOf.id} projectId={projectId} item={specOf} requirements={requirements} useCases={useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecId(null)} />}
       {dialog === "usecase" && <UseCaseDialog {...dialogProps} items={useCases} />}
       {dialog === "requirement" && <RequirementDialog {...dialogProps} items={requirements} />}
       {dialog === "design" && <DesignDialog {...dialogProps} items={designItems} />}

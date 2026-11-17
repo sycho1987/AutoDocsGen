@@ -188,7 +188,7 @@ export async function nextUnitDesignId(db: Db, projectId: string, unit: { device
 // ───────────── 식별자 바꾸기(참조를 함께 옮긴다) ─────────────
 
 const COPY_COLUMNS: Record<Kind, string> = {
-  requirement: "project_id, category, description, device_id, software_unit_id, created_at, title, source, subcategory, design_overview, design_decisions",
+  requirement: "project_id, category, description, device_id, software_unit_id, created_at, title, source, subcategory, design_overview, design_decisions, source_ref, verification_methods",
   design: "project_id, type, description, category, device_id, software_unit_id, created_at",
   test: "project_id, status, description, category, device_id, software_unit_id, created_at, purpose, assumptions, problems, test_date, test_place, tester, witness, result_summary, test_spec",
 };

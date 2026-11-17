@@ -640,7 +640,11 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   const specDialog = page.getByRole("dialog", { name: new RegExp(`요구사항 명세.*${reqId}`) });
   await expect(specDialog.getByLabel("요구사항 제목")).toHaveValue("E2E 요구사항");
   await specDialog.getByLabel("요구사항 본문").fill("E2E 요구사항의 본문");
-  await specDialog.getByLabel("출처").fill("체계개발실행계획서");
+  await specDialog.getByLabel("출처", { exact: true }).fill("체계개발실행계획서");
+  await specDialog.getByLabel("출처 항목").fill("3.2.1");
+  const verifySection = specDialog.locator("section", { has: page.getByRole("heading", { name: "검증 방법" }) });
+  await verifySection.getByLabel("시험", { exact: true }).check();
+  await verifySection.getByLabel("데모", { exact: true }).check();
   await expect(row).toContainText("미작성"); // 설계 결정사항을 아직 적지 않았다
   await specDialog.getByLabel("구현 개요").fill("E2E 모듈로 구현한다.");
   await specDialog.getByLabel("설계결정사항", { exact: true }).fill("결정 하나\n결정 둘");
@@ -649,6 +653,12 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(row).toContainText(/S?SRS \d/);
   await expect(row).toContainText("작성");
   await expect(row).not.toContainText("미작성");
+  // 다시 열면 검증 방법·출처 항목이 남아 있다.
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  await expect(specDialog.getByLabel("출처 항목")).toHaveValue("3.2.1");
+  await expect(verifySection.getByLabel("시험", { exact: true })).toBeChecked();
+  await expect(verifySection.getByLabel("분석", { exact: true })).not.toBeChecked();
+  await specDialog.getByRole("button", { name: "취소" }).click();
 
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });

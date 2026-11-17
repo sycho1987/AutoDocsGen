@@ -61,7 +61,7 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(Format/ 필요).
@@ -89,8 +89,11 @@
 - 문서의 손글 표를 자료로 읽어 들이는 것은 `services/requirementHarvest.ts`(읽는 절과 머리글 규칙이 한곳에 있다, 화면은 `pages/traceability/HarvestDialog.tsx`).
 - 자료에서 만드는 절(SDD의 CSC/CSU 절, SRS 2.2.n, STD 7.n)은 `services/generatedSections.ts`의 `syncSections`를 쓴다.
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
-- 진행 중인 기능이다. 결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15.
-  새 마이그레이션 `011_requirement_links`(단계가 진행되면 같은 파일에 덧붙인다).
+- 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
+  요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
+- 진행 중인 기능이다: 마일스톤(SRR/SFR·PDR/CDR·TRR) 중심의 요구사항 공학으로 확장하고 있다(도구 화면이 중심, 엑셀은 수단).
+  결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15·2026-11-17.
+  마이그레이션 `011_requirement_links`(0.8), `012_requirement_engineering`(단계가 진행되면 같은 파일에 덧붙인다).
 
 ## 프로젝트 이전 (내보내기 · 가져오기 · 합치기)
 - 여러 기관·업체의 설치 사이에서 프로젝트를 파일(zip)로 옮긴다.

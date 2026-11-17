@@ -7,6 +7,8 @@ import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransac
 import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 import { refreshRequirementDocs } from "../services/requirementDocs";
 import { loadParents, setParents } from "../services/requirementParents";
+import { loadAllocations, loadAllocationsOf, setAllocations } from "../services/requirementAllocations";
+import { parseMethods, storeMethods, VERIFICATION_CODES, VERIFICATION_METHODS } from "../services/verification";
 import { DECISION_SECTIONS, SUBCATEGORIES, subcategoryProblem } from "../services/requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, TestSpecInput } from "../services/testSpec";
 
@@ -26,26 +28,35 @@ const SHORT = z.string().max(300);
 const LONG = z.string().max(20000);
 const TEST_STATUS = z.enum(["NOT_STARTED", "PASS", "FAIL", "BLOCKED"]);
 // 요구사항 명세·설계 결정사항. description이 요구사항 본문이다.
-const REQ_TEXT = { title: SHORT, source: SHORT, subcategory: z.string().max(40), designOverview: LONG, designDecisions: LONG };
+const REQ_TEXT = { title: SHORT, source: SHORT, sourceRef: SHORT, subcategory: z.string().max(40), designOverview: LONG, designDecisions: LONG };
 // 시험 명세. description이 시험명이다.
 const TEST_TEXT = { purpose: LONG, assumptions: LONG, problems: LONG, testDate: SHORT, testPlace: SHORT, tester: SHORT, witness: SHORT, resultSummary: LONG };
+// 요구사항의 연결 목록: 상위 요구사항, 관련 Use Case, 검증 방법, 설계 할당(CSC/CSU)
+const REQ_LISTS = {
+  parentRequirementIds: z.array(z.string().min(1)).max(50).optional(),
+  useCaseIds: z.array(z.string().uuid()).max(100).optional(),
+  verificationMethods: z.array(z.enum(VERIFICATION_CODES)).max(VERIFICATION_CODES.length).optional(),
+  allocatedUnitIds: z.array(z.string().uuid()).max(200).optional(),
+};
 const optional = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.optional()])) as { [K in keyof T]: z.ZodOptional<T[K]> };
 const nullable = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.nullable().optional()])) as { [K in keyof T]: z.ZodOptional<z.ZodNullable<T[K]>> };
 
-const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), parentRequirementIds: z.array(z.string().min(1)).max(50).optional(), useCaseIds: z.array(z.string().uuid()).max(100).optional(), ...optional(REQ_TEXT), ...ASSIGN });
+const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), ...REQ_LISTS, ...optional(REQ_TEXT), ...ASSIGN });
 const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
 const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.optional(), ...optional(TEST_TEXT), ...ASSIGN });
 
 // 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
-const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), parentRequirementIds: z.array(z.string().min(1)).max(50).optional(), useCaseIds: z.array(z.string().uuid()).max(100).optional(), ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
+const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...REQ_LISTS, ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
 const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
 const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.nullable().optional(), ...nullable(TEST_TEXT), ...ASSIGN_UPDATE });
 
 const ASSIGN_COLUMNS = `device_id AS "deviceId", software_unit_id AS "softwareUnitId"`;
-const REQ_FIELDS = { title: "title", source: "source", subcategory: "subcategory", designOverview: "design_overview", designDecisions: "design_decisions" } as const;
+const REQ_FIELDS = { title: "title", source: "source", sourceRef: "source_ref", subcategory: "subcategory", designOverview: "design_overview", designDecisions: "design_decisions" } as const;
 const TEST_FIELDS = { purpose: "purpose", assumptions: "assumptions", problems: "problems", testDate: "test_date", testPlace: "test_place", tester: "tester", witness: "witness", resultSummary: "result_summary" } as const;
 const aliased = (fields: Record<string, string>) => Object.entries(fields).map(([key, col]) => `${col} AS "${key}"`).join(", ");
-const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${aliased(REQ_FIELDS)}, ${ASSIGN_COLUMNS}`;
+const REQ_COLUMNS = `id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId", ${aliased(REQ_FIELDS)}, verification_methods AS "verificationMethods", ${ASSIGN_COLUMNS}`;
+/** 응답의 검증 방법은 코드 배열이다(열에는 쉼표로 이어 저장). */
+const withMethods = <T extends Record<string, any>>(row: T): T => ({ ...row, verificationMethods: parseMethods(row.verificationMethods) });
 const DESIGN_COLUMNS = `id, project_id AS "projectId", type, category, description, ${ASSIGN_COLUMNS}`;
 const TEST_COLUMNS = `id, project_id AS "projectId", category, description, status, ${aliased(TEST_FIELDS)}, test_spec AS "spec", ${ASSIGN_COLUMNS}`;
 
@@ -102,6 +113,7 @@ traceabilityItemsRouter.get("/projects/:projectId/requirement-meta", asyncHandle
   res.json({
     subcategories: SUBCATEGORIES,
     decisionSections: DECISION_SECTIONS,
+    verificationMethods: VERIFICATION_METHODS,
     testSpecRows: { preconditions: PRECONDITION_ROWS, inputs: INPUT_ROWS, expected: EXPECTED_ROWS, criteria: CRITERIA_ROWS },
   });
 }));
@@ -110,7 +122,8 @@ traceabilityItemsRouter.get("/projects/:projectId/requirements", asyncHandler(as
   const parents = await loadParents(pool, req.params.projectId);
   const rows = (await pool.query(`SELECT ${REQ_COLUMNS} FROM requirement_items WHERE project_id = $1 ORDER BY id`, [req.params.projectId])).rows;
   const useCases = await loadUseCaseIds(pool, req.params.projectId);
-  res.json(rows.map((r) => ({ ...r, parentRequirementIds: parents.get(r.id) ?? [], useCaseIds: useCases.get(r.id) ?? [] })));
+  const allocations = await loadAllocations(pool, req.params.projectId);
+  res.json(rows.map((r) => ({ ...withMethods(r), parentRequirementIds: parents.get(r.id) ?? [], useCaseIds: useCases.get(r.id) ?? [], allocatedUnitIds: allocations.get(r.id) ?? [] })));
 }));
 
 traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(async (req, res) => {
@@ -124,15 +137,19 @@ traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(a
   const problem = subcategoryProblem(body.category, body.subcategory, Boolean(a.deviceId));
   if (problem) throw unprocessable(problem);
   const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
-  const { rows } = await pool.query(
-    `INSERT INTO requirement_items (id, project_id, category, description, parent_requirement_id, device_id, software_unit_id, ${Object.values(REQ_FIELDS).join(", ")})
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${REQ_COLUMNS}`,
-    [id, req.params.projectId, body.category, blank(body.description), null, a.deviceId, a.unitId, ...Object.keys(REQ_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
-  );
-  if (parentIds.length) await setParents(pool, req.params.projectId, id, parentIds);
-  if (body.useCaseIds?.length) await setUseCases(pool, req.params.projectId, id, body.useCaseIds);
+  const created = await withTransaction(async (client) => {
+    const cols = ["id", "project_id", "category", "description", "parent_requirement_id", "device_id", "software_unit_id", ...Object.values(REQ_FIELDS), "verification_methods"];
+    const { rows } = await client.query(
+      `INSERT INTO requirement_items (${cols.join(", ")}) VALUES (${cols.map((_c, i) => `$${i + 1}`).join(",")}) RETURNING ${REQ_COLUMNS}`,
+      [id, req.params.projectId, body.category, blank(body.description), null, a.deviceId, a.unitId, ...Object.keys(REQ_FIELDS).map((k) => blank((body as Record<string, unknown>)[k])), storeMethods(body.verificationMethods)]
+    );
+    if (parentIds.length) await setParents(client, req.params.projectId, id, parentIds);
+    if (body.useCaseIds?.length) await setUseCases(client, req.params.projectId, id, body.useCaseIds);
+    if (body.allocatedUnitIds?.length) await setAllocations(client, req.params.projectId, id, body.allocatedUnitIds);
+    return { ...withMethods(rows[0]), allocatedUnitIds: await loadAllocationsOf(client, id) };
+  });
   await refreshRequirementDocs(req.params.projectId);
-  res.status(201).json({ ...rows[0], parentRequirementId: parentIds.slice().sort()[0] ?? null, parentRequirementIds: [...new Set(parentIds)].sort(), useCaseIds: [...new Set(body.useCaseIds ?? [])] });
+  res.status(201).json({ ...created, parentRequirementId: parentIds.slice().sort()[0] ?? null, parentRequirementIds: [...new Set(parentIds)].sort(), useCaseIds: [...new Set(body.useCaseIds ?? [])] });
 }));
 
 traceabilityItemsRouter.get("/projects/:projectId/design-items", asyncHandler(async (req, res) => {
@@ -219,6 +236,7 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
       set("software_unit_id", body.deviceId === null && body.softwareUnitId === undefined ? null : a.unitId);
       deviceId = a.deviceId;
     }
+    if (kind === "requirement" && body.verificationMethods !== undefined) set("verification_methods", storeMethods(body.verificationMethods));
     if (kind === "requirement") {
       // 세부 구분은 기능구분에 딸려 있다. 직접 준 값은 검사하고, 기능구분·담당만 바꿔서 맞지 않게 된 옛 값은 비운다(기본 절로 간다).
       const category = body.category ?? cur.category;
@@ -244,13 +262,14 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
       await setParents(client, projectId, id, body.parentRequirementIds ?? (body.parentRequirementId ? [body.parentRequirementId] : []));
     }
     if (kind === "requirement" && body.useCaseIds !== undefined) await setUseCases(client, projectId, id, body.useCaseIds);
+    if (kind === "requirement" && body.allocatedUnitIds !== undefined) await setAllocations(client, projectId, id, body.allocatedUnitIds);
     const newId = body.id && body.id !== id ? body.id : id;
     if (newId !== id) await renameItem(client, kind, projectId, id, newId);
     const row = (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];
     if (kind === "requirement") {
       const parents = (await client.query(`SELECT parent_requirement_id AS p FROM requirement_parents WHERE requirement_id = $1 ORDER BY parent_requirement_id`, [newId])).rows.map((r: { p: string }) => r.p);
       const useCaseIds = (await client.query(`SELECT use_case_id AS u FROM requirement_use_cases WHERE requirement_id = $1`, [newId])).rows.map((r: { u: string }) => r.u);
-      return { ...row, parentRequirementIds: parents, useCaseIds };
+      return { ...withMethods(row), parentRequirementIds: parents, useCaseIds, allocatedUnitIds: await loadAllocationsOf(client, newId) };
     }
     return kind === "test" ? withSpec(row) : row;
   });

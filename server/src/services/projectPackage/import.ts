@@ -14,6 +14,7 @@ import { IGNORE_DIFF, LIMITS, PROJECT_COLS, RefType, Row, Spec, SPECS } from "./
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
 import { subcategoryProblem } from "../requirementSections";
+import { parseMethods, storeMethods } from "../verification";
 import { backfillParents } from "../requirementParents";
 
 export type { EntityCount, ImportOptions, ImportReport, ParsedPackage, Policy } from "./types";
@@ -270,6 +271,7 @@ class Importer {
         vals.test_spec = ts && !isEmptySpec(ts) ? ts : null;
       }
       if (spec.table === "requirement_items" && subcategoryProblem(String(vals.category), vals.subcategory == null ? null : String(vals.subcategory), false)?.startsWith("알 수 없는")) vals.subcategory = null;
+      if (spec.table === "requirement_items") vals.verification_methods = storeMethods(parseMethods(vals.verification_methods == null ? null : String(vals.verification_methods)));
       if (skip) {
         count.skipped++;
         this.warn(`${spec.label(row)}: ${skip}`);

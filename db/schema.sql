@@ -428,6 +428,8 @@ CREATE TABLE requirement_items (
   subcategory      TEXT, -- 세부 구분(SRS의 절을 정한다, services/requirementSections.ts)
   design_overview  TEXT, -- 설계 결정사항: 구현 개요(SDD 2.7.x)
   design_decisions TEXT, -- 설계 결정사항: 한 줄에 한 항목
+  source_ref       TEXT, -- 출처의 항목 번호(제안요청서·ROC 등의 조항)
+  verification_methods TEXT, -- 검증 방법(만족여부 판단 방법) 코드 목록 'DEMO,TEST,ANALYSIS,INSPECTION'(services/verification.ts)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

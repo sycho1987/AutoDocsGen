@@ -4,6 +4,8 @@ import { unprocessable } from "../http";
 import { isSafeId } from "../schemas";
 import { deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, nextId, nextUseCaseCode } from "./identifiers";
 import { addParents, loadParents } from "./requirementParents";
+import { addAllocations, loadAllocations, loadAllocationsOf } from "./requirementAllocations";
+import { methodLabels, parseMethods, storeMethods, unknownMethods, VERIFICATION_METHODS } from "./verification";
 import { defaultSubcategory, SUBCATEGORIES, subcategoryProblem } from "./requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, MAX_CELL, MAX_STEPS, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, stepNumbers, TestSpec } from "./testSpec";
 
@@ -22,7 +24,7 @@ type Db = Pick<QueryableClient, "query">;
 const q = async (db: Db, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows as Record<string, any>[];
 
 export const SHEETS = { req: "요구사항", test: "시험", step: "시험 절차", fixed: "시험 고정표", uc: "Use Case", guide: "안내" } as const;
-const REQ_COLS = ["식별자", "기능구분", "세부 구분", "담당 CSCI", "담당 CSC/CSU", "제목", "본문", "출처", "상위 요구사항", "구현 개요", "설계결정사항", "설계 식별자", "시험 식별자", "관련 Use Case"];
+const REQ_COLS = ["식별자", "기능구분", "세부 구분", "담당 CSCI", "담당 CSC/CSU", "제목", "본문", "출처", "출처 항목", "검증 방법", "상위 요구사항", "구현 개요", "설계결정사항", "할당 CSC/CSU", "설계 식별자", "시험 식별자", "관련 Use Case"];
 const UC_COLS = ["식별자", "Use Case명", "기능구분", "담당 CSCI"];
 const TEST_COLS = ["식별자", "기능구분", "담당 CSCI", "담당 CSC/CSU", "시험명", "개요 및 목적", "가정 및 제약사항", "정지 시 행동", "시험일시", "시험장소", "시험수행자", "시험입회자", "결과 요약", "직면한 문제점"];
 const STEP_COLS = ["시험 식별자", "순번", "가지", "시험절차", "예상결과", "결과", "비고"];
@@ -75,14 +77,16 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
     const links = await q(db, `SELECT tl.requirement_id AS r, tl.design_id AS d, tl.test_id AS t FROM traceability_links tl JOIN requirement_items ri ON ri.id = tl.requirement_id WHERE ri.project_id = $1 ORDER BY tl.design_id, tl.test_id`, [projectId]);
     const joined = (reqId: string, k: "d" | "t") => [...new Set(links.filter((l) => l.r === reqId && l[k]).map((l) => String(l[k])))].join(", ");
     const parents = await loadParents(db, projectId);
+    const allocations = await loadAllocations(db, projectId);
+    const unitName = new Map((await q(db, `SELECT su.id, su.name FROM software_units su JOIN devices d ON d.id = su.device_id WHERE d.project_id = $1`, [projectId])).map((u) => [String(u.id), String(u.name)]));
     const reqs = await q(
       db,
       `SELECT r.*, su.name AS unit_name FROM requirement_items r LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1 ORDER BY r.id`,
       [projectId]
     );
     for (const r of reqs) {
-      reqRows.push([r.id, r.category, r.subcategory ? subLabel.get(r.subcategory) ?? "" : "", r.device_id ? codeOf.get(r.device_id) ?? r.device_id : "", r.unit_name, r.title, r.description, r.source, (parents.get(r.id) ?? []).join(", "),
-        r.design_overview, r.design_decisions, joined(r.id, "d"), joined(r.id, "t"), ucOf(r.id)]);
+      reqRows.push([r.id, r.category, r.subcategory ? subLabel.get(r.subcategory) ?? "" : "", r.device_id ? codeOf.get(r.device_id) ?? r.device_id : "", r.unit_name, r.title, r.description, r.source, r.source_ref, methodLabels(r.verification_methods), (parents.get(r.id) ?? []).join(", "),
+        r.design_overview, r.design_decisions, (allocations.get(r.id) ?? []).map((u) => unitName.get(u) ?? "").filter(Boolean).join(", "), joined(r.id, "d"), joined(r.id, "t"), ucOf(r.id)]);
     }
     const tests = await q(db, `SELECT t.*, su.name AS unit_name FROM test_cases t LEFT JOIN software_units su ON su.id = t.software_unit_id WHERE t.project_id = $1 ORDER BY t.id`, [projectId]);
     for (const t of tests) {
@@ -109,6 +113,9 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
     ["빈 칸", "빈 칸은 '그대로 둔다'는 뜻입니다. 내용을 지우려면 화면에서 지우세요. 아무 항목도 삭제되지 않습니다."],
     ["다른 시트에서 가리키기", "새 시험·요구사항을 다른 시트에서 가리키려면 식별자를 직접 적으세요."],
     ["요구사항: 상위 요구사항", "체계 요구사항(담당 CSCI가 없는 요구사항)의 식별자를 쉼표로 여러 개 적을 수 있습니다. 적힌 것이 더해집니다."],
+    ["요구사항: 출처·출처 항목", "출처에는 근거 문서(제안요청서·ROC·체계 규격 등)를, 출처 항목에는 그 문서의 조항·항목 번호를 적습니다."],
+    ["요구사항: 검증 방법", `${VERIFICATION_METHODS.map((m) => m.label).join(", ")} 중에서 쉼표로 여러 개를 적습니다. 적으면 기존 값을 바꿉니다(SSRS 4장 '요구사항 만족여부 판단 방법').`],
+    ["요구사항: 할당 CSC/CSU", "그 요구사항의 담당 CSCI에 등록된 CSC/CSU 이름을 쉼표로 적습니다(PDR은 CSC, CDR은 CSU까지). 적힌 할당이 더해지고 기존 할당은 지워지지 않습니다."],
     ["요구사항: 설계·시험 식별자", "쉼표로 여러 개를 적습니다. 적힌 연결이 더해지고 기존 연결은 지워지지 않습니다. 설계 식별자는 이미 있는 것(CSC/CSU의 설계 식별자 등)만 연결됩니다."],
     ["Use Case", "Use Case 시트에 식별자(비우면 자동)와 이름을 적고, 요구사항 시트의 '관련 Use Case'에 그 식별자를 쉼표로 적습니다. 식별자를 비운 Use Case는 다른 시트에서 가리킬 수 없습니다."],
     ["요구사항: 설계결정사항", "한 칸 안에서 줄을 바꿔(Alt+Enter) 한 줄에 한 항목씩 적습니다."],
@@ -372,7 +379,7 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
   }
 
   // 2) 요구사항
-  const REQ_TEXT: [string, string, number][] = [["제목", "title", SHORT], ["본문", "description", LONG], ["출처", "source", SHORT], ["구현 개요", "design_overview", LONG], ["설계결정사항", "design_decisions", LONG]];
+  const REQ_TEXT: [string, string, number][] = [["제목", "title", SHORT], ["본문", "description", LONG], ["출처", "source", SHORT], ["출처 항목", "source_ref", SHORT], ["구현 개요", "design_overview", LONG], ["설계결정사항", "design_decisions", LONG]];
   const pending: { id: string; row: SheetRow }[] = [];
   for (const row of readSheet(wb, SHEETS.req, REQ_COLS)) {
     let id = row.get("식별자");
@@ -397,6 +404,10 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
       if (tooLong(v, max)) bad = `'${col}'의 글자가 너무 김(최대 ${max}자)`;
       else if (v) text[field] = v;
     }
+    const methodText = row.get("검증 방법");
+    const badMethods = methodText ? unknownMethods(methodText) : [];
+    if (!bad && badMethods.length) bad = `검증 방법 '${badMethods.join(", ")}'을(를) 알 수 없음(${VERIFICATION_METHODS.map((m) => m.label).join("·")})`;
+    else if (methodText) text.verification_methods = storeMethods(parseMethods(methodText));
     const where = id ? await exists("requirement_items", id) : null;
     if (where === "elsewhere") bad = `식별자 ${id}은(는) 이 서버의 다른 프로젝트에서 사용 중`;
     const cur = where === "here" ? (await q(db, `SELECT * FROM requirement_items WHERE id = $1`, [id]))[0] : null;
@@ -456,6 +467,25 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
         await db.query(`INSERT INTO requirement_use_cases (requirement_id, use_case_id) VALUES ($1,$2)`, [id, uc.id]);
         report.links.added++;
       }
+    }
+    const unitIds: string[] = [];
+    // 이미 할당된 것(내려받은 파일을 그대로 올린 경우)은 그대로 둔다.
+    const already = new Set((await loadAllocationsOf(db, id)).map((u) => units.find((x) => x.id === u)?.name));
+    for (const name of list(row.get("할당 CSC/CSU"))) {
+      const u = units.find((x) => x.name === name && x.deviceId === dev?.d);
+      if (already.has(name)) continue;
+      if (!dev?.d) skip(SHEETS.req, row.number, `체계 요구사항(담당 CSCI 없음)은 CSC/CSU '${name}'에 할당하지 않음`);
+      else if (!u) skip(SHEETS.req, row.number, `할당 CSC/CSU '${name}'을(를) 담당 CSCI에서 찾을 수 없음`);
+      else unitIds.push(u.id);
+    }
+    if (unitIds.length) {
+      const before = (await q(db, `SELECT count(*) AS n FROM traceability_links WHERE requirement_id = $1`, [id]))[0].n;
+      try {
+        await addAllocations(db, projectId, id, unitIds);
+      } catch (e) {
+        skip(SHEETS.req, row.number, e instanceof Error ? e.message : "할당하지 못함");
+      }
+      report.links.added += Math.max(0, Number((await q(db, `SELECT count(*) AS n FROM traceability_links WHERE requirement_id = $1`, [id]))[0].n) - Number(before));
     }
     for (const d of list(row.get("설계 식별자"))) await link("design_id", "design_items", d, "설계 식별자");
     for (const t of list(row.get("시험 식별자"))) await link("test_id", "test_cases", t, "시험 식별자");

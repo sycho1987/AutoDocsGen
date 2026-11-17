@@ -14,7 +14,13 @@ export interface RequirementItem {
   allocatedTo?: string[];
   /** 요구사항 제목(SRS 표의 [제목]) */
   title: string | null;
+  /** 출처(근거 문서)와 그 항목 번호 */
   source: string | null;
+  sourceRef?: string | null;
+  /** 검증 방법(만족여부 판단 방법) 코드: DEMO·TEST·ANALYSIS·INSPECTION. SSRS 4장 표에 들어간다 */
+  verificationMethods?: string[];
+  /** 설계 할당(CSC/CSU id). 추적 연결(요구사항 → 그 CSC/CSU의 설계 식별자)로 저장된다 */
+  allocatedUnitIds?: string[];
   /** 세부 구분(SRS·SSRS의 절을 정한다). 비면 기능구분의 기본 절 */
   subcategory: string | null;
   /** 설계 결정사항(SDD 2.7.x): 구현 개요와 결정사항(한 줄에 한 항목) */
@@ -112,6 +118,8 @@ export interface Subcategory {
 export interface RequirementMeta {
   subcategories: Subcategory[];
   decisionSections: Record<string, string>;
+  /** 검증 방법(원문 순서: 데모·시험·분석·검사) */
+  verificationMethods: { code: string; label: string }[];
   testSpecRows: { preconditions: string[]; inputs: string[]; expected: string[]; criteria: string[] };
 }
 /** 요구사항의 이름: 제목, 없으면(예전 항목) 본문의 첫 줄 */

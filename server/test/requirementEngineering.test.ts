@@ -1,0 +1,158 @@
+import ExcelJS from "exceljs";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { testServer } from "./server";
+import { Api, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
+import { methodLabels, parseMethods, storeMethods, unknownMethods } from "../src/services/verification";
+
+// 요구사항 공학 1단계: 검증 방법(SSRS 4장), 출처 항목 번호, 설계 할당(CSC/CSU 여러 개 = 추적 연결).
+describe("요구사항 공학: 검증 방법 규칙", () => {
+  it("코드·이름을 모두 읽고, 원문 순서(데모·시험·분석·검사)로 맞춘다", () => {
+    expect(parseMethods("시험, DEMO, 시험")).toEqual(["DEMO", "TEST"]);
+    expect(parseMethods("inspection/분석")).toEqual(["ANALYSIS", "INSPECTION"]);
+    expect(parseMethods(null)).toEqual([]);
+    expect(storeMethods(["TEST", "DEMO"])).toBe("DEMO,TEST");
+    expect(storeMethods([])).toBeNull();
+    expect(methodLabels("TEST,ANALYSIS")).toBe("시험, 분석");
+    expect(unknownMethods("시험, 시뮬레이션")).toEqual(["시뮬레이션"]);
+  });
+});
+
+type Sec = { chapterNo: string; blocks: { latestRevision: { payload: { rows?: string[][]; generator?: { kind: string } } } | null }[] };
+const rowsIn = async (api: Api, pid: string, docId: string, chapterNo: string, kind: string) =>
+  ((await getDocumentDetail(api, pid, docId)).sections as unknown as Sec[]).find((s) => s.chapterNo === chapterNo)?.blocks.find((b) => b.latestRevision?.payload.generator?.kind === kind)?.latestRevision?.payload.rows;
+
+const newDevice = async (api: Api, pid: string, prefix: string) => {
+  const id = uniq(prefix);
+  await api.post(`/projects/${pid}/devices`, { id, name: `${prefix} CSCI`, idCode: uniq("E").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+  return id;
+};
+
+describe("요구사항 공학: 검증 방법과 출처", () => {
+  it("체계 요구사항의 검증 방법은 SSRS 4장, 출처 항목은 3장 표의 출처 칸에 들어간다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "SSRS", { name: "검증방법체계" });
+    const pid = project.id as string;
+
+    const meta = (await api.get(`/projects/${pid}/requirement-meta`).expect(200)).body;
+    expect(meta.verificationMethods.map((m: { label: string }) => m.label)).toEqual(["데모", "시험", "분석", "검사"]);
+
+    const s1 = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "표적 탐지", source: "제안요청서", sourceRef: "3.1.2", verificationMethods: ["TEST", "DEMO"] }).expect(201)).body;
+    expect(s1).toMatchObject({ sourceRef: "3.1.2", verificationMethods: ["DEMO", "TEST"] });
+    const s2 = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "표적 추적" }).expect(201)).body;
+    expect(s2.verificationMethods).toEqual([]);
+    await api.post(`/projects/${pid}/requirements`, { category: "SFR", verificationMethods: ["SIMULATION"] }).expect(422);
+
+    expect((await rowsIn(api, pid, doc.id, "3.2", "req-spec:3.2"))!.find((r) => r[0] === s1.id)![2]).toBe("제안요청서 3.1.2");
+    expect(await rowsIn(api, pid, doc.id, "4", "req-verify")).toEqual([[s1.id, "표적 탐지", "데모, 시험"], [s2.id, "표적 추적", "추후결정"]].sort((a, b) => a[0].localeCompare(b[0])));
+
+    // 고치면 표가 따라가고, 빈 배열은 지운다. 식별자를 바꿔도 남는다.
+    const renamed = uniq("R-VER");
+    const after = (await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(s2.id)}`, { id: renamed, verificationMethods: ["ANALYSIS"] }).expect(200)).body;
+    expect(after.verificationMethods).toEqual(["ANALYSIS"]);
+    expect((await rowsIn(api, pid, doc.id, "4", "req-verify"))!.find((r) => r[0] === renamed)![2]).toBe("분석");
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(s1.id)}`, { verificationMethods: [] }).expect(200);
+    const listed = (await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; verificationMethods: string[] }[];
+    expect(listed.find((r) => r.id === s1.id)!.verificationMethods).toEqual([]);
+    expect(listed.find((r) => r.id === renamed)!.verificationMethods).toEqual(["ANALYSIS"]);
+  });
+});
+
+describe("요구사항 공학: 설계 할당(CSC/CSU 여러 개)", () => {
+  it("할당은 CSC/CSU의 설계 식별자로 가는 추적 연결이고, SRS·SDD 추적성 표에 나온다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "SRS", { name: "할당체계" });
+    const pid = project.id as string;
+    const dev = await newDevice(api, pid, "ALC");
+    const other = await newDevice(api, pid, "ALO");
+    const c1 = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "탐지 CSC" }).expect(201)).body;
+    const u1 = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSU", name: "필터 CSU", parentUnitId: c1.id }).expect(201)).body;
+    const foreign = (await api.post(`/projects/${pid}/devices/${other}/units`, { level: "CSC", name: "다른 CSC" }).expect(201)).body;
+
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "탐지", allocatedUnitIds: [c1.id, u1.id] }).expect(201)).body;
+    expect(sw.allocatedUnitIds.sort()).toEqual([c1.id, u1.id].sort());
+    expect((await rowsIn(api, pid, doc.id, "3", "req-trace"))!.find((r) => r[0] === sw.id)![2]).toBe([c1.designIdentifier, u1.designIdentifier].sort().join(", "));
+
+    // 다른 CSCI의 구성 단위, 체계 요구사항의 할당은 거절한다
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { allocatedUnitIds: [foreign.id] }).expect(422);
+    const sys = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "체계" }).expect(201)).body;
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sys.id)}`, { allocatedUnitIds: [c1.id] }).expect(422);
+
+    // 같은 연결 행에 시험이 있으면 할당을 빼도 시험 연결은 남는다
+    const test = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "탐지 시험" }).expect(201)).body;
+    const links = (await api.get(`/projects/${pid}/traceability-links`).expect(200)).body as { id: string; requirementId: string; designId: string | null }[];
+    const row = links.find((l) => l.requirementId === sw.id && l.designId === c1.designIdentifier)!;
+    await api.patch(`/traceability-links/${row.id}`, { testId: test.id }).expect(200);
+    const after = (await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { allocatedUnitIds: [u1.id] }).expect(200)).body;
+    expect(after.allocatedUnitIds).toEqual([u1.id]);
+    const left = ((await api.get(`/projects/${pid}/traceability-links`).expect(200)).body as { requirementId: string; designId: string | null; testId: string | null }[]).filter((l) => l.requirementId === sw.id);
+    expect(left.map((l) => [l.designId, l.testId]).sort()).toEqual([[null, test.id], [u1.designIdentifier, null]].sort());
+
+    // 식별자를 바꿔도 할당이 따라간다
+    const renamed = uniq("R-ALC");
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { id: renamed }).expect(200);
+    const listed = (await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; allocatedUnitIds: string[] }[];
+    expect(listed.find((r) => r.id === renamed)!.allocatedUnitIds).toEqual([u1.id]);
+  });
+
+  it("설계 식별자를 직접 적어 만든 CSC도 할당하면 그 식별자로 설계 항목을 만든다", async () => {
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const dev = await newDevice(api, pid, "ALM");
+    const manual = uniq("D-MAN");
+    const c = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "수동 CSC", designIdentifier: manual }).expect(201)).body;
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, allocatedUnitIds: [c.id] }).expect(201)).body;
+    expect(sw.allocatedUnitIds).toEqual([c.id]);
+    const designs = (await api.get(`/projects/${pid}/design-items`).expect(200)).body as { id: string; softwareUnitId: string | null }[];
+    expect(designs.find((d) => d.id === manual)?.softwareUnitId).toBe(c.id);
+  });
+});
+
+describe("요구사항 공학: 엑셀의 새 열", () => {
+  it("출처 항목·검증 방법·할당 CSC/CSU를 내려받고 올린다", async () => {
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const dev = await newDevice(api, pid, "ALX");
+    const c = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "엑셀 CSC" }).expect(201)).body;
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "엑셀", sourceRef: "4.2", verificationMethods: ["INSPECTION"], allocatedUnitIds: [c.id] }).expect(201)).body;
+
+    const res = await request(testServer).get(`/api/v1/projects/${pid}/requirements-excel?filled=true`).set("Authorization", `Bearer ${api.token}`).buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (x: Buffer) => chunks.push(x));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.body as Buffer);
+    const ws = wb.getWorksheet("요구사항")!;
+    const header = (ws.getRow(1).values as string[]).slice(1);
+    const cell = (row: number, col: string) => String(ws.getRow(row).getCell(header.indexOf(col) + 1).value ?? "");
+    expect(cell(2, "출처 항목")).toBe("4.2");
+    expect(cell(2, "검증 방법")).toBe("검사");
+    expect(cell(2, "할당 CSC/CSU")).toBe("엑셀 CSC");
+
+    // 올리기: 검증 방법을 바꾸고, 모르는 방법은 그 행을 건너뛴다
+    ws.getRow(2).getCell(header.indexOf("검증 방법") + 1).value = "시험, 분석";
+    const bad = header.map((h) => (h === "기능구분" ? "SFR" : h === "검증 방법" ? "시뮬레이션" : h === "제목" ? "잘못" : ""));
+    ws.addRow(bad);
+    const up = (await request(testServer).post(`/api/v1/projects/${pid}/requirements-excel/import`).set("Authorization", `Bearer ${api.token}`)
+      .attach("file", Buffer.from(await wb.xlsx.writeBuffer()), { filename: "r.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }).expect(200)).body;
+    expect(JSON.stringify(up.skipped)).toContain("시뮬레이션");
+    const listed = (await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; verificationMethods: string[]; allocatedUnitIds: string[] }[];
+    expect(listed.find((r) => r.id === sw.id)).toMatchObject({ verificationMethods: ["TEST", "ANALYSIS"], allocatedUnitIds: [c.id] });
+    expect(listed).toHaveLength(1);
+
+    // 체계 요구사항이 추적 연결로 CSC의 설계 식별자에 이어져 있어도, 내려받은 파일을 그대로 올리면 건너뛰는 행이 없다
+    const sys = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "체계" }).expect(201)).body;
+    await api.post(`/traceability-links`, { requirementId: sys.id, designId: c.designIdentifier }).expect(201);
+    const again = await request(testServer).get(`/api/v1/projects/${pid}/requirements-excel?filled=true`).set("Authorization", `Bearer ${api.token}`).buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (x: Buffer) => chunks.push(x));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+    const same = (await request(testServer).post(`/api/v1/projects/${pid}/requirements-excel/import`).set("Authorization", `Bearer ${api.token}`)
+      .attach("file", again.body as Buffer, { filename: "r.xlsx", contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }).expect(200)).body;
+    expect(same.skipped).toEqual([]);
+  });
+});
