@@ -1994,6 +1994,35 @@ paths:
       description: "항목은 무기체계 소프트웨어 개발 및 관리 매뉴얼의 단계별 '산출물 검토시 고려할 사항' 가운데 자료로 판단할 수 있는 것이고, 각 항목에 근거(basis)가 있다. 회의 날짜는 일정의 마일스톤 이름에 회의 약어가 들어 있는 것에서 읽는다."
       responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog }" } }
 
+  /projects/{projectId}/requirement-baselines:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "요구사항 기준선 목록(최신순) — 검토회의, 이름, 메모, 고정한 사람·시각, 요구사항·시험 수"
+      responses: { "200": { description: "[{ id, milestone, name, note, createdAt, createdByName, requirements, tests }]" } }
+    post:
+      tags: [Traceability]
+      summary: "지금의 요구사항·시험·연결을 검토회의 기준선으로 고정한다(편집 권한, 감사 로그 REQUIREMENT_BASELINE_CREATED). 기준선은 고치거나 지울 수 없다"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [milestone]
+              properties:
+                milestone: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }
+                name: { type: string, maxLength: 200, description: "비우면 '{회의} 기준선'" }
+                note: { type: string, maxLength: 4000 }
+      responses: { "201": { description: "{ id, milestone, name, note, createdAt, requirements, tests }" }, "400": { description: 입력 오류 } }
+
+  /projects/{projectId}/requirement-baselines/{baselineId}/diff:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: baselineId, in: path, required: true, schema: { type: string, format: uuid } }, { name: to, in: query, required: false, schema: { type: string, format: uuid }, description: "다른 기준선과 비교(없으면 지금 자료와 비교)" }]
+    get:
+      tags: [Traceability]
+      summary: "기준선과 지금 자료(또는 다른 기준선)의 차이 — 요구사항·시험별 추가·삭제·변경과 바뀐 칸(전·후)"
+      responses: { "200": { description: "{ from, to, requirements: [{ id, kind: added|removed|changed, name, changes: [{ field, label, before, after }] }], tests, summary: { added, removed, changed } }" }, "404": { description: 이 프로젝트의 기준선이 아님 } }
+
   /projects/{projectId}/documents/{documentId}/progress:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: documentId, in: path, required: true, schema: { type: string } }]
     get:

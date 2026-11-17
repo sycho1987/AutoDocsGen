@@ -18,7 +18,7 @@ interface QueryResult {
 
 // section_templates.sample_content / content_block_revisions.payload — 이 스키마의 JSONB 컬럼은 이 둘뿐이다.
 // pg는 jsonb 컬럼을 읽을 때 자동으로 파싱된 객체를 돌려주므로, SQLite(TEXT 저장)에서도 같은 모양을 맞춘다.
-const JSON_COLUMNS = new Set(["sample_content", "payload", "detail", "id_rules", "test_spec"]);
+const JSON_COLUMNS = new Set(["sample_content", "payload", "detail", "id_rules", "test_spec", "snapshot"]);
 
 // '1','1.1','4.2.2.3' 같은 장번호를 숫자 자릿수 기준으로 정렬하기 위한 키.
 // Postgres 쪽 schema.sql의 chapter_sort_key(unnest+string_agg, plpgsql) SQL 함수와 동일한 결과를 내는 JS 버전.

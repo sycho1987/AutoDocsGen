@@ -396,6 +396,19 @@ CREATE TABLE requirement_parents (
   UNIQUE (requirement_id, parent_requirement_id)
 );
 
+-- 요구사항 기준선(검토회의 시점의 요구사항·시험·연결 스냅숏). 기록이므로 지우지 않는다(services/requirementBaselines.ts).
+CREATE TABLE requirement_baselines (
+  id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  project_id  TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  milestone   TEXT NOT NULL CHECK (milestone IN ('SRR','SFR','SSR','PDR','CDR','TRR')),
+  name        TEXT NOT NULL,
+  note        TEXT,
+  snapshot    TEXT NOT NULL,
+  created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT (now())
+);
+CREATE INDEX idx_requirement_baselines_project ON requirement_baselines(project_id, created_at);
+
 -- Use Case(등록·요구사항 연결·목록). 식별자(code)는 프로젝트 안에서만 유일하다(routes/useCases.ts).
 CREATE TABLE use_cases (
   id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),

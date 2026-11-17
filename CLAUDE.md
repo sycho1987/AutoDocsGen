@@ -91,6 +91,7 @@
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
   요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
+- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다. 기준선은 기록이라 고치거나 지우지 않는다.
 - 검토회의 순서로 작성하는 화면은 `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?stage=system|software|design|test`, 탭 본문 `pages/requirements/StageTabs.tsx`).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도는 `services/milestoneReadiness.ts`: 항목은 매뉴얼 2장 "산출물 검토시 고려할 사항"에서 자료로 판단할 수 있는 것만, 항목마다 근거 조항을 단다(근거 없는 규칙을 만들지 않는다).
 - 진행 중인 기능이다: 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR) 중심의 요구사항 공학으로 확장하고 있다(도구 화면이 중심, 엑셀은 수단).

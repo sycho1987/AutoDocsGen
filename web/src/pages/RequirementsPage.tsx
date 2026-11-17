@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { MilestoneReadiness, RequirementItem, RequirementMeta, TestCase, TraceLink, UseCase } from "../api/traceability-types";
+import type { BaselineDiff, MilestoneReadiness, RequirementBaseline, RequirementItem, RequirementMeta, TestCase, TraceLink, UseCase } from "../api/traceability-types";
 import type { Device, SoftwareUnit } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { Tabs } from "../components/Tabs";
@@ -10,6 +10,7 @@ import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { useProjectName } from "../lib/useProjectName";
+import { BaselineCard } from "./requirements/BaselineCard";
 import { DesignTab, DeviceFilter, type Patch, SoftwareTab, SystemTab, TestTab } from "./requirements/StageTabs";
 import { ReadinessCard } from "./traceability/ReadinessCard";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
@@ -43,6 +44,8 @@ export function RequirementsPage() {
   const [units, setUnits] = useState<SoftwareUnit[]>([]);
   const [meta, setMeta] = useState<RequirementMeta | null>(null);
   const [readiness, setReadiness] = useState<MilestoneReadiness[]>([]);
+  const [baselines, setBaselines] = useState<RequirementBaseline[]>([]);
+  const [marks, setMarks] = useState<Map<string, "added" | "changed">>(new Map());
   const [deviceFilter, setDeviceFilter] = useState("");
   const [specId, setSpecId] = useState<string | null>(null);
   const [testSpecId, setTestSpecId] = useState<string | null>(null);
@@ -60,6 +63,11 @@ export function RequirementsPage() {
     setLinks(l);
     setUseCases(uc);
     setReadiness(rd.milestones);
+    // 가장 최근 기준선 이후 추가·변경된 요구사항을 표에 표시한다.
+    const bl = await api.get<RequirementBaseline[]>(`/projects/${projectId}/requirement-baselines`);
+    setBaselines(bl);
+    const diff = bl[0] ? await api.get<BaselineDiff>(`/projects/${projectId}/requirement-baselines/${bl[0].id}/diff`) : null;
+    setMarks(new Map((diff?.requirements ?? []).filter((c) => c.kind !== "removed").map((c) => [c.id, c.kind as "added" | "changed"])));
   }
 
   async function reloadStructure() {
@@ -96,7 +104,7 @@ export function RequirementsPage() {
   const current = STAGES.find((s) => s.id === stage)!;
   const specOf = specId ? requirements.find((r) => r.id === specId) ?? null : null;
   const testSpecOf = testSpecId ? tests.find((t) => t.id === testSpecId) ?? null : null;
-  const common = { meta, canEdit, busy, save, openSpec: setSpecId };
+  const common = { meta, canEdit, busy, save, openSpec: setSpecId, marks };
   const count = (codes: readonly string[]) => readiness.filter((m) => codes.includes(m.code) && m.status === "blocked").length;
 
   return (
@@ -150,6 +158,7 @@ export function RequirementsPage() {
             {stage === "design" && <DesignTab {...common} reqs={software} units={units} />}
             {stage === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} />}
           </section>
+          <BaselineCard key={stage} projectId={projectId} baselines={baselines} defaultMilestone={current.milestones[current.milestones.length - 1]} canEdit={canEdit} busy={busy} run={run} />
         </div>
       </Tabs>
 

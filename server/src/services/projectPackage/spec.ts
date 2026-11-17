@@ -122,6 +122,9 @@ export const SPECS: Spec[] = [
     refs: { requirement_id: "requirement", design_id: "design", test_id: "test", device_id: "device", software_unit_id: "unit", source_file_id: "file" },
     scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`,
     natural: ["requirement_id", "design_id", "test_id", "device_id", "software_unit_id", "source_file_id"], keep: true, label: (r) => `추적 ${s(r.requirement_id)}`, order: "t.requirement_id, t.id" },
+  // 요구사항 기준선(기록): 바꾸지 않고 그대로 둔다. 스냅숏 안의 식별자는 그때의 값이라 바꾸지 않는다(import.ts가 알려진 칸만 남긴다).
+  { table: "requirement_baselines", pk: "id", projectCol: "project_id", cols: ["milestone", "name", "note", "snapshot", "created_by", "created_at"],
+    refs: { created_by: "user" }, scope: `t.project_id = $1`, keep: true, label: (r) => `${s(r.milestone)} ${s(r.name)}`, order: "t.created_at, t.id" },
   { table: "project_schedule_items", pk: "id", projectCol: "project_id", cols: ["kind", "group_name", "name", "start_date", "end_date", "sort_order", "created_at"],
     refs: {}, scope: `t.project_id = $1`, natural: ["kind", "name", "start_date"], label: (r) => s(r.name), order: "t.sort_order, t.created_at" },
 ];

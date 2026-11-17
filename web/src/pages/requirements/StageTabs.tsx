@@ -14,6 +14,14 @@ interface Common {
   busy: boolean;
   save: (id: string, patch: Patch) => void;
   openSpec: (id: string) => void;
+  /** 가장 최근 기준선 이후 추가·변경된 요구사항(기준선이 없으면 비어 있음) */
+  marks: Map<string, "added" | "changed">;
+}
+
+/** 기준선 이후 바뀐 행 표시 */
+function Mark({ kind }: { kind: "added" | "changed" | undefined }) {
+  if (!kind) return null;
+  return <span className={`badge ${kind === "added" ? "badge-info" : "badge-warning"} ml-1`}>{kind === "added" ? "기준선 후 추가" : "기준선 후 변경"}</span>;
 }
 
 const methodLabel = (meta: RequirementMeta | null, codes: string[] | undefined) =>
@@ -87,6 +95,7 @@ export function SystemTab({ reqs, all, create, ...c }: Common & { reqs: Requirem
                   <td className="nowrap">
                     {r.id}
                     {c.canEdit && <SpecButton id={r.id} onClick={() => c.openSpec(r.id)} />}
+                    <Mark kind={c.marks.get(r.id)} />
                   </td>
                   <td><InlineText label={`${r.id} 제목`} value={r.title} disabled={!c.canEdit} onSave={(v) => c.save(r.id, { title: v })} /></td>
                   <td><SubcategorySelect label={`${r.id} 세부 구분`} meta={c.meta} category={r.category} system value={r.subcategory} disabled={!c.canEdit} onSave={(v) => c.save(r.id, { subcategory: v })} /></td>
@@ -162,6 +171,7 @@ export function SoftwareTab({ reqs, system, devices, create, ...c }: Common & { 
                   <td className="nowrap">
                     {r.id}
                     {c.canEdit && <SpecButton id={r.id} onClick={() => c.openSpec(r.id)} />}
+                    <Mark kind={c.marks.get(r.id)} />
                   </td>
                   <td>{d ? deviceCode(d) : r.deviceId}</td>
                   <td><InlineText label={`${r.id} 제목`} value={r.title} disabled={!c.canEdit} onSave={(v) => c.save(r.id, { title: v })} /></td>
@@ -260,6 +270,7 @@ export function DesignTab({ reqs, units, ...c }: Common & { reqs: RequirementIte
                   <td className="nowrap">
                     {r.id}
                     {c.canEdit && <SpecButton id={r.id} onClick={() => c.openSpec(r.id)} />}
+                    <Mark kind={c.marks.get(r.id)} />
                   </td>
                   <td>{requirementName(r) || "-"}</td>
                   <td>{!hasSection ? <span className="hint">양식에 칸 없음</span> : decided ? <span className="badge badge-success">작성</span> : <span className="badge badge-warning">미작성</span>}</td>
@@ -340,7 +351,10 @@ export function TestTab({ reqs, tests, links, addTest, openTest, ...c }: Common 
               const needs = (r.verificationMethods ?? []).includes("TEST");
               return (
                 <tr key={r.id}>
-                  <td className="nowrap">{r.id}</td>
+                  <td className="nowrap">
+                    {r.id}
+                    <Mark kind={c.marks.get(r.id)} />
+                  </td>
                   <td>{requirementName(r) || "-"}</td>
                   <td>{methodLabel(c.meta, r.verificationMethods) || <span className="badge badge-warning">미정</span>}</td>
                   <td>

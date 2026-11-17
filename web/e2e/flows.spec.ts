@@ -817,6 +817,21 @@ test("요구사항 공학: 체계 요구사항 → SW 요구사항 → 할당 �
   await page.keyboard.press("Escape");
   await expect(testRow).not.toContainText("시험 없음");
   await expect(testRow.getByRole("button", { name: /시험 명세$/ })).toContainText("시험 전");
+
+  // 기준선: 지금 내용을 고정한 뒤 제목을 고치면, 표에 "기준선 후 변경"이 붙고 비교에 바뀐 칸이 보인다
+  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
+  const baselineCard = page.locator("section", { has: page.getByRole("heading", { name: "요구사항 기준선" }) });
+  await baselineCard.getByLabel("검토회의").selectOption("SFR");
+  await baselineCard.getByRole("button", { name: "지금 내용으로 고정" }).click();
+  await expect(baselineCard.getByRole("button", { name: "SFR 기준선" })).toBeVisible();
+  await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 0건");
+  const sysRow2 = rowOf("E2E 체계 요구사항");
+  await sysRow2.getByLabel(`${sysId} 제목`).fill("E2E 체계 요구사항 수정");
+  await sysRow2.getByLabel(`${sysId} 제목`).press("Enter");
+  const editedRow = rowOf("E2E 체계 요구사항 수정");
+  await expect(editedRow).toContainText("기준선 후 변경");
+  await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 1건");
+  await expect(baselineCard.locator("tbody tr", { hasText: sysId })).toContainText("E2E 체계 요구사항 수정");
 });
 
 test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리도에 계층이 반영된다", async () => {

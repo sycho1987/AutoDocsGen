@@ -152,3 +152,26 @@ export interface MilestoneReadiness {
   status: "ready" | "warnings" | "blocked";
   findings: { code: string; severity: "error" | "warning"; message: string; basis: string; items: string[]; count: number }[];
 }
+
+/** 요구사항 기준선(검토회의 시점의 요구사항·시험·연결). 문서 버전을 묶는 형상 기준선과는 다르다 */
+export interface RequirementBaseline {
+  id: string;
+  milestone: string;
+  name: string;
+  note: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  requirements: number;
+  tests: number;
+}
+export interface BaselineChange {
+  id: string;
+  kind: "added" | "removed" | "changed";
+  name: string;
+  changes: { field: string; label: string; before: string; after: string }[];
+}
+export interface BaselineDiff {
+  requirements: BaselineChange[];
+  tests: BaselineChange[];
+  summary: { added: number; removed: number; changed: number };
+}

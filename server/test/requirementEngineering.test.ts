@@ -229,3 +229,67 @@ describe("요구사항 공학: 마일스톤 준비도", () => {
     expect(of(ms, "CDR").date).toBeNull();
   });
 });
+
+// 4단계: 기준선 고정과 비교
+describe("요구사항 공학: 기준선", () => {
+  type Change = { id: string; kind: string; changes: { field: string; before: string; after: string }[] };
+  type Diff = { requirements: Change[]; tests: Change[]; summary: { added: number; removed: number; changed: number } };
+
+  it("검토회의 시점을 고정하고, 그 뒤의 추가·삭제·변경을 칸 단위로 보여 준다", async () => {
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const dev = await newDevice(api, pid, "BSL");
+    const csc = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "기준 CSC" }).expect(201)).body;
+    const a = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "가", verificationMethods: ["TEST"] }).expect(201)).body;
+    const b = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "나" }).expect(201)).body;
+
+    await api.post(`/projects/${pid}/requirement-baselines`, { milestone: "XYZ" }).expect(422);
+    const base = (await api.post(`/projects/${pid}/requirement-baselines`, { milestone: "SSR", note: "SSR 회의 결과 반영" }).expect(201)).body;
+    expect(base).toMatchObject({ milestone: "SSR", name: "SSR 기준선", requirements: 2, tests: 0 });
+
+    let diff = (await api.get(`/projects/${pid}/requirement-baselines/${base.id}/diff`).expect(200)).body as Diff;
+    expect(diff.summary).toEqual({ added: 0, removed: 0, changed: 0 });
+
+    // 고정한 뒤에도 편집은 된다. 바뀐 칸이 전·후로 보인다.
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(a.id)}`, { title: "가 수정", verificationMethods: ["TEST", "ANALYSIS"], allocatedUnitIds: [csc.id] }).expect(200);
+    // (지운 뒤에 만들면 빈 번호를 다시 받아 "변경"으로 보이므로 먼저 만든다)
+    const c = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "다" }).expect(201)).body;
+    await api.delete(`/projects/${pid}/requirements/${encodeURIComponent(b.id)}?confirm=true`).expect(204);
+    const t = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "가 시험" }).expect(201)).body;
+    diff = (await api.get(`/projects/${pid}/requirement-baselines/${base.id}/diff`).expect(200)).body as Diff;
+    expect(diff.summary).toEqual({ added: 2, removed: 1, changed: 1 });
+    const changed = diff.requirements.find((r) => r.id === a.id)!;
+    expect(changed.kind).toBe("changed");
+    expect(Object.fromEntries(changed.changes.map((x) => [x.field, [x.before, x.after]]))).toEqual({ title: ["가", "가 수정"], verification: ["시험", "시험, 분석"], allocation: ["", "CSC 기준 CSC"] });
+    expect(diff.requirements.find((r) => r.id === b.id)!.kind).toBe("removed");
+    expect(diff.requirements.find((r) => r.id === c.id)!.kind).toBe("added");
+    expect(diff.tests.map((x) => [x.id, x.kind])).toEqual([[t.id, "added"]]);
+
+    // 두 기준선끼리 비교, 목록, 다른 프로젝트의 기준선은 404
+    const pdr = (await api.post(`/projects/${pid}/requirement-baselines`, { milestone: "PDR", name: "PDR 직전" }).expect(201)).body;
+    const between = (await api.get(`/projects/${pid}/requirement-baselines/${base.id}/diff?to=${pdr.id}`).expect(200)).body as Diff & { to: { name: string } };
+    expect(between.to.name).toBe("PDR 직전");
+    expect(between.summary).toEqual(diff.summary);
+    const listed = (await api.get(`/projects/${pid}/requirement-baselines`).expect(200)).body as { id: string; createdByName: string | null }[];
+    expect(listed.map((x) => x.id)).toEqual([pdr.id, base.id]);
+    expect(listed[0].createdByName).toBeTruthy();
+    const other = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    await api.get(`/projects/${other}/requirement-baselines/${base.id}/diff`).expect(404);
+    await api.get(`/projects/${pid}/requirement-baselines/not-a-uuid/diff`).expect(404);
+
+    // 프로젝트 이전(새 프로젝트로 가져오기)에 기준선이 그대로 따라간다
+    const pkg = await request(testServer).get(`/api/v1/projects/${pid}/package`).set("Authorization", `Bearer ${api.token}`).buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (x: Buffer) => chunks.push(x));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+    const imported = await request(testServer).post(`/api/v1/project-imports`).set("Authorization", `Bearer ${api.token}`)
+      .attach("package", pkg.body as Buffer, { filename: "pkg.zip", contentType: "application/zip" }).field("mode", "new").field("newName", uniq("기준선사본")).expect(201);
+    const copyId = imported.body.report.project.id as string;
+    const copied = (await api.get(`/projects/${copyId}/requirement-baselines`).expect(200)).body as { id: string; name: string; requirements: number }[];
+    expect(copied.map((x) => [x.name, x.requirements])).toEqual([["PDR 직전", 2], ["SSR 기준선", 2]]);
+    const copiedDiff = (await api.get(`/projects/${copyId}/requirement-baselines/${copied[1].id}/diff?to=${copied[0].id}`).expect(200)).body as Diff;
+    expect(copiedDiff.summary).toEqual(diff.summary);
+  });
+});

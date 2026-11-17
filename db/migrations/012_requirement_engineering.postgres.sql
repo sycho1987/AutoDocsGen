@@ -3,3 +3,16 @@
 -- CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 설계 식별자)로 둔다(services/requirementAllocations.ts).
 ALTER TABLE requirement_items ADD COLUMN IF NOT EXISTS source_ref TEXT;            -- 출처의 항목 번호
 ALTER TABLE requirement_items ADD COLUMN IF NOT EXISTS verification_methods TEXT;  -- 검증 방법 코드 목록 'DEMO,TEST,ANALYSIS,INSPECTION'
+
+-- 요구사항 기준선(검토회의 시점의 요구사항·시험·연결 스냅숏). 기록이므로 지우지 않는다(services/requirementBaselines.ts).
+CREATE TABLE IF NOT EXISTS requirement_baselines (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  milestone   TEXT NOT NULL CHECK (milestone IN ('SRR','SFR','SSR','PDR','CDR','TRR')),
+  name        TEXT NOT NULL,
+  note        TEXT,
+  snapshot    JSONB NOT NULL,
+  created_by  UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_requirement_baselines_project ON requirement_baselines(project_id, created_at);
