@@ -4,7 +4,7 @@ import { requireAdmin } from "../auth";
 import { asyncHandler, unprocessable } from "../http";
 
 // 감사 로그 조회(관리자 전용). 지우거나 고치는 API는 없다.
-export const auditRouter = Router();
+export const auditRouter = Router({ caseSensitive: true });
 auditRouter.use(requireAdmin);
 
 const COLUMNS = `id, at, actor_id AS "actorId", actor_name AS "actorName", actor_role AS "actorRole", action,

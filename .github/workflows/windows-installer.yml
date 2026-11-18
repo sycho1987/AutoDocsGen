@@ -49,6 +49,9 @@ jobs:
 
       - name: 설치 파일 만들기
         run: node packaging/windows/build.mjs
+        env:
+          # 한글 문서 가져오기용 rhwp 도구를 gh로 공개 릴리스에서 받는다(build.mjs의 bundleRhwp).
+          GH_TOKEN: ${{ github.token }}
 
       - name: 설치 → 기능 확인 → 제거
         shell: pwsh

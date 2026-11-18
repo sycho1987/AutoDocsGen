@@ -1,24 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
-import type { Device, SoftwareUnit } from "../../api/types";
+import type { Device } from "../../api/types";
+import { useUnits } from "./useUnits";
 import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
 
 // 요구사항·설계·시험 입력의 공통 부품: 기능구분, 담당 CSCI, 담당 CSC/CSU(둘 다 선택 — 지정하지 않으면 체계 수준)와
 // 다음 식별자 추천(식별자 규칙대로 서버가 번호를 붙인다. 직접 입력도 가능).
 import { type Assign } from "./assign";
-
-function useUnits(projectId: string, deviceId: string) {
-  const [loaded, setLoaded] = useState<{ deviceId: string; units: SoftwareUnit[] } | null>(null);
-  useEffect(() => {
-    if (!deviceId) return;
-    let live = true;
-    api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}/units`).then((units) => live && setLoaded({ deviceId, units })).catch(() => live && setLoaded({ deviceId, units: [] }));
-    return () => {
-      live = false;
-    };
-  }, [projectId, deviceId]);
-  return deviceId && loaded?.deviceId === deviceId ? loaded.units : [];
-}
 
 export function AssignFields({
   projectId,

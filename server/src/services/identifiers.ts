@@ -166,7 +166,37 @@ export async function nextId(db: Db, projectId: string, kind: Kind, a: Assignmen
     if (dev) token = deviceToken(dev as { id: string; idCode: string | null });
   }
   const used = await usedNumbers(db, rules, kind, token, category);
+  // 요구사항 기준선에 든 식별자는 지금 지워졌어도 다시 쓰지 않는다(기준선 비교에서 다른 항목이 "변경"으로 보이지 않게).
+  if (kind !== "design") {
+    const prefix = [rules.prefixes[kind], token, category, ""].join(rules.separator);
+    for (const id of await baselineIds(db, projectId, kind)) {
+      const tail = id.startsWith(prefix) ? id.slice(prefix.length) : "";
+      if (/^\d{3,}$/.test(tail)) used.add(Number(tail));
+    }
+  }
   return formatId(rules, kind, token, category, pickNumber(used, bucketOfUnit(rules, units, a.unitId)));
+}
+
+// 기준선은 고치거나 지우지 않는 기록이라 기준선 id별로 식별자 목록을 기억해 둔다(엑셀 올리기처럼 nextId를 여러 번 불러도 스냅숏을 한 번만 읽는다).
+const baselineIdCache = new Map<string, { requirement: string[]; test: string[] }>();
+
+/** 이 프로젝트의 요구사항 기준선에 든 요구사항·시험 식별자. */
+async function baselineIds(db: Db, projectId: string, kind: "requirement" | "test"): Promise<string[]> {
+  const ids = (await q(db, `SELECT id FROM requirement_baselines WHERE project_id = $1`, [projectId])).map((r) => String(r.id));
+  const out: string[] = [];
+  for (const bid of ids) {
+    let hit = baselineIdCache.get(bid);
+    if (!hit) {
+      const raw = (await q(db, `SELECT snapshot FROM requirement_baselines WHERE id = $1`, [bid]))[0]?.snapshot;
+      const snap = (typeof raw === "string" ? JSON.parse(raw) : raw) as { requirements?: { id?: unknown }[]; tests?: { id?: unknown }[] } | null;
+      const idsOf = (list: unknown) => (Array.isArray(list) ? list.map((x) => String((x as { id?: unknown })?.id ?? "")).filter(Boolean) : []);
+      hit = { requirement: idsOf(snap?.requirements), test: idsOf(snap?.tests) };
+      if (baselineIdCache.size > 1000) baselineIdCache.clear();
+      baselineIdCache.set(bid, hit);
+    }
+    out.push(...hit[kind]);
+  }
+  return out;
 }
 
 /** 새 CSC/CSU의 설계식별자(구조 설계, 기능구분 SFR): CSC = k00, CSU = k00 + j. */
@@ -188,9 +218,9 @@ export async function nextUnitDesignId(db: Db, projectId: string, unit: { device
 // ───────────── 식별자 바꾸기(참조를 함께 옮긴다) ─────────────
 
 const COPY_COLUMNS: Record<Kind, string> = {
-  requirement: "project_id, category, description, device_id, software_unit_id, created_at",
+  requirement: "project_id, category, description, device_id, software_unit_id, created_at, title, source, subcategory, design_overview, design_decisions, source_ref, verification_methods",
   design: "project_id, type, description, category, device_id, software_unit_id, created_at",
-  test: "project_id, description, category, device_id, software_unit_id, created_at",
+  test: "project_id, status, description, category, device_id, software_unit_id, created_at, purpose, assumptions, problems, test_date, test_place, tester, witness, result_summary, test_spec",
 };
 const LINK_COLUMN: Record<Kind, string> = { requirement: "requirement_id", design: "design_id", test: "test_id" };
 
@@ -204,6 +234,19 @@ export async function renameItem(db: Db, kind: Kind, projectId: string, oldId: s
   await db.query(`INSERT INTO ${t} (id, ${COPY_COLUMNS[kind]}) SELECT $1, ${COPY_COLUMNS[kind]} FROM ${t} WHERE id = $2`, [newId, oldId]);
   if (kind === "requirement") await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
   await db.query(`UPDATE traceability_links SET ${LINK_COLUMN[kind]} = $1 WHERE ${LINK_COLUMN[kind]} = $2`, [newId, oldId]);
+  if (kind === "requirement") {
+    await db.query(`UPDATE requirement_use_cases SET requirement_id = $1 WHERE requirement_id = $2`, [newId, oldId]);
+    // 상위 요구사항 목록(여러 개)의 양쪽 참조
+    await db.query(`UPDATE requirement_parents SET requirement_id = $1 WHERE requirement_id = $2`, [newId, oldId]);
+    await db.query(`UPDATE requirement_parents SET parent_requirement_id = $1 WHERE parent_requirement_id = $2`, [newId, oldId]);
+  }
+  // 이 항목에서 자동으로 만든 문서 절(SRS 2.2.n, STD 7.n)도 새 식별자를 따라간다.
+  if (kind !== "design") {
+    await db.query(
+      `UPDATE document_sections SET generated_key = $1 WHERE generated_key = $2 AND generated_kind LIKE $3 AND project_document_id IN (SELECT id FROM project_documents WHERE project_id = $4)`,
+      [newId, oldId, kind === "requirement" ? "req-%" : "test-%", projectId]
+    );
+  }
   await db.query(`DELETE FROM ${t} WHERE id = $1`, [oldId]);
   if (kind === "requirement" && parent) await db.query(`UPDATE requirement_items SET parent_requirement_id = $1 WHERE id = $2`, [parent === oldId ? newId : parent, newId]);
 }
@@ -356,4 +399,25 @@ export async function applyRenumber(db: Db, projectId: string, plan: Awaited<Ret
   for (const c of plan.creates) {
     await db.query(`INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,'STRUCTURE',$3,$4,$5,$6)`, [c.id, projectId, c.unit.name, DEFAULT_CATEGORY, c.unit.deviceId, c.unit.id]);
   }
+}
+
+// ───────────── Use Case 식별자 ─────────────
+
+export const USE_CASE_PREFIX = "UC";
+
+/** 다음 Use Case 식별자: UC-{CSCI 약어}-{기능구분}-{NNN}. 프로젝트 안에서 빈 번호 가운데 가장 작은 것(Use Case 식별자는 프로젝트 안에서만 유일하다). */
+export async function nextUseCaseCode(db: Db, projectId: string, a: { category?: string | null; deviceId?: string | null }): Promise<string> {
+  const { rules, system } = await loadRules(db, projectId);
+  let token = system;
+  if (a.deviceId) {
+    const dev = (await q(db, `SELECT id, id_code AS "idCode" FROM devices WHERE id = $1 AND project_id = $2`, [a.deviceId, projectId]))[0];
+    if (dev) token = deviceToken(dev as { id: string; idCode: string | null });
+  }
+  const prefix = [USE_CASE_PREFIX, token, a.category || DEFAULT_CATEGORY, ""].join(rules.separator);
+  const used = new Set<number>();
+  for (const r of await q(db, `SELECT code FROM use_cases WHERE project_id = $1`, [projectId])) {
+    const code = String(r.code);
+    if (code.startsWith(prefix) && /^\d{3,}$/.test(code.slice(prefix.length))) used.add(Number(code.slice(prefix.length)));
+  }
+  return prefix + String(pickNumber(used, 0)).padStart(3, "0");
 }

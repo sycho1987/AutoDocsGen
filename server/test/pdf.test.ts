@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { CHROME_PATH } from "../src/services/chrome";
 import { renderVersionPdf } from "../src/services/pdfExport";
-import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
+import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient, pdfStr } from "./helpers";
 
 // 서식 회귀를 잡기 위한 테스트: 픽셀이 아니라 텍스트·구조(쪽수, 쪽번호, 목차 쪽번호, 머리말/꼬리말, 삭제된 문구)를 확인한다.
 // 실제 Chrome으로 PDF를 만들기 때문에 Chrome이 없는 환경에서는 건너뛴다.
@@ -13,7 +13,7 @@ async function pageItems(bytes: Uint8Array): Promise<string[][]> {
   const pages: string[][] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const content = await (await doc.getPage(i)).getTextContent();
-    pages.push(content.items.map((it) => ("str" in it ? it.str : "")));
+    pages.push(content.items.map((it) => ("str" in it ? pdfStr(it.str) : "")));
   }
   return pages;
 }
@@ -164,7 +164,8 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기: 여러 쪽에 걸친 표", () =
     for (const i of tablePages) {
       expect(["번호", "식별자", "설명"].every((h) => items[i].includes(h)), `${i + 1}번째 쪽 머리행`).toBe(true);
     }
-    expect(tablePages.filter((i) => pages[i].includes("행이 많은 표"))).toEqual([tablePages[0]]);
+    // 낱말이 항목으로 나뉘어 읽힐 수 있으므로 공백을 빼고 비교한다.
+    expect(tablePages.filter((i) => squash(pages[i]).includes("행이많은표"))).toEqual([tablePages[0]]);
   });
 
   it("표는 앞 절의 내용과 같은 쪽에서 시작한다(통째로 다음 쪽으로 밀려 빈 공간이 생기지 않음)", () => {

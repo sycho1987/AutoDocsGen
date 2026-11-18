@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import type { BlockType, CheckResult, DiagramTypeInfo, DocumentProgress, ProjectDocumentDetail, ProjectMember } from "../api/types";
 import { ProgressBar } from "../components/ProgressBar";
 import { StatusBadge } from "../components/StatusBadge";
-import { Breadcrumb } from "../components/Breadcrumb";
+import { BackLink } from "../components/BackLink";
 import { useProjectName } from "../lib/useProjectName";
 import { editorHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
@@ -122,9 +122,9 @@ export function DocumentEditorPage() {
 
   return (
     <div>
-      {projectId && <Breadcrumb items={[{ label: projectName, to: `/projects/${projectId}` }, { label: `${detail.documentTypeCode} 문서 편집기` }]} />}
       <div className="page-header">
         <div>
+          {projectId && <BackLink to={`/projects/${projectId}`} label={`${projectName || "프로젝트"} 홈`} />}
           <h1>
             {detail.documentTypeCode} 문서 편집기
             {detail.deviceName && <span className="hint"> ({detail.deviceName})</span>}

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api } from "../../api/client";
+import { deleteWithConfirm } from "../../lib/deleteWithConfirm";
 import type { Device, SoftwareUnit, SoftwareUnitLevel } from "../../api/types";
 
 interface Deps {
@@ -17,21 +18,8 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
   const [unitsByDevice, setUnitsByDevice] = useState<Record<string, SoftwareUnit[]>>({});
 
   async function loadUnits(deviceId: string) {
-    const units = await api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${deviceId}/units`);
+    const units = await api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}/units`);
     setUnitsByDevice((prev) => ({ ...prev, [deviceId]: units }));
-  }
-
-  /** 삭제 요청: 확인 → 딸린 데이터가 있으면 서버가 409로 영향을 알려 주므로, 그 내용을 보여 주고 한 번 더 확인한 뒤 다시 요청한다. */
-  async function deleteWithConfirm(path: string, firstQuestion?: string): Promise<boolean> {
-    try {
-      if (firstQuestion && !window.confirm(firstQuestion)) return false;
-      await api.delete(path);
-    } catch (err) {
-      if (!(err instanceof ApiError) || err.status !== 409) throw err;
-      if (!window.confirm(`${err.detail ?? err.message}\n\n계속 삭제할까요?`)) return false;
-      await api.delete(`${path}?confirm=true`);
-    }
-    return true;
   }
 
   return {
@@ -39,6 +27,8 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
     setDevices,
     expandedDeviceId,
     unitsByDevice,
+    /** 화면 밖에서 CSC/CSU가 바뀌었을 때(한글 문서 가져오기 등) 펼쳐 둔 CSCI의 목록을 다시 읽는다. */
+    refreshUnits: () => Promise.all(Object.keys(unitsByDevice).map((id) => loadUnits(id))),
 
     addDevice(id: string, name: string, parentDeviceId?: string, idCode?: string) {
       return run(async () => {
@@ -49,7 +39,7 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
 
     setDeviceParent(deviceId: string, parentDeviceId: string | null) {
       return run(async () => {
-        await api.patch(`/projects/${projectId}/devices/${deviceId}`, { parentDeviceId });
+        await api.patch(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}`, { parentDeviceId });
         await reload();
       });
     },
@@ -78,11 +68,6 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
       });
     },
 
-    /** 펼친 CSCI의 CSC/CSU를 다시 읽는다(한글 문서 가져오기처럼 밖에서 구성이 바뀌었을 때). */
-    refreshUnits() {
-      return expandedDeviceId ? loadUnits(expandedDeviceId) : Promise.resolve();
-    },
-
     toggleDeviceExpand(deviceId: string) {
       if (expandedDeviceId === deviceId) {
         setExpandedDeviceId(null);
@@ -94,7 +79,7 @@ export function useDevices({ projectId, run, showError, reload }: Deps) {
 
     addUnit(deviceId: string, level: SoftwareUnitLevel, name: string, designIdentifier: string, parentUnitId?: string) {
       return run(async () => {
-        await api.post(`/projects/${projectId}/devices/${deviceId}/units`, { level, name, designIdentifier: designIdentifier || undefined, parentUnitId });
+        await api.post(`/projects/${projectId}/devices/${encodeURIComponent(deviceId)}/units`, { level, name, designIdentifier: designIdentifier || undefined, parentUnitId });
         await loadUnits(deviceId);
       });
     },

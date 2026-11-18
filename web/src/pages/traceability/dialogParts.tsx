@@ -11,7 +11,7 @@ export interface Common {
   /** 담당 CSCI 선택지(식별자 약어 포함) */
   devices: Device[];
   busy: boolean;
-  /** 요청을 실행하고 끝나면 목록·표를 다시 불러온다(TraceabilityPage) */
+  /** 요청을 실행하고 끝나면 목록·표를 다시 불러온다(요구사항 화면) */
   run: (action: () => Promise<void>) => Promise<void>;
   onClose: () => void;
 }

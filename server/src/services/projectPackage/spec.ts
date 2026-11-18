@@ -6,7 +6,7 @@ export type Row = Record<string, unknown>;
 /** 참조 대상의 종류. user·org는 계정·기관이라 이메일·이름으로 맞추고, 나머지는 프로젝트 안의 행이다. */
 export type RefType =
   | "project" | "device" | "unit" | "library" | "file" | "document" | "section" | "block" | "revision" | "version" | "baseline"
-  | "cr" | "decision" | "requirement" | "design" | "test" | "user" | "org";
+  | "cr" | "decision" | "requirement" | "design" | "test" | "usecase" | "user" | "org";
 
 /** 기본키가 사람이 정한 문자열(CR 번호·요구사항 식별자 등)이라 서버 사이에서도 같은 값을 쓰는 종류 */
 export const TEXT_KEY_TYPES: readonly RefType[] = ["cr", "requirement", "design", "test"];
@@ -71,7 +71,7 @@ export const SPECS: Spec[] = [
     refs: { device_id: "device", merged_into_document_id: "document" }, scope: `t.project_id = $1`, natural: ["document_type_code", "device_id"], selfRef: "merged_into_document_id",
     updatedAt: "updated_at", label: (r) => s(r.document_type_code), order: "t.created_at, t.document_type_code" },
   { table: "document_sections", ref: "section", pk: "id",
-    cols: ["project_document_id", "parent_section_id", "chapter_no", "title", "title_override", "order_index", "generated_kind", "generated_unit_id", "created_at"],
+    cols: ["project_document_id", "parent_section_id", "chapter_no", "title", "title_override", "order_index", "generated_kind", "generated_unit_id", "generated_key", "created_at"],
     refs: { project_document_id: "document", parent_section_id: "section", generated_unit_id: "unit" }, scope: PROJ_DOCS, natural: ["project_document_id", "chapter_no"], selfRef: "parent_section_id",
     extra: `(SELECT st.chapter_no FROM section_templates st WHERE st.id = t.template_section_id) AS template_chapter_no`,
     label: (r) => `${s(r.chapter_no)} ${s(r.title)}`, order: "t.project_document_id, t.order_index, t.chapter_no" },
@@ -104,16 +104,27 @@ export const SPECS: Spec[] = [
   { table: "committee_opinions", pk: "id", cols: ["decision_id", "member_id", "opinion", "signed"],
     refs: { decision_id: "decision", member_id: "user" }, scope: `t.decision_id IN (SELECT d.id FROM control_board_decisions d WHERE d.cr_no IN (${PROJ_CRS}))`, keep: true,
     label: () => "위원 의견", order: "t.decision_id, t.id" },
-  { table: "requirement_items", ref: "requirement", pk: "id", projectCol: "project_id", cols: ["category", "description", "parent_requirement_id", "device_id", "software_unit_id", "created_at"],
+  { table: "requirement_items", ref: "requirement", pk: "id", projectCol: "project_id", cols: ["category", "description", "parent_requirement_id", "device_id", "software_unit_id", "created_at", "title", "source", "subcategory", "design_overview", "design_decisions", "source_ref", "verification_methods"],
     refs: { parent_requirement_id: "requirement", device_id: "device", software_unit_id: "unit" }, scope: `t.project_id = $1`, selfRef: "parent_requirement_id", label: (r) => s(r.id), order: "t.created_at, t.id" },
+  { table: "requirement_parents", pk: "id", cols: ["requirement_id", "parent_requirement_id"], refs: { requirement_id: "requirement", parent_requirement_id: "requirement" },
+    scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`, natural: ["requirement_id", "parent_requirement_id"], keep: true,
+    label: (r) => `상위 요구사항 ${s(r.requirement_id)} ← ${s(r.parent_requirement_id)}`, order: "t.requirement_id, t.parent_requirement_id" },
+  { table: "use_cases", ref: "usecase", pk: "id", projectCol: "project_id", cols: ["code", "name", "category", "device_id", "created_at"], refs: { device_id: "device" },
+    scope: `t.project_id = $1`, natural: ["code"], label: (r) => s(r.code), order: "t.created_at, t.code" },
+  { table: "requirement_use_cases", pk: "id", cols: ["requirement_id", "use_case_id"], refs: { requirement_id: "requirement", use_case_id: "usecase" },
+    scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`, natural: ["requirement_id", "use_case_id"], keep: true,
+    label: (r) => `Use Case 연결 ${s(r.requirement_id)}`, order: "t.requirement_id, t.use_case_id" },
   { table: "design_items", ref: "design", pk: "id", projectCol: "project_id", cols: ["type", "description", "category", "device_id", "software_unit_id", "created_at"],
     refs: { device_id: "device", software_unit_id: "unit" }, scope: `t.project_id = $1`, label: (r) => s(r.id), order: "t.created_at, t.id" },
-  { table: "test_cases", ref: "test", pk: "id", projectCol: "project_id", cols: ["status", "description", "category", "device_id", "software_unit_id", "created_at"],
+  { table: "test_cases", ref: "test", pk: "id", projectCol: "project_id", cols: ["status", "description", "category", "device_id", "software_unit_id", "created_at", "purpose", "assumptions", "problems", "test_date", "test_place", "tester", "witness", "result_summary", "test_spec"],
     refs: { device_id: "device", software_unit_id: "unit" }, scope: `t.project_id = $1`, label: (r) => s(r.id), order: "t.created_at, t.id" },
   { table: "traceability_links", pk: "id", cols: ["requirement_id", "design_id", "test_id", "device_id", "software_unit_id", "source_file_id"],
     refs: { requirement_id: "requirement", design_id: "design", test_id: "test", device_id: "device", software_unit_id: "unit", source_file_id: "file" },
     scope: `t.requirement_id IN (SELECT id FROM requirement_items WHERE project_id = $1)`,
     natural: ["requirement_id", "design_id", "test_id", "device_id", "software_unit_id", "source_file_id"], keep: true, label: (r) => `추적 ${s(r.requirement_id)}`, order: "t.requirement_id, t.id" },
+  // 요구사항 기준선(기록): 바꾸지 않고 그대로 둔다. 스냅숏 안의 식별자는 그때의 값이라 바꾸지 않는다(import.ts가 알려진 칸만 남긴다).
+  { table: "requirement_baselines", pk: "id", projectCol: "project_id", cols: ["milestone", "name", "note", "snapshot", "requirement_count", "test_count", "created_by", "created_at"],
+    refs: { created_by: "user" }, scope: `t.project_id = $1`, keep: true, natural: ["milestone", "name", "created_at"], label: (r) => `${s(r.milestone)} ${s(r.name)}`, order: "t.created_at, t.id" },
   { table: "project_schedule_items", pk: "id", projectCol: "project_id", cols: ["kind", "group_name", "name", "start_date", "end_date", "sort_order", "created_at"],
     refs: {}, scope: `t.project_id = $1`, natural: ["kind", "name", "start_date"], label: (r) => s(r.name), order: "t.sort_order, t.created_at" },
 ];

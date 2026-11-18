@@ -94,7 +94,7 @@ export function ScheduleCard({
   onChanged: () => Promise<void>;
   onError: (err: unknown) => void;
   /** 왼쪽 목록의 한 줄 요약용 */
-  onItems: (items: ScheduleItem[]) => void;
+  onItems?: (items: ScheduleItem[]) => void;
 }) {
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
   const [editing, setEditing] = useState(false);
@@ -104,7 +104,7 @@ export function ScheduleCard({
   async function load() {
     const res = await api.get<{ items: ScheduleItem[] }>(`/projects/${projectId}/schedule`);
     setItems(res.items);
-    onItems(res.items);
+    onItems?.(res.items);
     return res.items;
   }
   useEffect(() => {

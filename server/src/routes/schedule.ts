@@ -8,7 +8,7 @@ import { loadSchedule } from "../services/scheduleDiagrams";
 
 // 프로젝트 일정: 작업(기간)과 주요 마일스톤 회의(이름·날짜). 바뀌면 SDP 6장의 간트·일정 표를 갱신한다.
 // 접근 통제는 access.ts의 /projects/:id/... 규칙(조회 READ, 변경 EDIT)을 따른다.
-export const scheduleRouter = Router();
+export const scheduleRouter = Router({ caseSensitive: true });
 
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "날짜는 YYYY-MM-DD 형식이어야 합니다.").refine((s) => {
   const d = new Date(`${s}T00:00:00Z`);

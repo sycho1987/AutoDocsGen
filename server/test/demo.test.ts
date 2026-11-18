@@ -94,6 +94,8 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
         const p = b.latestRevision?.payload;
         if (!p) continue;
         if (p.generator) generated += 1;
+        // 요구사항 자료에서 만든 표의 [제목]·[요구사항 : …]·[설계결정사항]은 양식의 표기이지 자리표시자가 아니다.
+        if (p.generator && /^(req-|test-|usecase-)/.test(String(p.generator.kind))) continue;
         const text = typeof p.markdown === "string" ? p.markdown : Array.isArray(p.rows) ? JSON.stringify([p.columns, p.rows]) : "";
         const bad = text.match(/\[[^\]\d"][^\]]*\]/g)?.filter((m) => !m.includes('","'));
         if (bad?.length) leftovers.push(`${d.documentTypeCode} ${s.chapterNo}: ${bad[0]}`);
@@ -106,9 +108,47 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
 
   it("추적성: 요구사항·설계·시험이 연결되고, 일부러 남긴 갭이 있다", async () => {
     const matrix = (await api.get(`/projects/${result.projectId}/traceability-matrix`).expect(200)).body as { requirement: { id: string }; hasCoverageGap: boolean }[];
-    expect(matrix).toHaveLength(11);
+    expect(matrix).toHaveLength(15); // 체계 요구사항 4 + SW 요구사항 11
     // 갭 시연용으로 연결을 비워 둔 요구사항(기타 요구사항)은 통신 중계 장치(RLY) 직속이라 R-RLY-ETR-001이다.
-    expect(matrix.filter((r) => r.hasCoverageGap).map((r) => r.requirement.id)).toEqual(["R-RLY-ETR-001"]);
+    // 체계 요구사항은 SW 요구사항에 할당되면 갭이 아니다. 하드웨어에만 해당하는 "체계 포장"만 남는다.
+    const gapIds = matrix.filter((r) => r.hasCoverageGap).map((r) => r.requirement.id);
+    expect(gapIds).toHaveLength(2);
+    expect(gapIds).toContain("R-RLY-ETR-001");
+    // 요구사항 연계 자료: 제목·설계 결정사항, 시험 절차와 결과에서 정해진 상태, Use Case
+    const reqs = (await api.get(`/projects/${result.projectId}/requirements`).expect(200)).body as { title: string | null; designOverview: string | null; useCaseIds: string[] }[];
+    expect(reqs.every((r) => r.title)).toBe(true);
+    expect(reqs.filter((r) => r.designOverview).length).toBe(9);
+    expect(reqs.filter((r) => r.useCaseIds.length > 0).length).toBe(3);
+    const tests = (await api.get(`/projects/${result.projectId}/test-cases`).expect(200)).body as { status: string; spec: { steps: unknown[] } }[];
+    expect(tests.every((t) => t.spec.steps.length === 3)).toBe(true);
+    expect(tests.map((t) => t.status).sort()).toEqual(["BLOCKED", "FAIL", "NOT_STARTED", "NOT_STARTED", "PASS", "PASS", "PASS", "PASS", "PASS"]);
+    expect((await api.get(`/projects/${result.projectId}/use-cases`).expect(200)).body).toHaveLength(2);
+  });
+
+  it("요구사항 공학: 체계 요구사항·검증 방법·검토회의 일정·SSR 기준선이 있어 준비도와 비교를 시연할 수 있다", async () => {
+    const pid = result.projectId;
+    const reqs = (await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; title: string; deviceId: string | null; verificationMethods: string[]; parentRequirementIds: string[]; allocatedUnitIds: string[] }[];
+    const system = reqs.filter((r) => !r.deviceId);
+    expect(system.map((r) => r.title).sort()).toEqual(["위협 대응 지원", "자료 보호", "체계 포장", "표적 탐지·추적"].sort());
+    expect(system.every((r) => r.verificationMethods.length > 0)).toBe(true);
+    const software = reqs.filter((r) => r.deviceId);
+    expect(software.every((r) => r.parentRequirementIds.length === 1)).toBe(true);
+    expect(software.filter((r) => r.allocatedUnitIds.length > 0)).toHaveLength(10); // 기타 요구사항만 할당 없음
+    const ms = (await api.get(`/projects/${pid}/milestone-readiness`).expect(200)).body.milestones as { code: string; status: string; date: string | null }[];
+    expect(Object.fromEntries(ms.map((m) => [m.code, m.date]))).toMatchObject({ SRR: "2026-03-27", SSR: "2026-04-28", PDR: "2026-05-29", CDR: "2026-06-25", TRR: "2026-09-25", SFR: null });
+    expect(ms.find((m) => m.code === "SRR")!.status).toBe("ready");
+    expect(ms.find((m) => m.code === "SFR")!.status).toBe("warnings"); // 체계 포장은 하드웨어에만 해당
+    expect(ms.find((m) => m.code === "SSR")!.status).toBe("blocked"); // 기타 요구사항의 검증 방법을 일부러 비워 둠
+    const baselines = (await api.get(`/projects/${pid}/requirement-baselines`).expect(200)).body as { id: string; milestone: string }[];
+    expect(baselines.map((b) => b.milestone)).toEqual(["SSR"]);
+    const diff = (await api.get(`/projects/${pid}/requirement-baselines/${baselines[0].id}/diff`).expect(200)).body as { summary: { changed: number; added: number } };
+    expect(diff.summary.changed).toBeGreaterThan(0); // SSR 이후 설계 할당·시험 연결이 더해졌다
+    // SSRS 4장(만족여부 판단 방법) 표가 채워진다
+    const docs = (await api.get(`/projects/${pid}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[];
+    const ssrs = (await api.get(`/projects/${pid}/documents/${docs.find((d) => d.documentTypeCode === "SSRS")!.id}`).expect(200)).body as { sections: { chapterNo: string; blocks: { latestRevision: { payload: { rows?: string[][]; generator?: { kind: string } } } | null }[] }[] };
+    const verify = ssrs.sections.find((s) => s.chapterNo === "4")!.blocks.find((b) => b.latestRevision?.payload.generator?.kind === "req-verify")!.latestRevision!.payload.rows!;
+    expect(verify).toHaveLength(4);
+    expect(verify.find((r) => r[1] === "표적 탐지·추적")![2]).toBe("데모, 시험");
   });
 
   it("식별자는 규칙대로 자동 부여되어 있다: CSCI 약어, CSC=백자리·CSU=일자리, 요구사항은 담당 CSC 구간", async () => {
@@ -122,7 +162,7 @@ describe.skipIf(!CHROME_PATH)("산출물 검증용 샘플 프로젝트", () => {
     expect(reqs.find((r) => r.id === "R-SRV-SFR-101")).toBeTruthy(); // 표적 융합 CSC(백자리 1)의 첫 요구사항
     const summary = (await api.get(`/projects/${result.projectId}/traceability-summary`).expect(200)).body as { code: string; requirements: number; gaps: number }[];
     expect(summary.map((r) => r.code)).toEqual(["VCS", "SRV", "CON", "RLY"]);
-    expect(summary.reduce((n, r) => n + r.requirements, 0)).toBe(11);
+    expect(summary.reduce((n, r) => n + r.requirements, 0)).toBe(15);
   });
 
   it("개념도·용어집이 공유 블록으로 SDP·다른 문서에 연결되고, 표지 정보가 채워진다", async () => {

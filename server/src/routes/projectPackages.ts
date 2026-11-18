@@ -3,7 +3,8 @@ import multer from "multer";
 import { z } from "zod";
 import { accessOf } from "../access";
 import { pool } from "../db";
-import { asyncHandler, HttpError, notFound, parseBody, unprocessable } from "../http";
+import { asyncHandler, attachment, HttpError, notFound, parseBody, unprocessable } from "../http";
+import { createExclusive } from "../services/concurrency";
 import { heavyLimiter } from "../loginRateLimit";
 import { audit, auditReq } from "../services/audit";
 import { buildProjectPackage } from "../services/projectPackage/export";
@@ -14,27 +15,16 @@ import { LIMITS } from "../services/projectPackage/spec";
 //  - GET  /projects/:id/package        프로젝트 소유자(또는 전체 관리자) — 감사 기록·참여자 정보까지 담긴 전체 사본이라 읽기 권한만으로는 받을 수 없다
 //  - POST /project-imports/preview     프로젝트를 만들 수 있는 역할 — 아무것도 저장하지 않고 결과만 보여 준다
 //  - POST /project-imports             같은 권한. 합치기(merge)는 대상 프로젝트의 소유자(또는 전체 관리자)만
-export const projectPackagesRouter = Router();
+export const projectPackagesRouter = Router({ caseSensitive: true });
 
 const limiter = heavyLimiter; // 사용자별 5분 30회(HEAVY_RATE_MAX)
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITS.maxFileBytes, files: 1 } });
 
-const attachment = (filename: string) =>
-  `attachment; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 const safe = (s: string) => s.replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 80) || "project";
 const stamp = () => new Date().toISOString().slice(0, 10).replace(/-/g, "");
 
 // 한 사람이 동시에 하나만(메모리를 많이 쓰는 작업)
-const busy = new Set<string>();
-async function exclusive<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-  if (busy.has(userId)) throw unprocessable("이전 작업이 아직 끝나지 않았습니다. 끝난 뒤에 다시 시도해 주세요.");
-  busy.add(userId);
-  try {
-    return await fn();
-  } finally {
-    busy.delete(userId);
-  }
-}
+const exclusive = createExclusive(() => unprocessable("이전 작업이 아직 끝나지 않았습니다. 끝난 뒤에 다시 시도해 주세요."));
 
 projectPackagesRouter.get("/projects/:projectId/package", limiter, asyncHandler(async (req, res) => {
   const user = req.user!;

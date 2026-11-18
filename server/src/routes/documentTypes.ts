@@ -2,7 +2,7 @@ import { Router } from "express";
 import { pool } from "../db";
 import { asyncHandler } from "../http";
 
-export const documentTypesRouter = Router();
+export const documentTypesRouter = Router({ caseSensitive: true });
 
 documentTypesRouter.get("/", asyncHandler(async (_req, res) => {
   const { rows } = await pool.query(

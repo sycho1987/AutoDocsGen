@@ -178,20 +178,20 @@ export interface TemplateContext {
   org: string;
 }
 
-/** 자리표시자 → 프로젝트 값. 문단 하나의 글자를 받아 새 글자를 돌려준다. */
+/** 자리표시자 → 프로젝트 값. 문단 하나의 글자를 받아 새 글자를 돌려준다. 값은 함수로 넣는다(값에 든 `$&`·`$1`이 치환 문법으로 해석되지 않게). */
 export function replacePlaceholders(text: string, c: TemplateContext): string {
   let t = text;
-  t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), c.code);
-  t = t.replace(/AAA체계(\s*\(?\s*AAC-601K\s*\)?)?/g, c.system);
-  t = t.replace("장비명 또는 구성품명", c.system);
-  t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", `${c.nameKr}(${c.vShort})`);
-  t = t.replace(/\(v\d+(?:\.\d+)*\)/g, `(${c.vShort})`);
-  t = t.replace(/\(Ver\s*\d+(?:\.\d+)*\)/g, `(${c.versionNo})`);
-  t = t.replace(/^\s*\([A-Za-z][A-Za-z ,\-:&]*\)\s*$/, `(${c.nameEn})`);
-  t = t.replace(/(제정일자\s*:\s*)YYYY\.MM\.DD/, `$1${c.firstDate}`);
-  t = t.replace(/(개정일자\s*:\s*)YYYY\.MM\.DD/, `$1${c.revisionDate}`);
-  t = t.replace(/^(\s*)YYYY\.MM\.DD(\s*)$/, `$1${c.publishDate}$2`);
-  t = t.replace(/방\s*위\s*사\s*업\s*청\s*\d*\s*팀?/, c.org);
+  t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), () => c.code);
+  t = t.replace(/AAA체계(\s*\(?\s*AAC-601K\s*\)?)?/g, () => c.system);
+  t = t.replace("장비명 또는 구성품명", () => c.system);
+  t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", () => `${c.nameKr}(${c.vShort})`);
+  t = t.replace(/\(v\d+(?:\.\d+)*\)/g, () => `(${c.vShort})`);
+  t = t.replace(/\(Ver\s*\d+(?:\.\d+)*\)/g, () => `(${c.versionNo})`);
+  t = t.replace(/^\s*\([A-Za-z][A-Za-z ,\-:&]*\)\s*$/, () => `(${c.nameEn})`);
+  t = t.replace(/(제정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.firstDate);
+  t = t.replace(/(개정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.revisionDate);
+  t = t.replace(/^(\s*)YYYY\.MM\.DD(\s*)$/, (_m, a: string, b: string) => a + c.publishDate + b);
+  t = t.replace(/방\s*위\s*사\s*업\s*청\s*\d*\s*팀?/, () => c.org);
   return t;
 }
 

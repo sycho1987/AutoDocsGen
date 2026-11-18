@@ -87,7 +87,7 @@
    헤더의 "선명한 화면" 버튼으로 켜고 끈다(브라우저에 저장). 토큰으로 안 바뀌는 것만 여기서 보정한다. */
 [data-krds-mode="high-contrast"] .block-view a, [data-krds-mode="high-contrast"] .btn-ghost { text-decoration: underline; }
 [data-krds-mode="high-contrast"] .badge { border: 0.1rem solid currentColor; }
-[data-krds-mode="high-contrast"] .mermaid-diagram, [data-krds-mode="high-contrast"] .diagram-view, [data-krds-mode="high-contrast"] .image-frame, [data-krds-mode="high-contrast"] .hwp-page { background: var(--krds-color-light-gray-0); } /* 서버가 그린 도식 SVG는 흰 바탕을 전제로 한다 */
+[data-krds-mode="high-contrast"] .mermaid-diagram, [data-krds-mode="high-contrast"] .diagram-view, [data-krds-mode="high-contrast"] .image-frame { background: var(--krds-color-light-gray-0); } /* 서버가 그린 도식 SVG는 흰 바탕을 전제로 한다 */
 [data-krds-mode="high-contrast"] .krds-login-brand img, [data-krds-mode="high-contrast"] .app-header img { background: var(--krds-color-light-gray-0); border-radius: var(--krds-radius-small1); }
 /* 헤더의 "선명한 화면" 토글: 버튼 tertiary 규격(공식 medium은 아니지만 헤더 높이에 맞춰 size-height-6) */
 .krds-contrast-toggle { display: inline-flex; align-items: center; gap: var(--krds-gap-3); height: var(--krds-size-height-6); padding: 0 var(--krds-padding-5); border: 0.1rem solid var(--color-btn-tertiary-border); border-radius: var(--krds-radius-medium1); background: var(--color-btn-tertiary-fill); color: var(--color-text); font: inherit; font-size: var(--fs-label-small); cursor: pointer; }
@@ -137,3 +137,10 @@
   body.help-open .app-shell { margin-right: 38rem; }
 }
 @media (max-width: 767px) { .krds-help-panel { width: 100vw; } .krds-help-open { bottom: var(--krds-padding-7); } }
+
+/* ---------- KRDS 탭(_tab.scss) — 페이지 본문용 ---------- */
+.krds-tabs { display: flex; gap: var(--krds-gap-2); margin-bottom: var(--space-5); border-bottom: 0.1rem solid var(--color-border-strong); overflow-x: auto; }
+.krds-tab { display: inline-flex; align-items: center; justify-content: center; gap: var(--krds-gap-3); flex: 0 0 auto; height: var(--krds-size-height-6); padding: 0 var(--krds-padding-6); border: 0; border-bottom: 0.3rem solid transparent; background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; white-space: nowrap; }
+.krds-tab:hover { background: var(--color-action-hover); }
+.krds-tab.active { border-bottom-color: var(--color-action-active); color: var(--color-text-secondary); }
+.krds-tab-badge { font: var(--font-body-small); font-weight: 400; color: var(--color-text-muted); }

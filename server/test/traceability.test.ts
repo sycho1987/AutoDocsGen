@@ -21,7 +21,7 @@ describe("추적성 관리", () => {
     await api.post(`/projects/${pid}/design-items`, { id: d1, type: "STRUCTURE" }).expect(201);
     await api.post(`/projects/${pid}/design-items`, { id: d2, type: "INTERFACE" }).expect(201);
     const test = (await api.post(`/projects/${pid}/test-cases`, { id: t1, status: "PASS" }).expect(201)).body;
-    expect(test.status).toBeUndefined(); // 시험에는 상태가 없다
+    expect(test.status).toBe("PASS"); // 시험 상태(절차별 결과가 없으면 보낸 값 그대로)
     linkId = (await api.post("/traceability-links", { requirementId: r1, designId: d1, testId: t1 }).expect(201)).body.id;
   });
 

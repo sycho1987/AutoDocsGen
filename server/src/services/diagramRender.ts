@@ -3,6 +3,7 @@ import path from "path";
 import puppeteer, { Browser, Page } from "puppeteer-core";
 import { HttpError } from "../http";
 import { CHROME_PATH } from "./chrome";
+import { createSlots } from "./concurrency";
 
 // 다이어그램(Mermaid 코드)을 서버에서 SVG로 렌더링하고 문법을 검증한다.
 //  - 서버에 번들된 mermaid(node_modules/mermaid, 웹과 같은 버전으로 고정)를 headless Chrome에 직접 주입하므로 CDN·네트워크가 필요 없다.
@@ -44,33 +45,30 @@ export async function closeDiagramRenderer(): Promise<void> {
 // 서버 전체에서 동시에 여는 렌더링 페이지 수(도식 저장·이미지 내보내기·발표자료 등이 함께 쓴다).
 // 읽기 권한만으로 일괄 내보내기를 여러 번 걸어도 Chrome 작업이 한꺼번에 몰리지 않도록 줄을 세운다.
 const RENDER_CONCURRENCY = Math.max(1, Number(process.env.DIAGRAM_RENDER_CONCURRENCY ?? 3));
-let activePages = 0;
-const waiting: (() => void)[] = [];
+const withRenderSlot = createSlots(RENDER_CONCURRENCY);
 
 /**
  * 렌더링용 페이지를 열어 fn을 실행하고 닫는다. 동시 실행 수를 제한하고,
  * data: 주소가 아닌 모든 요청(예: Mermaid 이미지 노드의 http 주소)을 막아 서버가 외부·내부망에 접속하지 않게 한다.
  */
 async function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
-  if (activePages >= RENDER_CONCURRENCY) await new Promise<void>((resolve) => waiting.push(resolve));
-  activePages++;
-  let page: Page | null = null;
-  try {
-    const browser = await getBrowser();
-    page = await browser.newPage();
-    await page.setRequestInterception(true);
-    page.on("request", (r) => {
-      const url = r.url();
-      if (url.startsWith("data:") || url === "about:blank") void r.continue();
-      else void r.abort("blockedbyclient");
-    });
-    return await fn(page);
-  } finally {
-    await page?.close().catch(() => {});
-    scheduleIdleClose();
-    activePages--;
-    waiting.shift()?.();
-  }
+  return withRenderSlot(async () => {
+    let page: Page | null = null;
+    try {
+      const browser = await getBrowser();
+      page = await browser.newPage();
+      await page.setRequestInterception(true);
+      page.on("request", (r) => {
+        const url = r.url();
+        if (url.startsWith("data:") || url === "about:blank") void r.continue();
+        else void r.abort("blockedbyclient");
+      });
+      return await fn(page);
+    } finally {
+      await page?.close().catch(() => {});
+      scheduleIdleClose();
+    }
+  });
 }
 
 export interface RenderedDiagram {

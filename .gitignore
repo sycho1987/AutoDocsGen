@@ -44,5 +44,8 @@ playwright-report/
 __pycache__/
 *.pyc
 
-# Windows 설치 파일 빌드 산출물(packaging/windows/build.mjs)
+# 외부 도구(rhwp CLI 등, 내려받은 바이너리)
+server/tools/
+
+# Windows 설치판 빌드 결과(packaging/windows/build.mjs)
 /packaging/windows/out/

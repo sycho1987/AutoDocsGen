@@ -6,14 +6,15 @@
 | 문서 | 내용 |
 |---|---|
 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) | 사용자 매뉴얼. 도식(Mermaid) 작성 가이드는 부록 D, 데모 프로젝트는 부록 C |
-| [manual/windows-install.md](manual/windows-install.md) · [PDF](manual/AutoDocsGen-Windows-설치사용안내.pdf) | Windows 설치판 설치·사용 안내(5쪽, 설치 파일과 함께 배포). PDF는 `node server/scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf` |
 
 ## 현황 · 계획
 | 문서 | 내용 |
 |---|---|
 | [progress.md](progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
 | [history.md](history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
+| [release-notes.md](release-notes.md) | 버전 이력: 버전별 변경 요약(보고·공유용) |
 | [windows-standalone.md](windows-standalone.md) | Windows 설치판: 정한 것, 구성(설치·데이터 폴더), 빌드(GitHub Actions)와 설치 방법, 남은 일 |
+| [manual/windows-install.md](manual/windows-install.md) · [PDF](manual/AutoDocsGen-Windows-설치사용안내.pdf) | Windows 설치판 설치·사용 안내(설치 파일과 함께 배포) |
 | [identifier-rules.md](identifier-rules.md) | 요구사항·설계·시험 식별자 규칙(형식, 백·십·일자리 번호 체계, 구성 연결, 일괄 재부여) |
 | [project-transfer.md](project-transfer.md) | 프로젝트 이전(내보내기·가져오기·합치기): 파일 형식, 합치기 규칙, 한계 |
 

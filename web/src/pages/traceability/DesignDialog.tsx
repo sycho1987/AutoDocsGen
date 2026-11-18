@@ -6,7 +6,7 @@ import { AssignFields, IdInput } from "./AssignFields";
 import { type Assign, EMPTY_ASSIGN } from "./assign";
 import { assignLabel } from "./assignLabel";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
-import { deleteWithConfirm } from "./deleteWithConfirm";
+import { deleteWithConfirm } from "../../lib/deleteWithConfirm";
 
 // ───────────────────────── 설계 식별자 ─────────────────────────
 export function DesignDialog({ projectId, devices, busy, run, onClose, items }: Common & { items: DesignItem[] }) {
@@ -95,7 +95,7 @@ export function DesignDialog({ projectId, devices, busy, run, onClose, items }: 
                       busy={busy}
                       label={d.id}
                       onEdit={() => setEdit({ id: d.id, newId: d.id, type: d.type, assign: { category: d.category ?? "", deviceId: d.deviceId ?? "", unitId: d.softwareUnitId ?? "" } })}
-                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(d.id)}`, `설계 식별자 '${d.id}'`)))}
+                      onDelete={() => run(async () => void (await deleteWithConfirm(`${base}/${encodeURIComponent(d.id)}`, `설계 식별자 '${d.id}'을(를) 삭제할까요?`)))}
                     />
                   </td>
                 </tr>

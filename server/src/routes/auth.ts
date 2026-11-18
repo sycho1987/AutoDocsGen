@@ -1,14 +1,15 @@
+import crypto from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { pool } from "../db";
 import { signToken, requireAuth } from "../auth";
-import { asyncHandler, notFound, parseBody, unprocessable } from "../http";
+import { asyncHandler, notFound, parseBody, unprocessable, updateSet } from "../http";
 import { orNull, passwordSchema, profileFields } from "../schemas";
-import { loginLimiter } from "../loginRateLimit";
+import { createRateLimiter, loginLimiter } from "../loginRateLimit";
 import { audit, auditReq } from "../services/audit";
 
-export const authRouter = Router();
+export const authRouter = Router({ caseSensitive: true });
 
 // 시드가 만드는 개발용 계정의 비밀번호. 이 값을 그대로 쓰고 있으면 변경을 안내한다.
 const DEFAULT_DEV_PASSWORD = "dev1234";
@@ -17,9 +18,48 @@ const DEFAULT_DEV_PASSWORD = "dev1234";
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
 
+const lockedResponse = (res: import("express").Response, until: number) => {
+  const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  return res.status(429).json({ title: "Too Many Requests", status: 429, detail: `로그인 실패가 반복되어 계정이 잠겼습니다. ${minutes}분 뒤에 다시 시도하거나 관리자에게 문의하세요.` });
+};
+
+// 없는 이메일도 있는 계정과 똑같이 "5회 실패 → 15분 잠금"으로 응답한다. 잠금 응답(429)이 있는 계정에서만 나오면
+// 잠금 여부로 계정이 있는지 알아낼 수 있기 때문이다. 실제 계정과 같은 순서로 처리한다: 잠겨 있으면 해시 비교 없이 바로 429,
+// 아니면 해시 비교 뒤 실패를 센다(횟수는 실제 계정처럼 시간이 지나도 남는다).
+// 메모리에만 두며(재시작하면 초기화) 이메일은 해시로 줄여 저장하고 개수를 제한한다.
+const unknownEmails = new Map<string, { count: number; lockedUntil: number }>();
+const UNKNOWN_MAX_ENTRIES = 10000;
+const unknownKey = (email: string) => crypto.createHash("sha256").update(email.toLowerCase()).digest("base64");
+/** 없는 이메일이 잠겨 있으면 풀리는 시각, 아니면 null. */
+function unknownEmailLockedUntil(email: string): number | null {
+  const e = unknownEmails.get(unknownKey(email));
+  return e && e.lockedUntil > Date.now() ? e.lockedUntil : null;
+}
+/** 없는 이메일의 실패를 센다(5회째에 잠근다). */
+function recordUnknownEmailFailure(email: string): void {
+  const key = unknownKey(email);
+  const e = unknownEmails.get(key) ?? { count: 0, lockedUntil: 0 };
+  e.count += 1;
+  if (e.count >= MAX_FAILED_LOGINS) {
+    e.count = 0;
+    e.lockedUntil = Date.now() + LOCK_MINUTES * 60000;
+  }
+  unknownEmails.delete(key);
+  unknownEmails.set(key, e);
+  if (unknownEmails.size > UNKNOWN_MAX_ENTRIES) unknownEmails.delete(unknownEmails.keys().next().value as string); // 가장 오래된 것부터 버린다
+}
+
+// 비밀번호 변경은 현재 비밀번호를 확인하므로, 탈취한 토큰으로 현재 비밀번호를 대입해 보는 것을 늦춘다(사용자별 5분 10회, PASSWORD_CHANGE_RATE_MAX).
+const passwordChangeLimiter = createRateLimiter({
+  max: () => Number(process.env.PASSWORD_CHANGE_RATE_MAX ?? 10),
+  windowMs: 5 * 60_000,
+  key: (req) => req.user?.id ?? req.ip ?? "unknown",
+  message: (min) => `비밀번호 변경 시도가 너무 많습니다. ${min}분 뒤에 다시 시도해 주세요.`,
+});
+
 const LoginRequest = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(1024),
 });
 
 /** 변경이 필요한 비밀번호인지: 관리자가 정해 준 비밀번호이거나 개발용 기본값 그대로일 때 */
@@ -40,7 +80,10 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   const user = rows[0];
   const unauthorized = () => res.status(401).json({ title: "Unauthorized", status: 401, detail: "Invalid email or password" });
   if (!user) {
+    const unknownLock = unknownEmailLockedUntil(email);
+    if (unknownLock) return lockedResponse(res, unknownLock);
     await bcrypt.compare(password, DUMMY_HASH);
+    recordUnknownEmailFailure(email);
     // 이메일 칸에 비밀번호를 잘못 붙여 넣는 경우가 있어 길이를 제한해 기록한다.
     await audit(undefined, "LOGIN_FAILED", { targetType: "user", detail: { email: email.slice(0, 60), reason: "unknown-email" } }, req.ip);
     return unauthorized();
@@ -48,9 +91,8 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
 
   const lockedUntil = user.lockedUntil ? new Date(user.lockedUntil) : null;
   if (lockedUntil && lockedUntil.getTime() > Date.now()) {
-    const minutes = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 60000));
     await audit({ id: user.id, name: user.name, role: user.role }, "LOGIN_BLOCKED", { targetType: "user", targetId: user.id, detail: { reason: "locked" } }, req.ip);
-    return res.status(429).json({ title: "Too Many Requests", status: 429, detail: `로그인 실패가 반복되어 계정이 잠겼습니다. ${minutes}분 뒤에 다시 시도하거나 관리자에게 문의하세요.` });
+    return lockedResponse(res, lockedUntil.getTime());
   }
 
   if (!(await bcrypt.compare(password, user.passwordHash))) {
@@ -89,19 +131,11 @@ const ProfileUpdate = z.object({ name: z.string().trim().min(1).max(100).optiona
 
 authRouter.patch("/me", requireAuth, asyncHandler(async (req, res) => {
   const d = parseBody(ProfileUpdate, req.body);
-  const columns: [string, string | null | undefined][] = [["name", d.name], ["affiliation", orNull(d.affiliation)], ["department", orNull(d.department)], ["job_title", orNull(d.jobTitle)]];
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  for (const [column, value] of columns) {
-    if (value === undefined) continue;
-    values.push(value);
-    sets.push(`${column} = $${values.length}`);
-  }
-  if (!sets.length) throw unprocessable("수정할 필드가 없습니다.");
-  values.push(req.user!.id);
+  const u = updateSet({ name: d.name, affiliation: orNull(d.affiliation), department: orNull(d.department), job_title: orNull(d.jobTitle) });
+  if (u.empty) throw unprocessable("수정할 필드가 없습니다.");
   const { rows } = await pool.query(
-    `UPDATE users SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING id, name, email, role, affiliation, department, job_title AS "jobTitle"`,
-    values
+    `UPDATE users SET ${u.sql} WHERE id = ${u.next()} RETURNING id, name, email, role, affiliation, department, job_title AS "jobTitle"`,
+    [...u.values, req.user!.id]
   );
   await auditReq(req, "PROFILE_UPDATED", { targetType: "user", targetId: req.user!.id, detail: { fields: Object.keys(d) } });
   res.json(rows[0]);
@@ -110,7 +144,7 @@ authRouter.patch("/me", requireAuth, asyncHandler(async (req, res) => {
 const ChangePassword = z.object({ currentPassword: z.string().min(1), newPassword: passwordSchema });
 
 // 본인 비밀번호 변경. 현재 비밀번호를 다시 확인한다.
-authRouter.post("/change-password", requireAuth, asyncHandler(async (req, res) => {
+authRouter.post("/change-password", requireAuth, passwordChangeLimiter, asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = parseBody(ChangePassword, req.body);
   const user = (await pool.query(`SELECT password_hash AS "passwordHash" FROM users WHERE id = $1`, [req.user!.id])).rows[0];
   if (!user) throw notFound();

@@ -1,9 +1,10 @@
 import PptxGenJS from "pptxgenjs";
-import { DocRef, loadVersionData, VersionData } from "../render/data";
+import { VersionData } from "../render/data";
 import { measureImage, svgToPng } from "./diagramRender";
 import { assetNameOf, readAsset } from "./uploads";
 
-// 확정된 문서 버전을 발표자료(.pptx)로 만든다.
+// 문서(확정 버전 또는 작성 중인 내용)를 발표자료 슬라이드로 옮기는 규칙과 .pptx 그리기.
+// 검토회의 발표자료(services/reviewSlides.ts)가 쓴다 — 문서별 발표자료 내보내기는 검토회의 쪽으로 옮겼다.
 //  - 문서의 절 구조를 그대로 따른다: 장 → 구분 슬라이드, 절의 텍스트 → 요점 슬라이드, 표 → 표 슬라이드(행이 많으면 나눔), 그림·도식 → 그림 슬라이드.
 //  - 텍스트 요약은 규칙 기반(문장·목록 항목을 요점으로)이며 LLM을 쓰지 않는다. 결과는 초안이므로 PowerPoint에서 다듬는 것을 전제로 한다.
 //  - 계획(planSlides)과 그리기(buildPptx)를 나눠, 계획은 순수 함수로 테스트한다.
@@ -69,7 +70,7 @@ function usableRows(rows: string[][]): string[][] {
   });
 }
 
-const chunk = <T>(items: T[], size: number): T[][] => {
+export const chunk = <T>(items: T[], size: number): T[][] => {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
@@ -83,6 +84,20 @@ const formatDate = (v: unknown): string => {
   const d = new Date(v as string);
   return Number.isNaN(d.getTime()) ? String(v) : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 };
+
+/** 표 하나를 슬라이드 크기에 맞게 나눈다(열·칸 글자 수 제한, 행이 많으면 "(계속)"). */
+export function tableSlides(heading: string, caption: string, allColumns: string[], allRows: string[][]): SlidePlan[] {
+  const keep = Math.min(allColumns.length, MAX_TABLE_COLUMNS);
+  const columns = allColumns.slice(0, keep);
+  const rows = allRows.map((r) => r.slice(0, keep).map((c) => clip(String(c ?? ""), MAX_CELL_CHARS)));
+  const perSlide = keep >= 6 ? MAX_TABLE_ROWS_PER_SLIDE - 2 : MAX_TABLE_ROWS_PER_SLIDE;
+  return chunk(rows, perSlide).map((r, i) => ({ kind: "table", heading, caption, columns, rows: r, cont: i > 0 }));
+}
+
+/** 문서 본문(작성 중인 내용 포함)의 내용 슬라이드만(표지·이력·목차·끝 없이). 검토회의 발표자료에 문서 요약으로 붙인다. */
+export function contentSlides(data: VersionData): SlidePlan[] {
+  return planSlides(data).filter((p) => p.kind !== "title" && p.kind !== "history" && p.kind !== "agenda" && p.kind !== "end");
+}
 
 /** 문서 버전 데이터 → 슬라이드 계획. 순수 함수. */
 export function planSlides(data: VersionData): SlidePlan[] {
@@ -100,11 +115,8 @@ export function planSlides(data: VersionData): SlidePlan[] {
       chunk(bullets, MAX_BULLETS_PER_SLIDE).forEach((b, i) => content.push({ chapter, plan: { kind: "bullets", heading, bullets: b, cont: i > 0 } }));
     } else if (Array.isArray(p.rows)) {
       const allColumns = ((p.columns as unknown[]) ?? []).map(String);
-      const keep = Math.min(allColumns.length, MAX_TABLE_COLUMNS);
-      const columns = allColumns.slice(0, keep);
-      const rows = usableRows(p.rows as string[][]).map((r) => r.slice(0, keep).map((c) => clip(String(c ?? ""), MAX_CELL_CHARS)));
-      const perSlide = keep >= 6 ? MAX_TABLE_ROWS_PER_SLIDE - 2 : MAX_TABLE_ROWS_PER_SLIDE;
-      chunk(rows, perSlide).forEach((r, i) => content.push({ chapter, plan: { kind: "table", heading, caption, columns, rows: r, cont: i > 0 } }));
+      const rows = usableRows((p.rows as unknown[]).filter(Array.isArray) as string[][]);
+      for (const plan of tableSlides(heading, caption, allColumns, rows)) content.push({ chapter, plan });
     } else if (typeof p.svg === "string" && p.svg) {
       content.push({ chapter, plan: { kind: "figure", heading, caption, svg: p.svg } });
     } else if (typeof p.assetUrl === "string") {
@@ -271,15 +283,4 @@ function addTable(slide: PptxGenJS.Slide, columns: string[], rows: string[][], c
     columns.map((_, j) => ({ text: r[j] ?? "", options: { color: c.ink, fill: { color: i % 2 ? c.zebra : c.bg }, fontFace: FONT, fontSize, valign: "middle" as const } }))
   );
   slide.addTable([head, ...body], { x: 0.6, y, w: colW.reduce((a, b) => a + b, 0), colW, border: { type: "solid", pt: 0.75, color: c.line }, margin: [0.06, 0.1, 0.06, 0.1], rowH: 0.42, autoPage: false });
-}
-
-/** 확정 버전을 발표자료로 만든다. 버전이 없으면 null. */
-export async function renderVersionSlides(ref: DocRef, theme: SlideTheme = "midnight"): Promise<{ pptx: Buffer; filename: string; slideCount: number } | null> {
-  const data = await loadVersionData(ref);
-  if (!data) return null;
-  const plans = planSlides(data);
-  const v = data.version;
-  const pptx = await buildPptx(plans, theme, `${v.projectName} · ${v.nameKr} ${versionLabel(v.versionNo)}`);
-  const safe = `${v.projectName}_${v.documentTypeCode}_Ver${v.versionNo}`.replace(/[\\/:*?"<>|\s]+/g, "_");
-  return { pptx, filename: `${safe}.pptx`, slideCount: plans.length };
 }

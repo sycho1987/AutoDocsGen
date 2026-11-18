@@ -6,6 +6,9 @@ test.describe.configure({ mode: "serial" });
 const PROJECT_NAME = "E2E 체계";
 let page: Page;
 
+// 프로젝트 홈은 탭(개요·문서·구성·요구사항·도식·일정·설정)으로 나뉜다. 탭 이름은 요약 배지가 붙어 있어 앞부분으로 찾는다.
+const openTab = (p: Page, name: string) => p.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
 });
@@ -107,17 +110,42 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
 
   await expect(page.getByRole("heading", { name: PROJECT_NAME })).toBeVisible();
+  // 개요 탭이 먼저 열리고, 구성·문서가 비어 있는 새 프로젝트에는 시작 안내가 나온다.
+  await expect(page.getByRole("tab", { name: /^개요/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "시작하기" })).toBeVisible();
+  await openTab(page, "문서");
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ })).toBeVisible();
+  // 문서는 개발 단계별로 묶이고 상태로 거를 수 있다.
+  await expect(page.getByRole("region", { name: "요구·설계 문서" })).toBeVisible();
+  // 거르기 목록에는 지금 있는 상태만 나온다(새 프로젝트는 모두 "계획").
+  await expect(page.getByLabel("상태로 거르기").locator("option")).toHaveText([/^전체 \(\d+\)$/, /^계획 \(\d+\)$/]);
+  await page.getByLabel("상태로 거르기").selectOption("PLANNED");
+  await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ })).toBeVisible();
+  await page.getByLabel("상태로 거르기").selectOption("ALL");
 
-  // KRDS 메뉴: 주 메뉴는 현재 위치를 aria-current로 알리고, 브레드크럼은 마지막 항목이 현재 화면이며, 사이드 메뉴는 현재 카드를 알린다.
+  // KRDS 메뉴: 주 메뉴는 현재 위치를 aria-current로 알리고, 탭은 선택 상태를 알린다.
   await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" })).toHaveAttribute("aria-current", "page");
-  const crumbs = page.getByRole("navigation", { name: "현재 위치" });
-  await expect(crumbs.getByRole("link", { name: "프로젝트 목록" })).toBeVisible();
-  await expect(crumbs.locator('[aria-current="page"]')).toHaveText(PROJECT_NAME);
-  await expect(page.getByRole("navigation", { name: "프로젝트 개요 메뉴" }).locator('[aria-current="location"]')).toHaveCount(1);
+  // 화면 상단을 줄이려고 브레드크럼은 없다(주 메뉴의 "프로젝트 목록"으로 돌아가고, 추적표·편집기에는 "홈" 링크가 있다).
+  await expect(page.getByRole("navigation", { name: "현재 위치" })).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "프로젝트 홈 구역" }).getByRole("tab", { selected: true })).toHaveCount(1);
+  // 탭은 화살표 키로 옮기고, 선택한 탭은 주소에 남아 새로고침해도 유지된다.
+  await page.getByRole("tab", { name: /^문서/ }).press("ArrowRight");
+  await expect(page.getByRole("tab", { name: /^구성/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/tab=config/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: /^구성/ })).toHaveAttribute("aria-selected", "true");
 });
 
 test("프로젝트 정보를 수정할 수 있다", async () => {
+  // 프로젝트 정보·개념도·용어(문서 1장에 공통으로 들어가는 것)는 개요 탭에 모여 있다
+  await openTab(page, "개요");
+  await expect(page.getByRole("heading", { name: "프로젝트 개념도" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "용어 및 약어" })).toBeVisible();
+  // 현황의 "점검 오류 문서" 칸을 누르면 문서 탭이 점검 오류가 있는 문서만으로 열린다
+  await page.getByRole("button", { name: /^점검 오류 문서/ }).click();
+  await expect(page).toHaveURL(/tab=docs&issues=1/);
+  await expect(page.getByLabel(/점검 오류가 있는 문서만/)).toBeChecked();
+  await openTab(page, "개요");
   await page.getByRole("button", { name: "프로젝트 정보 편집" }).click();
   const form = page.locator(".edit-card", { has: page.locator("#pe-name") });
   await form.locator("input.input").first().fill(`${PROJECT_NAME} 수정`);
@@ -126,6 +154,7 @@ test("프로젝트 정보를 수정할 수 있다", async () => {
 });
 
 test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저장하면 타임라인이 보이고, 입력 오류는 안내한다", async () => {
+  await openTab(page, "일정");
   const card = page.locator("#card-schedule");
   await expect(card.getByText("등록된 일정이 없습니다")).toBeVisible();
   await card.getByRole("button", { name: "프로젝트 일정 편집" }).click();
@@ -138,7 +167,7 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await card.getByLabel("1번째 작업 이름").fill("요구사항 분석");
   await card.getByLabel("1번째 작업 시작일").fill("2026-03-02");
   await card.getByLabel("1번째 작업 종료일").fill("2026-02-01");
-  await card.getByLabel("2번째 마일스톤 이름").fill("설계검토회");
+  await card.getByLabel("2번째 마일스톤 이름").fill("PDR 설계검토회");
   await card.getByLabel("2번째 마일스톤 날짜").fill("2026-04-15");
   await card.getByRole("button", { name: "저장", exact: true }).click();
   await expect(card.getByRole("alert")).toContainText("종료일이 시작일보다 빠릅니다");
@@ -148,7 +177,15 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await expect(card.getByRole("row", { name: /설계검토회.*2026\.04\.15/ })).toBeVisible();
   await expect(card.locator(".gantt-bar")).toHaveCount(1);
   await expect(card.locator(".gantt-milestone")).toHaveCount(1);
-  await expect(page.locator(".home-nav, nav").getByText("작업 1건 · 마일스톤 1건")).toBeVisible();
+  // 같은 탭의 검토회의 준비도에 회의 약어(PDR)로 날짜가 붙는다
+  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
+  await expect(readiness.getByRole("button", { name: /^PDR/ })).toContainText("2026-04-15");
+  // 회의를 펼치면 그 회의의 발표자료 초안(PPTX)을 받을 수 있다
+  await readiness.getByRole("button", { name: /^PDR/ }).click();
+  const [deck] = await Promise.all([page.waitForEvent("download"), readiness.getByRole("button", { name: "발표자료(PPTX) 내려받기" }).click()]);
+  expect(deck.suggestedFilename()).toBe("PDR_발표자료_초안.pptx");
+  const deckBytes = await (await import("node:fs/promises")).readFile((await deck.path())!);
+  expect(deckBytes.subarray(0, 2).toString()).toBe("PK"); // zip(.pptx)
 
   // 새로고침해도 남고, 삭제하면 사라진다.
   await page.reload();
@@ -161,6 +198,7 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
 });
 
 test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 작성 대상은 사유가 있어야 제외된다", async () => {
+  await openTab(page, "문서");
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
 
   // SRS(필수 규격화): '제외' 선택지가 없다. IDD(필수, SDD에 병합 가능): '작성' 또는 'SDD에 포함'만 있다.
@@ -426,7 +464,7 @@ test("도식 내보내기: 블록마다 SVG·PNG로 받고, 프로젝트 홈의 
 
   // 프로젝트 홈의 도식 카드: 직접 그린 도식과 자동 생성 도식이 모이고, 양식 예시는 고를 때만 보인다.
   const projectId = page.url().match(/projects\/([^/]+)\//)![1];
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}?tab=diagrams`);
   const card = page.locator("#card-diagrams");
   await expect(card.getByRole("row", { name: /E2E 시퀀스/ })).toBeVisible();
   await expect(card.getByRole("row", { name: /자동 생성/ }).first()).toBeVisible();
@@ -449,7 +487,7 @@ test("도식 내보내기: 블록마다 SVG·PNG로 받고, 프로젝트 홈의 
 test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로젝트로 가져오고, 같은 프로젝트에서 나온 사본에 합칠 수 있다", async () => {
   const backTo = page.url(); // 다음 시험이 이어서 쓰는 편집기 화면
   const projectId = page.url().match(/projects\/([^/]+)/)![1];
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}?tab=settings`);
   const card = page.locator("#card-transfer");
   const download = page.waitForEvent("download");
   await card.getByRole("button", { name: "이전 파일 내보내기(zip)" }).click();
@@ -469,9 +507,11 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   await expect(dialog.getByRole("row", { name: /^문서/ })).toBeVisible();
   await dialog.getByRole("button", { name: "가져오기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "E2E 이전 사본" })).toBeVisible();
+  await openTab(page, "문서");
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ }).first()).toBeVisible();
 
   // 같은 프로젝트에서 나온 사본에 합치기: 바뀐 것이 없으면 충돌이 없다
+  await openTab(page, "설정");
   const merge = page.locator("#card-transfer");
   await merge.getByRole("button", { name: "이전 파일 합치기" }).click();
   const mergeDialog = page.getByRole("dialog", { name: /이전 파일 합치기/ });
@@ -492,49 +532,6 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   await page.goto(backTo);
 });
 
-test("한글 문서 가져오기: 한글 파일의 구성·식별자·추적표를 미리보기로 확인하고 가져오며, 원본을 브라우저에서 볼 수 있다", async () => {
-  const backTo = page.url();
-  const violations: string[] = [];
-  page.on("console", (m) => /Content Security Policy|Refused to/i.test(m.text()) && violations.push(m.text()));
-  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
-  const headers = { authorization: `Bearer ${token}` };
-  const project = await (await page.request.post("/api/v1/projects", { headers, data: { name: "E2E 한글 가져오기" } })).json();
-  expect((await page.request.post(`/api/v1/projects/${project.id}/devices`, { headers, data: { id: "HWP-E2E", name: "가져오기 CSCI", idCode: "EHW" } })).ok()).toBeTruthy();
-
-  await page.goto(`/projects/${project.id}`);
-  const card = page.locator("#card-hwp-import");
-  await card.getByRole("button", { name: "한글 파일에서 가져오기" }).click();
-  const dialog = page.getByRole("dialog", { name: "한글 문서에서 가져오기" });
-  await dialog.locator("input[type=file]").setInputFiles("e2e/fixtures/hwp-import.hwpx"); // server/scripts/make_hwp_import_fixture.ts로 만든 파일
-  await expect(dialog.getByRole("button", { name: "가져오기(덮어쓰기)" })).toBeDisabled(); // 미리보기 전에는 실행할 수 없다
-
-  // 원본 보기: 한글 프로그램 없이 쪽 그림으로 본다(rhwp WASM)
-  await dialog.getByRole("button", { name: "원본 보기" }).click();
-  const viewer = page.getByRole("dialog", { name: /원본 — hwp-import\.hwpx/ });
-  const pageImg = viewer.getByRole("img", { name: /1쪽/ });
-  await expect(pageImg).toBeVisible();
-  await expect.poll(() => pageImg.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-  await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
-
-  await dialog.getByRole("button", { name: "미리보기" }).click();
-  await expect(dialog.getByText(/미리보기입니다\(아직 저장하지 않았습니다\)/)).toBeVisible();
-  await expect(dialog.getByText(/가져오기 CSCI\(자동으로 찾음\)/)).toBeVisible();
-  await expect(dialog.getByRole("row", { name: "CSC/CSU 2 0 0 (같음)" })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: "요구사항 식별자 1 0 0" })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /^추적 연결 1/ })).toBeVisible();
-  await dialog.getByRole("button", { name: "가져오기(덮어쓰기)" }).click();
-  await expect(card.getByRole("status")).toContainText("CSC/CSU 추가 2");
-  await expect(card.getByRole("status")).toContainText("추적 연결 1건");
-
-  const matrix = await (await page.request.get(`/api/v1/projects/${project.id}/traceability-matrix`, { headers })).json();
-  expect(matrix.map((r: { requirement: { id: string; description: string }; designs: { id: string }[] }) => [r.requirement.id, r.requirement.description, r.designs.map((d) => d.id).join()])).toEqual([["R-EHW-SFR-001", "E2E 표적 추적", "D-EHW-SFR-101"]]);
-  expect(violations).toEqual([]);
-  page.removeAllListeners("console");
-
-  expect((await page.request.delete(`/api/v1/projects/${project.id}`, { headers })).ok()).toBeTruthy();
-  await page.goto(backTo);
-});
-
 test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF·한글로 내보낼 수 있다", async () => {
   await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
   const dialog = page.getByRole("dialog", { name: "미리보기 · 내보내기" });
@@ -551,13 +548,6 @@ test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF
   expect(pdf.suggestedFilename()).toMatch(/작성중\.pdf$/);
   const [hwpx] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "한글(HWPX) 내보내기" }).click()]);
   expect(hwpx.suggestedFilename()).toMatch(/작성중\.hwpx$/);
-  // 내보낼 한글 파일을 한글 프로그램 없이 브라우저에서 쪽을 넘겨 본다(rhwp)
-  await dialog.getByRole("button", { name: "작성 중 한글(HWPX) 미리보기" }).click();
-  const viewer = page.getByRole("dialog", { name: "한글 미리보기 — 작성 중" });
-  await expect(viewer.getByRole("img", { name: /작성 중 1쪽/ })).toBeVisible({ timeout: 60_000 });
-  await viewer.getByRole("button", { name: "다음 쪽" }).click();
-  await expect(viewer.getByRole("img", { name: /작성 중 2쪽/ })).toBeVisible();
-  await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
   await dialog.getByRole("button", { name: "닫기" }).click();
 });
 
@@ -609,21 +599,20 @@ test("HTML 미리보기와 PDF 내보내기가 동작한다", async () => {
   const bytes = await (await import("node:fs/promises")).readFile((await pdf.path())!);
   expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
 
-  // 발표자료(.pptx) 내려받기
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "발표자료(PPTX)로 내보내기" }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/\.pptx$/);
+  // 발표자료는 문서가 아니라 검토회의별로 만든다(일정 탭) — 편집기에는 없다
+  await expect(page.locator(".modal-panel").getByRole("button", { name: /발표자료\(PPTX\)/ })).toHaveCount(0);
   await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 });
 
 test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연결됨'으로 나온다", async () => {
-  await page.getByRole("navigation", { name: "현재 위치" }).getByRole("link").nth(1).click();
-  await page.getByRole("link", { name: "추적표 열기" }).click();
-  await expect(page.getByRole("heading", { name: "요구사항 추적표" })).toBeVisible();
+  await page.locator(".back-link").click(); // 편집기에서 프로젝트 홈으로
+  await openTab(page, "구성·요구사항"); // 구성(CSCI/CSC/CSU)과 요구사항은 한 탭
+  await page.getByRole("link", { name: "요구사항 열기" }).click();
+  await expect(page.getByRole("heading", { name: "요구사항", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^개요/ })).toHaveAttribute("aria-selected", "true");
 
-  // 요구사항은 [편집]으로 여는 창에서 등록한다. 기능구분을 고르면 식별자 규칙대로 식별자가 자동으로 붙는다.
+  // 요구사항은 관리 탭의 [편집]으로 여는 창에서 등록한다. 기능구분을 고르면 식별자 규칙대로 식별자가 자동으로 붙는다.
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const reqDialog = page.getByRole("dialog", { name: "요구사항 식별자 관리" });
   await reqDialog.getByLabel("새 요구사항 기능구분").selectOption("SFR");
@@ -655,10 +644,39 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   const testId = testIds[testIds.length - 1].trim();
   await testDialog.getByRole("button", { name: "닫기" }).click();
 
-  const row = page.getByRole("row", { name: new RegExp(reqId) });
+  // 요구사항 식별자는 아래 "시험 케이스" 목록에도 보이므로 추적표 카드 안에서 찾는다.
+  await openTab(page, "추적표");
+  const traceCard = page.locator(".card", { has: page.getByRole("heading", { name: "추적표", exact: true }) });
+  const row = traceCard.getByRole("row", { name: new RegExp(reqId) });
   await expect(row).toContainText("E2E 요구사항");
   await expect(row).toContainText("갭"); // 아직 연결 전
 
+  // 명세 창에서 본문을 적는다. 추적표에는 이 요구사항이 들어갈 문서의 절이 보인다.
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  const specDialog = page.getByRole("dialog", { name: new RegExp(`요구사항 명세.*${reqId}`) });
+  await expect(specDialog.getByLabel("요구사항 제목")).toHaveValue("E2E 요구사항");
+  await specDialog.getByLabel("요구사항 본문").fill("E2E 요구사항의 본문");
+  await specDialog.getByLabel("출처", { exact: true }).fill("체계개발실행계획서");
+  await specDialog.getByLabel("출처 항목").fill("3.2.1");
+  const verifySection = specDialog.locator("section", { has: page.getByRole("heading", { name: "검증 방법" }) });
+  await verifySection.getByLabel("시험", { exact: true }).check();
+  await verifySection.getByLabel("데모", { exact: true }).check();
+  await expect(row).toContainText("미작성"); // 설계 결정사항을 아직 적지 않았다
+  await specDialog.getByLabel("구현 개요").fill("E2E 모듈로 구현한다.");
+  await specDialog.getByLabel("설계결정사항", { exact: true }).fill("결정 하나\n결정 둘");
+  await specDialog.getByRole("button", { name: "저장" }).click();
+  await expect(specDialog).toHaveCount(0);
+  await expect(row).toContainText(/S?SRS \d/);
+  await expect(row).toContainText("작성");
+  await expect(row).not.toContainText("미작성");
+  // 다시 열면 검증 방법·출처 항목이 남아 있다.
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  await expect(specDialog.getByLabel("출처 항목")).toHaveValue("3.2.1");
+  await expect(verifySection.getByLabel("시험", { exact: true })).toBeChecked();
+  await expect(verifySection.getByLabel("분석", { exact: true })).not.toBeChecked();
+  await specDialog.getByRole("button", { name: "취소" }).click();
+
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
   await linkDialog.getByLabel("새 연결 요구사항").selectOption(reqId);
@@ -667,8 +685,85 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await linkDialog.getByRole("button", { name: "+ 연결 추가" }).click();
   await expect(linkDialog.getByRole("row", { name: new RegExp(reqId) })).toContainText(testId);
   await linkDialog.getByRole("button", { name: "닫기" }).click();
-  await expect(row).toContainText("연결됨");
   await expect(page.getByText("규칙 위반 없음")).toBeVisible(); // 규칙대로 부여한 식별자
+  await openTab(page, "추적표");
+  await expect(row).toContainText("연결됨");
+
+  // 검토회의 준비도(개요 탭): 회의를 누르면 그 회의의 확인 항목과 매뉴얼 근거가 펼쳐진다.
+  await openTab(page, "개요");
+  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
+  await readiness.getByRole("button", { name: /^PDR/ }).click();
+  await expect(readiness.getByRole("button", { name: /^PDR/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(readiness).toContainText("기본설계검토회의");
+  await readiness.getByRole("button", { name: /^SSR/ }).click();
+  await expect(readiness).toContainText("소프트웨어요구사항검토회의");
+  await expect(readiness).toContainText("근거: 매뉴얼"); // 이 흐름의 요구사항은 상위 체계 요구사항이 없다
+
+  // 시험 명세: 추적표 탭 시험 케이스 목록의 [명세]에서 시험명·절차·결과를 적으면 상태가 정해진다.
+  await openTab(page, "추적표");
+  const testCard = page.locator(".card", { has: page.getByRole("heading", { name: "시험 케이스" }) });
+  const testRow = testCard.getByRole("row", { name: new RegExp(testId) });
+  await expect(testRow).toContainText("시험 전");
+  await expect(testRow).toContainText(reqId); // 위에서 연결한 요구사항
+  await testRow.getByRole("button", { name: `${testId} 시험 명세` }).click();
+  const testSpec = page.getByRole("dialog", { name: new RegExp(`시험 명세.*${testId}`) });
+  await testSpec.getByLabel("시험명").fill("E2E 시험");
+  await testSpec.getByLabel("통제 인자, 또는 초기자료 조건").fill("전원 인가");
+  await testSpec.getByRole("button", { name: "+ 단계 추가", exact: true }).click();
+  await testSpec.getByLabel("1단계 시험절차", { exact: true }).fill("프로그램을 실행한다.");
+  await testSpec.getByRole("button", { name: "+ 가지 단계 추가" }).click();
+  await expect(testSpec.getByLabel("1-1단계 시험절차", { exact: true })).toBeVisible(); // 가지 단계의 순번
+  await testSpec.getByLabel("1-1단계 시험절차", { exact: true }).fill("실행에 실패한 경우");
+  await testSpec.getByLabel("1단계 결과", { exact: true }).selectOption("PASS");
+  await testSpec.getByLabel("1-1단계 결과", { exact: true }).selectOption("FAIL");
+  await testSpec.getByRole("button", { name: "저장" }).click();
+  await expect(testSpec).toHaveCount(0);
+  await expect(testRow).toContainText("E2E 시험");
+  await expect(testRow).toContainText("2단계");
+  await expect(testRow).toContainText("불량");
+
+  // 엑셀(관리 탭): 지금 내용을 내려받아 그대로 올리면 바뀌는 것이 없다고 미리 알려 주고, [반영]을 눌러야 저장한다.
+  await openTab(page, "관리");
+  const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "한꺼번에 넣기 · 내려받기" }) });
+  const [xlsx] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "지금 내용 내려받기" }).click()]);
+  expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+  // 범위를 고르면 그 검토회의까지의 시트만 담은 파일 이름이 된다
+  await excelCard.getByLabel("내려받을 범위").selectOption("SSR");
+  const [scoped] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "빈 양식 내려받기" }).click()]);
+  expect(scoped.suggestedFilename()).toBe("요구사항-설계-시험-SSR까지-양식.xlsx");
+  await excelCard.getByLabel("내려받을 범위").selectOption("");
+  const xlsxPath = await xlsx.path();
+  await excelCard.locator('input[type="file"]').setInputFiles({ name: "requirements.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: (await import("node:fs")).readFileSync(xlsxPath) });
+  const excelDialog = page.getByRole("dialog", { name: /엑셀 올리기/ });
+  await expect(excelDialog.getByRole("row", { name: /^요구사항/ })).toContainText("새로 0건 · 수정 0건 · 그대로 1건");
+  await expect(excelDialog.getByRole("row", { name: /^설계/ })).toContainText("수정 0건");
+  await expect(excelDialog.getByRole("row", { name: /^시험/ })).toContainText("그대로 1건");
+  await excelDialog.getByRole("button", { name: "반영" }).click();
+  await expect(excelCard.getByRole("status")).toContainText("엑셀을 반영했습니다");
+
+  // 문서의 표에서 읽어 들이기: 손으로 고쳐 쓴 표가 없으면 읽을 것이 없다고 알려 준다.
+  await excelCard.getByRole("button", { name: "문서의 표에서 읽어 들이기" }).click();
+  const harvestDialog = page.getByRole("dialog", { name: "문서의 표에서 읽어 들이기" });
+  await expect(harvestDialog.getByText(/읽을 표가 없습니다|읽은 표 \d+개/)).toBeVisible();
+  await harvestDialog.getByRole("button", { name: "닫기" }).last().click();
+
+  // Use Case: 등록하면 식별자가 자동으로 붙고, 요구사항의 명세 창에서 연결한다.
+  await page.getByRole("button", { name: "Use Case 편집" }).click();
+  const ucDialog = page.getByRole("dialog", { name: "Use Case 관리" });
+  await expect(ucDialog.getByLabel("새 Use Case 다음 식별자")).toHaveText(/^UC-[A-Z0-9]+-SFR-001$/);
+  await ucDialog.getByLabel("새 Use Case명").fill("E2E Use Case");
+  await ucDialog.getByRole("button", { name: "+ 추가" }).click();
+  await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText("미연결");
+  await ucDialog.getByRole("button", { name: "닫기" }).click();
+  await openTab(page, "추적표");
+  await row.getByRole("button", { name: `${reqId} 명세` }).click();
+  await specDialog.getByRole("checkbox", { name: /E2E Use Case/ }).check();
+  await specDialog.getByRole("button", { name: "저장" }).click();
+  await expect(specDialog).toHaveCount(0);
+  await openTab(page, "관리");
+  await page.getByRole("button", { name: "Use Case 편집" }).click();
+  await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText(reqId);
+  await ucDialog.getByRole("button", { name: "닫기" }).click();
 
   // 식별자를 직접 고치면 연결이 따라가고, 식별자 규칙 점검이 위반으로 알려 주며, 일괄 재부여가 규칙에 맞게 되돌린다.
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
@@ -687,9 +782,11 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await rulesDialog.getByRole("button", { name: "재부여 실행" }).click();
   await expect(rulesDialog.getByText("식별자를 규칙대로 다시 부여했습니다.")).toBeVisible();
   await rulesDialog.getByRole("button", { name: "닫기" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
+  await openTab(page, "추적표");
+  await expect(traceCard.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
 
   // 삭제는 영향을 알린 뒤 한다.
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const dialogs: string[] = [];
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
@@ -698,6 +795,79 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   expect(dialogs.some((m) => m.includes("추적 연결 1건"))).toBe(true);
   page.removeAllListeners("dialog");
   await reqDialog.getByRole("button", { name: "닫기" }).click();
+});
+
+test("요구사항: 체계 요구사항 → SW 요구사항 → 할당 → 시험을 단계 탭에서 이어서 작성한다", async () => {
+  const projectId = page.url().match(/projects\/([^/?]+)/)![1];
+  // 예전 추적표 주소는 요구사항 화면의 추적표 탭으로 간다
+  await page.goto(`/projects/${projectId}/traceability`);
+  await expect(page.getByRole("tab", { name: /^추적표/ })).toHaveAttribute("aria-selected", "true");
+  await page.goto(`/projects/${projectId}/requirements?tab=system`);
+  await expect(page.getByRole("heading", { name: "요구사항", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^체계 요구사항/ })).toHaveAttribute("aria-selected", "true");
+  const rowOf = (title: string) => page.locator("tbody tr", { has: page.locator(`input[value="${title}"]`) });
+  const idOf = async (row: ReturnType<typeof rowOf>) => (await row.locator("td").first().innerText()).replace(/명세\s*$/, "").trim();
+
+  // 체계 요구사항: 추가하고 표에서 바로 출처·검증 방법을 고친다(고르는 즉시 저장)
+  await page.getByLabel("새 체계 요구사항 제목").fill("E2E 체계 요구사항");
+  await page.getByRole("button", { name: "+ 체계 요구사항 추가" }).click();
+  const sysRow = rowOf("E2E 체계 요구사항");
+  await expect(sysRow).toContainText("미할당");
+  const sysId = await idOf(sysRow);
+  await sysRow.getByLabel(`${sysId} 출처`, { exact: true }).fill("제안요청서");
+  await sysRow.getByLabel(`${sysId} 출처`, { exact: true }).press("Enter");
+  await sysRow.getByRole("group", { name: `${sysId} 검증 방법` }).getByLabel("시험").check();
+  await expect(sysRow.getByRole("group", { name: `${sysId} 검증 방법` }).getByLabel("시험")).toBeChecked();
+  await expect(sysRow.getByLabel(`${sysId} 출처`, { exact: true })).toHaveValue("제안요청서");
+
+  // SW 요구사항: CSCI와 상위 체계 요구사항을 골라 추가하면 체계 요구사항이 할당된 것으로 바뀐다
+  await page.getByRole("tab", { name: /^SW 요구사항/ }).click();
+  await page.getByLabel("새 SW 요구사항 CSCI").selectOption("HDEV-E2E");
+  await page.getByLabel("새 SW 요구사항 제목").fill("E2E SW 요구사항");
+  await page.getByLabel("새 SW 요구사항 상위 체계 요구사항").selectOption(sysId);
+  await page.getByRole("button", { name: "+ SW 요구사항 추가" }).click();
+  const swRow = rowOf("E2E SW 요구사항");
+  await expect(swRow).toContainText(sysId);
+  const swId = await idOf(swRow);
+  await swRow.getByRole("group", { name: `${swId} 검증 방법` }).getByLabel("시험").check();
+  await expect(swRow.getByRole("group", { name: `${swId} 검증 방법` }).getByLabel("시험")).toBeChecked();
+  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
+  await expect(rowOf("E2E 체계 요구사항")).toContainText(swId);
+
+  // 설계: CSC에 할당
+  await page.getByRole("tab", { name: /^설계 결정/ }).click();
+  const designRow = page.locator("tbody tr", { hasText: swId });
+  await designRow.getByRole("button", { name: `${swId} 할당 편집` }).click();
+  await designRow.getByLabel(/E2E 제어 CSC/).check();
+  await expect(designRow).toContainText("CSC E2E 제어 CSC");
+  await expect(designRow).not.toContainText("미할당");
+
+  // 시험: 검증 방법이 시험인데 시험이 없으면 표시되고, + 시험으로 만들면 시험 명세 창이 열린다
+  await page.getByRole("tab", { name: /^시험/ }).click();
+  const testRow = page.locator("tbody tr", { hasText: swId });
+  await expect(testRow).toContainText("시험 없음");
+  await testRow.getByRole("button", { name: `${swId}에 시험 추가` }).click();
+  await expect(page.getByRole("dialog", { name: /시험 명세/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(testRow).not.toContainText("시험 없음");
+  await expect(testRow.getByRole("button", { name: /시험 명세$/ })).toContainText("시험 전");
+
+  // 기준선(개요 탭): 지금 내용을 고정한 뒤 제목을 고치면, 표에 "기준선 후 변경"이 붙고 비교에 바뀐 칸이 보인다
+  await page.getByRole("tab", { name: /^개요/ }).click();
+  const baselineCard = page.locator("section", { has: page.getByRole("heading", { name: "요구사항 기준선" }) });
+  await baselineCard.getByLabel("검토회의").selectOption("SFR");
+  await baselineCard.getByRole("button", { name: "지금 내용으로 고정" }).click();
+  await expect(baselineCard.getByRole("button", { name: "SFR 기준선" })).toBeVisible();
+  await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 0건");
+  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
+  const sysRow2 = rowOf("E2E 체계 요구사항");
+  await sysRow2.getByLabel(`${sysId} 제목`).fill("E2E 체계 요구사항 수정");
+  await sysRow2.getByLabel(`${sysId} 제목`).press("Enter");
+  const editedRow = rowOf("E2E 체계 요구사항 수정");
+  await expect(editedRow).toContainText("기준선 후 변경");
+  await page.getByRole("tab", { name: /^개요/ }).click();
+  await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 1건");
+  await expect(baselineCard.locator("tbody tr", { hasText: sysId })).toContainText("E2E 체계 요구사항 수정");
 });
 
 test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리도에 계층이 반영된다", async () => {
@@ -713,7 +883,7 @@ test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리�
   await call("put", `/projects/${projectId}/documents`, [{ documentTypeCode: "SCS", status: "PLANNED" }]);
 
   // 화면에서 상위 장비를 지정한다.
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}?tab=config`);
   await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
   await page.getByLabel("HW-SUB 상위 장비").selectOption("HW-TOP");
   await expect(page.getByLabel("HW-SUB 상위 장비")).toHaveValue("HW-TOP");
@@ -735,7 +905,7 @@ test("잘못 등록한 CSCI/장비를 삭제할 수 있다(딸린 데이터가 �
   expect(res.ok()).toBeTruthy();
   await page.request.post(`/api/v1/projects/${projectId}/devices/WRONG-1/units`, { headers: { authorization: `Bearer ${token}` }, data: { level: "CSC", name: "딸린 CSC" } });
 
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}?tab=config`);
   await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
   const row = page.getByRole("row", { name: /WRONG-1/ });
   await expect(row).toBeVisible();
@@ -753,7 +923,7 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
   const headers = { authorization: `Bearer ${token}` };
   await page.request.post(`/api/v1/projects/${projectId}/devices`, { headers, data: { id: "TYPO-1", name: "오타 장비" } });
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}?tab=config`);
 
   // CSCI 수정: 카드의 [편집]을 눌러 편집 상태로 바꾼 뒤 식별자와 이름을 고친다
   await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
@@ -870,6 +1040,38 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await other.close();
 });
 
+test("한글 문서 가져오기: 내보낸 CSCI별 SDD(HWPX)에서 CSC/CSU를 읽어 미리보기 후 다른 CSCI에 반영한다(rhwp 설치 시)", async () => {
+  await page.goto("/");
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const projects = (await (await page.request.get("/api/v1/projects", { headers: { authorization: `Bearer ${token}` } })).json()) as { id: string; name: string }[];
+  const projectId = projects.find((p) => p.name.startsWith(PROJECT_NAME))!.id;
+  const headers = { authorization: `Bearer ${token}` };
+  const status = (await (await page.request.get(`/api/v1/projects/${projectId}/hwp-import/status`, { headers })).json()) as { available: boolean };
+  test.skip(!status.available, "rhwp 도구가 설치되어 있지 않습니다(server/scripts/install_rhwp.sh).");
+
+  const mk = async (path: string, data: object) => (await (await page.request.post(`/api/v1${path}`, { headers, data })).json()) as { id: string };
+  const src = await mk(`/projects/${projectId}/devices`, { id: "HWPSRC-E2E", name: "한글원본 CSCI" });
+  const csc = await mk(`/projects/${projectId}/devices/${src.id}/units`, { level: "CSC", name: "한글가져오기 CSC" });
+  await mk(`/projects/${projectId}/devices/${src.id}/units`, { level: "CSU", name: "한글가져오기 CSU", parentUnitId: csc.id });
+  await mk(`/projects/${projectId}/devices`, { id: "HWPDST-E2E", name: "한글대상 CSCI" });
+  await mk(`/projects/${projectId}/documents/instances`, { documentTypeCode: "SDD", deviceId: src.id });
+  const docs = (await (await page.request.get(`/api/v1/projects/${projectId}/documents`, { headers })).json()) as { id: string; documentTypeCode: string; deviceId: string | null }[];
+  const sdd = docs.find((d) => d.documentTypeCode === "SDD" && d.deviceId === src.id)!;
+  const hwpx = await (await page.request.get(`/api/v1/documents/${sdd.id}/hwpx`, { headers })).body();
+
+  await page.goto(`/projects/${projectId}?tab=config`);
+  const card = page.locator("#card-hwp-import");
+  await card.getByLabel("CSC/CSU를 넣을 CSCI").selectOption("HWPDST-E2E");
+  await card.locator("input[type=file]").setInputFiles({ name: "sdd.hwpx", mimeType: "application/octet-stream", buffer: hwpx });
+  await expect(card.getByRole("row", { name: /CSC.*한글가져오기 CSC.*추가/ })).toBeVisible();
+  await expect(card.getByRole("row", { name: /CSU.*한글가져오기 CSU.*추가/ })).toBeVisible();
+  await card.getByRole("button", { name: /^반영/ }).click();
+  // 미리보기 요약("구성 2건 … 찾았습니다")이 아니라 반영이 끝난 뒤의 결과 문구를 기다린다(요약만 보고 넘어가면 반영 전에 조회한다).
+  await expect(card.getByText(/구성 2건.*추가했습니다/)).toBeVisible();
+  const units = (await (await page.request.get(`/api/v1/projects/${projectId}/devices/HWPDST-E2E/units`, { headers })).json()) as { name: string }[];
+  expect(units.map((u) => u.name).sort()).toEqual(["한글가져오기 CSC", "한글가져오기 CSU"]);
+});
+
 test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 전용이며, 소유자가 참여자를 관리하고, 감사 로그에 남는다", async () => {
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
   const headers = { authorization: `Bearer ${token}` };
@@ -890,7 +1092,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await expect(p2.getByRole("link", { name: "+ 새 프로젝트" })).toHaveCount(0); // 검토자는 프로젝트를 만들 수 없다
 
   // 관리자(소유자)가 화면에서 참여자로 추가한다.
-  await page.goto(`/projects/${project.id}`);
+  await page.goto(`/projects/${project.id}?tab=settings`);
   await page.getByRole("button", { name: "프로젝트 참여자 편집" }).click();
   await page.getByLabel("추가할 사용자", { exact: true }).selectOption(created.id);
   await page.locator(".card", { has: page.getByRole("heading", { name: "프로젝트 참여자" }) }).getByRole("button", { name: "+ 추가", exact: true }).click();
@@ -900,11 +1102,15 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await p2.reload();
   await p2.getByRole("link", { name: new RegExp(PROJECT_NAME) }).first().click();
   await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
+  await openTab(p2, "개요");
   await expect(p2.getByRole("button", { name: "프로젝트 정보 편집" })).toBeDisabled();
+  await openTab(p2, "설정");
   await expect(p2.getByRole("button", { name: "프로젝트 삭제" })).toBeDisabled();
   await expect(p2.getByLabel("추가할 사용자", { exact: true })).toHaveCount(0); // 참여자 관리는 소유자만
   // 도식 내려받기는 읽기 권한만으로 쓸 수 있다.
+  await openTab(p2, "도식");
   await expect(p2.getByRole("button", { name: /한 번에 내려받기\(zip\)/ })).toBeEnabled();
+  await openTab(p2, "문서");
 
   // 편집기: 읽기 전용 안내, 블록 추가·절 관리 없음
   await p2.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
@@ -918,7 +1124,7 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await other.close();
 
   // 서명자 입력: 참여자를 고르면 소속·부서·직책/직급·이름이 채워진다
-  await page.goto(`/projects/${project.id}`);
+  await page.goto(`/projects/${project.id}?tab=docs`);
   await page.getByRole("row", { name: /SDD/ }).first().getByRole("link", { name: "편집기 열기" }).click();
   await page.getByRole("button", { name: "작성자 · 검토자 · 승인자 관리" }).click();
   await page.getByLabel("검토자 참여자에서 불러오기").selectOption({ label: "이투이 검토자 사무관 (방위사업청)" });

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
+import JSZip from "jszip";
 import multer from "multer";
 import os from "os";
 import path from "path";
@@ -87,6 +88,36 @@ export function assertValidAssetUrl(payload: unknown): void {
   if (url !== undefined && !assetNameOf(url)) throw unprocessable("assetUrl 형식이 올바르지 않습니다(업로드한 이미지만 쓸 수 있습니다).");
 }
 
+// 엑셀(zip)을 풀었을 때의 한도. 10MB 파일도 압축률이 높으면 수 GB가 될 수 있어(zip 폭탄), 읽기 전에 실제로 풀어 보며 센다.
+const MAX_SHEET_UNCOMPRESSED = 100 * 1024 * 1024;
+const MAX_SHEET_ENTRIES = 2000;
+async function assertSpreadsheetSize(filePath: string): Promise<void> {
+  const tooBig = () => unprocessable("엑셀 파일이 너무 큽니다(압축을 풀면 100MB를 넘습니다).");
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(await fs.promises.readFile(filePath));
+  } catch {
+    throw unprocessable("엑셀(.xlsx) 파일을 읽을 수 없습니다.");
+  }
+  const files = Object.values(zip.files).filter((f) => !f.dir);
+  if (files.length > MAX_SHEET_ENTRIES) throw tooBig();
+  let total = 0;
+  for (const f of files) {
+    await new Promise<void>((resolve, reject) => {
+      const stream = f.nodeStream("nodebuffer");
+      stream.on("data", (c: Buffer) => {
+        total += c.length;
+        if (total > MAX_SHEET_UNCOMPRESSED) {
+          stream.pause();
+          reject(tooBig());
+        }
+      });
+      stream.on("end", () => resolve());
+      stream.on("error", () => reject(unprocessable("엑셀(.xlsx) 파일을 읽을 수 없습니다(손상).")));
+    });
+  }
+}
+
 /** 엑셀(.xlsx)은 zip이므로 시그니처를 확인한 뒤 처리하고, 처리가 끝나면 임시 파일을 지운다. */
 export async function withSpreadsheet<T>(file: Express.Multer.File | undefined, fn: (filePath: string) => Promise<T>): Promise<T> {
   if (!file) throw unprocessable("file is required");
@@ -96,6 +127,7 @@ export async function withSpreadsheet<T>(file: Express.Multer.File | undefined, 
     fs.readSync(fd, head, 0, 4, 0);
     fs.closeSync(fd);
     if (head[0] !== 0x50 || head[1] !== 0x4b) throw unprocessable("엑셀(.xlsx) 파일만 올릴 수 있습니다.");
+    await assertSpreadsheetSize(file.path);
     return await fn(file.path);
   } finally {
     fs.rm(file.path, { force: true }, () => {});

@@ -14,8 +14,8 @@ const chrome = process.env.CHROME_PATH ?? [
 ].find((p) => fs.existsSync(p));
 if (!chrome) throw new Error("Chrome을 찾을 수 없습니다(CHROME_PATH 지정).");
 
-const [source = "manual.md", pdfName = "AutoDocsGen-사용자매뉴얼.pdf"] = process.argv.slice(2).map((a) => path.basename(a));
 const md = new MarkdownIt({ html: false, linkify: false });
+const [source = "manual.md", pdfName = "AutoDocsGen-사용자매뉴얼.pdf"] = process.argv.slice(2).map((a) => path.basename(a));
 const body = md.render(fs.readFileSync(path.join(dir, source), "utf-8"));
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><base href="file://${dir}/">
 <style>

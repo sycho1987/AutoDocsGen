@@ -1,18 +1,21 @@
 import { Router } from "express";
 import { z } from "zod";
+import { idSchema, isSafeId } from "../schemas";
 import { pool } from "../db";
 import { readDataRows } from "../services/excel";
 import { sheetUpload, withSpreadsheet } from "../services/uploads";
 import { refreshStructureBlocks } from "../services/generators";
-import { CODE_PATTERN, DEFAULT_CATEGORY, nextUnitDesignId } from "../services/identifiers";
-import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { CODE_PATTERN } from "../services/identifiers";
+import { cscInDevice, deviceInProject } from "../services/ownership";
+import { createUnit } from "../services/units";
+import { asyncHandler, conflict, conflictOnUnique, isUniqueViolation, notFound, parseBody, unprocessable, updateSet, withTransaction } from "../http";
 
 // CSCI(장비) 등록·수정·삭제·가져오기, CSC/CSU(소프트웨어 구성) 관리, 장비 분류. 외부 라이브러리·산출 파일·카탈로그는 artifacts.ts.
-export const devicesRouter = Router();
+export const devicesRouter = Router({ caseSensitive: true });
 // ---------------- Devices ----------------
 
 const DeviceCreate = z.object({
-  id: z.string().min(1),
+  id: idSchema,
   name: z.string().min(1),
   drawingNo: z.string().optional(),
   partNo: z.string().optional(),
@@ -24,7 +27,7 @@ const DeviceCreate = z.object({
 
 const DeviceUpdate = z.object({
   // 식별자(id) 변경. 이 장비를 가리키는 모든 데이터(CSC/CSU, 전용 문서, 하위 장비, 추적 연결 등)가 새 식별자로 옮겨진다.
-  id: z.string().trim().min(1).optional(),
+  id: idSchema.optional(),
   name: z.string().min(1).optional(),
   idCode: z.string().regex(CODE_PATTERN, "영문 대문자·숫자 1~10자").nullable().optional(),
   parentDeviceId: z.string().min(1).nullable().optional(),
@@ -65,7 +68,7 @@ devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res)
     `INSERT INTO devices (id, project_id, name, drawing_no, part_no, id_code, parent_device_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
      RETURNING ${DEVICE_COLUMNS}`,
     [d.id, req.params.projectId, d.name, d.drawingNo ?? null, d.partNo ?? null, d.idCode ?? null, d.parentDeviceId ?? null]
-  );
+  ).catch(conflictOnUnique(`식별자 '${d.id}'은(는) 이미 사용 중입니다.`));
   await refreshStructureBlocks(req.params.projectId);
   res.status(201).json(rows[0]);
 }));
@@ -77,8 +80,7 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
   const { projectId, deviceId } = req.params;
   const d = parseBody(DeviceUpdate, req.body);
   if (d.id === undefined && d.name === undefined && d.parentDeviceId === undefined && d.idCode === undefined) throw unprocessable("수정할 필드가 없습니다.");
-  const exists = (await pool.query(`SELECT 1 FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId])).rows[0];
-  if (!exists) throw notFound();
+  if (!(await deviceInProject(deviceId, projectId))) throw notFound();
   const newId = d.id && d.id !== deviceId ? d.id : undefined;
   if (newId && (await pool.query(`SELECT 1 FROM devices WHERE id = $1`, [newId])).rows[0]) throw conflict(`식별자 '${newId}'은(는) 이미 사용 중입니다.`);
   // 상위 장비 검사는 식별자 변경 전의 id 기준(자기 자신·자손 금지). 상위가 곧 바뀔 id 자신이면 거절된다.
@@ -99,24 +101,8 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
       await client.query(`DELETE FROM devices WHERE id = $1`, [deviceId]);
       currentId = newId;
     }
-    const sets: string[] = [];
-    const values: unknown[] = [];
-    if (d.idCode !== undefined) {
-      values.push(d.idCode);
-      sets.push(`id_code = $${values.length}`);
-    }
-    if (d.name !== undefined) {
-      values.push(d.name);
-      sets.push(`name = $${values.length}`);
-    }
-    if (d.parentDeviceId !== undefined) {
-      values.push(d.parentDeviceId);
-      sets.push(`parent_device_id = $${values.length}`);
-    }
-    if (sets.length) {
-      values.push(currentId);
-      await client.query(`UPDATE devices SET ${sets.join(", ")} WHERE id = $${values.length}`, values);
-    }
+    const u = updateSet({ id_code: d.idCode, name: d.name, parent_device_id: d.parentDeviceId });
+    if (!u.empty) await client.query(`UPDATE devices SET ${u.sql} WHERE id = ${u.next()}`, [...u.values, currentId]);
     return (await client.query(`SELECT ${DEVICE_COLUMNS} FROM devices WHERE id = $1`, [currentId])).rows;
   }).catch(conflictOnUnique("같은 식별자의 장비나 문서가 이미 있습니다."));
   await refreshStructureBlocks(projectId);
@@ -158,11 +144,27 @@ devicesRouter.post("/projects/:projectId/devices/import", sheetUpload.single("fi
       skippedRows.push({ row: row.number, reason: "식별자 또는 디바이스명 누락" });
       continue;
     }
-    await pool.query(
-      `INSERT INTO devices (id, project_id, name, drawing_no, part_no) VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, drawing_no = EXCLUDED.drawing_no, part_no = EXCLUDED.part_no`,
-      [id, req.params.projectId, name, drawingNo || null, partNo || null]
-    );
+    if (!isSafeId(id)) {
+      skippedRows.push({ row: row.number, reason: "식별자에 쓸 수 없는 글자(/ \\ ? # %)" });
+      continue;
+    }
+    // 장비 식별자는 서버 전체에서 유일하다. 다른 프로젝트가 쓰는 식별자면 그 장비를 덮어쓰지 않고 건너뛴다.
+    const owner = (await pool.query(`SELECT project_id AS p FROM devices WHERE id = $1`, [id])).rows[0] as { p: string } | undefined;
+    if (owner && owner.p !== req.params.projectId) {
+      skippedRows.push({ row: row.number, reason: "이미 사용 중인 식별자" });
+      continue;
+    }
+    if (owner) {
+      await pool.query(`UPDATE devices SET name = $1, drawing_no = $2, part_no = $3 WHERE id = $4 AND project_id = $5`, [name, drawingNo || null, partNo || null, id, req.params.projectId]);
+    } else {
+      const inserted = await pool
+        .query(`INSERT INTO devices (id, project_id, name, drawing_no, part_no) VALUES ($1,$2,$3,$4,$5)`, [id, req.params.projectId, name, drawingNo || null, partNo || null])
+        .then(() => true, (err) => (isUniqueViolation(err) ? false : Promise.reject(err)));
+      if (!inserted) {
+        skippedRows.push({ row: row.number, reason: "이미 사용 중인 식별자" });
+        continue;
+      }
+    }
     importedCount += 1;
   }
   if (importedCount > 0) await refreshStructureBlocks(req.params.projectId);
@@ -185,13 +187,14 @@ const SOFTWARE_UNIT_LEVELS = ["CSC", "CSU"] as const;
 const SoftwareUnitCreate = z.object({
   level: z.enum(SOFTWARE_UNIT_LEVELS),
   name: z.string().min(1),
-  designIdentifier: z.string().optional(),
+  // 비우면(공백뿐이어도) 규칙대로 자동 부여. 직접 적으면 식별자 규칙(idSchema)을 따른다 — 요구사항을 할당할 때 이 값이 설계 항목의 식별자가 된다.
+  designIdentifier: z.union([z.string().regex(/^\s*$/), idSchema]).optional(), // 공백뿐이면 비움(자동 부여·해제)
   parentUnitId: z.string().uuid().optional(),
 });
 
 const SoftwareUnitUpdate = z.object({
   name: z.string().min(1).optional(),
-  designIdentifier: z.string().optional(),
+  designIdentifier: z.union([z.string().regex(/^\s*$/), idSchema]).optional(), // 공백뿐이면 비움(자동 부여·해제)
   orderIndex: z.number().int().optional(),
 });
 
@@ -214,19 +217,13 @@ devicesRouter.post("/projects/:projectId/devices/:deviceId/units", asyncHandler(
   if (level === "CSC" && parentUnitId) {
     throw unprocessable("CSC는 상위 항목을 가질 수 없습니다.");
   }
-  // 설계식별자를 주지 않으면 식별자 규칙대로 부여하고(CSC = k00, CSU = k00+j) 같은 식별자의 설계 항목(구조)을 만든다.
-  const auto = designIdentifier === undefined || designIdentifier.trim() === "";
-  const assigned = auto ? await nextUnitDesignId(pool, req.params.projectId, { deviceId: req.params.deviceId, level, parentUnitId: parentUnitId ?? null }) : designIdentifier!.trim();
-  const { rows } = await pool.query(
-    `INSERT INTO software_units (device_id, parent_unit_id, level, name, design_identifier)
-     VALUES ($1,$2,$3,$4,$5) RETURNING ${UNIT_COLUMNS}`,
-    [req.params.deviceId, parentUnitId ?? null, level, name, assigned]
-  );
-  if (auto) {
-    await pool.query(`INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,'STRUCTURE',$3,$4,$5,$6)`, [assigned, req.params.projectId, name, DEFAULT_CATEGORY, req.params.deviceId, rows[0].id]);
+  if (parentUnitId) {
+    // 상위 CSC는 같은 CSCI의 CSC여야 한다(다른 프로젝트·다른 CSCI의 단위를 상위로 걸지 못하게).
+    if (!(await cscInDevice(parentUnitId, req.params.deviceId))) throw unprocessable("상위 CSC가 이 CSCI의 것이 아닙니다.");
   }
+  const created = await createUnit(pool, req.params.projectId, req.params.deviceId, { level, name, parentUnitId, designIdentifier });
   await refreshStructureBlocks(req.params.projectId);
-  res.status(201).json(rows[0]);
+  res.status(201).json(created);
 }));
 
 devicesRouter.patch("/units/:unitId", asyncHandler(async (req, res) => {
@@ -234,25 +231,9 @@ devicesRouter.patch("/units/:unitId", asyncHandler(async (req, res) => {
   if (name === undefined && designIdentifier === undefined && orderIndex === undefined) {
     throw unprocessable("수정할 필드가 없습니다.");
   }
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (name !== undefined) {
-    values.push(name);
-    sets.push(`name = $${values.length}`);
-  }
-  if (designIdentifier !== undefined) {
-    values.push(designIdentifier.trim() || null); // 비우면 설계식별자 없음
-    sets.push(`design_identifier = $${values.length}`);
-  }
-  if (orderIndex !== undefined) {
-    values.push(orderIndex);
-    sets.push(`order_index = $${values.length}`);
-  }
-  values.push(req.params.unitId);
-  const { rows } = await pool.query(
-    `UPDATE software_units SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING ${UNIT_COLUMNS}`,
-    values
-  );
+  // 설계식별자를 비우면 "없음"으로 저장한다.
+  const u = updateSet({ name, design_identifier: designIdentifier === undefined ? undefined : designIdentifier.trim() || null, order_index: orderIndex });
+  const { rows } = await pool.query(`UPDATE software_units SET ${u.sql} WHERE id = ${u.next()} RETURNING ${UNIT_COLUMNS}`, [...u.values, req.params.unitId]);
   if (!rows[0]) throw notFound();
   await refreshStructureBlocks(await projectOfUnit(req.params.unitId));
   res.json(rows[0]);

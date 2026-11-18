@@ -38,6 +38,7 @@
 .items-center { align-items: center !important; }
 .items-end { align-items: flex-end !important; }
 .justify-end { justify-content: flex-end !important; }
+.justify-between { justify-content: space-between !important; }
 .justify-center { justify-content: center !important; }
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
@@ -59,3 +60,6 @@
 
 /* fieldset을 레이아웃에 영향 없이 "한꺼번에 비활성화" 용도로만 쓸 때(읽기 전용 권한) */
 .fieldset-plain { border: 0 !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
+.nowrap { white-space: nowrap !important; }
+.w-auto { width: auto !important; }
+.flex-nowrap { flex-wrap: nowrap !important; }

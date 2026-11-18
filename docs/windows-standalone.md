@@ -20,17 +20,17 @@
 ## 2. 구성
 | 파일 | 역할 |
 |---|---|
-| `packaging/windows/build.mjs` | 의존성 설치·빌드 → 서버 운영 의존성만 스테이징 → 데모 DB 생성(임시 서버에 `seed_demo_project.ts`) → 공식 Node(Windows x64) 내려받기·SHA-256 확인 → Inno Setup 컴파일 |
+| `packaging/windows/build.mjs` | 의존성 설치·빌드 → 서버 운영 의존성만 스테이징 → 데모 DB 생성(임시 서버에 `seed_demo_project.ts`) → 공식 Node(Windows x64) 내려받기·SHA-256 확인 → rhwp(Windows x64, 한글 문서 가져오기) 릴리스 내려받기·SHA256SUMS 확인 → Inno Setup 컴파일 |
 | `packaging/windows/AutoDocsGen.iss` | 설치 스크립트: 사용자 단위 설치, 시작 메뉴(시작·종료·데모로 되돌리기·데이터 폴더·제거), 바탕 화면 바로가기(선택), 업데이트 전에 실행 중인 서버 끄기 |
 | `packaging/windows/launcher/launcher.js` | 설치된 `node\node.exe`로 실행: `start`·`stop`·`reset-demo`·`status` |
-| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·발표자료·PDF)·도식 PNG/zip·종료·데모 되돌리기를 확인 |
+| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·도식 PNG/zip·종료·데모 되돌리기를 확인 |
 | `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → 설치 파일을 Artifacts로 올림(14일) |
 
 설치 폴더와 데이터 폴더는 나눈다.
 
 | 위치 | 내용 |
 |---|---|
-| `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `VERSION` |
+| `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성·`tools\rhwp-v0.8.7\rhwp\rhwp.exe`), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `VERSION` |
 | `%LOCALAPPDATA%\AutoDocsGen` | 데이터: `autodocsgen.sqlite3`, `uploads\`, `config.json`(포트·JWT 비밀키), `logs\server.log`, `server.pid`, `backup-날짜\`(되돌리기 전 데이터). 제거·업데이트해도 남는다 |
 
 런처가 서버에 주는 설정: `NODE_ENV=production`, 설치마다 임의로 만든 `JWT_SECRET`(설치 파일에는 없다), `DB_DRIVER=sqlite`, `HOST=127.0.0.1`(이 PC에서만 접속, 방화벽 확인 창 없음), `PORT`(기본 3001, `config.json`에서 바꿈).
@@ -40,11 +40,11 @@
 - **빌드**: GitHub의 Actions → "Windows 설치 파일" → Run workflow(또는 `v`로 시작하는 태그를 올림).
   끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup.zip`(안에 `AutoDocsGen-Setup-<버전>.exe`)을 받는다(GitHub에 로그인한 저장소 권한자만, 14일 보관).
   오래 보관하거나 권한 없는 사람에게 주려면 GitHub Release에 올리거나 기관 배포 경로로 옮긴다.
-  버전은 `server/package.json`의 버전 + 실행 번호(예: `0.1.0.12`).
+  버전은 `server/package.json`의 버전 + 실행 번호(예: `0.9.0.12`).
 - **설치**: 설치 파일 실행 → 다음 → 설치.
   코드 서명이 없어서 처음에 "Windows의 PC 보호"가 뜨면 "추가 정보 → 실행"을 누른다.
 - **처음 로그인**: `dev@autodocsgen.local` / `dev1234`(로그인 후 비밀번호를 바꾼다), 역할별 데모 사용자는 비밀번호 `demo-pass-1234`(매뉴얼 부록 C).
-- **다른 OS에서 점검**: `node packaging/windows/build.mjs --stage-only`로 스테이징까지 만들고 `node packaging/windows/smoke.mjs packaging/windows/out/stage/app`으로 확인한다(이 경우 better-sqlite3는 그 OS용이라 설치 파일로 쓰지 않는다).
+- **다른 OS에서 점검**: `node packaging/windows/build.mjs --stage-only`로 스테이징까지 만들고 `node packaging/windows/smoke.mjs packaging/windows/out/stage/app`으로 확인한다(이 경우 better-sqlite3는 그 OS용이라 설치 파일로 쓰지 않는다. rhwp는 받지 못하면 건너뛰고 smoke도 그 항목을 건너뛴다).
 
 - **사용자 안내**: 설치 파일과 함께 [Windows 설치·사용 안내](manual/windows-install.md)(`docs/manual/AutoDocsGen-Windows-설치사용안내.pdf`)를 배포한다.
 

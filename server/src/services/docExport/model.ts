@@ -220,8 +220,9 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
         caption: label("표", counters.table),
         capNo: counters.table,
         capTitle: caption,
-        columns: ((p.columns as unknown[]) ?? []).map(String),
-        rows: (p.rows as unknown[][]).map((r) => r.map((c) => String(c ?? ""))),
+        // 예전에 저장된 모양이 틀린 표(행이 배열이 아님)가 출력 전체를 막지 않게 걸러 낸다.
+        columns: (Array.isArray(p.columns) ? (p.columns as unknown[]) : []).map(String),
+        rows: (p.rows as unknown[]).filter(Array.isArray).map((r) => (r as unknown[]).map((c) => String(c ?? ""))),
       });
     } else if (typeof p.assetUrl === "string") {
       counters.figure++;

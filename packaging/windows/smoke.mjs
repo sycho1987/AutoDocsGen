@@ -1,6 +1,6 @@
 // 설치한(또는 스테이징한) AutoDocsGen을 실제로 띄워 핵심 기능을 확인한다. GitHub Actions에서 설치 직후 실행한다.
 //   node packaging/windows/smoke.mjs <앱 폴더>   예) %LOCALAPPDATA%\Programs\AutoDocsGen, packaging/windows/out/stage/app
-// 확인: 런처 시작 → 데모 프로젝트 → 한글·Word·발표자료·PDF 내보내기 → 도식 PNG·zip → 런처 종료 → 데모 되돌리기.
+// 확인: 런처 시작 → 데모 프로젝트 → 한글·Word·PDF 내보내기 → 검토회의 발표자료 → 한글 문서 가져오기(rhwp) → 도식 PNG·zip → 런처 종료 → 데모 되돌리기.
 // 데이터 폴더는 AUTODOCSGEN_DATA(없으면 임시 폴더)를 써서 실제 사용자 데이터를 건드리지 않는다.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -67,17 +67,39 @@ try {
       const r = await fetch(`${base}/`);
       assert(r.ok && (await r.text()).includes("<div id=\"root\""), "index.html 아님");
     });
-    for (const ext of ["hwpx", "docx", "slides"]) {
+    let hwpx = null;
+    for (const ext of ["hwpx", "docx"]) {
       await check(`작성 중 문서 내보내기: ${ext}`, async () => {
         const r = await get(`/documents/${sdd.id}/${ext}`);
         assert(r.ok, `${r.status}`);
-        assert(isZip(Buffer.from(await r.arrayBuffer())), "zip 형식이 아님");
+        const buf = Buffer.from(await r.arrayBuffer());
+        assert(isZip(buf), "zip 형식이 아님");
+        if (ext === "hwpx") hwpx = buf;
       });
     }
+    await check("검토회의 발표자료(PDR) 초안", async () => {
+      const r = await get(`/projects/${demo.id}/milestones/PDR/slides`);
+      assert(r.ok, `${r.status}`);
+      assert(isZip(Buffer.from(await r.arrayBuffer())), "pptx(zip) 형식이 아님");
+    });
+    // 한글 문서 가져오기: 설치판에 rhwp.exe가 들어 있어야 한다(미리보기만, 저장하지 않는다). 다른 OS의 스테이징 점검은 rhwp가 없을 수 있다.
+    const rhwp = await json(`/projects/${demo.id}/hwp-import/status`);
+    if (!rhwp.available && process.platform !== "win32") console.log("  - 한글 문서 가져오기: 이 OS의 rhwp가 없어 건너뜀");
+    else
+      await check("한글 문서 가져오기(rhwp) 미리보기", async () => {
+        assert(rhwp.available, rhwp.message ?? "rhwp 없음");
+        assert(hwpx, "내보낸 HWPX가 없음");
+        const fd = new FormData();
+        fd.append("file", new Blob([hwpx]), "SDD.hwpx");
+        const r = await fetch(`${base}/api/v1/projects/${demo.id}/hwp-import/preview`, { method: "POST", headers: H, body: fd });
+        const body = await r.json().catch(() => ({}));
+        assert(r.ok, `${r.status} ${body.detail ?? ""}`);
+        assert(body.tablesScanned > 0, "표를 읽지 못함");
+      });
     await check("PDF 내보내기(Edge/Chrome 사용)", async () => {
       const job = await (await fetch(`${base}/api/v1/documents/${sdd.id}/exports`, { method: "POST", headers: H })).json();
       let st = job;
-      for (let i = 0; i < 240 && st.status === "RENDERING"; i++) {
+      for (let i = 0; i < 240 && (st.status === "QUEUED" || st.status === "RENDERING"); i++) {
         await new Promise((r) => setTimeout(r, 500));
         st = await json(`/exports/${job.id}`);
       }

@@ -1,3 +1,4 @@
+import { refreshRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -10,7 +11,7 @@ import {
 
 // 식별자 부여 규칙(프로젝트 설정), 다음 식별자 추천, 규칙 점검, 일괄 재부여, CSCI별 현황. 규칙과 번호 체계는 services/identifiers.ts.
 // 접근 규칙은 기존 /projects/:id/… 분류(조회 READ, 변경 EDIT)를 따른다.
-export const identifiersRouter = Router();
+export const identifiersRouter = Router({ caseSensitive: true });
 
 async function rulesPayload(projectId: string) {
   const { rules, system } = await loadRules(pool, projectId);
@@ -72,6 +73,7 @@ identifiersRouter.post("/projects/:projectId/identifiers/renumber", asyncHandler
       await applyRenumber(client, projectId, p);
     });
     await refreshIdRuleBlocks(projectId);
+    await refreshRequirementDocs(projectId);
     await auditReq(req, "IDENTIFIERS_RENUMBERED", { targetType: "project", targetId: projectId, projectId, detail: { changes: changes.length } });
   }
   res.json({ applied: apply && changes.length > 0, changes });
@@ -89,7 +91,8 @@ identifiersRouter.get("/projects/:projectId/traceability-summary", asyncHandler(
       (
         await pool.query(
           `SELECT COUNT(*) AS n FROM requirement_items r WHERE r.project_id = $1 AND ${deviceId ? "r.device_id = $2" : "r.device_id IS NULL"}
-             AND NOT EXISTS (SELECT 1 FROM traceability_links l WHERE l.requirement_id = r.id AND (l.design_id IS NOT NULL OR l.test_id IS NOT NULL))`,
+             AND NOT EXISTS (SELECT 1 FROM traceability_links l WHERE l.requirement_id = r.id AND (l.design_id IS NOT NULL OR l.test_id IS NOT NULL))
+             AND NOT EXISTS (SELECT 1 FROM requirement_parents rp WHERE rp.parent_requirement_id = r.id)`, // 할당된 체계 요구사항은 갭이 아니다
           deviceId ? [projectId, deviceId] : [projectId]
         )
       ).rows[0].n

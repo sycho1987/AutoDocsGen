@@ -61,7 +61,7 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(Format/ 필요).
@@ -79,6 +79,26 @@
   이 항목들을 가리키는 새 테이블이 생기면 `renameItem`의 참조 갱신에 넣는다.
   새 마이그레이션 `010_identifier_rules`.
 
+## 요구사항 연계 (명세 · 설계 결정사항 · 시험 명세 → 문서 장절)
+- 요구사항(제목·본문·출처·세부 구분·설계 결정사항)과 시험(시험 명세 `test_spec`)의 자료에서 문서의 장절을 만든다.
+  세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장, SSRS 3장·5장).
+  상위 요구사항은 여러 개이며 `services/requirementParents.ts`(`setParents`)로만 바꾼다 — `parent_requirement_id` 열은 첫 상위 요구사항으로 맞춰 두는 호환용이다.
+  **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
+- 엑셀 내려받기·올리기는 `services/requirementExcel.ts`(검토회의 단계별 시트: 체계 요구사항 / SW 요구사항 / 설계 / 시험 항목 + 절차·고정표·Use Case, 읽기 전용 추적 매트릭스. 시트·열 이름과 반영 규칙이 한곳에 있다, 화면은 `pages/traceability/ExcelCard.tsx`).
+  요구사항·시험에 새 칸을 만들면 엑셀의 열에도 넣는다.
+- 문서의 손글 표를 자료로 읽어 들이는 것은 `services/requirementHarvest.ts`(읽는 절과 머리글 규칙이 한곳에 있다, 화면은 `pages/traceability/HarvestDialog.tsx`).
+- 자료에서 만드는 절(SDD의 CSC/CSU 절, SRS 2.2.n, STD 7.n)은 `services/generatedSections.ts`의 `syncSections`를 쓴다.
+  대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
+- 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
+  요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
+- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다. 기준선은 기록이라 고치거나 지우지 않는다.
+- 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). 예전 `/projects/:id/traceability`는 추적표 탭으로 넘긴다. **요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.**
+- 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
+- 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도는 `services/milestoneReadiness.ts`: 항목은 매뉴얼 2장 "산출물 검토시 고려할 사항"에서 자료로 판단할 수 있는 것만, 항목마다 근거 조항을 단다(근거 없는 규칙을 만들지 않는다).
+- 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR) 중심의 요구사항 공학(0.9, 도구 화면이 중심, 엑셀은 수단). 사용자 확인 전이다.
+  결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15·2026-11-17.
+  마이그레이션 `011_requirement_links`(0.8), `012_requirement_engineering`(0.9).
+
 ## 프로젝트 이전 (내보내기 · 가져오기 · 합치기)
 - 여러 기관·업체의 설치 사이에서 프로젝트를 파일(zip)로 옮긴다.
   구현은 `server/src/services/projectPackage/`(`spec.ts` 표 목록 `SPECS`, `export.ts`, `import.ts`)와 `routes/projectPackages.ts`, 화면은 `ProjectImportDialog`·`pages/project-home/TransferCard.tsx`.
@@ -87,11 +107,19 @@
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
+## 프로젝트 홈 (탭)
+- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`, 예전 `trace`·`req`는 `config`로). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
+  **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
+- 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다. 문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다. 설정 탭에는 참여자·이전만, 구성 탭에는 CSCI 구성과 한글 가져오기만 둔다.
+- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
+
 ## Windows 설치판
-- `packaging/windows/`의 `build.mjs`(빌드 → 데모 DB → 스테이징 → 번들 Node SHA-256 확인 → Inno Setup), `AutoDocsGen.iss`, `launcher/launcher.js`(start·stop·reset-demo·status), `smoke.mjs`(설치 후 기능 확인).
+- `packaging/windows/`의 `build.mjs`(빌드 → 데모 DB → 스테이징 → 번들 Node·rhwp SHA-256 확인 → Inno Setup), `AutoDocsGen.iss`, `launcher/launcher.js`(start·stop·reset-demo·status), `smoke.mjs`(설치 후 기능 확인).
   빌드는 GitHub Actions `.github/workflows/windows-installer.yml`(windows-latest)에서 하고, 설치 → smoke → 제거까지 확인한 뒤 설치 파일을 Artifacts로 올린다.
-  상세는 `docs/windows-standalone.md`.
+  패키징 파일이 바뀐 푸시에서만 자동으로 돌므로 앱 기능만 바뀌면 Actions에서 Run workflow로 다시 빌드한다.
+  상세는 `docs/windows-standalone.md`, 사용자 안내는 `docs/manual/windows-install.md`(PDF는 `node server/scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf`).
 - 번들 Node 버전(`build.mjs`의 `NODE_VERSION`·SHA-256)과 워크플로의 `setup-node` 버전은 같아야 한다(better-sqlite3 네이티브 바이너리).
+  rhwp(한글 문서 가져오기)는 `build.mjs`의 `RHWP_VERSION`(= `server/scripts/install_rhwp.sh` 기본값)을 릴리스에서 받아 `server/tools/rhwp-<버전>/rhwp/rhwp.exe`에 넣는다.
   데이터는 `%LOCALAPPDATA%\AutoDocsGen`(DB·업로드·`config.json`의 포트·JWT 비밀키), 서버는 `HOST=127.0.0.1`로 띄운다.
   런타임에 쓰는 새 파일·폴더가 생기면 `build.mjs`의 `stageFiles`에 넣는다.
 
@@ -137,14 +165,6 @@
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
 
-## 한글 문서 가져오기 · 한글 미리보기 (rhwp)
-- 파서는 `@rhwp/core`(MIT, Rust→WASM)이며 서버·웹이 **같은 고정 버전**(지금 0.8.7)을 쓴다. 올릴 때는 둘 다 함께 올리고 시험한다.
-- 가져오기: `server/src/services/hwpImport/` — `extract.ts`(작업 스레드에서 표 추출, 시간·동시 실행 한도 `HWP_IMPORT_TIMEOUT_MS`·`HWP_IMPORT_CONCURRENCY`), `recognize.ts`(구성표·식별자표·추적표 인식, 순수 함수), `apply.ts`(계획·적용, 같은 것은 덮어쓰기·다른 프로젝트 식별자는 건너뜀).
-  라우트 `routes/hwpImports.ts`(`POST /projects/:id/hwp-imports(/preview)`, EDIT), 화면 `pages/project-home/HwpImportCard.tsx`·`components/HwpImportDialog.tsx`, 매뉴얼 6.2.
-  시험 `test/hwpImport.test.ts`, 시험용 한글 파일은 `test/hwpFixture.ts`(우리 `buildHwpx`로 만든다), e2e 고정 파일은 `scripts/make_hwp_import_fixture.ts`로 다시 만든다.
-- 미리보기: `web/src/lib/rhwp.ts`(처음 열 때만 동적 import, WASM은 앱과 함께 배포)·`components/HwpPreview.tsx`. 그린 SVG는 `<img>`로만 보인다. 화면 CSP에 `'wasm-unsafe-eval'`이 필요하다(`securityHeaders.ts`).
-- 내보낸 HWPX는 `officeExport.test.ts`가 rhwp로 다시 열어 확인한다(줄 배치 lineseg 경고만 허용).
-
 ## 검증·시연용 샘플 프로젝트
 - "산출물 검증용" 프로젝트(기술문서 22종 + CSCI별 SDD·SRS = 문서 28개, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터)를 만든다.
   개별 서식이 있는 11종은 확정 버전·서명 포함, 표준 목차만 있는 새 11종은 일부러 **작성 중(미확정)** 으로 둔다(확정 없이 미리보기·내보내기 시연): 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략).
@@ -185,9 +205,13 @@
 - 점검 결과와 남은 위험은 `docs/security-review.md`.
   파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.
 - 새 라우트는 `access.ts` RULES에 분류를 넣고 `routes/index.ts`·`api/openapi.yaml`에 등록한다.
+  라우터는 `Router({ caseSensitive: true })`로 만든다(규칙이 경로의 대소문자를 구분하므로 라우터도 같아야 한다, `test/securityRegression.test.ts`).
+  요청으로 받은 장비·문서 등의 id는 저장 전에 같은 프로젝트의 것인지 확인하고(`services/ownership.ts`), 프로젝트 이전 파일의 payload는 `prepareImportedPayload`를 거친다.
+  사람이 정하는 식별자는 `schemas.ts`의 `idSchema`, 장절번호는 `chapterNoSchema`로 받고, 화면은 주소에 넣을 때 `encodeURIComponent`를 쓴다.
+  UPDATE의 SET 절은 `http.ts`의 `updateSet`, 내려받기 파일 이름은 `attachment`, 동시 실행 제한은 `services/concurrency.ts`를 쓴다.
   5xx 응답에는 원문 오류를 싣지 않는다.
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
 - 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `TRUST_PROXY`(예: `1`, 설정하면 HTTPS 응답에 HSTS), `NODE_ENV=production`, 32자 이상 `JWT_SECRET`을 설정한다.
-  내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회).
+  내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회), PDF 동시 생성은 `PDF_RENDER_CONCURRENCY`(기본 2), 비밀번호 변경 시도는 `PASSWORD_CHANGE_RATE_MAX`(기본 5분 10회), 받는 주소는 `HOST`(`run-dev.sh` 기본 127.0.0.1).
   OWASP 점검표는 `docs/owasp-review.md`.

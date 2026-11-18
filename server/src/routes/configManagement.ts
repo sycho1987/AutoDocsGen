@@ -1,10 +1,23 @@
-import { Router } from "express";
+import { Request, Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { BASELINE_TYPES, getBaseline, listBaselines, upsertBaseline } from "../services/baselines";
-import { asyncHandler, notFound, parseBody, withTransaction } from "../http";
+import { documentInProject } from "../services/ownership";
+import { asyncHandler, HttpError, notFound, parseBody, unprocessable, withTransaction } from "../http";
 
-export const configManagementRouter = Router();
+/**
+ * 요청자·분석자·위원처럼 "누가 했는가"를 남기는 값은 로그인한 사용자로 기록한다.
+ * 본문에 다른 사람의 id를 넣어 남의 이름으로 등록하는 것은 전체 관리자(대리 등록)만 할 수 있다.
+ */
+async function actingUser(req: Request, given: string | undefined): Promise<string> {
+  const me = req.user!.id;
+  if (!given || given === me) return me;
+  if (req.user!.role !== "ADMIN") throw new HttpError(403, "다른 사람의 이름으로 등록할 수 없습니다(본인 계정으로 등록하세요).");
+  const user = (await pool.query(`SELECT 1 AS x FROM users WHERE id = $1`, [given])).rows[0];
+  if (!user) throw unprocessable("지정한 사용자를 찾을 수 없습니다.");
+  return given;
+}
+export const configManagementRouter = Router({ caseSensitive: true });
 
 const CONTROL_CLASSES = ["CLASS1_TECHNICAL", "CLASS2_TECHNICAL", "SPEC_RELAXATION", "EXEMPTION"] as const;
 const PRIORITIES = ["URGENT", "NORMAL"] as const;
@@ -79,7 +92,7 @@ configManagementRouter.post("/projects/:projectId/change-requests", asyncHandler
        (cr_no, project_id, category, requesting_org_id, requester_id, control_class, priority, title, purpose, reason)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
      RETURNING ${CR_COLUMNS}`,
-    [crNo, req.params.projectId, d.category ?? null, d.requestingOrgId ?? null, d.requesterId ?? null, d.controlClass, d.priority, d.title, d.purpose ?? null, d.reason ?? null]
+    [crNo, req.params.projectId, d.category ?? null, d.requestingOrgId ?? null, await actingUser(req, d.requesterId), d.controlClass, d.priority, d.title, d.purpose ?? null, d.reason ?? null]
   );
   res.status(201).json(rows[0]);
 }));
@@ -113,6 +126,8 @@ configManagementRouter.get("/change-requests/:crNo/detail-items", asyncHandler(a
 
 configManagementRouter.post("/change-requests/:crNo/detail-items", asyncHandler(async (req, res) => {
   const d = parseBody(DetailItemCreate, req.body);
+  // 대상 문서는 이 변경요청과 같은 프로젝트의 문서여야 한다.
+  if (!(await documentInProject(d.targetDocumentId, req.access?.projectId))) throw unprocessable("대상 문서가 이 프로젝트의 것이 아닙니다.");
   const { rows } = await pool.query(
     `INSERT INTO change_detail_items (cr_no, target_document_id, section_ref, before_content, after_content)
      VALUES ($1,$2,$3,$4,$5)
@@ -138,6 +153,7 @@ const ImpactAnalysisUpsert = z.object({
 
 configManagementRouter.put("/change-requests/:crNo/impact-analysis", asyncHandler(async (req, res) => {
   const d = parseBody(ImpactAnalysisUpsert, req.body);
+  const analystId = await actingUser(req, d.analystId);
   const existing = await pool.query(`SELECT id FROM change_impact_analyses WHERE cr_no = $1`, [req.params.crNo]);
   const columns = `id, cr_no AS "crNo", analyst_id AS "analystId", performance_impact AS "performanceImpact",
     cost_impact AS "costImpact", schedule_impact AS "scheduleImpact", logistics_impact AS "logisticsImpact",
@@ -148,14 +164,14 @@ configManagementRouter.put("/change-requests/:crNo/impact-analysis", asyncHandle
       `UPDATE change_impact_analyses SET analyst_id=$1, performance_impact=$2, cost_impact=$3,
          schedule_impact=$4, logistics_impact=$5, other_impact=$6, overall_opinion=$7, conclusion=$8
        WHERE cr_no = $9 RETURNING ${columns}`,
-      [d.analystId ?? null, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null, req.params.crNo]
+      [analystId, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null, req.params.crNo]
     );
   } else {
     result = await pool.query(
       `INSERT INTO change_impact_analyses
          (cr_no, analyst_id, performance_impact, cost_impact, schedule_impact, logistics_impact, other_impact, overall_opinion, conclusion)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`,
-      [req.params.crNo, d.analystId ?? null, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null]
+      [req.params.crNo, analystId, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null]
     );
   }
   res.json(result.rows[0]);
@@ -209,7 +225,8 @@ configManagementRouter.post("/change-requests/:crNo/decisions", asyncHandler(asy
 }));
 
 const OpinionCreate = z.object({
-  memberId: z.string().uuid(),
+  // 생략하면 로그인한 사용자. 다른 사람의 id는 전체 관리자만 지정할 수 있다.
+  memberId: z.string().uuid().optional(),
   opinion: z.string().optional(),
   signed: z.boolean().optional(),
 });
@@ -219,7 +236,7 @@ configManagementRouter.post("/decisions/:decisionId/opinions", asyncHandler(asyn
   const { rows } = await pool.query(
     `INSERT INTO committee_opinions (decision_id, member_id, opinion, signed) VALUES ($1,$2,$3,$4)
      RETURNING id, decision_id AS "decisionId", member_id AS "memberId", opinion, signed`,
-    [req.params.decisionId, d.memberId, d.opinion ?? null, d.signed ?? false]
+    [req.params.decisionId, await actingUser(req, d.memberId), d.opinion ?? null, d.signed ?? false]
   );
   res.status(201).json(rows[0]);
 }));

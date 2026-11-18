@@ -3,10 +3,11 @@ import { z } from "zod";
 import { pool } from "../db";
 import { readDataRows } from "../services/excel";
 import { sheetUpload, withSpreadsheet } from "../services/uploads";
-import { asyncHandler, parseBody } from "../http";
+import { asyncHandler, parseBody, unprocessable } from "../http";
+import { deviceInProject } from "../services/ownership";
 
 // 외부 라이브러리·산출 파일·소프트웨어 카탈로그. 장비와 CSC/CSU는 devices.ts.
-export const artifactsRouter = Router();
+export const artifactsRouter = Router({ caseSensitive: true });
 
 const LIBRARY_TYPES = ["COMMERCIAL", "OPEN_SOURCE", "REUSE_SPEC", "REUSE_ASSET", "GOVERNMENT_FURNISHED", "OTHER"] as const;
 
@@ -31,6 +32,7 @@ artifactsRouter.get("/projects/:projectId/external-libraries", asyncHandler(asyn
 
 artifactsRouter.post("/projects/:projectId/external-libraries", asyncHandler(async (req, res) => {
   const d = parseBody(ExternalLibraryCreate, req.body);
+  if (d.deviceId && !(await deviceInProject(d.deviceId, req.params.projectId))) throw unprocessable("CSCI/장비가 이 프로젝트의 것이 아닙니다.");
   const { rows } = await pool.query(
     `INSERT INTO external_libraries (device_id, name, version, library_type) VALUES ($1,$2,$3,$4)
      RETURNING id, device_id AS "deviceId", name, version, library_type AS "libraryType"`,
@@ -61,6 +63,10 @@ artifactsRouter.post("/projects/:projectId/artifact-files/import", sheetUpload.s
     const [deviceId, filename, version, checksum, locRaw] = row.cells;
     if (!deviceId || !filename) {
       skippedRows.push({ row: row.number, reason: "device_id 또는 filename 누락" });
+      continue;
+    }
+    if (!(await deviceInProject(deviceId, req.params.projectId))) {
+      skippedRows.push({ row: row.number, reason: "이 프로젝트에 없는 device_id" });
       continue;
     }
     const loc = locRaw ? parseInt(locRaw, 10) : null;

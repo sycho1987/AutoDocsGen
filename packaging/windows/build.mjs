@@ -19,6 +19,10 @@ export const NODE_VERSION = "v24.22.1";
 const NODE_ZIP = `node-${NODE_VERSION}-win-x64.zip`;
 const NODE_ZIP_SHA256 = "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5";
 
+// 한글 문서 가져오기에 쓰는 rhwp 명령줄 도구(MIT). server/scripts/install_rhwp.sh의 기본 버전과 맞춘다.
+// 서버는 server/tools/rhwp-<버전>/rhwp/rhwp.exe를 자동으로 찾는다(services/rhwp.ts의 findRhwp).
+export const RHWP_VERSION = "v0.8.7";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..");
 const serverDir = path.join(root, "server");
@@ -154,6 +158,45 @@ async function bundleNode() {
   log(`번들 Node ${NODE_VERSION} (SHA-256 확인)`);
 }
 
+/**
+ * 4-1) rhwp(Windows x64)를 릴리스에서 받아 릴리스의 SHA256SUMS.txt와 대조하고 rhwp.exe와 라이선스를 넣는다.
+ * GitHub CLI(gh)로 받는다(GitHub Actions에는 설치되어 있고 GH_TOKEN이 필요). RHWP_WIN_ZIP에 미리 받은 zip 경로를 주면 그것을 쓴다.
+ * 없으면 설치판에서 한글 문서 가져오기만 안내 문구가 나오므로, 설치 파일을 만들 때는 반드시 넣는다(--stage-only에서는 건너뛸 수 있다).
+ */
+async function bundleRhwp() {
+  const cache = path.join(outDir, "cache", `rhwp-${RHWP_VERSION}`);
+  fs.mkdirSync(cache, { recursive: true });
+  let zipPath = process.env.RHWP_WIN_ZIP;
+  if (!zipPath) {
+    const pattern = `rhwp-${RHWP_VERSION}-windows-*.zip`;
+    const r = spawnSync("gh", ["release", "download", RHWP_VERSION, "-R", "edwardkim/rhwp", "-p", pattern, "-p", "SHA256SUMS.txt", "-D", cache, "--clobber"], { stdio: "inherit" });
+    if (r.status !== 0) {
+      if (stageOnly) {
+        log("rhwp를 받지 못해 건너뜁니다(--stage-only). 설치 파일에는 반드시 넣어야 합니다.");
+        return;
+      }
+      throw new Error("rhwp 릴리스를 받지 못했습니다(gh와 GH_TOKEN 확인, 또는 RHWP_WIN_ZIP 지정).");
+    }
+    const zips = fs.readdirSync(cache).filter((n) => /^rhwp-.*windows.*\.zip$/i.test(n) && /x86_64|x64|amd64/i.test(n));
+    if (zips.length !== 1) throw new Error(`rhwp Windows x64 zip을 하나로 정할 수 없습니다: ${zips.join(", ") || "없음"}`);
+    zipPath = path.join(cache, zips[0]);
+    const sums = fs.readFileSync(path.join(cache, "SHA256SUMS.txt"), "utf-8");
+    const expected = sums.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).find((p) => p[1]?.replace(/^\*/, "") === zips[0])?.[0];
+    const actual = crypto.createHash("sha256").update(fs.readFileSync(zipPath)).digest("hex");
+    if (!expected || expected.toLowerCase() !== actual) throw new Error(`rhwp 배포본의 SHA-256이 맞지 않습니다(기대 ${expected ?? "없음"}, 실제 ${actual}).`);
+  }
+  const JSZip = createRequire(path.join(serverDir, "package.json"))("jszip");
+  const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
+  const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
+  const exe = names.filter((n) => /(^|\/)rhwp\.exe$/i.test(n));
+  if (exe.length !== 1) throw new Error(`rhwp zip에서 rhwp.exe를 하나로 정할 수 없습니다: ${exe.join(", ") || "없음"}`);
+  const dest = path.join(stageDir, "server", "tools", `rhwp-${RHWP_VERSION}`, "rhwp");
+  fs.mkdirSync(dest, { recursive: true });
+  fs.writeFileSync(path.join(dest, "rhwp.exe"), await zip.file(exe[0]).async("nodebuffer"));
+  for (const n of names.filter((n) => /(^|\/)(LICENSE|COPYING|NOTICE|THIRD_PARTY)[^/]*$/i.test(n))) fs.writeFileSync(path.join(dest, path.basename(n)), await zip.file(n).async("nodebuffer"));
+  log(`번들 rhwp ${RHWP_VERSION} (${path.basename(zipPath)})`);
+}
+
 /** 5) Inno Setup으로 설치 파일을 만든다. */
 function compileInstaller() {
   const candidates = [
@@ -173,6 +216,7 @@ async function main() {
   stageFiles();
   await buildDemoData(path.join(stageDir, "demo"));
   await bundleNode();
+  await bundleRhwp();
   if (stageOnly) {
     log(`스테이징 완료: ${stageDir}`);
     return;
