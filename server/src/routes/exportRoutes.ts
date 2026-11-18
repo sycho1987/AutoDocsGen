@@ -6,7 +6,6 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { renderVersionPdf } from "../services/pdfExport";
-import { renderVersionSlides, SLIDE_THEMES, SlideTheme } from "../services/slides";
 import { buildDocx } from "../services/docExport/docx";
 import { buildHwpx } from "../services/docExport/hwpx";
 import { loadExportDoc } from "../services/docExport/model";
@@ -102,21 +101,6 @@ exportRouter.get("/exports/:jobId/file", (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   fs.createReadStream(file).pipe(res);
 });
-
-// 발표자료(.pptx)로 내려받는다. 텍스트는 요점으로 줄이고 표·도식은 그대로 옮긴다(services/slides.ts).
-for (const base of BASES) {
-  exportRouter.get(`${base}/slides`, heavyLimiter, asyncHandler(async (req, res) => {
-    const requested = String(req.query.theme ?? "midnight");
-    const theme = SLIDE_THEMES.find((t) => t.id === requested)?.id as SlideTheme | undefined;
-    if (!theme) throw unprocessable(`theme은 ${SLIDE_THEMES.map((t) => t.id).join(", ")} 중 하나여야 합니다.`);
-    const result = await renderVersionSlides(refOf(req), theme);
-    if (!result) throw notFound();
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-    res.setHeader("Content-Disposition", attachment(result.filename));
-    res.setHeader("X-Slide-Count", String(result.slideCount));
-    res.send(result.pptx);
-  }));
-}
 
 // 확정 버전(또는 작성 중인 내용)을 Word(.docx) 또는 한글(.hwpx)로 내려받는다. 같은 문서 모델(services/docExport/model.ts)을 두 형식으로 그린다.
 // 쪽 나눔·목차 쪽번호는 Word/한글이 다시 조판하므로 PDF와 다를 수 있다.

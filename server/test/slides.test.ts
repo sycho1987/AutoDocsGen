@@ -72,12 +72,14 @@ describe("슬라이드 계획 (순수 함수)", () => {
   });
 });
 
-describe.skipIf(!CHROME_PATH)("발표자료 내려받기 (API)", () => {
+describe.skipIf(!CHROME_PATH)("검토회의 발표자료 내려받기 (API)", () => {
   let api: Api;
   let versionId: string;
+  let projectId = "";
   beforeAll(async () => {
     api = await loginClient();
     const { project, doc } = await createProjectWithDoc(api, "SDD", { name: "슬라이드체계" });
+    projectId = project.id;
     const detail = await getDocumentDetail(api, project.id, doc.id);
     await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "2.1")!.id, "○ 슬라이드에 들어갈 요점\n○ 두 번째 요점");
     const sec = detail.sections.find((s) => s.chapterNo === "3.2")!;
@@ -86,30 +88,39 @@ describe.skipIf(!CHROME_PATH)("발표자료 내려받기 (API)", () => {
     versionId = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body.id;
   });
 
-  const fetchSlides = (theme?: string) =>
-    request(testServer).get(`/api/v1/document-versions/${versionId}/slides${theme ? `?theme=${theme}` : ""}`).set("Authorization", `Bearer ${api.token}`).buffer(true).parse((res, cb) => {
+  // 문서별 발표자료는 검토회의 발표자료로 옮겼다: SDD는 PDR·CDR의 검토 대상 문서다.
+  const fetchSlides = (query = "") =>
+    request(testServer).get(`/api/v1/projects/${projectId}/milestones/PDR/slides${query}`).set("Authorization", `Bearer ${api.token}`).buffer(true).parse((res, cb) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => cb(null, Buffer.concat(chunks)));
     });
+  const textOf = async (body: Buffer) => {
+    const zip = await JSZip.loadAsync(body);
+    const slides = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+    return { zip, count: slides.length, all: (await Promise.all(slides.map((f) => zip.file(f)!.async("string")))).join("\n") };
+  };
 
-  it("유효한 .pptx를 내려주고, 요점과 도식 그림이 들어 있다", async () => {
+  it("검토회의 발표자료: 표지·검토 대상 산출물·준비도 점검·핵심 자료가 들어 있고, 문서 요약을 고르면 요점과 도식 그림이 붙는다", async () => {
     const res = await fetchSlides().expect(200);
     expect(res.headers["content-type"]).toContain("presentationml.presentation");
     expect(res.headers["content-disposition"]).toContain("attachment");
-    const zip = await JSZip.loadAsync(res.body as Buffer);
-    const slides = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
-    expect(slides.length).toBe(Number(res.headers["x-slide-count"]));
-    const all = (await Promise.all(slides.map((f) => zip.file(f)!.async("string")))).join("\n");
-    expect(all).toContain("슬라이드에 들어갈 요점");
-    expect(all).toContain("슬라이드체계");
-    expect(Object.keys(zip.files).some((f) => /^ppt\/media\/.*\.png$/.test(f))).toBe(true); // 도식이 PNG로 들어감
+    const basic = await textOf(res.body as Buffer);
+    expect(basic.count).toBe(Number(res.headers["x-slide-count"]));
+    for (const part of ["PDR 기본설계검토회의", "슬라이드체계", "검토 대상 산출물", "준비도 점검", "CSC 구성", "설계 결정사항과 할당"]) expect(basic.all).toContain(part);
+    expect(basic.all).not.toContain("슬라이드에 들어갈 요점"); // 문서 요약은 고를 때만
+
+    const withDocs = await fetchSlides("?documents=true&theme=light").expect(200);
+    const full = await textOf(withDocs.body as Buffer);
+    expect(full.count).toBeGreaterThan(basic.count);
+    expect(full.all).toContain("슬라이드에 들어갈 요점");
+    expect(Object.keys(full.zip.files).some((f) => /^ppt\/media\/.*\.png$/.test(f))).toBe(true); // 도식이 PNG로 들어감
   }, 60_000);
 
-  it("테마를 고를 수 있고 잘못된 테마·없는 버전은 거절한다", async () => {
-    await fetchSlides("light").expect(200);
-    await request(testServer).get(`/api/v1/document-versions/${versionId}/slides?theme=neon`).set("Authorization", `Bearer ${api.token}`).expect(422);
-    await request(testServer).get(`/api/v1/document-versions/00000000-0000-0000-0000-000000000000/slides`).set("Authorization", `Bearer ${api.token}`).expect(404);
-    await request(testServer).get(`/api/v1/document-versions/${versionId}/slides`).expect(401);
+  it("잘못된 테마·없는 회의·로그인 없음은 거절하고, 문서별 발표자료 경로는 없다", async () => {
+    await fetchSlides("?theme=neon").expect(422);
+    await request(testServer).get(`/api/v1/projects/${projectId}/milestones/XYZ/slides`).set("Authorization", `Bearer ${api.token}`).expect(404);
+    await request(testServer).get(`/api/v1/projects/${projectId}/milestones/PDR/slides`).expect(401);
+    await request(testServer).get(`/api/v1/document-versions/${versionId}/slides`).set("Authorization", `Bearer ${api.token}`).expect(404);
   }, 60_000);
 });

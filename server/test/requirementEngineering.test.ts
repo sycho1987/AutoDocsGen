@@ -295,3 +295,33 @@ describe("요구사항 공학: 기준선", () => {
     expect(copiedDiff.summary).toEqual(diff.summary);
   });
 });
+
+// 검토회의 발표자료 초안: 회의마다 핵심 자료 표가 그 회의의 자료로 채워진다.
+describe("요구사항 공학: 검토회의 발표자료", () => {
+  it("SRR은 체계 요구사항, TRR은 시험 항목과 요구사항–시험 연결을 표로 담는다", async () => {
+    const { default: JSZip } = await import("jszip");
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SSRS", { name: uniq("발표체계") })).project.id as string;
+    const dev = await newDevice(api, pid, "DCK");
+    const sys = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", title: "발표용 체계 요구사항", source: "제안요청서", sourceRef: "3.1", verificationMethods: ["TEST"] }).expect(201)).body;
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "발표용 SW 요구사항", parentRequirementIds: [sys.id], verificationMethods: ["TEST"] }).expect(201)).body;
+    const test = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "발표용 시험" }).expect(201)).body;
+    await api.post(`/traceability-links`, { requirementId: sw.id, testId: test.id }).expect(201);
+    const deck = async (code: string) => {
+      const res = await request(testServer).get(`/api/v1/projects/${pid}/milestones/${code}/slides`).set("Authorization", `Bearer ${api.token}`).buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on("data", (x: Buffer) => chunks.push(x));
+          r.on("end", () => cb(null, Buffer.concat(chunks)));
+        }).expect(200);
+      const zip = await JSZip.loadAsync(res.body as Buffer);
+      const files = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+      return (await Promise.all(files.map((f) => zip.file(f)!.async("string")))).join("\n");
+    };
+    const srr = await deck("SRR");
+    for (const part of ["SRR 체계요구사항검토회의", "체계 요구사항", "발표용 체계 요구사항", "제안요청서 3.1", "준비도 점검", "SSRS"]) expect(srr).toContain(part);
+    const trr = await deck("TRR");
+    for (const part of ["시험 항목", "발표용 시험", sw.id, "요구사항–시험 연결"]) expect(trr).toContain(part);
+    expect(trr).not.toContain("발표용 체계 요구사항");
+  }, 60_000);
+});

@@ -1410,18 +1410,6 @@ paths:
         "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /documents/{documentId}/slides:
-    parameters:
-      - { $ref: "#/components/parameters/documentId" }
-      - { name: theme, in: query, required: false, schema: { type: string, enum: [midnight, light] } }
-    get:
-      tags: [Export]
-      summary: "작성 중인 내용을 발표자료(.pptx)로 내려받기(확정 불필요)"
-      responses:
-        "200": { description: OK, content: { "application/vnd.openxmlformats-officedocument.presentationml.presentation": { schema: { type: string, format: binary } } } }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "422": { description: theme 값 오류 }
-
   /documents/{documentId}/exports:
     parameters: [{ $ref: "#/components/parameters/documentId" }]
     post:
@@ -1995,6 +1983,21 @@ paths:
       description: "항목은 무기체계 소프트웨어 개발 및 관리 매뉴얼의 단계별 '산출물 검토시 고려할 사항' 가운데 자료로 판단할 수 있는 것이고, 각 항목에 근거(basis)가 있다. 회의 날짜는 일정의 마일스톤 이름에 회의 약어가 들어 있는 것에서 읽는다."
       responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog }" } }
 
+  /projects/{projectId}/milestones/{code}/slides:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: code, in: path, required: true, schema: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] } }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [midnight, light] } }
+      - { name: documents, in: query, required: false, schema: { type: boolean }, description: "true면 검토 대상 문서의 내용 요약 슬라이드를 붙인다" }
+    get:
+      tags: [Export]
+      summary: "검토회의 발표자료 초안(.pptx): 표지·검토 대상 산출물(상태·진도·점검)·준비도 점검(매뉴얼 근거)·회의별 핵심 자료 표(·문서 내용 요약). 작성 중인 내용 기준, 사용자별 요청 한도 적용. 문서별 발표자료 경로는 이 기능으로 옮겨 없앴다"
+      responses:
+        "200": { description: OK, headers: { X-Slide-Count: { schema: { type: integer } } }, content: { "application/vnd.openxmlformats-officedocument.presentationml.presentation": { schema: { type: string, format: binary } } } }
+        "404": { description: 없는 검토회의 }
+        "422": { description: theme 값 오류 }
+        "429": { description: 요청이 너무 많음 }
+
   /projects/{projectId}/requirement-baselines:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
@@ -2387,13 +2390,6 @@ paths:
       tags: [Content]
       summary: 작성 규칙 점검(확정 버전 기준). 오류가 있으면 승인이 막힌다
       responses: { "200": { description: OK } }
-
-  /document-versions/{versionId}/slides:
-    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
-    get:
-      tags: [Export]
-      summary: 발표자료(PPTX) 내려받기. 사용자별 요청 한도 적용
-      responses: { "200": { description: PPTX 파일 }, "429": { description: 요청이 너무 많음 } }
 
   /projects/{projectId}/documents/{documentId}/sections/restore:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }]

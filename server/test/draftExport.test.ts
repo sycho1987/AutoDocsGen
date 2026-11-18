@@ -45,15 +45,13 @@ describe.skipIf(!CHROME_PATH)("작성 중인 문서의 미리보기·내보내�
     expect(html).toContain("Ver 1.0");
   });
 
-  it("DOCX·HWPX·발표자료를 받을 수 있고 파일 이름에 작성중이 붙는다", async () => {
+  it("DOCX·HWPX를 받을 수 있고 파일 이름에 작성중이 붙는다", async () => {
     const docx = await get(`/documents/${docId}/docx`).expect(200);
     expect(docx.headers["content-disposition"]).toContain(encodeURIComponent("작성중"));
     const zip = await JSZip.loadAsync(docx.body as Buffer);
     expect(await zip.file("word/document.xml")!.async("string")).toContain("아직 확정하지 않은 문장");
     const hwpx = await get(`/documents/${docId}/hwpx`).expect(200);
     expect((hwpx.body as Buffer).length).toBeGreaterThan(1000);
-    const pptx = await get(`/documents/${docId}/slides?theme=light`).expect(200);
-    expect(Number(pptx.headers["x-slide-count"])).toBeGreaterThan(0);
   }, 120_000);
 
   it("PDF 내보내기 작업이 확정 없이 끝난다", async () => {
