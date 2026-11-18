@@ -53,10 +53,17 @@ export function RequirementsPage() {
   const { requirements, tests, links, devices, readiness, meta } = data;
   const [specId, setSpecId] = useState<string | null>(null);
   const [testSpecId, setTestSpecId] = useState<string | null>(null);
+  // 저장이 실패하면 표의 칸이 고른 값(저장되지 않은 값)을 그대로 보이지 않도록, 단계 표를 서버 값으로 다시 그린다.
+  const [failures, setFailures] = useState(0);
 
   const run = (action: () => Promise<void>) =>
     runAction(async () => {
-      await action();
+      try {
+        await action();
+      } catch (err) {
+        setFailures((n) => n + 1);
+        throw err;
+      }
       await data.reload();
     });
   const save = (id: string, patch: Patch) => void run(async () => void (await api.patch(`/projects/${projectId}/requirements/${encodeURIComponent(id)}`, patch)));
@@ -116,7 +123,7 @@ export function RequirementsPage() {
           {isStage(tab) && (
             <>
               <ReadinessCard key={tab} milestones={readiness.filter((m) => (STAGES[tab].milestones as readonly string[]).includes(m.code))} onOpen={openFinding} />
-              <section className="card mb-0" aria-labelledby="stage-title">
+              <section key={failures} className="card mb-0" aria-labelledby="stage-title">
                 <div className="row items-center justify-between mb-3">
                   <h2 id="stage-title" className="mb-0">
                     {STAGES[tab].label} · {STAGES[tab].docs}

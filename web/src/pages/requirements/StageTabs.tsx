@@ -299,6 +299,7 @@ export function DesignTab({ reqs, units, ...c }: Common & { reqs: RequirementIte
                           <CheckList
                             label={`${r.id} 할당할 CSC/CSU`}
                             value={allocated}
+                            disabled={c.busy}
                             onSave={(v) => c.save(r.id, { allocatedUnitIds: v })}
                             options={mine.map((u) => ({
                               value: u.id,

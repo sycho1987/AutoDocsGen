@@ -325,3 +325,42 @@ describe("요구사항 공학: 검토회의 발표자료", () => {
     expect(trr).not.toContain("발표용 체계 요구사항");
   }, 60_000);
 });
+
+// 검토 지적 반영: 할당의 일관성(전부 또는 없음, CSCI 변경, 시험이 붙은 연결)과 설계 식별자 검사
+describe("요구사항 공학: 할당 일관성", () => {
+  it("담당 CSCI를 바꾸면 이전 CSCI의 할당이 빠지고, 할당은 하나라도 안 되면 아무것도 저장되지 않는다", async () => {
+    const api = await loginClient();
+    const pid = (await createProjectWithDoc(api, "SRS")).project.id as string;
+    const a = await newDevice(api, pid, "ALA");
+    const b = await newDevice(api, pid, "ALB");
+    const ca = (await api.post(`/projects/${pid}/devices/${a}/units`, { level: "CSC", name: "A CSC" }).expect(201)).body;
+    // 직접 적는 설계 식별자는 식별자 규칙을 따른다
+    await api.post(`/projects/${pid}/devices/${a}/units`, { level: "CSC", name: "나쁜 CSC", designIdentifier: "a/b%?" }).expect(422);
+    const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: a, allocatedUnitIds: [ca.id] }).expect(201)).body;
+    const test = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: a }).expect(201)).body;
+    const links = (await api.get(`/projects/${pid}/traceability-links`).expect(200)).body as { id: string; requirementId: string; designId: string | null }[];
+    await api.patch(`/traceability-links/${links.find((l) => l.requirementId === sw.id && l.designId)!.id}`, { testId: test.id }).expect(200);
+
+    const moved = (await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { deviceId: b }).expect(200)).body;
+    expect(moved.allocatedUnitIds).toEqual([]);
+    const left = ((await api.get(`/projects/${pid}/traceability-links`).expect(200)).body as { requirementId: string; designId: string | null; testId: string | null; softwareUnitId: string | null }[]).filter((l) => l.requirementId === sw.id);
+    expect(left).toEqual([expect.objectContaining({ designId: null, testId: test.id, softwareUnitId: null })]); // 시험 연결은 남고 구성 단위 칸은 비었다
+
+    // 하나는 할당할 수 있고 하나는 설계 식별자를 다른 설계 항목이 이미 쓰면, 함께 할당해도 아무것도 저장되지 않는다
+    const good = uniq("D-GOOD");
+    const taken = uniq("D-TAKEN");
+    await api.post(`/projects/${pid}/design-items`, { id: taken, type: "INTERFACE", deviceId: b }).expect(201);
+    const c1 = (await api.post(`/projects/${pid}/devices/${b}/units`, { level: "CSC", name: "B1", designIdentifier: good }).expect(201)).body;
+    const c2 = (await api.post(`/projects/${pid}/devices/${b}/units`, { level: "CSC", name: "B2", designIdentifier: taken }).expect(201)).body;
+    await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { allocatedUnitIds: [c1.id, c2.id] }).expect(422);
+    const after = ((await api.get(`/projects/${pid}/requirements`).expect(200)).body as { id: string; allocatedUnitIds: string[] }[]).find((r) => r.id === sw.id)!;
+    expect(after.allocatedUnitIds).toEqual([]);
+    const designs = (await api.get(`/projects/${pid}/design-items`).expect(200)).body as { id: string }[];
+    expect(designs.some((d) => d.id === good)).toBe(false); // 할당할 수 있던 쪽의 설계 항목도 만들지 않았다
+
+    // 기준선 목록은 고정할 때 저장한 개수를 보인다
+    await api.post(`/projects/${pid}/requirement-baselines`, { milestone: "PDR" }).expect(201);
+    const listed = (await api.get(`/projects/${pid}/requirement-baselines`).expect(200)).body as { requirements: number; tests: number }[];
+    expect(listed[0]).toMatchObject({ requirements: 1, tests: 1 });
+  });
+});

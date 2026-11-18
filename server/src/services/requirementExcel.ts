@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { QueryableClient } from "../db";
-import { unprocessable } from "../http";
+import { HttpError, unprocessable } from "../http";
 import { isSafeId } from "../schemas";
 import { deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, nextId, nextUseCaseCode } from "./identifiers";
 import { MILESTONES, MilestoneCode } from "./milestoneReadiness";
@@ -582,7 +582,9 @@ export async function applyRequirementWorkbook(db: Db, projectId: string, wb: Ex
         report.links.added += unitIds.length;
         changed = true;
       } catch (e) {
-        skip(SHEETS.design, row.number, e instanceof Error ? e.message : "할당하지 못함");
+        // 검사에서 걸린 것(설계 식별자 없음 등)만 건너뛴다 — setAllocations는 모두 검사한 뒤 쓰므로 일부만 저장되지 않는다. DB 오류는 그대로 던진다.
+        if (!(e instanceof HttpError)) throw e;
+        skip(SHEETS.design, row.number, e.message);
       }
     }
     for (const d of designIds) {

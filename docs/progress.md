@@ -81,7 +81,7 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·요구사항 연계·데모·사용자·접근 통제·보안·OWASP 침투성·보안 회귀 | 459 | `cd server && npm test` |
+| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·요구사항 연계·데모·사용자·접근 통제·보안·OWASP 침투성·보안 회귀 | 460 | `cd server && npm test` |
 | e2e(Playwright) | 28 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 

@@ -121,6 +121,7 @@ describe.skipIf(!CHROME_PATH)("검토회의 발표자료 내려받기 (API)", ()
     await fetchSlides("?theme=neon").expect(422);
     await request(testServer).get(`/api/v1/projects/${projectId}/milestones/XYZ/slides`).set("Authorization", `Bearer ${api.token}`).expect(404);
     await request(testServer).get(`/api/v1/projects/${projectId}/milestones/PDR/slides`).expect(401);
-    await request(testServer).get(`/api/v1/document-versions/${versionId}/slides`).set("Authorization", `Bearer ${api.token}`).expect(404);
+    // 지운 문서별 경로는 접근 규칙에도 없어 기본 거부(403)된다
+    await request(testServer).get(`/api/v1/document-versions/${versionId}/slides`).set("Authorization", `Bearer ${api.token}`).expect(403);
   }, 60_000);
 });

@@ -85,7 +85,6 @@ const formatDate = (v: unknown): string => {
   return Number.isNaN(d.getTime()) ? String(v) : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** 문서 버전 데이터 → 슬라이드 계획. 순수 함수. */
 /** 표 하나를 슬라이드 크기에 맞게 나눈다(열·칸 글자 수 제한, 행이 많으면 "(계속)"). */
 export function tableSlides(heading: string, caption: string, allColumns: string[], allRows: string[][]): SlidePlan[] {
   const keep = Math.min(allColumns.length, MAX_TABLE_COLUMNS);
@@ -100,6 +99,7 @@ export function contentSlides(data: VersionData): SlidePlan[] {
   return planSlides(data).filter((p) => p.kind !== "title" && p.kind !== "history" && p.kind !== "agenda" && p.kind !== "end");
 }
 
+/** 문서 버전 데이터 → 슬라이드 계획. 순수 함수. */
 export function planSlides(data: VersionData): SlidePlan[] {
   const { version } = data;
   const content: { chapter: string; plan: SlidePlan }[] = [];
@@ -115,11 +115,8 @@ export function planSlides(data: VersionData): SlidePlan[] {
       chunk(bullets, MAX_BULLETS_PER_SLIDE).forEach((b, i) => content.push({ chapter, plan: { kind: "bullets", heading, bullets: b, cont: i > 0 } }));
     } else if (Array.isArray(p.rows)) {
       const allColumns = ((p.columns as unknown[]) ?? []).map(String);
-      const keep = Math.min(allColumns.length, MAX_TABLE_COLUMNS);
-      const columns = allColumns.slice(0, keep);
-      const rows = usableRows((p.rows as unknown[]).filter(Array.isArray) as string[][]).map((r) => r.slice(0, keep).map((c) => clip(String(c ?? ""), MAX_CELL_CHARS)));
-      const perSlide = keep >= 6 ? MAX_TABLE_ROWS_PER_SLIDE - 2 : MAX_TABLE_ROWS_PER_SLIDE;
-      chunk(rows, perSlide).forEach((r, i) => content.push({ chapter, plan: { kind: "table", heading, caption, columns, rows: r, cont: i > 0 } }));
+      const rows = usableRows((p.rows as unknown[]).filter(Array.isArray) as string[][]);
+      for (const plan of tableSlides(heading, caption, allColumns, rows)) content.push({ chapter, plan });
     } else if (typeof p.svg === "string" && p.svg) {
       content.push({ chapter, plan: { kind: "figure", heading, caption, svg: p.svg } });
     } else if (typeof p.assetUrl === "string") {

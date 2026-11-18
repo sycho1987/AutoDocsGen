@@ -112,7 +112,7 @@ function DeckDownload({ projectId, code, name }: { projectId: string; code: stri
             setBusy(true);
             setError(null);
             try {
-              await downloadFile(`/projects/${projectId}/milestones/${code}/slides?theme=${theme}${withDocs ? "&documents=true" : ""}`, `${code}_발표자료_초안.pptx`);
+              await downloadFile(`/projects/${projectId}/milestones/${encodeURIComponent(code)}/slides?theme=${encodeURIComponent(theme)}${withDocs ? "&documents=true" : ""}`, `${code}_발표자료_초안.pptx`);
             } catch (err) {
               setError(err instanceof Error ? err.message : "발표자료를 만들지 못했습니다.");
             } finally {

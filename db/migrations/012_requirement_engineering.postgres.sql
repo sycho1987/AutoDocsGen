@@ -16,3 +16,6 @@ CREATE TABLE IF NOT EXISTS requirement_baselines (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_requirement_baselines_project ON requirement_baselines(project_id, created_at);
+ALTER TABLE requirement_baselines ADD COLUMN IF NOT EXISTS requirement_count INTEGER NOT NULL DEFAULT 0; -- 스냅숏의 요구사항·시험 수(목록에서 스냅숏을 읽지 않으려고)
+ALTER TABLE requirement_baselines ADD COLUMN IF NOT EXISTS test_count INTEGER NOT NULL DEFAULT 0;
+UPDATE requirement_baselines SET requirement_count = jsonb_array_length(COALESCE(snapshot->'requirements', '[]'::jsonb)), test_count = jsonb_array_length(COALESCE(snapshot->'tests', '[]'::jsonb)) WHERE requirement_count = 0 AND test_count = 0;

@@ -83,10 +83,10 @@ export const RULES: readonly Rule[] = [
   // ---- 문서 · 버전 ----
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "VERSION_CONFIRM", from: "document" },
-  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|slides|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
+  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
   // 작성 중인 문서의 미리보기·내보내기(확정·검토·승인 없이, 읽기 권한)
-  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|slides|docx|hwpx)$`), need: "READ", from: "document" },
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx)$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/workflow$`), need: "APPROVE", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/signers$`), need: "SIGNERS_MANAGE", from: "version" },

@@ -16,6 +16,7 @@ import { isEmptySpec, normalizeSpec } from "../testSpec";
 import { subcategoryProblem } from "../requirementSections";
 import { parseMethods, storeMethods } from "../verification";
 import { normalizeSnapshot } from "../requirementBaselines";
+import { MILESTONES } from "../milestoneReadiness";
 import { backfillParents } from "../requirementParents";
 
 export type { EntityCount, ImportOptions, ImportReport, ParsedPackage, Policy } from "./types";
@@ -272,7 +273,15 @@ class Importer {
         vals.test_spec = ts && !isEmptySpec(ts) ? ts : null;
       }
       if (spec.table === "requirement_items" && subcategoryProblem(String(vals.category), vals.subcategory == null ? null : String(vals.subcategory), false)?.startsWith("알 수 없는")) vals.subcategory = null;
-      if (spec.table === "requirement_baselines") vals.snapshot = normalizeSnapshot(vals.snapshot);
+      if (spec.table === "requirement_baselines") {
+        const snap = normalizeSnapshot(vals.snapshot);
+        vals.snapshot = snap;
+        vals.requirement_count = snap.requirements.length;
+        vals.test_count = snap.tests.length;
+        // 모르는 검토회의·빈 이름은 DB 제약에 걸려 가져오기 전체가 실패하지 않도록 이 행만 건너뛴다
+        if (!(MILESTONES as readonly { code: string }[]).some((m) => m.code === vals.milestone)) skip = `검토회의 '${String(vals.milestone)}'을(를) 알 수 없음`;
+        else if (!String(vals.name ?? "").trim()) vals.name = `${String(vals.milestone)} 기준선`;
+      }
       if (spec.table === "requirement_items") vals.verification_methods = storeMethods(parseMethods(vals.verification_methods == null ? null : String(vals.verification_methods)));
       if (skip) {
         count.skipped++;

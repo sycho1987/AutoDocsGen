@@ -404,6 +404,8 @@ CREATE TABLE requirement_baselines (
   name        TEXT NOT NULL,
   note        TEXT,
   snapshot    TEXT NOT NULL,
+  requirement_count INTEGER NOT NULL DEFAULT 0, -- 스냅숏의 요구사항 수(목록에서 스냅숏을 읽지 않으려고)
+  test_count  INTEGER NOT NULL DEFAULT 0,
   created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT (now())
 );

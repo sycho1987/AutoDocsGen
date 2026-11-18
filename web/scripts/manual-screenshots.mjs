@@ -253,6 +253,24 @@ await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screen
 console.log("shot 23-trace-dialog");
 await page.keyboard.press("Escape");
 
+// 요구사항 화면: 개요(검토회의 준비도·CSCI별 현황·기준선), SW 요구사항 탭(바로 고치는 표)
+await page.goto(`${BASE}/projects/${P}/requirements`);
+await page.getByRole("heading", { name: "검토회의 준비도" }).waitFor();
+await page.waitForTimeout(500);
+await shot("40-requirements-overview", { fullPage: true });
+await page.goto(`${BASE}/projects/${P}/requirements?tab=software`);
+await page.getByRole("heading", { name: "SW 요구사항 · SRS" }).waitFor();
+await page.waitForTimeout(500);
+await shot("41-requirements-software");
+// 일정 탭: 일정 아래 검토회의 준비도, PDR을 펼쳐 확인 항목과 발표자료 초안
+await page.goto(`${BASE}/projects/${P}?tab=schedule`);
+const readinessCard = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
+await readinessCard.getByRole("button", { name: /^PDR/ }).click();
+await readinessCard.getByRole("button", { name: "발표자료(PPTX) 내려받기" }).waitFor();
+await page.waitForTimeout(300);
+await readinessCard.screenshot({ path: path.join(outDir, "42-review-readiness.png") });
+console.log("shot 42-review-readiness");
+
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
 const retired = await post("/users", { name: "박퇴직", email: "retired@example.com", role: "AUTHOR", password: "sample-pass-3", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "연구원" });

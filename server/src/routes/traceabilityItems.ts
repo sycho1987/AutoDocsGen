@@ -7,7 +7,7 @@ import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransac
 import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 import { refreshRequirementDocs } from "../services/requirementDocs";
 import { loadParents, setParents } from "../services/requirementParents";
-import { loadAllocations, loadAllocationsOf, setAllocations } from "../services/requirementAllocations";
+import { dropForeignAllocations, loadAllocations, loadAllocationsOf, setAllocations } from "../services/requirementAllocations";
 import { parseMethods, storeMethods, VERIFICATION_CODES, VERIFICATION_METHODS } from "../services/verification";
 import { DECISION_SECTIONS, SUBCATEGORIES, subcategoryProblem } from "../services/requirementSections";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, isEmptySpec, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, TestSpecInput } from "../services/testSpec";
@@ -263,6 +263,8 @@ async function updateItem(kind: Kind, projectId: string, id: string, body: Recor
     }
     if (kind === "requirement" && body.useCaseIds !== undefined) await setUseCases(client, projectId, id, body.useCaseIds);
     if (kind === "requirement" && body.allocatedUnitIds !== undefined) await setAllocations(client, projectId, id, body.allocatedUnitIds);
+    // 담당 CSCI만 바꾸면 이전 CSCI의 CSC/CSU 할당은 맞지 않으므로 뺀다.
+    else if (kind === "requirement" && (deviceId ?? null) !== (cur.device_id ?? null)) await dropForeignAllocations(client, projectId, id);
     const newId = body.id && body.id !== id ? body.id : id;
     if (newId !== id) await renameItem(client, kind, projectId, id, newId);
     const row = (await client.query(`SELECT ${columns} FROM ${table} WHERE id = $1`, [newId])).rows[0];

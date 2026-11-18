@@ -28,7 +28,7 @@ export function BaselineCard({ projectId, baselines, defaultMilestone, canEdit, 
   useEffect(() => {
     if (!base) return;
     let live = true;
-    api.get<BaselineDiff>(`/projects/${projectId}/requirement-baselines/${base.id}/diff${against ? `?to=${against}` : ""}`).then((d) => live && setDiff(d)).catch(() => live && setDiff(null));
+    api.get<BaselineDiff>(`/projects/${projectId}/requirement-baselines/${encodeURIComponent(base.id)}/diff${against ? `?to=${encodeURIComponent(against)}` : ""}`).then((d) => live && setDiff(d)).catch(() => live && setDiff(null));
     return () => {
       live = false;
     };
