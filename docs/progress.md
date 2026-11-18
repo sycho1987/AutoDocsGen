@@ -81,8 +81,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·요구사항 연계·데모·사용자·접근 통제·보안·OWASP 침투성·보안 회귀 | 460 | `cd server && npm test` |
-| e2e(Playwright) | 28 | `cd web && npm run test:e2e` |
+| 서버 단위·API·PDF·PPTX·DOCX/HWPX·도식 AI·추적성·요구사항 연계·데모·사용자·접근 통제·보안·OWASP 침투성·보안 회귀 | 462 | `cd server && npm test` |
+| e2e(Playwright) | 29 | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 변형 검사(기능을 일부러 끄고 테스트가 실패하는지 확인)로 "표 저장 시 도식 갱신", 보호 규칙, 접근 통제·잠금·토큰 무효화 등을 검증했다.
@@ -132,11 +132,9 @@
   확인 후 폴더째 삭제한다.
 - 개발 의존성(vitest·tinypool 등)의 주 버전 갱신(`owasp-review.md` 4장).
 
-### 3.2.2 rhwp(한글 문서 읽기) 작업 중 — 이어서 할 일
-- 만든 것(커밋 전): `services/rhwp.ts`(CLI 실행기), `services/hwpImport.ts`(표 해석), `services/units.ts`(CSC/CSU 생성 공통화), `routes/hwpImport.ts`(상태·미리보기·반영), `scripts/install_rhwp.sh`, 웹 `HwpImportCard`(구성 탭), 시험 `hwpImport.test.ts`·`rhwpVerify.test.ts`(서버 시험은 통과).
-  rhwp 바이너리는 `server/tools/rhwp-v0.8.7/`(저장소 제외)에 있다.
-- **남은 일**: ① ~~e2e "한글 문서 가져오기" 실패~~ — 해결(2026-11-13, 시험의 경쟁 상태였다) ② `docs/rhwp.md`(사용법·검증 결과·한계) 작성, `CLAUDE.md`·매뉴얼(구성 탭)·도움말·`security-review.md`·`history.md` 반영 ③ 전체 시험 재실행 ④ 커밋·푸시(요청 시).
-- 확인한 것: rhwp가 우리가 내보낸 HWPX 28개(22종 + CSCI별)를 모두 열고(쪽 수·문단 수 읽기), 바이너리 `.hwp` 서식 원본의 표도 읽는다. 한컴과 같은 모양이라는 보장은 없다.
+### 3.2.2 rhwp(한글 문서 읽기)
+- 구현·시험·문서화 완료(`docs/rhwp.md`, 매뉴얼 3.3).
+  남은 것: 서식이 다른 실제 기관 문서로 써 보고 머리글 규칙 보강, 본문 가져오기 여부 판단(3.1의 3번).
 
 ## 4. 알려진 한계
 - 내부 인터페이스 구성도: 양식에 출발 CSC 열이 없어 모든 선이 CSCI 중심에서 나간다.
@@ -159,6 +157,7 @@
 - 개발용 계정(`dev@autodocsgen.local`/`dev1234`), 데모 사용자 비밀번호, `.env` DB 비밀번호는 개발·시연 전용이다.
   운영 전 교체·삭제한다.
 - HTTPS(리버스 프록시) 뒤에 두고 `NODE_ENV=production`, 32자 이상 `JWT_SECRET`, `TRUST_PROXY`를 설정한다(`security-review.md` 3장).
-- 기존 PostgreSQL DB에는 `db/migrations/001`~`010`을 순서대로 적용한다(목록은 `CLAUDE.md`).
+- 기존 PostgreSQL DB에는 `db/migrations/001`~`012`를 순서대로 적용한다(목록은 `CLAUDE.md`).
+  SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
 - 저장소에는 `Format/`, `Guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
   `web/public`의 기관 로고와 KRDS 서체는 포함되어 있으므로 저장소를 공개로 바꾸기 전에 사용 조건을 확인한다.

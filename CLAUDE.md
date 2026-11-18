@@ -123,6 +123,16 @@
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`).
   보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
 
+## 한글 문서 읽기 (rhwp)
+- 기존 한글 문서(.hwp/.hwpx)의 표에서 CSC/CSU 구성·요구사항 식별자를 가져온다(구성 탭 `HwpImportCard`, `routes/hwpImport.ts`, 표 해석 `services/hwpImport.ts`, 실행기 `services/rhwp.ts`).
+  rhwp는 저장소에 없는 선택 도구다(`server/tools/`, `scripts/install_rhwp.sh`). 설치·규칙·한계는 `docs/rhwp.md`.
+
+## SQLite 스키마 보강
+- SQLite 파일에는 마이그레이션을 적용하지 않는다.
+  서버가 파일을 열 때 `db/schema.sqlite.sql`과 비교해 빠진 표·칸·인덱스만 더한다(`src/sqliteUpgrade.ts`).
+  새 칸이 기존 행을 채워야 하면 그 파일의 `BACKFILL`에 넣는다.
+  CHECK 조건·칸 형식 변경은 보강하지 못하므로 그런 변경은 파일을 새로 만든다.
+
 ## 도식 AI 초안 (로컬 LLM)
 - 설명 → 로컬 Ollama가 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).

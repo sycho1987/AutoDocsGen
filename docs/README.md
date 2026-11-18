@@ -31,6 +31,7 @@
 |---|---|
 | [architecture.md](architecture.md) | 화면 흐름도, 데이터 구조(ERD), 코드 구조의 경계 |
 | [export-office.md](export-office.md) | 한글(HWPX)·Word(DOCX) 내보내기 구조, 검증 상태, 미확인 가정 |
+| [rhwp.md](rhwp.md) | 한글 문서 읽기(rhwp): 설치, 한글 문서에서 구성·식별자 가져오기 규칙, 한계, 보안 |
 | [krds-compliance.md](krds-compliance.md) | KRDS 준수 현황(공식 소스 대조), 확장한 것, 미대조 항목 |
 
 ## 보안
