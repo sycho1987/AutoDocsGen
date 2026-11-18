@@ -254,9 +254,10 @@ describe("요구사항 공학: 기준선", () => {
 
     // 고정한 뒤에도 편집은 된다. 바뀐 칸이 전·후로 보인다.
     await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(a.id)}`, { title: "가 수정", verificationMethods: ["TEST", "ANALYSIS"], allocatedUnitIds: [csc.id] }).expect(200);
-    // (지운 뒤에 만들면 빈 번호를 다시 받아 "변경"으로 보이므로 먼저 만든다)
-    const c = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "다" }).expect(201)).body;
+    // 기준선에 든 식별자는 지운 뒤에도 다시 쓰지 않는다(새 항목이 지운 항목의 "변경"으로 보이지 않게).
     await api.delete(`/projects/${pid}/requirements/${encodeURIComponent(b.id)}?confirm=true`).expect(204);
+    const c = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "다" }).expect(201)).body;
+    expect(c.id).not.toBe(b.id);
     const t = (await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "가 시험" }).expect(201)).body;
     diff = (await api.get(`/projects/${pid}/requirement-baselines/${base.id}/diff`).expect(200)).body as Diff;
     expect(diff.summary).toEqual({ added: 2, removed: 1, changed: 1 });

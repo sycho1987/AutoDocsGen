@@ -166,7 +166,37 @@ export async function nextId(db: Db, projectId: string, kind: Kind, a: Assignmen
     if (dev) token = deviceToken(dev as { id: string; idCode: string | null });
   }
   const used = await usedNumbers(db, rules, kind, token, category);
+  // 요구사항 기준선에 든 식별자는 지금 지워졌어도 다시 쓰지 않는다(기준선 비교에서 다른 항목이 "변경"으로 보이지 않게).
+  if (kind !== "design") {
+    const prefix = [rules.prefixes[kind], token, category, ""].join(rules.separator);
+    for (const id of await baselineIds(db, projectId, kind)) {
+      const tail = id.startsWith(prefix) ? id.slice(prefix.length) : "";
+      if (/^\d{3,}$/.test(tail)) used.add(Number(tail));
+    }
+  }
   return formatId(rules, kind, token, category, pickNumber(used, bucketOfUnit(rules, units, a.unitId)));
+}
+
+// 기준선은 고치거나 지우지 않는 기록이라 기준선 id별로 식별자 목록을 기억해 둔다(엑셀 올리기처럼 nextId를 여러 번 불러도 스냅숏을 한 번만 읽는다).
+const baselineIdCache = new Map<string, { requirement: string[]; test: string[] }>();
+
+/** 이 프로젝트의 요구사항 기준선에 든 요구사항·시험 식별자. */
+async function baselineIds(db: Db, projectId: string, kind: "requirement" | "test"): Promise<string[]> {
+  const ids = (await q(db, `SELECT id FROM requirement_baselines WHERE project_id = $1`, [projectId])).map((r) => String(r.id));
+  const out: string[] = [];
+  for (const bid of ids) {
+    let hit = baselineIdCache.get(bid);
+    if (!hit) {
+      const raw = (await q(db, `SELECT snapshot FROM requirement_baselines WHERE id = $1`, [bid]))[0]?.snapshot;
+      const snap = (typeof raw === "string" ? JSON.parse(raw) : raw) as { requirements?: { id?: unknown }[]; tests?: { id?: unknown }[] } | null;
+      const idsOf = (list: unknown) => (Array.isArray(list) ? list.map((x) => String((x as { id?: unknown })?.id ?? "")).filter(Boolean) : []);
+      hit = { requirement: idsOf(snap?.requirements), test: idsOf(snap?.tests) };
+      if (baselineIdCache.size > 1000) baselineIdCache.clear();
+      baselineIdCache.set(bid, hit);
+    }
+    out.push(...hit[kind]);
+  }
+  return out;
 }
 
 /** 새 CSC/CSU의 설계식별자(구조 설계, 기능구분 SFR): CSC = k00, CSU = k00 + j. */
