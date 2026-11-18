@@ -30,7 +30,7 @@
 
 | 위치 | 내용 |
 |---|---|
-| `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성·`tools\rhwp-v0.8.7\rhwp\rhwp.exe`), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `VERSION` |
+| `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성·`tools\rhwp-v0.8.7\rhwp\rhwp.exe`), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `db\schema.sqlite.sql`(업데이트 때 스키마 자동 보강 기준), `VERSION` |
 | `%LOCALAPPDATA%\AutoDocsGen` | 데이터: `autodocsgen.sqlite3`, `uploads\`, `config.json`(포트·JWT 비밀키), `logs\server.log`, `server.pid`, `backup-날짜\`(되돌리기 전 데이터). 제거·업데이트해도 남는다 |
 
 런처가 서버에 주는 설정: `NODE_ENV=production`, 설치마다 임의로 만든 `JWT_SECRET`(설치 파일에는 없다), `DB_DRIVER=sqlite`, `HOST=127.0.0.1`(이 PC에서만 접속, 방화벽 확인 창 없음), `PORT`(기본 3001, `config.json`에서 바꿈).
@@ -51,8 +51,8 @@
 ## 4. 남은 일과 한계
 - **실제 PC 확인**: 갤럭시북 등에서 설치·시작 메뉴·브라우저 열림·한글 파일 이름 내려받기·제거를 확인한다(GitHub Actions의 설치 시험은 화면 없이 API로만 확인한다).
 - **업데이트와 데이터 구조**: 업데이트해도 데이터 폴더는 그대로 쓴다.
-  DB 구조가 바뀐 버전(새 마이그레이션)으로 올리면 기존 SQLite에 자동으로 적용하지 않으므로, 그때는 "데모 데이터로 되돌리기"를 쓰거나 프로젝트 이전(zip)으로 옮긴다(`project-transfer.md`).
-  자동 마이그레이션은 아직 없다.
+  새 버전의 서버는 SQLite 파일을 열 때 `db/schema.sqlite.sql`(설치 폴더에 들어 있음)과 비교해 빠진 표·칸·인덱스를 더한다(`server/src/sqliteUpgrade.ts`).
+  칸의 형식·CHECK 조건이 바뀌는 변경은 고치지 못하므로, 그런 버전으로 올릴 때는 프로젝트 이전(zip)으로 옮기거나 "데모 데이터로 되돌리기"를 쓴다(`project-transfer.md`).
 - **코드 서명 없음**: SmartScreen 경고가 뜬다.
   기관 배포라면 서명 인증서를 정해 빌드에 넣는다.
 - **기관 일괄 배포(MSI)**: 필요하면 WiX로 MSI를 따로 만든다(지금은 Inno Setup exe).

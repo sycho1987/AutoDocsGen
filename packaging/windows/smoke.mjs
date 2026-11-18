@@ -52,6 +52,7 @@ const json = async (p) => {
 const isZip = (buf) => buf[0] === 0x50 && buf[1] === 0x4b;
 
 try {
+  await check("SQLite 스키마 자동 보강용 스키마 파일이 들어 있다", async () => assert(fs.existsSync(path.join(appDir, "db", "schema.sqlite.sql")), "db/schema.sqlite.sql 없음"));
   await check("운영 모드로 뜨고 설치마다 다른 JWT 비밀키를 쓴다", async () => assert(cfgOf().jwtSecret.length >= 64, "비밀키가 없음"));
   await check("서버는 이 PC(127.0.0.1)에서만 받는다", async () => {
     const log = fs.readFileSync(path.join(dataDir, "logs", "server.log"), "utf-8");

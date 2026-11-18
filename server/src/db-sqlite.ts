@@ -8,6 +8,7 @@
 //      `count(*)::int` 캐스트, err.code(23505 등) — 아래에서 하나씩 번역/등록한다.
 import Database from "better-sqlite3";
 import crypto from "crypto";
+import { upgradeSqliteSchema } from "./sqliteUpgrade";
 
 type Row = Record<string, unknown>;
 
@@ -140,6 +141,8 @@ export class SqlitePool implements SqliteQueryable {
     this.db.function("gen_random_uuid", () => crypto.randomUUID());
     this.db.function("now", () => new Date().toISOString());
     this.db.function("chapter_sort_key", (chapterNo: unknown) => chapterSortKey(chapterNo));
+    const changes = upgradeSqliteSchema(this.db);
+    if (changes.length) console.log(`SQLite 스키마 보강(${changes.length}): ${changes.join(", ")}`);
   }
 
   private runRaw = (text: string, params: unknown[]): QueryResult => {

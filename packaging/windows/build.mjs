@@ -119,6 +119,9 @@ function stageFiles() {
   const s = path.join(stageDir, "server");
   copyDir(path.join(serverDir, "dist"), path.join(s, "dist"));
   copyDir(path.join(serverDir, "assets"), path.join(s, "assets"));
+  // 서버가 SQLite 파일을 열 때 이 스키마와 비교해 빠진 표·칸을 더한다(sqliteUpgrade.ts: server/dist 기준 ../../db). 업데이트 설치 후 기존 데이터에 필요하다.
+  fs.mkdirSync(path.join(stageDir, "db"), { recursive: true });
+  fs.copyFileSync(path.join(root, "db", "schema.sqlite.sql"), path.join(stageDir, "db", "schema.sqlite.sql"));
   for (const f of ["package.json", "package-lock.json"]) fs.copyFileSync(path.join(serverDir, f), path.join(s, f));
   run(npm, ["ci", "--omit=dev", "--no-audit", "--no-fund"], { cwd: s });
   copyDir(path.join(webDir, "dist"), path.join(stageDir, "web", "dist"));
