@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { BaselineDiff, MilestoneReadiness, RequirementBaseline, RequirementItem, RequirementMeta, TestCase, TraceLink, UseCase } from "../api/traceability-types";
-import type { Device, SoftwareUnit } from "../api/types";
+import type { RequirementItem, TestCase } from "../api/traceability-types";
 import { BackLink } from "../components/BackLink";
 import { Tabs } from "../components/Tabs";
 import { requirementsHelp } from "../help/content";
@@ -12,84 +11,53 @@ import { useProjectAccess } from "../lib/useProjectAccess";
 import { useProjectName } from "../lib/useProjectName";
 import { BaselineCard } from "./requirements/BaselineCard";
 import { DesignTab, DeviceFilter, type Patch, SoftwareTab, SystemTab, TestTab } from "./requirements/StageTabs";
-import { ExcelCard } from "./traceability/ExcelCard";
+import { ManageTab, SummaryCard, TraceTab } from "./requirements/TraceAndManage";
+import { useRequirementsData } from "./requirements/useRequirementsData";
 import { ReadinessCard } from "./traceability/ReadinessCard";
 import { RequirementSpecDialog } from "./traceability/RequirementSpecDialog";
 import { TestSpecDialog } from "./traceability/TestSpecDialog";
 
-// 요구사항 공학: 마일스톤(검토회의) 순서대로 체계 요구사항 → SW 요구사항 → 설계 결정·할당 → 시험을 이어서 작성하는 화면.
-// 탭마다 그 단계의 회의 준비도와 표(짧은 칸은 바로 고침)를 보여 준다. 저장하면 서버가 해당 문서의 장절과 추적성 표를 다시 맞춘다.
-const STAGES = [
-  { id: "system", label: "체계 요구사항", milestones: ["SRR", "SFR"], docs: "SSRS" },
-  { id: "software", label: "SW 요구사항", milestones: ["SSR"], docs: "SRS" },
-  { id: "design", label: "설계 결정·할당", milestones: ["PDR", "CDR"], docs: "SDD" },
-  { id: "test", label: "시험", milestones: ["TRR"], docs: "STD" },
-] as const;
-type StageId = (typeof STAGES)[number]["id"];
+// 요구사항: 체계 요구사항 → SW 요구사항 → 설계 결정·할당 → 시험을 검토회의 순서대로 작성하고, 추적표로 확인하고, 식별자·엑셀을 관리하는 한 화면.
+//   개요     검토회의 준비도, CSCI별 현황, 요구사항 기준선
+//   단계 탭  체계(SRR·SFR → SSRS) / SW(SSR → SRS) / 설계(PDR·CDR → SDD) / 시험(TRR → STD): 그 회의의 준비도와 바로 고치는 표
+//   추적표   전체 매트릭스와 시험 케이스
+//   관리     식별자 목록 편집, 식별자 규칙, 엑셀 내려받기·올리기, 문서의 표에서 읽어 들이기
+// 저장하면 서버가 해당 문서의 장절과 추적성 표를 다시 맞춘다. 탭은 주소의 ?tab=으로 고른다(예전 /traceability 주소는 추적표 탭으로 온다).
+const STAGES = {
+  system: { label: "체계 요구사항", milestones: ["SRR", "SFR"], docs: "SSRS" },
+  software: { label: "SW 요구사항", milestones: ["SSR"], docs: "SRS" },
+  design: { label: "설계 결정·할당", milestones: ["PDR", "CDR"], docs: "SDD" },
+  test: { label: "시험", milestones: ["TRR"], docs: "STD" },
+} as const;
+type StageId = keyof typeof STAGES;
+const TAB_IDS = ["overview", "system", "software", "design", "test", "trace", "manage"] as const;
+type TabId = (typeof TAB_IDS)[number];
+const isStage = (t: TabId): t is StageId => t in STAGES;
 
 export function RequirementsPage() {
   const { projectId = "" } = useParams<{ projectId: string }>();
   const [params, setParams] = useSearchParams();
-  const stage = (STAGES.find((s) => s.id === params.get("stage"))?.id ?? "system") as StageId;
+  const asked = params.get("tab") ?? params.get("stage") ?? "";
+  const tab: TabId = (TAB_IDS as readonly string[]).includes(asked) ? (asked as TabId) : "overview";
+  const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
   const { busy, notice, setNotice, run: runAction } = usePageActions();
   const { can } = useProjectAccess(projectId);
   const canEdit = can("EDIT");
   const projectName = useProjectName(projectId);
   useHelp(requirementsHelp);
 
-  const [requirements, setRequirements] = useState<RequirementItem[]>([]);
-  const [tests, setTests] = useState<TestCase[]>([]);
-  const [links, setLinks] = useState<TraceLink[]>([]);
-  const [useCases, setUseCases] = useState<UseCase[]>([]);
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [units, setUnits] = useState<SoftwareUnit[]>([]);
-  const [meta, setMeta] = useState<RequirementMeta | null>(null);
-  const [readiness, setReadiness] = useState<MilestoneReadiness[]>([]);
-  const [baselines, setBaselines] = useState<RequirementBaseline[]>([]);
-  const [marks, setMarks] = useState<Map<string, "added" | "changed">>(new Map());
-  const [deviceFilter, setDeviceFilter] = useState("");
+  const [stageDevice, setStageDevice] = useState("");
+  const [traceDevice, setTraceDevice] = useState("");
+  const [gapOnly, setGapOnly] = useState(false);
+  const data = useRequirementsData(projectId, { deviceId: traceDevice, gapOnly });
+  const { requirements, tests, links, devices, readiness, meta } = data;
   const [specId, setSpecId] = useState<string | null>(null);
   const [testSpecId, setTestSpecId] = useState<string | null>(null);
-
-  async function reload() {
-    const [r, t, l, uc, rd] = await Promise.all([
-      api.get<RequirementItem[]>(`/projects/${projectId}/requirements`),
-      api.get<TestCase[]>(`/projects/${projectId}/test-cases`),
-      api.get<TraceLink[]>(`/projects/${projectId}/traceability-links`),
-      api.get<UseCase[]>(`/projects/${projectId}/use-cases`),
-      api.get<{ milestones: MilestoneReadiness[] }>(`/projects/${projectId}/milestone-readiness`),
-    ]);
-    setRequirements(r);
-    setTests(t);
-    setLinks(l);
-    setUseCases(uc);
-    setReadiness(rd.milestones);
-    // 가장 최근 기준선 이후 추가·변경된 요구사항을 표에 표시한다.
-    const bl = await api.get<RequirementBaseline[]>(`/projects/${projectId}/requirement-baselines`);
-    setBaselines(bl);
-    const diff = bl[0] ? await api.get<BaselineDiff>(`/projects/${projectId}/requirement-baselines/${bl[0].id}/diff`) : null;
-    setMarks(new Map((diff?.requirements ?? []).filter((c) => c.kind !== "removed").map((c) => [c.id, c.kind as "added" | "changed"])));
-  }
-
-  async function reloadStructure() {
-    const ds = await api.get<Device[]>(`/projects/${projectId}/devices`);
-    setDevices(ds);
-    const all = await Promise.all(ds.map((d) => api.get<SoftwareUnit[]>(`/projects/${projectId}/devices/${encodeURIComponent(d.id)}/units`)));
-    setUnits(all.flat());
-  }
-
-  useEffect(() => {
-    if (!projectId) return;
-    void runAction(async () => {
-      await Promise.all([reload(), reloadStructure(), api.get<RequirementMeta>(`/projects/${projectId}/requirement-meta`).then(setMeta)]);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId]);
 
   const run = (action: () => Promise<void>) =>
     runAction(async () => {
       await action();
-      await reload();
+      await data.reload();
     });
   const save = (id: string, patch: Patch) => void run(async () => void (await api.patch(`/projects/${projectId}/requirements/${encodeURIComponent(id)}`, patch)));
   const create = (body: Patch) => void run(async () => void (await api.post(`/projects/${projectId}/requirements`, body)));
@@ -101,25 +69,28 @@ export function RequirementsPage() {
     });
 
   const system = requirements.filter((r) => !r.deviceId);
-  const software = requirements.filter((r) => r.deviceId && (!deviceFilter || r.deviceId === deviceFilter));
-  const current = STAGES.find((s) => s.id === stage)!;
+  const software = requirements.filter((r) => r.deviceId && (!stageDevice || r.deviceId === stageDevice));
   const specOf = specId ? requirements.find((r) => r.id === specId) ?? null : null;
   const testSpecOf = testSpecId ? tests.find((t) => t.id === testSpecId) ?? null : null;
-  const common = { meta, canEdit, busy, save, openSpec: setSpecId, marks };
-  const count = (codes: readonly string[]) => readiness.filter((m) => codes.includes(m.code) && m.status === "blocked").length;
+  const common = { meta, canEdit, busy, save, openSpec: setSpecId, marks: data.marks };
+  const blocked = (codes: readonly string[]) => readiness.filter((m) => codes.includes(m.code) && m.status === "blocked").length;
+  const gaps = data.summary.reduce((n, r) => n + r.gaps, 0);
+  const openFinding = canEdit ? (id: string) => (requirements.some((r) => r.id === id) ? () => setSpecId(id) : tests.some((t) => t.id === id) ? () => setTestSpecId(id) : undefined) : undefined;
+
+  const items = [
+    { id: "overview", label: "개요" },
+    ...(Object.entries(STAGES) as [StageId, (typeof STAGES)[StageId]][]).map(([id, s]) => ({ id, label: `${s.label} (${s.milestones.join("·")})`, badge: blocked(s.milestones) ? `미비 ${blocked(s.milestones)}` : s.docs })),
+    { id: "trace", label: "추적표", badge: gaps ? `갭 ${gaps}` : undefined },
+    { id: "manage", label: "관리", badge: "식별자 · 엑셀" },
+  ];
 
   return (
     <div>
       <div className="page-header">
         <div>
-          <BackLink to={`/projects/${projectId}?tab=trace`} label={`${projectName || "프로젝트"} 홈`} />
-          <h1>요구사항 공학</h1>
+          <BackLink to={`/projects/${projectId}?tab=config`} label={`${projectName || "프로젝트"} 홈`} />
+          <h1>요구사항</h1>
           <p>검토회의 순서대로 체계 요구사항 → SW 요구사항 → 설계 결정·할당 → 시험을 이어서 작성합니다. 저장하면 SSRS·SRS·SDD·STD의 해당 장절과 추적성 표가 자동으로 맞춰집니다.</p>
-        </div>
-        <div className="row">
-          <Link className="btn btn-secondary" to={`/projects/${projectId}/traceability`}>
-            추적표 · 엑셀
-          </Link>
         </div>
       </div>
 
@@ -132,39 +103,72 @@ export function RequirementsPage() {
         </div>
       )}
 
-      <Tabs
-        label="단계"
-        idPrefix="req-stage"
-        active={stage}
-        onChange={(id) => setParams((p) => {
-          p.set("stage", id);
-          return p;
-        }, { replace: true })}
-        items={STAGES.map((s) => ({ id: s.id, label: `${s.label} (${s.milestones.join("·")})`, badge: count(s.milestones) ? `미비 ${count(s.milestones)}` : s.docs }))}
-      >
+      <Tabs label="요구사항 구역" idPrefix="req" active={tab} onChange={goTab} items={items}>
         <div className="stack">
-          <ReadinessCard
-            milestones={readiness.filter((m) => (current.milestones as readonly string[]).includes(m.code))}
-            onOpen={canEdit ? (id) => (requirements.some((r) => r.id === id) ? () => setSpecId(id) : tests.some((t) => t.id === id) ? () => setTestSpecId(id) : undefined) : undefined}
-          />
-          <section className="card" aria-labelledby="stage-title">
-            <div className="row items-center justify-between mb-3">
-              <h2 id="stage-title" className="mb-0">
-                {current.label} · {current.docs}
-              </h2>
-              {stage !== "system" && <DeviceFilter devices={devices} value={deviceFilter} onChange={setDeviceFilter} />}
-            </div>
-            {stage === "system" && <SystemTab {...common} reqs={system} all={requirements} create={create} />}
-            {stage === "software" && <SoftwareTab key={devices.length} {...common} reqs={software} system={system} devices={devices} create={create} />}
-            {stage === "design" && <DesignTab {...common} reqs={software} units={units} />}
-            {stage === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} />}
-          </section>
-          <ExcelCard projectId={projectId} canEdit={canEdit} onImported={reload} />
-          <BaselineCard key={stage} projectId={projectId} baselines={baselines} defaultMilestone={current.milestones[current.milestones.length - 1]} canEdit={canEdit} busy={busy} run={run} />
+          {tab === "overview" && (
+            <>
+              <ReadinessCard milestones={readiness} onOpen={openFinding} projectId={projectId} />
+              <SummaryCard summary={data.summary} />
+              <BaselineCard projectId={projectId} baselines={data.baselines} defaultMilestone="SSR" canEdit={canEdit} busy={busy} run={run} />
+            </>
+          )}
+
+          {isStage(tab) && (
+            <>
+              <ReadinessCard key={tab} milestones={readiness.filter((m) => (STAGES[tab].milestones as readonly string[]).includes(m.code))} onOpen={openFinding} />
+              <section className="card mb-0" aria-labelledby="stage-title">
+                <div className="row items-center justify-between mb-3">
+                  <h2 id="stage-title" className="mb-0">
+                    {STAGES[tab].label} · {STAGES[tab].docs}
+                  </h2>
+                  {tab !== "system" && <DeviceFilter devices={devices} value={stageDevice} onChange={setStageDevice} />}
+                </div>
+                {tab === "system" && <SystemTab {...common} reqs={system} all={requirements} create={create} />}
+                {tab === "software" && <SoftwareTab key={devices.length} {...common} reqs={software} system={system} devices={devices} create={create} />}
+                {tab === "design" && <DesignTab {...common} reqs={software} units={data.units} />}
+                {tab === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} />}
+              </section>
+            </>
+          )}
+
+          {tab === "trace" && (
+            <TraceTab
+              matrix={data.matrix}
+              devices={devices}
+              meta={meta}
+              tests={tests}
+              requirements={requirements}
+              links={links}
+              deviceFilter={traceDevice}
+              setDeviceFilter={setTraceDevice}
+              gapOnly={gapOnly}
+              setGapOnly={setGapOnly}
+              onSpec={canEdit ? setSpecId : undefined}
+              onTestSpec={canEdit ? setTestSpecId : undefined}
+            />
+          )}
+
+          {tab === "manage" && (
+            <ManageTab
+              projectId={projectId}
+              canEdit={canEdit}
+              busy={busy}
+              run={run}
+              devices={devices}
+              requirements={requirements}
+              designItems={data.designItems}
+              tests={tests}
+              links={links}
+              useCases={data.useCases}
+              ruleInfo={data.ruleInfo}
+              onImported={data.reload}
+              onStructureChanged={() => void Promise.all([data.reload(), data.reloadStructure()])}
+            />
+          )}
         </div>
       </Tabs>
 
-      {specOf && <RequirementSpecDialog key={specOf.id} projectId={projectId} item={specOf} requirements={requirements} useCases={useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecId(null)} />}
+      {specOf && <RequirementSpecDialog key={specOf.id} projectId={projectId} item={specOf} requirements={requirements} useCases={data.useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecId(null)} />}
       {testSpecOf && <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />}
     </div>
   );

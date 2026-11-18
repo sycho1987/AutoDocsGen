@@ -497,6 +497,10 @@ td > .select { min-width: 15rem; } /* "위원회 위원" 같은 긴 항목이 �
 .dialog-table td .select { min-width: 10rem; }
 /* 프로젝트 홈: 왼쪽 카드 목록(공식 side_navigation 패턴) + 본문 */
 /* 프로젝트 홈 개요 탭 */
+/* 프로젝트 홈 개요: 프로젝트 정보 | 개념도 */
+.overview-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--space-4); align-items: stretch; }
+.overview-columns > .edit-card, .overview-columns > .card { margin: 0; height: 100%; }
+@media (max-width: 960px) { .overview-columns { grid-template-columns: 1fr; } }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); margin: 0; }
 .summary-grid > div { padding: var(--krds-padding-5) var(--krds-padding-6); border: 0.1rem solid var(--color-border); border-radius: var(--radius-large); background: var(--color-bg-surface); }
 .summary-grid dt { color: var(--color-text-muted); font: var(--font-body-small); }

@@ -24,8 +24,6 @@ export function ExportPanel({
   onSlidesError: (message: string) => void;
 }) {
   const [target, setTarget] = useState(DRAFT);
-  const [theme, setTheme] = useState("midnight");
-  const [slidesBusy, setSlidesBusy] = useState(false);
   const [officeBusy, setOfficeBusy] = useState<"docx" | "hwpx" | null>(null);
 
   const useVersion = target !== DRAFT && latestVersion !== null;
@@ -78,29 +76,6 @@ export function ExportPanel({
         ))}
       </div>
       <span className="hint">한글·Word에서 열 때 다시 조판되므로 쪽 나눔과 목차 쪽번호는 PDF와 다를 수 있습니다. 그림·도식은 이미지로 들어갑니다.</span>
-      <div className="row mt-2">
-        <select className="select" aria-label="발표자료 테마" value={theme} onChange={(e) => setTheme(e.target.value)}>
-          <option value="midnight">미드나이트 (어두운 표지)</option>
-          <option value="light">라이트 (밝고 단순)</option>
-        </select>
-        <button
-          className="btn btn-tertiary"
-          disabled={busy || slidesBusy}
-          onClick={async () => {
-            setSlidesBusy(true);
-            try {
-              await downloadFile(`${base}/slides?theme=${theme}`, `발표자료_${fileBase}.pptx`);
-            } catch (err) {
-              onSlidesError(err instanceof Error ? err.message : "발표자료를 만들지 못했습니다.");
-            } finally {
-              setSlidesBusy(false);
-            }
-          }}
-        >
-          {slidesBusy ? "발표자료 만드는 중..." : "발표자료(PPTX)로 내보내기"}
-        </button>
-      </div>
-      <span className="hint">문서의 절 구조대로 슬라이드를 만듭니다. 텍스트는 요점으로 줄이므로 PowerPoint에서 다듬어 쓰세요.</span>
       {exportJob && (
         <div className="row mt-2">
           {exportJob.status === "DONE" && exportJob.downloadUrl ? (

@@ -25,15 +25,16 @@ export function InlineText({ label, value, disabled, maxLength = 300, onSave }: 
 }
 
 /** 여러 개를 고르는 체크박스. 고른 값을 바로 보여 주고(저장이 끝날 때까지 이전 값으로 돌아가지 않게) 저장한다. 서버 값이 바뀌면 key로 새로 그린다. */
-export function CheckList({ label, options, value, disabled, onSave }: { label: string; options: { value: string; label: React.ReactNode; className?: string }[]; value: string[]; disabled?: boolean; onSave: (v: string[]) => void }) {
-  return <CheckListInner key={value.join(",")} label={label} options={options} value={value} disabled={disabled} onSave={onSave} />;
+type CheckListProps = { label: string; options: { value: string; label: React.ReactNode; className?: string }[]; value: string[]; disabled?: boolean; onSave: (v: string[]) => void; /** 한 줄로(표 칸 안) */ inline?: boolean };
+export function CheckList(props: CheckListProps) {
+  return <CheckListInner key={props.value.join(",")} {...props} />;
 }
-function CheckListInner({ label, options, value, disabled, onSave }: { label: string; options: { value: string; label: React.ReactNode; className?: string }[]; value: string[]; disabled?: boolean; onSave: (v: string[]) => void }) {
+function CheckListInner({ label, options, value, disabled, onSave, inline }: CheckListProps) {
   const [cur, setCur] = useState(value);
   return (
-    <div className="row gap-2" role="group" aria-label={label}>
+    <div className={inline ? "row gap-2 flex-nowrap" : "row gap-2"} role="group" aria-label={label}>
       {options.map((o) => (
-        <label key={o.value} className={o.className ?? "row gap-1 nowrap"}>
+        <label key={o.value} className={o.className ?? "row gap-1 nowrap flex-nowrap"}>
           <input
             type="checkbox"
             checked={cur.includes(o.value)}
@@ -52,7 +53,7 @@ function CheckListInner({ label, options, value, disabled, onSave }: { label: st
 }
 
 export function MethodChecks({ label, meta, value, disabled, onSave }: { label: string; meta: RequirementMeta | null; value: string[]; disabled?: boolean; onSave: (v: string[]) => void }) {
-  return <CheckList label={label} options={(meta?.verificationMethods ?? []).map((m) => ({ value: m.code, label: m.label }))} value={value} disabled={disabled} onSave={onSave} />;
+  return <CheckList inline label={label} options={(meta?.verificationMethods ?? []).map((m) => ({ value: m.code, label: m.label }))} value={value} disabled={disabled} onSave={onSave} />;
 }
 
 /** 세부 구분(문서의 절). 첫 항목은 기본값이라 빈 값으로 저장한다. */

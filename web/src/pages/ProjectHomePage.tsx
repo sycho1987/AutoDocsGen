@@ -10,7 +10,7 @@ import type {
   Project,
   ProjectDocument,
 } from "../api/types";
-import { EditCard, OpenLink } from "../components/EditCard";
+import { EditCard } from "../components/EditCard";
 import { ProgressRing } from "../components/ProgressRing";
 import { projectHomeHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
@@ -21,6 +21,7 @@ import { ROLE_LABELS } from "../lib/roles";
 import { ConceptCard } from "./project-home/ConceptCard";
 import { DocumentsCard } from "./project-home/DocumentsCard";
 import { ScheduleCard } from "./project-home/ScheduleCard";
+import { RequirementsCard, ReviewReadinessCard } from "./project-home/RequirementsCard";
 import { DiagramsCard } from "./project-home/DiagramsCard";
 import { MembersCard } from "./project-home/MembersCard";
 import { HwpImportCard } from "./project-home/HwpImportCard";
@@ -32,7 +33,7 @@ import { ProjectInfoCard, type ProjectFields } from "./project-home/ProjectInfoC
 import { OverviewTab } from "./project-home/OverviewTab";
 import { Tabs, type TabItem } from "../components/Tabs";
 
-const HOME_TABS = ["overview", "docs", "config", "trace", "schedule", "settings"];
+const HOME_TABS = ["overview", "schedule", "docs", "config", "diagrams", "settings"];
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -41,8 +42,14 @@ export function ProjectHomePage() {
   useHelp(useMemo(() => projectHomeHelp(canEdit), [canEdit]));
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = HOME_TABS.includes(params.get("tab") ?? "") ? (params.get("tab") as string) : "overview";
+  // 예전 "추적·도식"(trace)·"요구사항"(req) 탭 주소는 구성·요구사항 탭으로
+  const raw = params.get("tab") ?? "";
+  const asked = raw === "trace" || raw === "req" ? "config" : raw;
+  const tab = HOME_TABS.includes(asked) ? asked : "overview";
   const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
+  // 개요의 "점검 오류 문서" 칸: 문서 탭을 점검 오류가 있는 문서만으로 연다
+  const issuesOnly = tab === "docs" && params.get("issues") === "1";
+  const goIssues = () => setParams({ tab: "docs", issues: "1" }, { replace: true });
   const { busy, setBusy, notice, setNotice, showError, run } = usePageActions();
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[] | null>(null);
@@ -168,10 +175,10 @@ export function ProjectHomePage() {
 
   const tabItems: TabItem[] = [
     { id: "overview", label: "개요", badge: progress ? `${progress.percent}%` : undefined },
-    { id: "docs", label: "문서", badge: progress ? `${progress.documentCount}개` : undefined },
-    { id: "config", label: "구성", badge: `CSCI ${dev.devices.length}개` },
-    { id: "trace", label: "추적·도식", badge: counts ? `요구사항 ${counts.requirements} · 갭 ${counts.gaps}` : undefined },
     { id: "schedule", label: "일정" },
+    { id: "docs", label: "문서", badge: progress ? `${progress.documentCount}개` : undefined },
+    { id: "config", label: "구성·요구사항", badge: `CSCI ${dev.devices.length}개${counts ? ` · 요구사항 ${counts.requirements}건` : ""}` },
+    { id: "diagrams", label: "도식" },
     { id: "settings", label: "설정", badge: counts ? `참여자 ${counts.members}명` : undefined },
   ];
 
@@ -251,12 +258,58 @@ export function ProjectHomePage() {
             gapCount={counts?.gaps ?? 0}
             refreshKey={documents}
             onGoTab={goTab}
-          />
+            onGoIssues={goIssues}
+          >
+            {/* 프로젝트 개요: 모든 문서 1장(표지·적용범위·체계개요·용어)에 공통으로 들어가는 정보 */}
+            <fieldset disabled={!canEdit} className="fieldset-plain stack">
+              <div className="overview-columns">
+                  <ProjectInfoCard
+                    project={project}
+                    busy={busy}
+                    canEdit={canEdit}
+                    editing={editing}
+                    onEdit={() => setEditing(true)}
+                    onSave={saveEdit}
+                    onCancel={() => setEditing(false)}
+                  />
+                  <ConceptCard
+                    concept={conceptDiagram}
+                    editing={editingConcept}
+                    canEdit={canEdit}
+                    busy={busy}
+                    onEdit={() => setEditingConcept(true)}
+                    onClose={() => setEditingConcept(false)}
+                    onUpload={uploadConceptDiagram}
+                  />
+              </div>
+                <EditCard
+                  anchorId="card-glossary"
+                  title="용어 및 약어"
+                  hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
+                  editing={editingGlossary}
+                  canEdit={canEdit}
+                  onEdit={() => setEditingGlossary(true)}
+                >
+                  <GlossaryEditor
+                    block={glossaryBlock}
+                    busy={busy}
+                    setBusy={setBusy}
+                    ensureBlock={ensureGlossaryBlock}
+                    onSaved={reload}
+                    onError={showError}
+                    editing={editingGlossary}
+                    onClose={() => setEditingGlossary(false)}
+                  />
+                </EditCard>
+            </fieldset>
+          </OverviewTab>
         )}
 
         {tab === "docs" && (
           <fieldset disabled={!canEdit} className="fieldset-plain">
             <DocumentsCard
+              key={issuesOnly ? "issues" : "all"}
+              initialIssuesOnly={issuesOnly}
               projectId={projectId ?? ""}
               docTypes={docTypes}
               documents={documents}
@@ -276,15 +329,6 @@ export function ProjectHomePage() {
 
         {tab === "config" && (
           <fieldset disabled={!canEdit} className="fieldset-plain">
-            <ConceptCard
-              concept={conceptDiagram}
-              editing={editingConcept}
-              canEdit={canEdit}
-              busy={busy}
-              onEdit={() => setEditingConcept(true)}
-              onClose={() => setEditingConcept(false)}
-              onUpload={uploadConceptDiagram}
-            />
             <EditCard
               anchorId="card-devices"
               title="CSCI/장비 목록"
@@ -311,73 +355,23 @@ export function ProjectHomePage() {
                 onClose={() => setEditingDevices(false)}
               />
             </EditCard>
+            {projectId && <RequirementsCard projectId={projectId} />}
             <HwpImportCard projectId={projectId ?? ""} devices={dev.devices} canEdit={canEdit} onImported={() => Promise.all([reload(), dev.refreshUnits()]).catch(showError)} onError={showError} />
           </fieldset>
         )}
 
-        {tab === "trace" && (
-          <>
-            <EditCard
-              anchorId="card-trace"
-              title="요구사항 추적표"
-              hint="요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다."
-              editing={false}
-              headerExtra={<OpenLink to={`/projects/${projectId}/traceability`}>추적표 열기</OpenLink>}
-            >
-              <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
-            </EditCard>
-            <EditCard
-              anchorId="card-requirements"
-              title="요구사항 공학 (검토회의별)"
-              hint="SRR·SFR → SSR → PDR·CDR → TRR 순서로 체계 요구사항, SW 요구사항, 설계 결정·할당, 시험을 이어서 작성하고 회의별 준비도를 봅니다."
-              editing={false}
-              headerExtra={<OpenLink to={`/projects/${projectId}/requirements`}>요구사항 공학 열기</OpenLink>}
-            >
-              <span className="hint">SSRS·SRS·SDD·STD의 해당 장절과 추적성 표가 자동으로 맞춰집니다.</span>
-            </EditCard>
-            {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있다. */}
-            {projectId && <DiagramsCard projectId={projectId} refreshKey={documents} />}
-          </>
-        )}
+        {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있다. */}
+        {tab === "diagrams" && projectId && <DiagramsCard projectId={projectId} refreshKey={documents} />}
 
         {tab === "schedule" && projectId && (
           <fieldset disabled={!canEdit} className="fieldset-plain">
             <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} />
+            <ReviewReadinessCard projectId={projectId} refreshKey={documents} />
           </fieldset>
         )}
 
         {tab === "settings" && (
           <>
-            <fieldset disabled={!canEdit} className="fieldset-plain">
-              <ProjectInfoCard
-                project={project}
-                busy={busy}
-                canEdit={canEdit}
-                editing={editing}
-                onEdit={() => setEditing(true)}
-                onSave={saveEdit}
-                onCancel={() => setEditing(false)}
-              />
-              <EditCard
-                anchorId="card-glossary"
-                title="용어 및 약어"
-                hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
-                editing={editingGlossary}
-                canEdit={canEdit}
-                onEdit={() => setEditingGlossary(true)}
-              >
-                <GlossaryEditor
-                  block={glossaryBlock}
-                  busy={busy}
-                  setBusy={setBusy}
-                  ensureBlock={ensureGlossaryBlock}
-                  onSaved={reload}
-                  onError={showError}
-                  editing={editingGlossary}
-                  onClose={() => setEditingGlossary(false)}
-                />
-              </EditCard>
-            </fieldset>
             {projectId && <MembersCard projectId={projectId} access={access} />}
             {projectId && <TransferCard projectId={projectId} projectName={project?.name ?? ""} isOwner={!!access?.isOwner} onMerged={() => reload().catch(showError)} />}
           </>

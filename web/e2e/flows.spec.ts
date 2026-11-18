@@ -6,7 +6,7 @@ test.describe.configure({ mode: "serial" });
 const PROJECT_NAME = "E2E 체계";
 let page: Page;
 
-// 프로젝트 홈은 탭(개요·문서·구성·추적·도식·일정·설정)으로 나뉜다. 탭 이름은 요약 배지가 붙어 있어 앞부분으로 찾는다.
+// 프로젝트 홈은 탭(개요·문서·구성·요구사항·도식·일정·설정)으로 나뉜다. 탭 이름은 요약 배지가 붙어 있어 앞부분으로 찾는다.
 const openTab = (p: Page, name: string) => p.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
 
 test.beforeAll(async ({ browser }) => {
@@ -137,7 +137,15 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
 });
 
 test("프로젝트 정보를 수정할 수 있다", async () => {
-  await openTab(page, "설정");
+  // 프로젝트 정보·개념도·용어(문서 1장에 공통으로 들어가는 것)는 개요 탭에 모여 있다
+  await openTab(page, "개요");
+  await expect(page.getByRole("heading", { name: "프로젝트 개념도" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "용어 및 약어" })).toBeVisible();
+  // 현황의 "점검 오류 문서" 칸을 누르면 문서 탭이 점검 오류가 있는 문서만으로 열린다
+  await page.getByRole("button", { name: /^점검 오류 문서/ }).click();
+  await expect(page).toHaveURL(/tab=docs&issues=1/);
+  await expect(page.getByLabel(/점검 오류가 있는 문서만/)).toBeChecked();
+  await openTab(page, "개요");
   await page.getByRole("button", { name: "프로젝트 정보 편집" }).click();
   const form = page.locator(".edit-card", { has: page.locator("#pe-name") });
   await form.locator("input.input").first().fill(`${PROJECT_NAME} 수정`);
@@ -159,7 +167,7 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await card.getByLabel("1번째 작업 이름").fill("요구사항 분석");
   await card.getByLabel("1번째 작업 시작일").fill("2026-03-02");
   await card.getByLabel("1번째 작업 종료일").fill("2026-02-01");
-  await card.getByLabel("2번째 마일스톤 이름").fill("설계검토회");
+  await card.getByLabel("2번째 마일스톤 이름").fill("PDR 설계검토회");
   await card.getByLabel("2번째 마일스톤 날짜").fill("2026-04-15");
   await card.getByRole("button", { name: "저장", exact: true }).click();
   await expect(card.getByRole("alert")).toContainText("종료일이 시작일보다 빠릅니다");
@@ -169,6 +177,15 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await expect(card.getByRole("row", { name: /설계검토회.*2026\.04\.15/ })).toBeVisible();
   await expect(card.locator(".gantt-bar")).toHaveCount(1);
   await expect(card.locator(".gantt-milestone")).toHaveCount(1);
+  // 같은 탭의 검토회의 준비도에 회의 약어(PDR)로 날짜가 붙는다
+  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
+  await expect(readiness.getByRole("button", { name: /^PDR/ })).toContainText("2026-04-15");
+  // 회의를 펼치면 그 회의의 발표자료 초안(PPTX)을 받을 수 있다
+  await readiness.getByRole("button", { name: /^PDR/ }).click();
+  const [deck] = await Promise.all([page.waitForEvent("download"), readiness.getByRole("button", { name: "발표자료(PPTX) 내려받기" }).click()]);
+  expect(deck.suggestedFilename()).toBe("PDR_발표자료_초안.pptx");
+  const deckBytes = await (await import("node:fs/promises")).readFile((await deck.path())!);
+  expect(deckBytes.subarray(0, 2).toString()).toBe("PK"); // zip(.pptx)
 
   // 새로고침해도 남고, 삭제하면 사라진다.
   await page.reload();
@@ -447,7 +464,7 @@ test("도식 내보내기: 블록마다 SVG·PNG로 받고, 프로젝트 홈의 
 
   // 프로젝트 홈의 도식 카드: 직접 그린 도식과 자동 생성 도식이 모이고, 양식 예시는 고를 때만 보인다.
   const projectId = page.url().match(/projects\/([^/]+)\//)![1];
-  await page.goto(`/projects/${projectId}?tab=trace`);
+  await page.goto(`/projects/${projectId}?tab=diagrams`);
   const card = page.locator("#card-diagrams");
   await expect(card.getByRole("row", { name: /E2E 시퀀스/ })).toBeVisible();
   await expect(card.getByRole("row", { name: /자동 생성/ }).first()).toBeVisible();
@@ -582,22 +599,20 @@ test("HTML 미리보기와 PDF 내보내기가 동작한다", async () => {
   const bytes = await (await import("node:fs/promises")).readFile((await pdf.path())!);
   expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
 
-  // 발표자료(.pptx) 내려받기
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "발표자료(PPTX)로 내보내기" }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/\.pptx$/);
+  // 발표자료는 문서가 아니라 검토회의별로 만든다(일정 탭) — 편집기에는 없다
+  await expect(page.locator(".modal-panel").getByRole("button", { name: /발표자료\(PPTX\)/ })).toHaveCount(0);
   await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 });
 
 test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연결됨'으로 나온다", async () => {
-  await page.locator(".back-link").click(); // 추적표에서 프로젝트 홈으로
-  await openTab(page, "추적·도식");
-  await page.getByRole("link", { name: "추적표 열기" }).click();
-  await expect(page.getByRole("heading", { name: "요구사항 추적표" })).toBeVisible();
+  await page.locator(".back-link").click(); // 편집기에서 프로젝트 홈으로
+  await openTab(page, "구성·요구사항"); // 구성(CSCI/CSC/CSU)과 요구사항은 한 탭
+  await page.getByRole("link", { name: "요구사항 열기" }).click();
+  await expect(page.getByRole("heading", { name: "요구사항", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^개요/ })).toHaveAttribute("aria-selected", "true");
 
-  // 요구사항은 [편집]으로 여는 창에서 등록한다. 기능구분을 고르면 식별자 규칙대로 식별자가 자동으로 붙는다.
+  // 요구사항은 관리 탭의 [편집]으로 여는 창에서 등록한다. 기능구분을 고르면 식별자 규칙대로 식별자가 자동으로 붙는다.
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const reqDialog = page.getByRole("dialog", { name: "요구사항 식별자 관리" });
   await reqDialog.getByLabel("새 요구사항 기능구분").selectOption("SFR");
@@ -630,6 +645,7 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await testDialog.getByRole("button", { name: "닫기" }).click();
 
   // 요구사항 식별자는 아래 "시험 케이스" 목록에도 보이므로 추적표 카드 안에서 찾는다.
+  await openTab(page, "추적표");
   const traceCard = page.locator(".card", { has: page.getByRole("heading", { name: "추적표", exact: true }) });
   const row = traceCard.getByRole("row", { name: new RegExp(reqId) });
   await expect(row).toContainText("E2E 요구사항");
@@ -660,6 +676,7 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(verifySection.getByLabel("분석", { exact: true })).not.toBeChecked();
   await specDialog.getByRole("button", { name: "취소" }).click();
 
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "추적 연결 편집" }).click();
   const linkDialog = page.getByRole("dialog", { name: "추적 연결 관리" });
   await linkDialog.getByLabel("새 연결 요구사항").selectOption(reqId);
@@ -668,11 +685,13 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await linkDialog.getByRole("button", { name: "+ 연결 추가" }).click();
   await expect(linkDialog.getByRole("row", { name: new RegExp(reqId) })).toContainText(testId);
   await linkDialog.getByRole("button", { name: "닫기" }).click();
-  await expect(row).toContainText("연결됨");
   await expect(page.getByText("규칙 위반 없음")).toBeVisible(); // 규칙대로 부여한 식별자
+  await openTab(page, "추적표");
+  await expect(row).toContainText("연결됨");
 
-  // 마일스톤 준비도: 회의를 고르면 그 회의의 확인 항목과 매뉴얼 근거가 보이고, 요구사항 식별자를 누르면 명세 창이 열린다.
-  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "마일스톤 준비도" }) });
+  // 검토회의 준비도(개요 탭): 회의를 누르면 그 회의의 확인 항목과 매뉴얼 근거가 펼쳐진다.
+  await openTab(page, "개요");
+  const readiness = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
   await readiness.getByRole("button", { name: /^PDR/ }).click();
   await expect(readiness.getByRole("button", { name: /^PDR/ })).toHaveAttribute("aria-pressed", "true");
   await expect(readiness).toContainText("기본설계검토회의");
@@ -680,7 +699,8 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(readiness).toContainText("소프트웨어요구사항검토회의");
   await expect(readiness).toContainText("근거: 매뉴얼"); // 이 흐름의 요구사항은 상위 체계 요구사항이 없다
 
-  // 시험 명세: 시험 케이스 목록의 [명세]에서 시험명·절차·결과를 적으면 상태가 정해진다.
+  // 시험 명세: 추적표 탭 시험 케이스 목록의 [명세]에서 시험명·절차·결과를 적으면 상태가 정해진다.
+  await openTab(page, "추적표");
   const testCard = page.locator(".card", { has: page.getByRole("heading", { name: "시험 케이스" }) });
   const testRow = testCard.getByRole("row", { name: new RegExp(testId) });
   await expect(testRow).toContainText("시험 전");
@@ -702,7 +722,8 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await expect(testRow).toContainText("2단계");
   await expect(testRow).toContainText("불량");
 
-  // 엑셀: 지금 내용을 내려받아 그대로 올리면 바뀌는 것이 없다고 미리 알려 주고, [반영]을 눌러야 저장한다.
+  // 엑셀(관리 탭): 지금 내용을 내려받아 그대로 올리면 바뀌는 것이 없다고 미리 알려 주고, [반영]을 눌러야 저장한다.
+  await openTab(page, "관리");
   const excelCard = page.locator(".card", { has: page.getByRole("heading", { name: "한꺼번에 넣기 · 내려받기" }) });
   const [xlsx] = await Promise.all([page.waitForEvent("download"), excelCard.getByRole("button", { name: "지금 내용 내려받기" }).click()]);
   expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
@@ -734,10 +755,12 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await ucDialog.getByRole("button", { name: "+ 추가" }).click();
   await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText("미연결");
   await ucDialog.getByRole("button", { name: "닫기" }).click();
+  await openTab(page, "추적표");
   await row.getByRole("button", { name: `${reqId} 명세` }).click();
   await specDialog.getByRole("checkbox", { name: /E2E Use Case/ }).check();
   await specDialog.getByRole("button", { name: "저장" }).click();
   await expect(specDialog).toHaveCount(0);
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "Use Case 편집" }).click();
   await expect(ucDialog.getByRole("row", { name: /E2E Use Case/ })).toContainText(reqId);
   await ucDialog.getByRole("button", { name: "닫기" }).click();
@@ -759,9 +782,11 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await rulesDialog.getByRole("button", { name: "재부여 실행" }).click();
   await expect(rulesDialog.getByText("식별자를 규칙대로 다시 부여했습니다.")).toBeVisible();
   await rulesDialog.getByRole("button", { name: "닫기" }).click();
+  await openTab(page, "추적표");
   await expect(traceCard.getByRole("row", { name: new RegExp(reqId) })).toContainText("연결됨"); // 연결도 따라갔다
 
   // 삭제는 영향을 알린 뒤 한다.
+  await openTab(page, "관리");
   await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
   const dialogs: string[] = [];
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
@@ -772,10 +797,13 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
   await reqDialog.getByRole("button", { name: "닫기" }).click();
 });
 
-test("요구사항 공학: 체계 요구사항 → SW 요구사항 → 할당 → 시험을 단계 탭에서 이어서 작성한다", async () => {
+test("요구사항: 체계 요구사항 → SW 요구사항 → 할당 → 시험을 단계 탭에서 이어서 작성한다", async () => {
   const projectId = page.url().match(/projects\/([^/?]+)/)![1];
-  await page.goto(`/projects/${projectId}/requirements`);
-  await expect(page.getByRole("heading", { name: "요구사항 공학", level: 1 })).toBeVisible();
+  // 예전 추적표 주소는 요구사항 화면의 추적표 탭으로 간다
+  await page.goto(`/projects/${projectId}/traceability`);
+  await expect(page.getByRole("tab", { name: /^추적표/ })).toHaveAttribute("aria-selected", "true");
+  await page.goto(`/projects/${projectId}/requirements?tab=system`);
+  await expect(page.getByRole("heading", { name: "요구사항", level: 1 })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^체계 요구사항/ })).toHaveAttribute("aria-selected", "true");
   const rowOf = (title: string) => page.locator("tbody tr", { has: page.locator(`input[value="${title}"]`) });
   const idOf = async (row: ReturnType<typeof rowOf>) => (await row.locator("td").first().innerText()).replace(/명세\s*$/, "").trim();
@@ -824,18 +852,20 @@ test("요구사항 공학: 체계 요구사항 → SW 요구사항 → 할당 �
   await expect(testRow).not.toContainText("시험 없음");
   await expect(testRow.getByRole("button", { name: /시험 명세$/ })).toContainText("시험 전");
 
-  // 기준선: 지금 내용을 고정한 뒤 제목을 고치면, 표에 "기준선 후 변경"이 붙고 비교에 바뀐 칸이 보인다
-  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
+  // 기준선(개요 탭): 지금 내용을 고정한 뒤 제목을 고치면, 표에 "기준선 후 변경"이 붙고 비교에 바뀐 칸이 보인다
+  await page.getByRole("tab", { name: /^개요/ }).click();
   const baselineCard = page.locator("section", { has: page.getByRole("heading", { name: "요구사항 기준선" }) });
   await baselineCard.getByLabel("검토회의").selectOption("SFR");
   await baselineCard.getByRole("button", { name: "지금 내용으로 고정" }).click();
   await expect(baselineCard.getByRole("button", { name: "SFR 기준선" })).toBeVisible();
   await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 0건");
+  await page.getByRole("tab", { name: /^체계 요구사항/ }).click();
   const sysRow2 = rowOf("E2E 체계 요구사항");
   await sysRow2.getByLabel(`${sysId} 제목`).fill("E2E 체계 요구사항 수정");
   await sysRow2.getByLabel(`${sysId} 제목`).press("Enter");
   const editedRow = rowOf("E2E 체계 요구사항 수정");
   await expect(editedRow).toContainText("기준선 후 변경");
+  await page.getByRole("tab", { name: /^개요/ }).click();
   await expect(baselineCard.getByRole("status")).toHaveText("추가 0건 · 삭제 0건 · 변경 1건");
   await expect(baselineCard.locator("tbody tr", { hasText: sysId })).toContainText("E2E 체계 요구사항 수정");
 });
@@ -1072,12 +1102,13 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await p2.reload();
   await p2.getByRole("link", { name: new RegExp(PROJECT_NAME) }).first().click();
   await expect(p2.getByText("읽기 전용입니다")).toBeVisible();
-  await openTab(p2, "설정");
+  await openTab(p2, "개요");
   await expect(p2.getByRole("button", { name: "프로젝트 정보 편집" })).toBeDisabled();
+  await openTab(p2, "설정");
   await expect(p2.getByRole("button", { name: "프로젝트 삭제" })).toBeDisabled();
   await expect(p2.getByLabel("추가할 사용자", { exact: true })).toHaveCount(0); // 참여자 관리는 소유자만
   // 도식 내려받기는 읽기 권한만으로 쓸 수 있다.
-  await openTab(p2, "추적·도식");
+  await openTab(p2, "도식");
   await expect(p2.getByRole("button", { name: /한 번에 내려받기\(zip\)/ })).toBeEnabled();
   await openTab(p2, "문서");
 

@@ -141,7 +141,7 @@ await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") 
 console.log("shot 25-schedule-edit");
 
 // 도식 카드: 한 문서(CSCI별 SDD)로 거른 목록과 내려받기 버튼
-await page.goto(`${BASE}/projects/${P}?tab=trace`);
+await page.goto(`${BASE}/projects/${P}?tab=diagrams`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const diagramsCard = page.locator("#card-diagrams");
 await diagramsCard.getByLabel("문서").selectOption({ label: "SDD (감시정보 처리 서버)" }).catch(async () => {
@@ -231,9 +231,12 @@ await shot("34-preview-draft");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
-await page.goto(`${BASE}/projects/${P}/traceability`);
-await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
+// 요구사항 화면: 추적표 탭(전체 매트릭스), 이어서 관리 탭(식별자 규칙·식별자 목록)
+await page.goto(`${BASE}/projects/${P}/requirements?tab=trace`);
+await page.getByRole("heading", { name: "추적표", exact: true }).waitFor();
 await shot("16-traceability", { fullPage: true });
+await page.goto(`${BASE}/projects/${P}/requirements?tab=manage`);
+await page.getByRole("heading", { name: "식별자 목록" }).waitFor();
 // 식별자 규칙·점검·일괄 재부여 창
 await page.getByRole("button", { name: "식별자 규칙 규칙·점검" }).click();
 const rulesDialog = page.getByRole("dialog", { name: /식별자 규칙/ });

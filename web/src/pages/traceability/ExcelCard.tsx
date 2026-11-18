@@ -60,7 +60,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
   };
 
   return (
-    <div className="card mb-5">
+    <div className="card mb-0">
       <h2>한꺼번에 넣기 · 내려받기</h2>
       <p className="hint">검토회의 순서의 시트(체계 요구사항 → SW 요구사항 → 설계 → 시험 항목, 시험 절차·고정표, Use Case)로 내려받고 올립니다. 시트끼리는 식별자 열(상위 요구사항, 요구사항 식별자, 확인하는 요구사항)로 잇고, 지금 내용에는 읽기 전용 추적 매트릭스가 붙습니다. 올릴 때 식별자가 이미 있으면 그 항목을 고치고(빈 칸은 그대로 둡니다) 없으면 새로 만듭니다. 삭제는 하지 않습니다.</p>
       <div className="row items-end">

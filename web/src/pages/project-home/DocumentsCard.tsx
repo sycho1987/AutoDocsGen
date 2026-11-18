@@ -1,5 +1,6 @@
-import { useState } from "react";
-import type { Device, DocumentTypeTemplate, ProjectDocument, ProjectProgress } from "../../api/types";
+import { useEffect, useState } from "react";
+import { api } from "../../api/client";
+import type { Device, DocumentCheckSummary, DocumentTypeTemplate, ProjectDocument, ProjectProgress } from "../../api/types";
 import { EditCard, OpenLink } from "../../components/EditCard";
 import { ProgressBar } from "../../components/ProgressBar";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -9,7 +10,7 @@ import { DocSelectionPanel } from "./DocSelectionPanel";
 
 const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중", REVIEW: "검토중", APPROVED: "승인", BASELINED: "기준선" };
 
-// 프로젝트 홈 "산출물 현황" 카드: 작성 대상 문서와 상태·진도, [편집]에서 산출물 선택(테일러링)과 CSCI별 문서 추가·삭제.
+// 프로젝트 홈 "산출물 현황" 카드: 작성 대상 문서와 상태·진도·작성 규칙 점검(오류·경고 수, 현재 편집 중인 내용 기준), [편집]에서 산출물 선택(테일러링)과 CSCI별 문서 추가·삭제.
 export function DocumentsCard({
   projectId,
   docTypes,
@@ -24,6 +25,7 @@ export function DocumentsCard({
   onSave,
   onAddCsciDocument,
   onDeleteCsciDocument,
+  initialIssuesOnly = false,
 }: {
   projectId: string;
   docTypes: DocumentTypeTemplate[];
@@ -38,11 +40,24 @@ export function DocumentsCard({
   onSave: (payload: unknown) => void;
   onAddCsciDocument: (documentTypeCode: string, deviceId: string) => void;
   onDeleteCsciDocument: (documentId: string) => void;
+  /** 처음부터 "점검 오류가 있는 문서만" 보기(개요의 점검 칸에서 올 때) */
+  initialIssuesOnly?: boolean;
 }) {
   const visible = documents?.filter((d) => d.status !== "TAILORED_OUT") ?? [];
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [issuesOnly, setIssuesOnly] = useState(initialIssuesOnly);
+  const [checks, setChecks] = useState<Map<string, DocumentCheckSummary> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.get<DocumentCheckSummary[]>(`/projects/${projectId}/checks-summary`).then((r) => alive && setChecks(new Map(r.map((c) => [c.documentId, c])))).catch(() => alive && setChecks(new Map()));
+    return () => {
+      alive = false;
+    };
+  }, [projectId, documents]);
+  // 거르기는 승인을 막는 오류가 있는 문서만(경고는 거의 모든 문서에 있어 거르는 뜻이 없다). 경고 수는 칸에 그대로 보인다.
+  const hasIssue = (id: string) => (checks?.get(id)?.errors ?? 0) > 0;
   const statuses = [...new Set(visible.map((d) => d.status))];
-  const shown = statusFilter === "ALL" ? visible : visible.filter((d) => d.status === statusFilter);
+  const shown = (statusFilter === "ALL" ? visible : visible.filter((d) => d.status === statusFilter)).filter((d) => !issuesOnly || hasIssue(d.id));
   const groups = [...DOC_PHASES, { id: "etc", label: "기타", codes: [] as string[] }]
     .map((phase) => ({ phase, docs: shown.filter((d) => phaseOf(d.documentTypeCode).id === phase.id) }))
     .filter((g) => g.docs.length > 0);
@@ -81,10 +96,14 @@ export function DocumentsCard({
               ))}
             </select>
           </div>
-          <span className="hint">개발 단계별로 묶어 보여 줍니다.</span>
+          <label className="row gap-1">
+            <input type="checkbox" checked={issuesOnly} onChange={(e) => setIssuesOnly(e.target.checked)} />
+            점검 오류가 있는 문서만{checks ? ` (${visible.filter((d) => hasIssue(d.id)).length})` : ""}
+          </label>
+          <span className="hint">개발 단계별로 묶어 보여 줍니다. 점검은 지금 편집 중인 내용 기준이며, 오류가 있으면 승인이 막힙니다.</span>
         </div>
       )}
-      {visible.length > 0 && shown.length === 0 && <div className="empty-state">이 상태의 문서가 없습니다.</div>}
+      {visible.length > 0 && shown.length === 0 && <div className="empty-state">{issuesOnly ? "조건에 맞는 문서가 없습니다(점검 오류가 있는 문서 없음)." : "이 상태의 문서가 없습니다."}</div>}
       {groups.map(({ phase, docs }) => {
         const pcts = docs.flatMap((d) => {
           const pr = progress?.documents.find((x) => x.documentId === d.id);
@@ -107,6 +126,7 @@ export function DocumentsCard({
                     <th scope="col">CSCI/장비</th>
                     <th scope="col">상태</th>
                     <th scope="col">작성 진도</th>
+                    <th scope="col">점검</th>
                     <th scope="col"></th>
                   </tr>
                 </thead>
@@ -130,6 +150,19 @@ export function DocumentsCard({
                               label={`${d.documentTypeCode}${d.deviceName ? ` ${d.deviceName}` : ""} 작성 진도`}
                               detail={`작성됨 ${c.done}절 · 작성 중 ${c.inProgress}절 · 미작성 ${c.notStarted}절 · 제외 ${c.excluded}절`}
                             />
+                          );
+                        })()}
+                      </td>
+                      <td className="nowrap">
+                        {(() => {
+                          const c = checks?.get(d.id);
+                          if (!checks) return <span className="hint">…</span>;
+                          if (!c || (c.errors === 0 && c.warnings === 0)) return <span className="hint">-</span>;
+                          return (
+                            <span className="row gap-1 flex-nowrap">
+                              {c.errors > 0 && <span className="badge badge-danger">오류 {c.errors}</span>}
+                              {c.warnings > 0 && <span className="badge badge-warning">경고 {c.warnings}</span>}
+                            </span>
                           );
                         })()}
                       </td>
