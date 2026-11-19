@@ -8,7 +8,7 @@ import { API_ROUTERS } from "../src/routes";
 import { testServer } from "./server";
 
 // OWASP Top 10:2025 · OWASP API Security Top 10(2023) 관점의 침투성 시험(공격자 입장에서 요청을 만들어 실제로 막히는지 확인한다).
-// 점검표와 결과는 docs/owasp-review.md.
+// 점검표와 결과는 docs/security/owasp-review.md.
 
 const PW = "pw12345678";
 const SECRET = process.env.JWT_SECRET ?? "dev-only-secret-change-me";

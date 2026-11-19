@@ -199,7 +199,7 @@ describe("절 단위 규칙 (필수 / 조건부 / 생략 가능 / 해당없음)"
   });
 });
 
-// 문서별 규칙 검토 결과(양식 PDF와 대조 완료, docs/tailoring-rules.md 참고)를 고정한다. 규칙 파일을 고치면 여기도 함께 고친다.
+// 문서별 규칙 검토 결과(양식 PDF와 대조 완료, docs/rules/tailoring-rules.md 참고)를 고정한다. 규칙 파일을 고치면 여기도 함께 고친다.
 describe("문서별 규칙 검토 결과", () => {
   type Expect = { level?: "REQUIRED" | "CONDITIONAL" | "OPTIONAL"; na?: boolean; flex?: boolean };
   const EXPECTED: Record<string, Record<string, Expect>> = {

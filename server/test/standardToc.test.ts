@@ -8,7 +8,7 @@ import { Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./hel
 import { testServer } from "./server";
 
 // 별첨1-2 "5. 기술문서 목록"의 22종(서식-10·11은 삭제)과 "6. 기술문서 표준서식"의 표준 목차를 반영했는지 확인한다.
-// 목차 원본: server/scripts/build_standard_toc.py → docs/standard-toc-review.md
+// 목차 원본: server/scripts/build_standard_toc.py → docs/rules/standard-toc-review.md
 
 const NEW_DOCS = ["SSRS", "SSDD", "ICD", "SUM", "SCOM", "STrP", "OTESP", "OTESR", "SIR", "COM", "CPM"];
 const EXISTING_DOCS = ["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SVD", "SPS", "SIP", "SIG", "SCS"];

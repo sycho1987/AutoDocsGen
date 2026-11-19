@@ -12,11 +12,11 @@ tools: Read, Grep, Glob, Bash
    바뀐 화면이면 `docs/manual/images/`의 캡처가 최신인지(수정 시각 비교).
 3. `web/src/help/content.tsx` — 해당 화면의 도움말 항목.
 4. `api/openapi.yaml` — 새·변경된 라우트(`server/src/routes/`와 대조).
-5. `docs/progress.md` — 완료 항목과 품질 현황의 테스트 수(실제 실행 결과와 맞는지).
-   `docs/history.md` 1장에 이번 변경이 날짜와 함께 있는가(경위·옛 결정이 progress.md나 주제 문서에 섞여 있지 않은가).
-6. `docs/security-review.md` — 새 라우트·파일 처리·외부 연동이 있으면 점검 항목이 있는가.
-7. `docs/architecture.md`, `docs/architecture/*.mmd` — 화면 흐름이나 DB 구조가 바뀌었으면 반영됐고 SVG/PNG도 다시 만들어졌는가.
-8. `docs/diagrams-guide.md`, `docs/tailoring-rules.md`, `docs/export-office.md` — 해당 주제를 건드렸을 때만.
+5. `docs/status/progress.md` — 완료 항목과 품질 현황의 테스트 수(실제 실행 결과와 맞는지).
+   `docs/status/history.md` 1장에 이번 변경이 날짜와 함께 있는가(경위·옛 결정이 progress.md나 주제 문서에 섞여 있지 않은가).
+6. `docs/security/security-review.md` — 새 라우트·파일 처리·외부 연동이 있으면 점검 항목이 있는가.
+7. `docs/design/architecture.md`, `docs/design/architecture/*.mmd` — 화면 흐름이나 DB 구조가 바뀌었으면 반영됐고 SVG/PNG도 다시 만들어졌는가.
+8. `docs/design/diagrams-guide.md`, `docs/rules/tailoring-rules.md`, `docs/design/export-office.md` — 해당 주제를 건드렸을 때만.
 9. 용어 불일치(예: 화면에서 이름이 바뀐 버튼이 문서에는 옛 이름) 검색.
 
 보고 형식:

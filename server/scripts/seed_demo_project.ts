@@ -1,5 +1,5 @@
-// 사용: cd server && npm run seed:demo [-- --no-versions]   (서버가 실행 중이어야 한다. 주소는 API_BASE, 기본 http://localhost:3001)
-import { createValidationProject, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi } from "../src/demo/validationProject";
+// 사용: cd server && npm run seed:demo   (서버가 실행 중이어야 한다. 주소는 API_BASE, 기본 http://localhost:3001)
+import { createDemoProject, DEMO_PROJECT_NAME, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi } from "../src/demo/demoProject";
 
 const BASE = process.env.API_BASE ?? "http://localhost:3001";
 const EMAIL = process.env.DEMO_EMAIL ?? "dev@autodocsgen.local";
@@ -22,6 +22,7 @@ async function main() {
     get: (p) => call("GET", p),
     post: (p, b) => call("POST", p, b),
     put: (p, b) => call("PUT", p, b),
+    patch: (p, b) => call("PATCH", p, b),
     delete: (p) => call("DELETE", p),
     upload: (p, filename, data, mime) => {
       const form = new FormData();
@@ -29,8 +30,8 @@ async function main() {
       return call("POST", p, undefined, { form });
     },
   };
-  const result = await createValidationProject(api, { confirmVersions: !process.argv.includes("--no-versions"), log: (m) => console.log(m) });
-  console.log(`\n완료: ${BASE}/projects/${result.projectId}`);
+  const result = await createDemoProject(api, { log: (m) => console.log(m) });
+  console.log(`\n완료: ${DEMO_PROJECT_NAME} ${BASE}/projects/${result.projectId}`);
   console.log(result);
   console.log(`\n데모 사용자(비밀번호 ${DEMO_USER_PASSWORD}, 첫 로그인 뒤 변경 안내):`);
   for (const u of DEMO_USERS) console.log(`  ${u.email}  ${u.name} · ${u.affiliation} ${u.department} ${u.jobTitle}  [${u.role}]`);

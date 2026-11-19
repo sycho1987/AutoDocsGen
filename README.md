@@ -19,9 +19,9 @@
 - **내보내기:** 양식을 따르는 PDF, HTML 미리보기, 발표자료(PPTX), Word(DOCX), 한글(HWPX).
 - **화면:** 정부 디자인 시스템(KRDS)을 따르고, 모든 화면에 도움 패널(화면별 도움말·따라하기)과 선명한 화면(고대비) 모드가 있습니다.
 - **보안:** 역할별 권한과 프로젝트 참여자 접근 통제, 로그인 잠금, 감사 로그, 업로드 파일 검증과 인증된 제공.
-  점검 결과는 [docs/security-review.md](docs/security-review.md).
+  점검 결과는 [docs/security/security-review.md](docs/security/security-review.md).
 
-자세한 사용법은 [사용자 매뉴얼](docs/manual/manual.md)을, 진행 현황과 남은 일은 [docs/progress.md](docs/progress.md)를 보세요.
+자세한 사용법은 [사용자 매뉴얼](docs/manual/manual.md)을, 진행 현황과 남은 일은 [docs/status/progress.md](docs/status/progress.md)를 보세요.
 
 ## 기술 스택
 
@@ -60,11 +60,12 @@ psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기
 
 ### 데모 프로젝트
 
-서버를 켠 상태에서 기능 시연·검증용 프로젝트("산출물 검증용")를 만들 수 있습니다.
-기술문서 22종(표준 목차만 있는 11종은 확정하지 않은 작성 중), CSCI 3×CSC 3×CSU 3, 추적성 데이터와 함께 **역할별 데모 사용자 6명**(작성자·검토자·승인자·위원·요청자)이 참여자로 등록됩니다(비밀번호 `demo-pass-1234`, 목록은 명령 출력과 매뉴얼 부록 C).
+서버를 켠 상태에서 데모 프로젝트 "해안감시체계 시연"을 만들 수 있습니다.
+검토회의 흐름대로 진행된 가상의 사업(SRR·SFR·SSR·PDR을 마치고 CDR 준비 중)으로, 회의마다 확정·승인한 문서와 요구사항 기준선, 작성 중인 문서, 회의마다 다른 준비도를 볼 수 있습니다.
+**역할별 데모 사용자 6명**(작성자·검토자·승인자·위원·요청자)이 참여자로 등록됩니다(비밀번호 `demo-pass-1234`, 목록은 명령 출력과 매뉴얼 부록 C).
 
 ```bash
-cd server && npm run seed:demo        # 버전 확정 생략: -- --no-versions
+cd server && npm run seed:demo
 ```
 
 ## 테스트

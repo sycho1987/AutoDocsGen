@@ -4,7 +4,7 @@
 구현은 `server/src/services/identifiers.ts`(규칙·번호 부여·점검·재부여), `services/idRuleTables.ts`(문서의 규칙 표 자동 생성), `routes/identifiers.ts`, 화면은 `web/src/pages/traceability/`(`AssignFields`, `IdRulesDialog`).
 사용법은 매뉴얼 6장.
 
-## 1. 결정 사항 (2026-10-21, 사용자 확정)
+## 1. 결정 사항 (사용자 확정)
 1. **기존 식별자는 모두 바꾼다** — 일괄 재부여(미리보기 후 실행).
 2. **기능구분은 세 문서가 공통** — SFR·IEIR·IDR·SSR·ECRR·SQR·ETR 7종 한 표를 SRS·SDD·STD가 같이 쓴다.
    요구사항 종류가 DB에서 이 7종으로 고정되어 있어, 사업별 첨삭(코드 추가·삭제)은 이번에 넣지 않았다(후속).

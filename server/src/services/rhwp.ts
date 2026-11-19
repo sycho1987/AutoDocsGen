@@ -6,7 +6,7 @@ import path from "path";
 import { promisify } from "util";
 import { HttpError } from "../http";
 
-// rhwp(HWP/HWPX 읽기·렌더링 도구, MIT) 명령줄 실행기. 서버 코드에는 들어 있지 않고, 따로 내려받아 둔 실행 파일을 쓴다(`scripts/install_rhwp.sh`, `docs/rhwp.md`).
+// rhwp(HWP/HWPX 읽기·렌더링 도구, MIT) 명령줄 실행기. 서버 코드에는 들어 있지 않고, 따로 내려받아 둔 실행 파일을 쓴다(`scripts/install_rhwp.sh`, `docs/design/rhwp.md`).
 // 업로드한 파일은 임시 폴더에 무작위 이름으로 저장하고, 명령은 셸 없이 인자 배열로만 실행하며, 시간·출력 크기를 제한한다. rhwp가 돌려준 내용은 신뢰하지 않는 데이터로 다룬다.
 const execFileAsync = promisify(execFile);
 const TIMEOUT_MS = 90_000;
@@ -39,7 +39,7 @@ export function findRhwp(): string | null {
 }
 
 export const rhwpAvailable = () => findRhwp() !== null;
-export const RHWP_MISSING = "rhwp 도구가 설치되어 있지 않아 한글 문서를 읽을 수 없습니다. `server/scripts/install_rhwp.sh`로 설치하세요(docs/rhwp.md).";
+export const RHWP_MISSING = "rhwp 도구가 설치되어 있지 않아 한글 문서를 읽을 수 없습니다. `server/scripts/install_rhwp.sh`로 설치하세요(docs/design/rhwp.md).";
 
 /** HWP 5.0(복합 문서 서명) 또는 HWPX(zip)인지 파일 앞부분으로 확인한다. */
 export function sniffHwp(buf: Buffer): "hwp" | "hwpx" | null {

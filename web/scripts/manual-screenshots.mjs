@@ -1,5 +1,5 @@
 // 사용자 매뉴얼(docs/manual)에 들어가는 화면 캡처를 만든다.
-//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("산출물 검증용", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
+//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("해안감시체계 시연", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
 //  - 사용: (server, web 빌드 후) node scripts/manual-screenshots.mjs
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,7 +48,7 @@ const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "script
 });
 if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);
 const P = seed.stdout.match(/projects\/([0-9a-f-]{36})/)[1];
-const PROJECT_NAME = "산출물 검증용";
+const PROJECT_NAME = "해안감시체계 시연";
 
 const token = (await (await fetch(`${BASE}/api/v1/auth/login`, {
   method: "POST", headers: { "content-type": "application/json" },
@@ -114,9 +114,9 @@ await shot("36-home-docs");
 await page.goto(`${BASE}/projects/${P}?tab=config`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
-await page.locator("tr", { has: page.getByRole("button", { name: "VAL-HW-001 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
+await page.locator("tr", { has: page.getByRole("button", { name: "CSS-SRV 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
 await page.locator(".sunken").first().waitFor();
-await page.getByRole("button", { name: "VAL-HW-001 수정" }).click();
+await page.getByRole("button", { name: "CSS-SRV 수정" }).click();
 await page.locator(".card", { has: page.getByRole("heading", { name: "CSCI/장비 목록" }) }).last().screenshot({ path: path.join(outDir, "17-devices.png") });
 console.log("shot 17-devices");
 await page.goto(`${BASE}/projects/${P}?tab=docs`);
@@ -140,14 +140,17 @@ await page.waitForTimeout(300);
 await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") });
 console.log("shot 25-schedule-edit");
 
-// 도식 카드: 한 문서(CSCI별 SDD)로 거른 목록과 내려받기 버튼
+// 도식 카드: 한 문서(SDD)로 거른 목록과 내려받기 버튼
 await page.goto(`${BASE}/projects/${P}?tab=diagrams`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const diagramsCard = page.locator("#card-diagrams");
-await diagramsCard.getByLabel("문서").selectOption({ label: "SDD (감시정보 처리 서버)" }).catch(async () => {
-  const first = await diagramsCard.getByLabel("문서").locator("option").nth(1).getAttribute("value");
-  await diagramsCard.getByLabel("문서").selectOption(first);
-});
+{
+  // SDD로 거른다(옵션 이름은 "SDD …")
+  const options = diagramsCard.getByLabel("문서").locator("option");
+  const labels = await options.allTextContents();
+  const i = Math.max(1, labels.findIndex((l) => l.startsWith("SDD")));
+  await diagramsCard.getByLabel("문서").selectOption(await options.nth(i).getAttribute("value"));
+}
 await diagramsCard.scrollIntoViewIfNeeded();
 await page.waitForTimeout(500);
 await diagramsCard.screenshot({ path: path.join(outDir, "30-diagrams-card.png") });
@@ -180,11 +183,11 @@ const open = async (doc, chapter) => {
   await page.locator(".section-tree-item").first().waitFor();
   if (chapter) await page.locator(".section-tree-item", { hasText: new RegExp(`^${chapter.replace(/\./g, "\\.")} `) }).click();
 };
-await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await open(docOf("SDD"), "1.2");
 await shot("06-editor");
-await open(docOf("SDD", "VAL-HW-001"), "1.2.1");
+await open(docOf("SDD"), "1.2.1");
 await shot("28-editor-locked");
-await open(docOf("SDD", "VAL-HW-001"), "3.1");
+await open(docOf("SDD"), "3.1");
 await shotPanel("07-editor-auto-structure");
 await open(docOf("IDD"), "3.1.1.1.2");
 await shot("08-editor-table");
@@ -203,7 +206,7 @@ await page.getByRole("complementary").waitFor();
 await shot("22-help-panel");
 await page.getByRole("button", { name: /접어두기/ }).click();
 
-await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await open(docOf("SDD"), "1.2");
 await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
 await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();
 await shot("12-version-panel");
@@ -220,8 +223,8 @@ await shot("15-preview");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
-// 확정하지 않은 새 문서(SSRS): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
-await open(docOf("SSRS"), "3.7");
+// 확정하지 않은 문서(STD, TRR 준비 중): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
+await open(docOf("STD"), "4.2");
 await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
 await page.getByLabel("내보낼 내용").waitFor();
 await shot("33-export-draft");
@@ -248,7 +251,7 @@ await rulesDialog.getByRole("button", { name: "닫기" }).click();
 // 요구사항 식별자 관리 창(목록 + 추가/수정/삭제)
 await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).waitFor();
-await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).getByRole("button", { name: /^R-SRV-SFR-101 수정$/ }).click(); // 식별자는 규칙대로 자동 부여된 것
+await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).getByRole("button", { name: /^R-SRV-SFR-\d{3} 수정$/ }).first().click(); // 식별자는 규칙대로 자동 부여된 것
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screenshot({ path: path.join(outDir, "23-trace-dialog.png") });
 console.log("shot 23-trace-dialog");
 await page.keyboard.press("Escape");
@@ -262,10 +265,10 @@ await page.goto(`${BASE}/projects/${P}/requirements?tab=software`);
 await page.getByRole("heading", { name: "SW 요구사항 · SRS" }).waitFor();
 await page.waitForTimeout(500);
 await shot("41-requirements-software");
-// 일정 탭: 일정 아래 검토회의 준비도, PDR을 펼쳐 확인 항목과 발표자료 초안
+// 일정 탭: 일정 아래 검토회의 준비도, 다음 회의(CDR)를 펼쳐 확인 항목과 발표자료 초안
 await page.goto(`${BASE}/projects/${P}?tab=schedule`);
 const readinessCard = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
-await readinessCard.getByRole("button", { name: /^PDR/ }).click();
+await readinessCard.getByRole("button", { name: /^CDR/ }).click();
 await readinessCard.getByRole("button", { name: "발표자료(PPTX) 내려받기" }).waitFor();
 await page.waitForTimeout(300);
 await readinessCard.screenshot({ path: path.join(outDir, "42-review-readiness.png") });

@@ -36,7 +36,7 @@
 | 작성 진도·SDD 목차 자동 생성·홈 재배치·일정 기능이 한 커밋에 묶임 | 기능마다 브랜치·커밋. 커밋 메시지에 "왜"를 적고, 병합 전 `/code-review` |
 | 매뉴얼·캡처·ERD·보안 점검 문서가 기능보다 늦게 갱신됨 | `/docs-sync` 명령을 기능 완료 정의(Definition of Done)에 포함 |
 | 산출물 선택 e2e가 SDP 생성이 느려진 뒤에야 실패(경쟁 상태) | 기능마다 전체 테스트·e2e 실행. 훅 또는 `/ship`이 강제 |
-| 긴 세션에서 컨텍스트가 압축되어 앞선 결정의 이유가 요약에만 남음 | 결정은 `docs/progress.md`·`CLAUDE.md`에 즉시 기록. 기능이 끝나면 `/clear` 후 새 세션 |
+| 긴 세션에서 컨텍스트가 압축되어 앞선 결정의 이유가 요약에만 남음 | 결정은 `docs/status/progress.md`·`CLAUDE.md`에 즉시 기록. 기능이 끝나면 `/clear` 후 새 세션 |
 | 삽화 이미지 생성: 31GB 다운로드, 한 장 13~15분 | 무거운 실험은 먼저 한 건으로 시간·용량 측정 → 진행 여부 결정 |
 | 새 라우트를 `access.ts`에 분류하지 않으면 403 | 이미 `CLAUDE.md`에 규칙 + 테스트가 검사 → 좋은 사례. 이런 "실패하는 테스트"가 가장 강한 가드다 |
 | 사용자 요청이 중간에 끼어듦(메뉴 개편, 이름 표시 등) | 현재 작업을 마무리·커밋한 뒤 다음 요청을 새 브랜치로. 진행 중에 섞이면 커밋이 다시 뭉친다 |
@@ -59,7 +59,7 @@
 - [ ] 화면을 실제로 열어 확인했다(캡처 포함)
 - [ ] 새 라우트는 `access.ts` RULES에 분류, 5xx에 원문 오류 없음
 - [ ] DB 변경은 `db/schema*.sql`과 `db/migrations/` 양쪽에 반영, `CLAUDE.md` 마이그레이션 목록 갱신
-- [ ] 매뉴얼·도움말·`api/openapi.yaml`·`docs/progress.md`·`docs/security-review.md` 갱신
+- [ ] 매뉴얼·도움말·`api/openapi.yaml`·`docs/status/progress.md`·`docs/security/security-review.md` 갱신
 - [ ] 외부 CDN·외부 전송 없음(폐쇄망)
 
 ## 4. CLAUDE.md 작성법
@@ -73,7 +73,7 @@
 
 ### 담지 않을 것
 - 코드를 읽으면 바로 아는 것(파일 목록, 함수 설명)
-- 자주 바뀌는 수치(테스트 개수 등) → `docs/progress.md`에
+- 자주 바뀌는 수치(테스트 개수 등) → `docs/status/progress.md`에
 - 긴 설계 설명 → `docs/`에 쓰고 `CLAUDE.md`에는 링크만
 
 ### 템플릿
@@ -132,8 +132,8 @@
 
 - **한 세션 = 한 기능**.
   끝나면 `/clear`(또는 새 세션).
-- 대화가 길어지면 자동으로 요약되므로, **결정과 이유는 그 자리에서 파일에 적는다**(남은 일은 `docs/progress.md`, 지난 일·바뀐 결정은 `docs/history.md`, 규칙은 `CLAUDE.md`).
-- 이전 세션의 일을 이어갈 때는 `CLAUDE.md`와 `docs/progress.md`를 먼저 읽게 한다.
+- 대화가 길어지면 자동으로 요약되므로, **결정과 이유는 그 자리에서 파일에 적는다**(남은 일은 `docs/status/progress.md`, 지난 일·바뀐 결정은 `docs/status/history.md`, 규칙은 `CLAUDE.md`).
+- 이전 세션의 일을 이어갈 때는 `CLAUDE.md`와 `docs/status/progress.md`를 먼저 읽게 한다.
 - 사용자가 중간에 새 요청을 하면 "지금 하던 것 마무리 → 커밋 → 새 요청"의 순서를 합의한다.
 
 ## 7. 훅 예시 (아직 적용하지 않음)
@@ -181,8 +181,8 @@
 
 ## 10. 참고
 - 이 프로젝트의 규칙·명령: 저장소 루트 `CLAUDE.md`
-- 진행 현황·남은 일: [progress.md](progress.md)
-- 보안 점검: [security-review.md](security-review.md)
+- 진행 현황·남은 일: [progress.md](../status/progress.md)
+- 보안 점검: [security-review.md](../security/security-review.md)
 
 ## 11. 참고 자료 (2026-10-13 확인)
 

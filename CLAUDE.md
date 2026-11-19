@@ -8,12 +8,14 @@
   실패는 숨기지 말고 그대로 보고한다.
 - 완료 정의: 테스트 통과 → 화면 확인 → 문서 동기화(`/docs-sync`) → 새 눈 검토(`/code-review`, `security-reviewer`) → 출시(`/ship`).
 - 공유 설정: `.claude/commands/`(`/docs-sync`, `/ship`), `.claude/agents/`(`security-reviewer`, `docs-sync-checker`, `test-triager`), `.claude/settings.json`(허용·거부 명령).
-  자세한 방법과 이유는 `docs/claude-code-workflow.md`.
-- 기능이 끝나면 남은 일을 `docs/progress.md`(지금 상태만)에, 날짜별 변경·바뀐 결정·해결한 이슈를 `docs/history.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
+  자세한 방법과 이유는 `docs/sharing/claude-code-workflow.md`.
+- 기능이 끝나면 남은 일을 `docs/status/progress.md`(지금 상태만)에, 날짜별 변경·바뀐 결정·해결한 이슈를 `docs/status/history.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
 
 ## 문서 작성 규칙
 - md 파일은 **한 문장을 한 줄**로 쓴다(표·코드 블록·제목은 그대로). diff가 문장 단위로 보이고 렌더링은 같다.
-  스크립트가 만드는 `docs/section-classification.md`·`docs/standard-toc-review.md`는 직접 고치지 않는다.
+  스크립트가 만드는 `docs/rules/standard-toc-review.md`·`docs/rules/section-classification.csv`는 직접 고치지 않는다.
+- `docs/`는 종류별 폴더다(`manual/` 매뉴얼, `status/` 현황·이력, `rules/` 양식 규칙·분석, `design/` 설계·기능별 기술 문서, `security/` 보안, `plans/` 계획·인계, `sharing/` 발표·공유 자료). 목록은 `docs/README.md`.
+  **지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다**("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
 
 ## 실행
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원).
@@ -56,8 +58,8 @@
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
-- 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/tailoring-rules.md` 참고.
-- 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
+- 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
+- 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
@@ -65,7 +67,7 @@
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(Format/ 필요).
-  이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
+  이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
 - 새 문서는 기본 선택·필수 규격화 대상이 아니다(`seed.ts`의 `DOC_TYPE_META`).
   한글(HWPX)은 문서별 조각이 없어 별첨1-2 "기술문서 작성서식 예"의 견본에서 뽑은 공통 조각(`server/assets/hwpx/COMMON`, `build_hwpx_templates.py`)에 문서 이름만 바꿔 쓴다(`hwpxTemplate.ts`).
@@ -74,7 +76,7 @@
 ## 식별자 규칙 (요구사항·설계·시험)
 - 형식 `{R|D|T}-{CSCI 약어}-{기능구분}-{NNN}`, 일련번호는 CSCI별 세 자리(백자리=CSC, 십·일자리=일련).
   규칙·번호 부여·점검·일괄 재부여는 `server/src/services/identifiers.ts`, SRS·SDD·STD의 식별자 형식 표는 `services/idRuleTables.ts`가 규칙에서 만든다.
-  상세는 `docs/identifier-rules.md`.
+  상세는 `docs/rules/identifier-rules.md`.
 - **요구사항·설계·시험 항목을 새로 만드는 코드는 `id`를 생략할 수 있어야 하고(`nextId`), 식별자를 바꿀 때는 `renameItem`(연결·하위 참조를 함께 옮긴다)을 쓴다.**
   이 항목들을 가리키는 새 테이블이 생기면 `renameItem`의 참조 갱신에 넣는다.
   새 마이그레이션 `010_identifier_rules`.
@@ -96,13 +98,13 @@
 - 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도는 `services/milestoneReadiness.ts`: 항목은 매뉴얼 2장 "산출물 검토시 고려할 사항"에서 자료로 판단할 수 있는 것만, 항목마다 근거 조항을 단다(근거 없는 규칙을 만들지 않는다).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR) 중심의 요구사항 공학(0.9, 도구 화면이 중심, 엑셀은 수단). 사용자 확인 전이다.
-  결정과 남은 단계는 `docs/progress.md` 3.1의 0번과 `docs/history.md` 2026-11-15·2026-11-17.
+  결정과 남은 단계는 `docs/status/progress.md` 3.1의 0번과 `docs/status/history.md` 2026-11-15·2026-11-17.
   마이그레이션 `011_requirement_links`(0.8), `012_requirement_engineering`(0.9).
 
 ## 프로젝트 이전 (내보내기 · 가져오기 · 합치기)
 - 여러 기관·업체의 설치 사이에서 프로젝트를 파일(zip)로 옮긴다.
   구현은 `server/src/services/projectPackage/`(`spec.ts` 표 목록 `SPECS`, `export.ts`, `import.ts`)와 `routes/projectPackages.ts`, 화면은 `ProjectImportDialog`·`pages/project-home/TransferCard.tsx`.
-  형식·합치기 규칙·한계는 `docs/project-transfer.md`.
+  형식·합치기 규칙·한계는 `docs/design/project-transfer.md`.
 - **프로젝트에 속한 새 테이블을 만들면 `spec.ts`의 `SPECS`(또는 import.ts의 별도 처리)에 넣어야 이전에 포함된다.**
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
@@ -121,11 +123,11 @@
 
 ## 자동 생성 표·도식
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`).
-  보호 규칙과 대상 절은 `docs/diagrams-guide.md` 6.3~6.4 참고.
+  보호 규칙과 대상 절은 `docs/design/diagrams-guide.md` 6.3~6.4 참고.
 
 ## 한글 문서 읽기 (rhwp)
 - 기존 한글 문서(.hwp/.hwpx)의 표에서 CSC/CSU 구성·요구사항 식별자를 가져온다(구성 탭 `HwpImportCard`, `routes/hwpImport.ts`, 표 해석 `services/hwpImport.ts`, 실행기 `services/rhwp.ts`).
-  rhwp는 저장소에 없는 선택 도구다(`server/tools/`, `scripts/install_rhwp.sh`). 설치·규칙·한계는 `docs/rhwp.md`.
+  rhwp는 저장소에 없는 선택 도구다(`server/tools/`, `scripts/install_rhwp.sh`). 설치·규칙·한계는 `docs/design/rhwp.md`.
 
 ## SQLite 스키마 보강
 - SQLite 파일에는 마이그레이션을 적용하지 않는다.
@@ -138,7 +140,7 @@
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
 - 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
   모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
-  자세한 내용은 `docs/diagrams-guide.md` 6.2.
+  자세한 내용은 `docs/design/diagrams-guide.md` 6.2.
 
 ## 도식 이미지 내보내기
 - 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip).
@@ -160,19 +162,19 @@
   규칙은 매뉴얼 2.5. "사람이 고친 블록"은 리비전의 `author_id`(서버가 로그인 사용자로 기록, 요청 본문의 authorId는 무시) 또는 revision_no>1로 판별한다 — 양식 예시를 처음 넣는 시드 리비전은 저자가 없다.
 
 ## 한글(HWPX)·Word 내보내기
-- 구조·검증 상태·미확인 가정은 `docs/export-office.md`.
+- 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
 
-## 검증·시연용 샘플 프로젝트
-- "산출물 검증용" 프로젝트(기술문서 22종 + CSCI별 SDD·SRS = 문서 28개, CSCI 3 × CSC 3 × CSU 3, 추적성 데이터)를 만든다.
-  개별 서식이 있는 11종은 확정 버전·서명 포함, 표준 목차만 있는 새 11종은 일부러 **작성 중(미확정)** 으로 둔다(확정 없이 미리보기·내보내기 시연): 서버를 띄운 뒤 `cd server && npm run seed:demo` (`-- --no-versions`이면 버전 확정 생략).
+## 데모 프로젝트 "해안감시체계 시연"
+- 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
+  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다. PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
   다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
-- 역할별 데모 사용자 6명(작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`).
-  이미 있는 사용자는 재사용한다.
-- 구현: `server/src/demo/validationProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함).
+- 역할별 데모 사용자 6명(`css.*@example.com`, 작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`). 이미 있는 사용자는 재사용한다.
+- 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`TAILORING`), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)도 이 데모로 찍는다.
   양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
+  **서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.**
 
 ## 사용자 · 권한
 - 사용자 관리(`/users`, 화면 `/admin/users`)는 관리자 전용이고, 계정은 삭제 대신 비활성화한다.
@@ -189,11 +191,11 @@
 
 ## 화면 디자인 (KRDS)
 - 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 **공식 소스 그대로** 따른다.
-  현황·확장·미대조 항목은 `docs/krds-compliance.md`.
+  현황·확장·미대조 항목은 `docs/design/krds-compliance.md`.
 - 공식 토큰은 `web/src/styles/krds-tokens.css`(원본, 고치지 않는다).
   앱 색 변수 `--color-*`는 `krds-semantic.css`(자동 생성: `python3 -I web/scripts/build-krds-semantic.py`, 라이트+공식 고대비), 크기·간격·글자는 `tokens.css`(`--space-*`, `--fs-*`, `--font-*`, `--control-*`), 컴포넌트 규격은 `base.css`·`krds.css`.
   **16진수·rgb·글자 크기 숫자·원시 팔레트를 CSS/TSX에 직접 쓰지 않는다** — `cd web && npm run check:krds`가 검사한다.
-- 글자 크기·굵기는 KRDS 규격 그대로(예전의 "키운 글자" 폐기).
+- 글자 크기·굵기는 KRDS 규격 그대로.
   서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다.
   **외부 CDN은 쓰지 않는다**(폐쇄망).
   공식 아이콘은 `web/public/krds-icons`.
@@ -202,7 +204,7 @@
 - 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px), 선명한 화면 모드.
 
 ## 보안 규칙 (시큐어 코딩)
-- 점검 결과와 남은 위험은 `docs/security-review.md`.
+- 점검 결과와 남은 위험은 `docs/security/security-review.md`.
   파일은 공개 경로로 두지 않는다: 이미지는 `services/uploads.ts`로 내용 검증 후 저장하고 `GET /assets/:name`(참여자 확인)으로만, 내보내기 PDF는 `GET /exports/:id/file`(요청자 확인)으로만 내려보낸다.
 - 새 라우트는 `access.ts` RULES에 분류를 넣고 `routes/index.ts`·`api/openapi.yaml`에 등록한다.
   라우터는 `Router({ caseSensitive: true })`로 만든다(규칙이 경로의 대소문자를 구분하므로 라우터도 같아야 한다, `test/securityRegression.test.ts`).
@@ -214,4 +216,4 @@
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
 - 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `TRUST_PROXY`(예: `1`, 설정하면 HTTPS 응답에 HSTS), `NODE_ENV=production`, 32자 이상 `JWT_SECRET`을 설정한다.
   내보내기·AI 도식 초안의 사용자별 한도는 `HEAVY_RATE_MAX`(기본 5분 30회), PDF 동시 생성은 `PDF_RENDER_CONCURRENCY`(기본 2), 비밀번호 변경 시도는 `PASSWORD_CHANGE_RATE_MAX`(기본 5분 10회), 받는 주소는 `HOST`(`run-dev.sh` 기본 127.0.0.1).
-  OWASP 점검표는 `docs/owasp-review.md`.
+  OWASP 점검표는 `docs/security/owasp-review.md`.

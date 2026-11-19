@@ -161,4 +161,13 @@ describe("확정 버전 점검과 승인 게이트", () => {
     expect(checks.findings.some((f) => f.code === "REQUIRED_SECTION_EMPTY" && f.chapterNo === emptyNo)).toBe(false);
     expect(codes(checks, "ERROR")).not.toContain("COVER_ORG_MISSING");
   });
+
+  it("자료에서 만든 하위 절(SRS 2.2.n)이 있는 상위 절은 비어 있어도 오류가 아니다", async () => {
+    const { project, doc } = await createProjectWithDoc(api, "SRS");
+    await api.post(`/projects/${project.id}/requirements`, { category: "SFR", title: "표적 표시", description: "표적을 표시하여야 한다." }).expect(201);
+    const sections = (await getDocumentDetail(api, project.id, doc.id)).sections;
+    expect(sections.some((s) => s.chapterNo === "2.2.1")).toBe(true); // 양식 예시는 지워지고 하위 절이 생긴다
+    const checks = await liveChecks(project.id, doc.id);
+    expect(checks.findings.some((f) => f.code === "REQUIRED_SECTION_EMPTY" && f.chapterNo === "2.2")).toBe(false);
+  });
 });

@@ -7,7 +7,7 @@ import { FileUploadButton } from "../../components/FileUploadButton";
 const STATUS_LABEL = { new: "추가", exists: "이미 있음", conflict: "다른 프로젝트가 사용 중" } as const;
 
 // 프로젝트 홈 "구성" 탭: 기존 한글 문서(.hwp/.hwpx, 예: 이전에 쓴 SDD·SRS)의 표에서 CSC/CSU 구성과 요구사항 식별자를 읽어 온다.
-// [미리보기]로 무엇이 추가되는지(저장하지 않음)를 확인한 뒤 [반영]한다. 읽기는 서버의 rhwp 도구가 한다(docs/rhwp.md).
+// [미리보기]로 무엇이 추가되는지(저장하지 않음)를 확인한 뒤 [반영]한다. 읽기는 서버의 rhwp 도구가 한다(docs/design/rhwp.md).
 export function HwpImportCard({ projectId, devices, canEdit, onImported, onError }: { projectId: string; devices: Device[]; canEdit: boolean; onImported: () => void; onError: (err: unknown) => void }) {
   const deviceLabelId = useId();
   const [available, setAvailable] = useState<boolean | null>(null);

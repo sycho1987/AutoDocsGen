@@ -96,7 +96,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   const sections = (
     await pool.query(
       `SELECT ds.id, ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS title,
-              ds.parent_section_id AS "parentSectionId", ds.template_section_id AS "templateSectionId",
+              ds.parent_section_id AS "parentSectionId", ds.template_section_id AS "templateSectionId", ds.generated_kind AS "generatedKind",
               st.requirement_level AS level, (st.guidance IS NULL AND st.sample_content IS NULL) AS "templateEmpty"
        FROM document_sections ds LEFT JOIN section_templates st ON st.id = ds.template_section_id
        WHERE ds.project_document_id = $1 ORDER BY chapter_sort_key(ds.chapter_no)`,
@@ -104,6 +104,8 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
     )
   ).rows;
   const parentIds = new Set(sections.map((s) => s.parentSectionId).filter(Boolean));
+  // 자료에서 만든 하위 절(SRS 2.2.n, SDD 3.2.2.x 등)이 내용을 대신하는 상위 절. 양식 예시는 그 하위 절이 생길 때 지워진다.
+  const generatedParents = new Set(sections.filter((s) => s.generatedKind).map((s) => s.parentSectionId).filter(Boolean));
 
   const contentRows = (
     versionId
@@ -143,7 +145,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
 
   for (const s of sections) {
     const payloads = payloadsBySection.get(s.id) ?? [];
-    const isDivider = Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id);
+    const isDivider = (Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id)) || generatedParents.has(s.id);
 
     if (s.level === "REQUIRED" && !isDivider && !naSet.has(s.chapterNo) && !payloads.some(hasContent)) {
       add("ERROR", "REQUIRED_SECTION_EMPTY", `필수 절 ${s.chapterNo} ${s.title}에 내용이 없습니다(작성하거나 사유를 남겨 '해당없음'으로 표시).`, s.chapterNo);
