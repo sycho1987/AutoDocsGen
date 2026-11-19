@@ -3,6 +3,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStrin
 import { BODY_FONT, RULE_THICKNESS } from "../render/styles";
 import { CHROME_PATH } from "./chrome";
 import { BodyPrintChunk, PrintChunk, PrintPlan, renderDocumentVersionPrintPlan } from "../render";
+import { DocRef } from "../render/data";
 
 // 별첨1-2 서식 규정 "여백주기": 위쪽 5, 아래쪽 5, 왼쪽 30, 오른쪽 25, 머리말 20, 꼬리말 20(mm).
 // 머리말·꼬리말 영역을 포함한 실제 본문 여백으로 환산한 값이다(서식 예시의 머리말 선 ≈ 33mm, 꼬리말 선 ≈ 272mm 위치에 맞춤).
@@ -87,8 +88,8 @@ function readOutlinePages(doc: PDFDocument): Map<string, number> {
 
 // 표지~목차는 쪽번호 없이, 본문 1장부터 하단 중앙에 "- N -"을 그려 넣는다. 장(chunk)마다 별도 PDF로 렌더링하므로
 // Puppeteer의 pageNumber가 매번 1로 초기화되어, 병합 후 전체 기준으로 pdf-lib이 직접 그린다.
-export async function renderVersionPdf(versionId: string): Promise<Uint8Array | null> {
-  const plan = await renderDocumentVersionPrintPlan(versionId);
+export async function renderVersionPdf(ref: DocRef): Promise<Uint8Array | null> {
+  const plan = await renderDocumentVersionPrintPlan(ref);
   if (!plan) return null;
   if (!CHROME_PATH) throw new Error("로컬 Chrome을 찾을 수 없어 PDF를 생성할 수 없습니다.");
 

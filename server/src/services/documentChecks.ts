@@ -1,4 +1,5 @@
 import { pool } from "../db";
+import { checkIdentifiers } from "./identifiers";
 import { notFound } from "../http";
 
 // 문서(또는 확정 버전)가 작성 규칙을 지키는지 점검한다.
@@ -72,7 +73,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
 
   const doc = (
     await pool.query(
-      `SELECT pd.id, pd.project_id AS "projectId", pd.document_type_code AS "code", pd.status,
+      `SELECT pd.id, pd.project_id AS "projectId", pd.document_type_code AS "code", pd.status, pd.device_id AS "deviceId",
               p.managing_org AS "managingOrg", p.model_no AS "modelNo", p.device_abbr AS "deviceAbbr", p.system_version AS "systemVersion"
        FROM project_documents pd JOIN projects p ON p.id = pd.project_id WHERE pd.id = $1`,
       [documentId]
@@ -95,7 +96,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   const sections = (
     await pool.query(
       `SELECT ds.id, ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS title,
-              ds.parent_section_id AS "parentSectionId", ds.template_section_id AS "templateSectionId",
+              ds.parent_section_id AS "parentSectionId", ds.template_section_id AS "templateSectionId", ds.generated_kind AS "generatedKind",
               st.requirement_level AS level, (st.guidance IS NULL AND st.sample_content IS NULL) AS "templateEmpty"
        FROM document_sections ds LEFT JOIN section_templates st ON st.id = ds.template_section_id
        WHERE ds.project_document_id = $1 ORDER BY chapter_sort_key(ds.chapter_no)`,
@@ -103,6 +104,8 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
     )
   ).rows;
   const parentIds = new Set(sections.map((s) => s.parentSectionId).filter(Boolean));
+  // 자료에서 만든 하위 절(SRS 2.2.n, SDD 3.2.2.x 등)이 내용을 대신하는 상위 절. 양식 예시는 그 하위 절이 생길 때 지워진다.
+  const generatedParents = new Set(sections.filter((s) => s.generatedKind).map((s) => s.parentSectionId).filter(Boolean));
 
   const contentRows = (
     versionId
@@ -142,7 +145,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
 
   for (const s of sections) {
     const payloads = payloadsBySection.get(s.id) ?? [];
-    const isDivider = Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id);
+    const isDivider = (Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id)) || generatedParents.has(s.id);
 
     if (s.level === "REQUIRED" && !isDivider && !naSet.has(s.chapterNo) && !payloads.some(hasContent)) {
       add("ERROR", "REQUIRED_SECTION_EMPTY", `필수 절 ${s.chapterNo} ${s.title}에 내용이 없습니다(작성하거나 사유를 남겨 '해당없음'으로 표시).`, s.chapterNo);
@@ -220,9 +223,54 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   if (excluded.length > 0) {
     add("WARNING", "REQUIRED_DOC_EXCLUDED", `필수 규격화 대상 문서가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
   }
+  // ---- 요구사항 연계: 문서에 들어갈 자료가 비어 있는 항목 ----
+  {
+    const sample = (ids: string[]) => `${ids.length}건(예: ${ids.slice(0, 3).join(", ")})`;
+    // 이 문서가 다루는 범위: CSCI 전용 문서는 그 CSCI, 공통 문서는 CSCI가 정해진 것 전부
+    const scope = doc.deviceId ? `device_id = $2` : `device_id IS NOT NULL`;
+    const params = doc.deviceId ? [doc.projectId, doc.deviceId] : [doc.projectId];
+    const idsOf = async (sql: string) => (await pool.query(sql, params)).rows.map((r) => r.id as string);
+    if (doc.code === "SRS") {
+      const noBody = await idsOf(`SELECT id FROM requirement_items WHERE project_id = $1 AND ${scope} AND (description IS NULL OR description = '') ORDER BY id`);
+      if (noBody.length > 0) add("WARNING", "REQUIREMENT_SPEC_INCOMPLETE", `요구사항 본문을 적지 않은 요구사항이 ${sample(noBody)} 있습니다. 요구사항 추적표의 "명세"에서 적으세요.`);
+    }
+    if (doc.code === "SDD") {
+      const noDecision = await idsOf(
+        `SELECT id FROM requirement_items WHERE project_id = $1 AND ${scope} AND category IN ('SFR','IEIR','IDR','SSR','ECRR')
+           AND (design_overview IS NULL OR design_overview = '') AND (design_decisions IS NULL OR design_decisions = '') ORDER BY id`
+      );
+      if (noDecision.length > 0) add("WARNING", "DESIGN_DECISION_MISSING", `설계 결정사항을 적지 않은 요구사항이 ${sample(noDecision)} 있습니다(2.7 요구사항에 대한 결정사항에서 빠집니다). 요구사항 추적표의 "명세"에서 적으세요.`);
+    }
+    if (doc.code === "STD") {
+      const testScope = doc.deviceId ? `t.device_id = $2` : `1 = 1`;
+      const tests = (await pool.query(`SELECT t.id, t.category, t.test_spec, EXISTS (SELECT 1 FROM traceability_links tl WHERE tl.test_id = t.id) AS linked FROM test_cases t WHERE t.project_id = $1 AND ${testScope} ORDER BY t.id`, params)).rows;
+      const noSteps = tests.filter((t) => t.category !== "SQR" && !(Array.isArray(t.test_spec?.steps) && t.test_spec.steps.length > 0)).map((t) => t.id as string);
+      if (noSteps.length > 0) add("WARNING", "TEST_PROCEDURE_MISSING", `시험 절차를 적지 않은 시험이 ${sample(noSteps)} 있습니다. 요구사항 추적표의 시험 케이스 "명세"에서 적으세요.`);
+      const unlinked = tests.filter((t) => !t.linked || t.linked === 0).map((t) => t.id as string);
+      if (unlinked.length > 0) add("WARNING", "TEST_UNLINKED", `요구사항과 연결되지 않은 시험이 ${sample(unlinked)} 있습니다(7장의 "요구사항" 단락과 9장 추적성 표가 "추후결정"이 됩니다).`);
+    }
+  }
+  if (doc.code === "SSRS") {
+    // 체계 요구사항(담당 CSCI 없음) 가운데 어느 SW 요구사항에도 할당되지 않은 것
+    const unallocated = (
+      await pool.query(
+        `SELECT ri.id FROM requirement_items ri WHERE ri.project_id = $1 AND ri.device_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM requirement_parents rp WHERE rp.parent_requirement_id = ri.id) ORDER BY ri.id`,
+        [doc.projectId]
+      )
+    ).rows.map((r) => r.id as string);
+    if (unallocated.length > 0) {
+      add("WARNING", "REQUIREMENT_UNALLOCATED", `SW 요구사항에 할당되지 않은 체계 요구사항이 ${unallocated.length}건 있습니다(예: ${unallocated.slice(0, 3).join(", ")}). 요구사항 추적표에서 SW 요구사항의 상위 요구사항으로 지정하세요.`);
+    }
+  }
   if (TRACEABILITY_DOCS.has(doc.code)) {
     const gaps = await countCoverageGaps(doc.projectId);
     if (gaps > 0) add("WARNING", "COVERAGE_GAP", `설계·시험과 연결되지 않은 요구사항이 ${gaps}건 있습니다(요구사항 추적표에서 연결).`);
+    const ids = await checkIdentifiers(pool, doc.projectId);
+    if (ids.violations.length > 0) {
+      const sample = ids.violations.slice(0, 3).map((v) => v.id).join(", ");
+      add("WARNING", "ID_RULE_VIOLATION", `식별자 규칙에 맞지 않는 요구사항·설계·시험 식별자가 ${ids.violations.length}건 있습니다(예: ${sample}). 요구사항 추적표의 "식별자 규칙"에서 점검하고 일괄 재부여할 수 있습니다.`);
+    }
   }
 
   // ---- 서명자 (확정 버전에서만) ----

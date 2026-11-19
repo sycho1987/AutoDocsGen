@@ -9,7 +9,7 @@ import { CHROME_PATH } from "../src/services/chrome";
 import { DIAGRAM_TYPES, stubMermaidFor } from "../src/services/diagram";
 import { closeDiagramRenderer, MERMAID_VERSION, renderMermaid } from "../src/services/diagramRender";
 import { renderVersionPdf } from "../src/services/pdfExport";
-import { Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
+import { Api, createProjectWithDoc, getDocumentDetail, loginClient, pdfStr } from "./helpers";
 
 // Chrome이 없는 환경에서는 렌더링이 필요한 테스트를 건너뛴다.
 const needsChrome = describe.skipIf(!CHROME_PATH);
@@ -27,7 +27,7 @@ async function pdfText(bytes: Uint8Array): Promise<string> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: true, verbosity: 0 }).promise;
   let out = "";
-  for (let i = 1; i <= doc.numPages; i++) out += (await (await doc.getPage(i)).getTextContent()).items.map((it) => ("str" in it ? it.str : "")).join(" ") + "\n";
+  for (let i = 1; i <= doc.numPages; i++) out += (await (await doc.getPage(i)).getTextContent()).items.map((it) => ("str" in it ? pdfStr(it.str) : "")).join(" ") + "\n";
   return out.replace(/\s+/g, "");
 }
 

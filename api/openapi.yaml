@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.1.0"
+  version: "0.9.0"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -193,6 +193,7 @@ components:
         nameEn: { type: string }
         defaultTarget: { type: boolean, description: "프로젝트 생성 시 기본 선택값. 강제 여부 아님 — 모든 문서 선택/해제 가능." }
         mergeableInto: { type: string, nullable: true }
+        displayOrder: { type: integer, description: "별첨1-2 5절 기술문서 목록의 서식 번호 순서" }
 
     SectionTemplate:
       type: object
@@ -531,6 +532,16 @@ components:
         category: { $ref: "#/components/schemas/RequirementCategory" }
         description: { type: string, nullable: true }
         parentRequirementId: { type: string, nullable: true, description: "NULL이면 최상위(체계) 요구사항, 값이 있으면 그 상위 요구사항의 하위(CSCI) 요구사항" }
+        title: { type: string, nullable: true, description: "요구사항 제목(SRS 표의 [제목]). 본문은 description" }
+        source: { type: string, nullable: true, description: "출처" }
+        subcategory: { type: string, nullable: true, description: "세부 구분(기능구분에 딸린 구분, SRS·SSRS의 절을 정한다). GET /projects/{projectId}/requirement-meta의 subcategories" }
+        designOverview: { type: string, nullable: true, description: "설계 결정사항의 구현 개요(SDD 2.7.x)" }
+        designDecisions: { type: string, nullable: true, description: "설계 결정사항(한 줄에 한 항목)" }
+        parentRequirementIds: { type: array, items: { type: string }, description: "상위 요구사항(체계 요구사항) 여러 개. parentRequirementId는 그 가운데 첫 번째" }
+        useCaseIds: { type: array, items: { type: string, format: uuid }, description: "관련 Use Case" }
+        sourceRef: { type: string, nullable: true, description: "출처의 항목 번호(제안요청서·ROC 등의 조항)" }
+        verificationMethods: { type: array, items: { type: string, enum: [DEMO, TEST, ANALYSIS, INSPECTION] }, description: "검증 방법(만족여부 판단 방법: 데모·시험·분석·검사). SSRS 4장 표에 들어간다" }
+        allocatedUnitIds: { type: array, items: { type: string, format: uuid }, description: "설계 할당(CSC/CSU). 담당 CSCI의 구성 단위만. 추적 연결(요구사항 → 그 CSC/CSU의 구조 설계 식별자)로 저장된다" }
 
     DesignItem:
       type: object
@@ -545,7 +556,38 @@ components:
       properties:
         id: { type: string, example: "T-AAA-001" }
         projectId: { type: string, format: uuid }
-        description: { type: string, nullable: true }
+        description: { type: string, nullable: true, description: "시험명" }
+        status: { type: string, enum: [NOT_STARTED, PASS, FAIL, BLOCKED], description: "보내지 않으면 절차별 결과에서 정한다(불량이 있으면 FAIL, 모두 양호면 PASS)" }
+        purpose: { type: string, nullable: true, description: "개요 및 목적" }
+        assumptions: { type: string, nullable: true, description: "가정 및 제약사항" }
+        problems: { type: string, nullable: true, description: "직면한 문제점" }
+        testDate: { type: string, nullable: true }
+        testPlace: { type: string, nullable: true }
+        tester: { type: string, nullable: true }
+        witness: { type: string, nullable: true }
+        resultSummary: { type: string, nullable: true, description: "시험결과 요약" }
+        spec: { $ref: "#/components/schemas/TestSpec" }
+
+    TestSpec:
+      type: object
+      description: "시험 명세(STD 7장)의 고정 표와 시험 절차. 표의 행 이름은 requirement-meta의 testSpecRows. 응답은 항상 행 수를 맞춰 준다."
+      properties:
+        preconditions: { type: array, maxItems: 5, items: { type: object, properties: { condition: { type: string }, content: { type: string } } } }
+        inputs: { type: array, maxItems: 9, items: { type: object, properties: { condition: { type: string }, content: { type: string } } } }
+        expected: { type: array, maxItems: 4, items: { type: string } }
+        criteria: { type: array, maxItems: 9, items: { type: string } }
+        steps:
+          type: array
+          maxItems: 300
+          items:
+            type: object
+            properties:
+              branch: { type: boolean, description: "가지 단계(앞 단계의 다른 경우, 순번 4-1)" }
+              procedure: { type: string }
+              expected: { type: string }
+              result: { type: string, enum: ["", PASS, FAIL], description: "비어 있으면 시험 전" }
+              note: { type: string }
+        haltActions: { type: string, description: "프로그램 정지나 결함발생 시 취해야 할 행동(한 줄에 한 항목)" }
 
     TraceabilityLink:
       type: object
@@ -589,6 +631,7 @@ components:
         name: { type: string }
         drawingNo: { type: string, nullable: true }
         partNo: { type: string, nullable: true }
+        idCode: { type: string, nullable: true, description: "식별자에 쓰는 CSCI 약어(영문 대문자·숫자 1~10자, 프로젝트 안에서 유일). 없으면 장비 식별자의 첫 마디" }
         classification: { $ref: "#/components/schemas/ClassificationIdentifier" }
 
     SoftwareUnit:
@@ -1272,6 +1315,20 @@ paths:
         "422": { description: "설명이 짧음 / 모델이 올바른 구조를 만들지 못함(3회 시도) / 허용되지 않은 LLM 주소" }
         "503": { description: "로컬 LLM(Ollama)에 연결하지 못함" }
 
+  /blocks/{blockId}/diagram-image:
+    parameters:
+      - { $ref: "#/components/parameters/blockId" }
+      - { name: format, in: query, required: false, schema: { type: string, enum: [svg, png], default: png } }
+    get:
+      tags: [Content]
+      summary: "도식 하나를 이미지 파일로(최신 저장본). svg는 다른 프로그램에서도 글자가 보이도록 코드에서 SVG 글자로 다시 그려 원래 크기로, png는 화면·PDF와 같은 그림을 300dpi·본문 폭 155mm 이내로(해상도 기록). 사용자별 5분 120회"
+      responses:
+        "200": { description: "image/svg+xml 또는 image/png (attachment)" }
+        "404": { description: 도식 블록이 아니거나 그린 것이 없음 }
+        "422": { description: "잘못된 format / 저장된 코드의 문법 오류" }
+        "429": { description: 요청 한도 초과 }
+        "503": { description: "Chrome(또는 Edge)이 없어 이미지를 만들 수 없음" }
+
   /blocks/{blockId}/diagram-preview:
     parameters: [{ $ref: "#/components/parameters/blockId" }]
     post:
@@ -1324,6 +1381,42 @@ paths:
         "200":
           description: OK
           content: { application/json: { schema: { $ref: "#/components/schemas/DocumentVersion" } } }
+
+  # 확정·검토·승인 없이 작성 중인 문서의 현재 내용을 미리보기·내보내기(읽기 권한). 버전은 "다음 확정 번호", 이력서 끝에 "작성 중(미확정)" 행, 서명란은 가장 최근 확정 버전의 것
+  /documents/{documentId}/preview:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용의 HTML 미리보기(확정 불필요)"
+      responses:
+        "200": { description: OK, content: { text/html: { schema: { type: string } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/docx:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 Word(.docx)로 내려받기(확정 불필요, 파일 이름에 작성중)"
+      responses:
+        "200": { description: OK, content: { "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/hwpx:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 한글(.hwpx)로 내려받기(확정 불필요). 개별 서식이 없는 문서는 별첨1-2 견본(COMMON 조각)에 문서 이름만 바꿔 쓴다"
+      responses:
+        "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /documents/{documentId}/exports:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    post:
+      tags: [Export]
+      summary: "작성 중인 내용의 PDF 내보내기 요청(확정 불필요) — 비동기 잡(draft=true)"
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/ExportJob" } } } }
 
   /document-versions/{versionId}/preview:
     parameters: [{ $ref: "#/components/parameters/versionId" }]
@@ -1468,6 +1561,144 @@ paths:
           content: { application/problem+json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   # ================= Traceability =================
+  /projects/{projectId}/id-rules:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "식별자 부여 규칙: 종류별 접두어·구분 기호, 기능구분 7종(SRS·SDD·STD 공통), CSCI 약어(effectiveCode)"
+      responses: { "200": { description: OK } }
+    put:
+      tags: [Traceability]
+      summary: "식별자 규칙 저장(접두어 영문 대문자 1~4자·서로 다름, 구분 기호 - 또는 _). SRS 1.2.3.1·SDD 1.2.3.1·STD 1.2.3.1의 식별자 형식 표를 자동 갱신. 감사 로그 ID_RULES_UPDATED"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [prefixes], properties: { prefixes: { type: object, properties: { requirement: { type: string }, design: { type: string }, test: { type: string } } }, separator: { type: string, enum: ["-", "_"] } } } } }
+      responses: { "200": { description: OK }, "422": { description: 접두어·구분 기호 오류 } }
+
+  /projects/{projectId}/identifiers/next:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: kind, in: query, required: true, schema: { type: string, enum: [requirement, design, test] } }
+      - { name: category, in: query, required: false, schema: { type: string, enum: [SFR, IEIR, IDR, SSR, ECRR, SQR, ETR] } }
+      - { name: deviceId, in: query, required: false, schema: { type: string } }
+      - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+    get:
+      tags: [Traceability]
+      summary: "다음 식별자 추천(저장하지 않음). 일련번호는 CSCI별 세 자리, 백자리=CSC 순번, 십·일자리=그 안의 일련. 구간이 차면 같은 CSCI의 빈 번호, 없으면 409"
+      responses: { "200": { description: "{ id }" }, "409": { description: 번호 소진 } }
+
+  /projects/{projectId}/identifiers/check:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "식별자 규칙 점검: 형식·종류 접두어·장비명·기능구분 위반 목록과 중복 CSCI 약어"
+      responses: { "200": { description: "{ total, violations[], duplicateDeviceCodes[] }" } }
+
+  /projects/{projectId}/identifiers/renumber:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "모든 식별자를 규칙대로 다시 매긴다. apply=false(기본)는 계획만, apply=true는 실행(추적 연결·하위 요구사항·구성 설계식별자가 함께 옮겨지고 설계 항목이 없는 CSC/CSU는 만든다). 문서 본문에 직접 적은 옛 식별자는 바뀌지 않는다. 감사 로그 IDENTIFIERS_RENUMBERED"
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { apply: { type: boolean } } } } }
+      responses: { "200": { description: "{ applied, changes[{kind, oldId, newId}] }" } }
+
+  /projects/{projectId}/traceability-summary:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "CSCI별 현황(체계 수준 포함): 요구사항·설계·시험 수와 설계·시험이 없는 요구사항 수"
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/requirement-meta:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: 요구사항 세부 구분(문서의 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/use-cases:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "Use Case 목록(연결된 요구사항 식별자 requirementIds 포함)"
+      responses: { "200": { description: OK } }
+    post:
+      tags: [Traceability]
+      summary: "Use Case 등록. code를 생략하면 UC-{CSCI 약어}-{기능구분}-{NNN}으로 붙는다. 식별자는 프로젝트 안에서만 유일하다"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { code: { type: string }, name: { type: string }, category: { $ref: "#/components/schemas/RequirementCategory" }, deviceId: { type: string } } } } }
+      responses: { "201": { description: Created }, "409": { description: 같은 식별자가 이미 있음 } }
+
+  /projects/{projectId}/use-cases/next-code:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: 다음 Use Case 식별자 미리보기(저장하지 않는다)
+      parameters:
+        - { name: category, in: query, schema: { $ref: "#/components/schemas/RequirementCategory" } }
+        - { name: deviceId, in: query, schema: { type: string } }
+      responses: { "200": { description: "{ code }" } }
+
+  /projects/{projectId}/use-cases/{useCaseId}:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: useCaseId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Traceability]
+      summary: Use Case 수정(식별자·이름·기능구분·담당 CSCI)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses: { "200": { description: OK }, "404": { description: Not Found } }
+    delete:
+      tags: [Traceability]
+      summary: Use Case 삭제(요구사항과의 연결도 함께 지워진다)
+      responses: { "204": { description: No Content } }
+
+  /projects/{projectId}/requirements-harvest:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "문서에 손으로 적어 둔 표(SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·9장)를 요구사항 자료로 읽어 들인다. 덮어쓰지 않는다(없는 항목은 만들고 있는 항목은 빈 칸만 채운다). dryRun=true는 결과만 알려 준다. 감사 로그 REQUIREMENTS_HARVESTED"
+      parameters:
+        - { name: dryRun, in: query, schema: { type: boolean } }
+      responses: { "200": { description: "{ dryRun, requirements{added,filled,unchanged}, tests{…}, links{added}, tables[{blockId,document,chapterNo,caption,rows,convertible}], skipped[] }" } }
+
+  /projects/{projectId}/requirements-harvest/convert:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "읽어 들인 표를 자동 생성 표로 바꾼다(이후 자료를 따라 갱신). 이전 내용은 리비전으로 남는다"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [blockIds], properties: { blockIds: { type: array, items: { type: string, format: uuid } } } } } }
+      responses: { "200": { description: "{ converted, notConverted[] }" } }
+
+  /projects/{projectId}/requirements-excel:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "검토회의 단계별 시트(체계 요구사항·SW 요구사항·설계·시험 항목·시험 절차·시험 고정표·Use Case·안내, 채워진 파일에는 읽기 전용 추적 매트릭스)의 엑셀 내려받기. filled=true면 지금 자료가 채워진 파일, 아니면 빈 양식"
+      parameters:
+        - { name: filled, in: query, schema: { type: boolean } }
+        - { name: scope, in: query, schema: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }, description: "그 검토회의까지의 시트만(SRR·SFR: 체계 요구사항, SSR: +SW 요구사항·Use Case, PDR·CDR: +설계, TRR: +시험). 없으면 전부" }
+      responses: { "200": { description: xlsx 파일 } }
+
+  /projects/{projectId}/requirements-excel/import:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Traceability]
+      summary: "엑셀을 올려 요구사항·시험·연결을 반영한다. 식별자가 있으면 고치고(빈 칸은 그대로) 없으면 만든다. 삭제는 하지 않는다. dryRun=true는 결과만 알려 주고 저장하지 않는다. 감사 로그 REQUIREMENTS_EXCEL_IMPORTED"
+      parameters:
+        - { name: dryRun, in: query, schema: { type: boolean } }
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } }
+      responses: { "200": { description: "{ dryRun, requirements{added,updated,unchanged}, design{…}, tests{…}, useCases{…}, links{added}, skipped[{sheet,row,reason}] }. 예전(0.8) 한 장짜리 양식은 422" } }
+
   /projects/{projectId}/requirements:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
@@ -1486,12 +1717,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id, category]
+              required: [category]
               properties:
-                id: { type: string, example: "R-AAA-SFR-001" }
+                id: { type: string, example: "R-SRV-SFR-101", description: "생략하면 식별자 규칙대로 다음 번호를 붙인다(직접 입력도 가능)" }
                 category: { $ref: "#/components/schemas/RequirementCategory" }
                 description: { type: string }
                 parentRequirementId: { type: string }
+                deviceId: { type: string, description: "담당 CSCI(선택)" }
+                softwareUnitId: { type: string, format: uuid, description: "담당 CSC/CSU(선택). 주면 그 CSCI가 담당 CSCI가 된다" }
       responses:
         "201":
           description: Created
@@ -1546,6 +1779,10 @@ paths:
           in: query
           schema: { type: string, enum: [all, gap] }
           description: "gap이면 hasCoverageGap=true인 행만"
+        - name: deviceId
+          in: query
+          schema: { type: string }
+          description: "담당 CSCI로 거르기. none이면 CSCI를 지정하지 않은(체계 수준) 요구사항만"
       responses:
         "200":
           description: OK
@@ -1596,6 +1833,90 @@ paths:
       summary: "작성 진도(%): 프로젝트 전체(작성 대상 문서의 평균)와 문서별(절 단위, 작성 중은 0.5), 승인 문서 수"
       responses: { "200": { description: "percent, documentCount, approvedCount, documents[{documentId, documentTypeCode, deviceName, status, applicable, percent, counts}]" } }
 
+  /projects/{projectId}/diagrams:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: "프로젝트의 도식 목록(최신 저장본 기준, 제외한 문서·빈 도식 제외). [{blockId, documentId, documentTypeCode, deviceName, sectionId, chapterNo, sectionTitle, caption, diagramType, status(AUTO|AI_UNREVIEWED|SAMPLE|EDITED), updatedAt}]"
+      responses: { "200": { description: OK } }
+
+  /projects/{projectId}/diagrams/export:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: documentId, in: query, required: false, schema: { type: string, format: uuid }, description: "이 문서의 도식만" }
+      - { name: includeSamples, in: query, required: false, schema: { type: string, enum: ["1", "true"] }, description: "양식 예시 그대로인 도식도 포함" }
+    get:
+      tags: [Content]
+      summary: "도식 일괄 내보내기(zip): 문서별 폴더에 장절_캡션.svg·.png(300dpi, 본문 폭 155mm 이내)와 목록.txt. 사용자별 한도(HEAVY_RATE_MAX), 감사 로그 DIAGRAMS_EXPORTED"
+      responses:
+        "200": { description: "application/zip", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "404": { description: 프로젝트·문서를 찾을 수 없음 }
+        "422": { description: "내보낼 도식이 없음 / 300개 초과" }
+        "429": { description: "요청 한도 초과 / 이미 만들고 있는 내보내기가 있음(사용자마다 한 번에 하나)" }
+        "503": { description: "Chrome(또는 Edge)이 없어 이미지를 만들 수 없음" }
+
+  /projects/{projectId}/package:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Projects]
+      summary: "프로젝트 이전 파일(zip) 내보내기 — 문서·구성·이미지·버전·서명·추적성·참여자·감사 로그 전체. 프로젝트 소유자(또는 관리자)만. manifest.json의 SHA-256은 손상 확인용(서명·암호화 아님). 감사 로그 PROJECT_PACKAGE_EXPORTED"
+      responses:
+        "200": { description: "application/zip", content: { application/zip: { schema: { type: string, format: binary } } } }
+        "403": { description: "소유자(또는 관리자)가 아님" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "이전 작업이 진행 중" }
+        "429": { description: 요청 한도 초과 }
+
+  /project-imports/preview:
+    post:
+      tags: [Projects]
+      summary: "이전 파일 가져오기 미리보기 — 같은 코드를 실행한 뒤 모두 되돌려 추가·변경·충돌·경고를 보여 준다. related는 같은 프로젝트에서 나온 사본(합칠 수 있는 프로젝트)"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: { type: string, format: binary, description: "이전 파일(zip, 200MB 이하)" }
+                mode: { type: string, enum: [new, merge], default: new }
+                policy: { type: string, enum: [newer, local, incoming], default: newer, description: "합칠 때 값이 다르면: 최신 우선 / 이 서버 유지 / 가져온 값" }
+                targetProjectId: { type: string, format: uuid, description: "mode=merge일 때 합칠 프로젝트(소유자만)" }
+                newName: { type: string, description: "mode=new일 때 새 프로젝트 이름(기본: 파일의 이름)" }
+      responses:
+        "200": { description: "{ report, related, package }" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "합칠 프로젝트가 같은 프로젝트에서 나온 사본이 아님" }
+        "413": { description: 파일이 너무 큼 }
+        "422": { description: "이전 파일이 아니거나 손상됨 / (합치기) 식별자 충돌 / 서버에 없는 문서 종류" }
+
+  /project-imports:
+    post:
+      tags: [Projects]
+      summary: "이전 파일 가져오기 — mode=new는 새 프로젝트(201, 가져온 사람이 소유자), mode=merge는 같은 프로젝트에서 나온 사본에 합침(200). 감사 로그 PROJECT_IMPORTED·PROJECT_MERGED"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: { type: string, format: binary }
+                mode: { type: string, enum: [new, merge], default: new }
+                policy: { type: string, enum: [newer, local, incoming], default: newer }
+                targetProjectId: { type: string, format: uuid }
+                newName: { type: string }
+      responses:
+        "200": { description: "합쳤음 { report }" }
+        "201": { description: "새 프로젝트를 만들었음 { report }" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "합칠 프로젝트가 같은 프로젝트에서 나온 사본이 아님" }
+        "413": { description: 파일이 너무 큼 }
+        "403": { description: "합칠 프로젝트의 소유자가 아님" }
+        "422": { description: "이전 파일이 아니거나 손상됨 / 식별자 충돌 / 서버에 없는 문서 종류" }
+
   /projects/{projectId}/schedule:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
@@ -1617,6 +1938,94 @@ paths:
       tags: [Content]
       summary: "일정 항목 삭제"
       responses: { "204": { description: 삭제됨 }, "404": { description: 없음 } }
+
+  /projects/{projectId}/hwp-import/status:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: 한글 문서 읽기 도구(rhwp) 설치 여부
+      responses: { "200": { description: "{ available, message }" } }
+
+  /projects/{projectId}/hwp-import/preview:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: 한글 문서(.hwp/.hwpx)에서 읽은 CSC/CSU 구성과 요구사항을 저장 없이 보여 준다. 편집 권한, 사용자별 요청 한도
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string, description: CSC/CSU를 반영할 CSCI } }, required: [file] }
+      responses: { "200": { description: 추가될 항목 목록 }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
+
+  /projects/{projectId}/hwp-import:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: 한글 문서에서 읽은 CSC/CSU(선택한 CSCI 아래)와 요구사항을 프로젝트에 더한다. 이미 있는 항목은 건드리지 않는다
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string } }, required: [file] }
+      responses: { "201": { description: 반영 결과(added) }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
+
+  /projects/{projectId}/checks-summary:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Content]
+      summary: 프로젝트 홈 개요용 — 작성 대상 문서별 작성 규칙 점검의 오류·경고 건수(현재 편집 중인 내용 기준)
+      responses: { "200": { description: "[{ documentId, errors, warnings }]" } }
+
+  /projects/{projectId}/milestone-readiness:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도 점검 — 요구사항·설계·시험 자료가 그 검토회의에서 확인하는 것을 갖추었는가"
+      description: "항목은 무기체계 소프트웨어 개발 및 관리 매뉴얼의 단계별 '산출물 검토시 고려할 사항' 가운데 자료로 판단할 수 있는 것이고, 각 항목에 근거(basis)가 있다. 회의 날짜는 일정의 마일스톤 이름에 회의 약어가 들어 있는 것에서 읽는다."
+      responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog }" } }
+
+  /projects/{projectId}/milestones/{code}/slides:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: code, in: path, required: true, schema: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] } }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [midnight, light] } }
+      - { name: documents, in: query, required: false, schema: { type: boolean }, description: "true면 검토 대상 문서의 내용 요약 슬라이드를 붙인다" }
+    get:
+      tags: [Export]
+      summary: "검토회의 발표자료 초안(.pptx): 표지·검토 대상 산출물(상태·진도·점검)·준비도 점검(매뉴얼 근거)·회의별 핵심 자료 표(·문서 내용 요약). 작성 중인 내용 기준, 사용자별 요청 한도 적용. 문서별 발표자료 경로는 이 기능으로 옮겨 없앴다"
+      responses:
+        "200": { description: OK, headers: { X-Slide-Count: { schema: { type: integer } } }, content: { "application/vnd.openxmlformats-officedocument.presentationml.presentation": { schema: { type: string, format: binary } } } }
+        "404": { description: 없는 검토회의 }
+        "422": { description: theme 값 오류 }
+        "429": { description: 요청이 너무 많음 }
+
+  /projects/{projectId}/requirement-baselines:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: "요구사항 기준선 목록(최신순) — 검토회의, 이름, 메모, 고정한 사람·시각, 요구사항·시험 수"
+      responses: { "200": { description: "[{ id, milestone, name, note, createdAt, createdByName, requirements, tests }]" } }
+    post:
+      tags: [Traceability]
+      summary: "지금의 요구사항·시험·연결을 검토회의 기준선으로 고정한다(편집 권한, 감사 로그 REQUIREMENT_BASELINE_CREATED). 기준선은 고치거나 지울 수 없다"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [milestone]
+              properties:
+                milestone: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }
+                name: { type: string, maxLength: 200, description: "비우면 '{회의} 기준선'" }
+                note: { type: string, maxLength: 4000 }
+      responses: { "201": { description: "{ id, milestone, name, note, createdAt, requirements, tests }" }, "400": { description: 입력 오류 } }
+
+  /projects/{projectId}/requirement-baselines/{baselineId}/diff:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: baselineId, in: path, required: true, schema: { type: string, format: uuid } }, { name: to, in: query, required: false, schema: { type: string, format: uuid }, description: "다른 기준선과 비교(없으면 지금 자료와 비교)" }]
+    get:
+      tags: [Traceability]
+      summary: "기준선과 지금 자료(또는 다른 기준선)의 차이 — 요구사항·시험별 추가·삭제·변경과 바뀐 칸(전·후)"
+      responses: { "200": { description: "{ from, to, requirements: [{ id, kind: added|removed|changed, name, changes: [{ field, label, before, after }] }], tests, summary: { added, removed, changed } }" }, "404": { description: 이 프로젝트의 기준선이 아님 } }
 
   /projects/{projectId}/documents/{documentId}/progress:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: documentId, in: path, required: true, schema: { type: string } }]
@@ -1764,16 +2173,15 @@ paths:
     parameters: [{ $ref: "#/components/parameters/decisionId" }]
     post:
       tags: [Configuration Management]
-      summary: 심의위원 의견 등록
+      summary: "심의위원 의견 등록 — 로그인한 사용자의 의견으로 기록한다(다른 사람의 memberId는 전체 관리자만, 그 외 403)"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [memberId]
               properties:
-                memberId: { type: string, format: uuid }
+                memberId: { type: string, format: uuid, description: "생략하면 로그인한 사용자" }
                 opinion: { type: string }
                 signed: { type: boolean }
       responses:
@@ -1982,13 +2390,6 @@ paths:
       tags: [Content]
       summary: 작성 규칙 점검(확정 버전 기준). 오류가 있으면 승인이 막힌다
       responses: { "200": { description: OK } }
-
-  /document-versions/{versionId}/slides:
-    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
-    get:
-      tags: [Export]
-      summary: 발표자료(PPTX) 내려받기. 사용자별 요청 한도 적용
-      responses: { "200": { description: PPTX 파일 }, "429": { description: 요청이 너무 많음 } }
 
   /projects/{projectId}/documents/{documentId}/sections/restore:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { $ref: "#/components/parameters/documentId" }]

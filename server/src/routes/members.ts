@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
-import { asyncHandler, conflict, notFound, parseBody, unprocessable } from "../http";
+import { asyncHandler, conflict, HttpError, notFound, parseBody, unprocessable, updateSet } from "../http";
 import { CAPABILITIES, CAPABILITY_LABELS, can, ROLE_CAPABILITIES, ROLE_LABELS, USER_ROLES } from "../permissions";
 import { auditReq } from "../services/audit";
 
 // 프로젝트 참여자 관리. 조회는 참여자 누구나, 변경은 프로젝트 소유자 또는 전체 관리자만(access.ts의 규칙).
-export const membersRouter = Router();
+export const membersRouter = Router({ caseSensitive: true });
 
 // 프로젝트 안에서 따로 줄 수 있는 역할(전체 관리자 역할은 줄 수 없다)
 const PROJECT_ROLES = USER_ROLES.filter((r) => r !== "ADMIN") as [string, ...string[]];
@@ -70,21 +70,13 @@ membersRouter.patch("/projects/:projectId/members/:userId", asyncHandler(async (
   const d = parseBody(MemberUpdate, req.body);
   if (d.role === undefined && d.isOwner === undefined) throw unprocessable("수정할 필드가 없습니다.");
   const { projectId, userId } = req.params;
+  // 작성·승인 분리: 소유자가 자기 자신의 프로젝트 역할(예: 승인자)을 직접 정하지 못한다. 다른 소유자나 전체 관리자가 바꾼다.
+  if (d.role !== undefined && userId === req.user!.id && req.user!.role !== "ADMIN") throw new HttpError(403, "본인의 프로젝트 역할은 직접 바꿀 수 없습니다. 다른 소유자나 관리자에게 요청하세요.");
   const current = (await pool.query(`SELECT is_owner AS "isOwner" FROM project_members WHERE project_id = $1 AND user_id = $2`, [projectId, userId])).rows[0];
   if (!current) throw notFound();
   if (d.isOwner === false && Boolean(current.isOwner)) await assertOwnerRemains(projectId, userId);
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (d.role !== undefined) {
-    values.push(d.role);
-    sets.push(`role = $${values.length}`);
-  }
-  if (d.isOwner !== undefined) {
-    values.push(d.isOwner);
-    sets.push(`is_owner = $${values.length}`);
-  }
-  values.push(projectId, userId);
-  await pool.query(`UPDATE project_members SET ${sets.join(", ")} WHERE project_id = $${values.length - 1} AND user_id = $${values.length}`, values);
+  const u = updateSet({ role: d.role, is_owner: d.isOwner });
+  await pool.query(`UPDATE project_members SET ${u.sql} WHERE project_id = ${u.next()} AND user_id = ${u.next()}`, [...u.values, projectId, userId]);
   await auditReq(req, "MEMBER_UPDATED", { targetType: "user", targetId: userId, projectId, detail: d });
   res.status(204).send();
 }));

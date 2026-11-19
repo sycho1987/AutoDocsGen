@@ -1,8 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import path from "path";
 import { pool } from "../db";
-import { asyncHandler, notFound, parseBody, unprocessable } from "../http";
+import { asyncHandler, attachment, notFound, parseBody, unprocessable } from "../http";
 import {
   BLOCK_TYPES,
   bindBlockToSection,
@@ -22,7 +21,7 @@ import { DiagramLlmError, generateDiagramDraft, llmConfig, ollamaChat } from "..
 import { isSpecType } from "../services/diagramSpec";
 import { loadDiagramContext } from "../services/diagramContext";
 
-export const blocksRouter = Router();
+export const blocksRouter = Router({ caseSensitive: true });
 
 
 const CreateBlockBinding = z.object({
@@ -67,8 +66,11 @@ blocksRouter.post(
   "/blocks/:blockId/revisions/table-import",
   sheetUpload.single("file"),
   asyncHandler(async (req, res) => {
-    await assertBlockContent(req.params.blockId, "edit");
-    const table = await withSpreadsheet(req.file, readTable);
+    // 내용 제한 확인을 withSpreadsheet 안에서 한다 — 거절(409)되어도 임시 파일이 지워진다.
+    const table = await withSpreadsheet(req.file, async (filePath) => {
+      await assertBlockContent(req.params.blockId, "edit");
+      return readTable(filePath);
+    });
     if (!table) throw unprocessable("빈 워크북입니다");
     const revision = await insertRevision(req.params.blockId, {
       ...table,
@@ -80,11 +82,17 @@ blocksRouter.post(
 );
 
 blocksRouter.get("/excel-template", asyncHandler(async (req, res) => {
-  const columns = JSON.parse(String(req.query.columns ?? "[]")) as string[];
-  const filename = String(req.query.filename ?? "template.xlsx");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(req.query.columns ?? "[]"));
+  } catch {
+    throw unprocessable("columns는 열 이름의 JSON 배열이어야 합니다.");
+  }
+  const columns = parseBody(z.array(z.string().max(200)).max(200), parsed);
+  const filename = String(req.query.filename ?? "template.xlsx").replace(/[\\/:*?"<>|\r\n]+/g, "_").slice(0, 120) || "template.xlsx";
   const workbook = await buildTemplateWorkbook(columns);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+  res.setHeader("Content-Disposition", attachment(filename));
   await workbook.xlsx.write(res);
   res.end();
 }));

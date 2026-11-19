@@ -46,7 +46,13 @@ export interface SectionRow {
   title: string;
 }
 
-/** 문서 버전 하나를 그리는 데 필요한 DB 조회 결과 전체. */
+/**
+ * 그릴 대상: 확정 버전의 id, 또는 문서(`{ documentId }`)의 **작성 중인 현재 내용**(확정·검토·승인 없이 미리보기·내보내기).
+ * 작성 중인 내용은 버전 번호를 "다음 확정 번호"로 표시하고 이력서 끝에 "작성 중(미확정)" 행을 붙인다.
+ */
+export type DocRef = string | { documentId: string };
+
+/** 문서 버전 하나(또는 작성 중인 문서)를 그리는 데 필요한 DB 조회 결과 전체. */
 export interface VersionData {
   version: VersionMeta;
   /** 이 문서의 모든 버전(오래된 순). */
@@ -76,38 +82,54 @@ async function fillMissingDiagramSvgs(rows: SnapshotRow[]): Promise<void> {
   }
 }
 
-export async function loadVersionData(versionId: string): Promise<VersionData | null> {
-  const versionResult = await pool.query(
-    `SELECT dv.id, dv.project_document_id AS "projectDocumentId", dv.version_no AS "versionNo",
-            dv.change_summary AS "changeSummary", dv.revision_date AS "revisionDate", dv.related_basis AS "relatedBasis",
-            pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode",
-            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn",
-            p.name AS "projectName", p.model_no AS "modelNo", p.managing_org AS "managingOrg",
-            d.name AS "deviceName"
-     FROM document_versions dv
-     JOIN project_documents pd ON pd.id = dv.project_document_id
-     JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
+const META_FROM = `JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
      JOIN projects p ON p.id = pd.project_id
-     LEFT JOIN devices d ON d.id = pd.device_id
-     WHERE dv.id = $1`,
-    [versionId]
-  );
-  const version = versionResult.rows[0] as VersionMeta | undefined;
+     LEFT JOIN devices d ON d.id = pd.device_id`;
+const META_COLS = `pd.id AS "projectDocumentId", pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode",
+            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn",
+            p.name AS "projectName", p.model_no AS "modelNo", p.managing_org AS "managingOrg", d.name AS "deviceName"`;
+
+async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
+  if (typeof ref === "string") {
+    const { rows } = await pool.query(
+      `SELECT dv.id, dv.version_no AS "versionNo", dv.change_summary AS "changeSummary", dv.revision_date AS "revisionDate", dv.related_basis AS "relatedBasis",
+              ${META_COLS}
+       FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id ${META_FROM}
+       WHERE dv.id = $1`,
+      [ref]
+    );
+    return (rows[0] as VersionMeta | undefined) ?? null;
+  }
+  const { rows } = await pool.query(`SELECT ${META_COLS} FROM project_documents pd ${META_FROM} WHERE pd.id = $1`, [ref.documentId]);
+  if (!rows[0]) return null;
+  const n = (await pool.query(`SELECT count(*) AS n FROM document_versions WHERE project_document_id = $1`, [ref.documentId])).rows[0].n;
+  return { ...rows[0], id: ref.documentId, versionNo: `Ver 1.${Number(n)}`, changeSummary: DRAFT_SUMMARY, revisionDate: new Date().toISOString().slice(0, 10), relatedBasis: null } as VersionMeta;
+}
+
+export const DRAFT_SUMMARY = "작성 중(미확정)";
+
+export async function loadVersionData(ref: DocRef): Promise<VersionData | null> {
+  const version = await loadMeta(ref);
   if (!version) return null;
+  const draft = typeof ref !== "string";
 
-  const history = await pool.query(
-    `SELECT id, version_no AS "versionNo", revision_date AS "revisionDate", change_summary AS "changeSummary",
-            related_basis AS "relatedBasis"
-     FROM document_versions WHERE project_document_id = $1 ORDER BY created_at ASC`,
-    [version.projectDocumentId]
-  );
+  const history = (
+    await pool.query(
+      `SELECT id, version_no AS "versionNo", revision_date AS "revisionDate", change_summary AS "changeSummary", related_basis AS "relatedBasis"
+       FROM document_versions WHERE project_document_id = $1 ORDER BY created_at ASC`,
+      [version.projectDocumentId]
+    )
+  ).rows as VersionHistoryRow[];
+  if (draft) history.push({ id: version.id, versionNo: version.versionNo, revisionDate: version.revisionDate, changeSummary: DRAFT_SUMMARY, relatedBasis: null });
 
-  const signers = await pool.query(
-    `SELECT role, org, dept, title, name, signed_date AS "signedDate"
-     FROM document_version_signers WHERE document_version_id = $1
-     ORDER BY role, order_index, created_at`,
-    [versionId]
-  );
+  // 서명자: 확정 버전은 그 버전의 것, 작성 중인 문서는 가장 최근 확정 버전의 것(없으면 비어 있다)
+  const signerVersionId = draft ? (await pool.query(`SELECT id FROM document_versions WHERE project_document_id = $1 ORDER BY created_at DESC LIMIT 1`, [version.projectDocumentId])).rows[0]?.id ?? null : version.id;
+  const signers = signerVersionId
+    ? (await pool.query(
+        `SELECT role, org, dept, title, name, signed_date AS "signedDate" FROM document_version_signers WHERE document_version_id = $1 ORDER BY role, order_index, created_at`,
+        [signerVersionId]
+      )).rows
+    : [];
 
   const conceptDiagram = await pool.query(
     `SELECT cbr.payload
@@ -120,15 +142,26 @@ export async function loadVersionData(versionId: string): Promise<VersionData | 
     [version.projectId]
   );
 
-  const snapshot = await pool.query(
-    `SELECT ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS "sectionTitle", cbr.payload
-     FROM document_version_snapshots dvs
-     JOIN document_sections ds ON ds.id = dvs.section_id
-     JOIN content_block_revisions cbr ON cbr.id = dvs.block_revision_id
-     WHERE dvs.document_version_id = $1
-     ORDER BY chapter_sort_key(ds.chapter_no), dvs.order_index`,
-    [versionId]
-  );
+  // 블록: 확정 버전은 스냅샷, 작성 중인 문서는 지금 연결된 블록의 최신 리비전(리비전이 없는 블록은 제외 — 확정과 같은 규칙)
+  const snapshot = draft
+    ? await pool.query(
+        `SELECT ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS "sectionTitle", cbr.payload
+         FROM section_block_bindings sbb
+         JOIN document_sections ds ON ds.id = sbb.section_id
+         JOIN content_block_revisions cbr ON cbr.id = (SELECT id FROM content_block_revisions WHERE block_id = sbb.block_id ORDER BY revision_no DESC LIMIT 1)
+         WHERE ds.project_document_id = $1
+         ORDER BY chapter_sort_key(ds.chapter_no), sbb.order_index`,
+        [version.projectDocumentId]
+      )
+    : await pool.query(
+        `SELECT ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS "sectionTitle", cbr.payload
+         FROM document_version_snapshots dvs
+         JOIN document_sections ds ON ds.id = dvs.section_id
+         JOIN content_block_revisions cbr ON cbr.id = dvs.block_revision_id
+         WHERE dvs.document_version_id = $1
+         ORDER BY chapter_sort_key(ds.chapter_no), dvs.order_index`,
+        [version.id]
+      );
 
   const sections = await pool.query(
     `SELECT chapter_no AS "chapterNo", COALESCE(title_override, title) AS title
@@ -141,8 +174,8 @@ export async function loadVersionData(versionId: string): Promise<VersionData | 
 
   return {
     version,
-    history: history.rows,
-    signers: signers.rows,
+    history,
+    signers,
     conceptImageUrl: conceptDiagram.rows[0]?.payload?.assetUrl as string | undefined,
     snapshot: snapshot.rows,
     sections: sections.rows,

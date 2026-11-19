@@ -104,6 +104,7 @@ CREATE TABLE section_templates (
 -- =========================================================
 
 CREATE TABLE projects (
+  id_rules       JSONB, -- 식별자 규칙(접두어·구분 기호), NULL이면 기본값
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name           TEXT NOT NULL, -- 사업명(=장비명, 적용범위식별 표의 장비명으로 그대로 사용)
   model_no       TEXT, -- 모델번호
@@ -153,6 +154,7 @@ CREATE TABLE document_sections (
   order_index            INT NOT NULL DEFAULT 0,
   generated_kind         TEXT, -- NULL이 아니면 구성(CSC/CSU)에서 자동 생성된 절(services/unitSections.ts)
   generated_unit_id      UUID REFERENCES software_units(id) ON DELETE SET NULL,
+  generated_key          TEXT, -- 자동 생성 절의 대상이 요구사항·시험일 때 그 식별자(services/requirementDocs.ts)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (project_document_id, chapter_no)
 );
@@ -188,6 +190,7 @@ CREATE TABLE devices (
   name        TEXT NOT NULL,
   drawing_no  TEXT,
   part_no     TEXT,
+  id_code     TEXT, -- 식별자에 쓰는 CSCI 약어(예: SRV). NULL이면 장비 식별자에서 만든다
   parent_device_id TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 하드웨어 패밀리 트리의 상위 장비(없으면 최상위)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -418,7 +421,57 @@ CREATE TABLE requirement_items (
   description            TEXT,
   parent_requirement_id  TEXT REFERENCES requirement_items(id) ON DELETE SET NULL,
   -- NULL이면 이 요구사항 자체가 최상위(체계) 요구사항, 값이 있으면 그 상위 요구사항의 하위(CSCI) 요구사항.
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
+  title            TEXT, -- 요구사항 제목(SRS 표의 [제목]). 본문은 description
+  source           TEXT, -- 출처
+  subcategory      TEXT, -- 세부 구분(SRS의 절을 정한다, services/requirementSections.ts)
+  design_overview  TEXT, -- 설계 결정사항: 구현 개요(SDD 2.7.x)
+  design_decisions TEXT, -- 설계 결정사항: 한 줄에 한 항목
+  source_ref       TEXT, -- 출처의 항목 번호(제안요청서·ROC 등의 조항)
+  verification_methods TEXT, -- 검증 방법(만족여부 판단 방법) 코드 목록 'DEMO,TEST,ANALYSIS,INSPECTION'(services/verification.ts)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 상위 요구사항(여러 개). requirement_items.parent_requirement_id는 첫 상위 요구사항으로 맞춰 둔다(services/requirementParents.ts).
+CREATE TABLE requirement_parents (
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requirement_id         TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  parent_requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, parent_requirement_id)
+);
+
+-- 요구사항 기준선(검토회의 시점의 요구사항·시험·연결 스냅숏). 기록이므로 지우지 않는다(services/requirementBaselines.ts).
+CREATE TABLE requirement_baselines (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  milestone   TEXT NOT NULL CHECK (milestone IN ('SRR','SFR','SSR','PDR','CDR','TRR')),
+  name        TEXT NOT NULL,
+  note        TEXT,
+  snapshot    JSONB NOT NULL,
+  requirement_count INTEGER NOT NULL DEFAULT 0, -- 스냅숏의 요구사항 수(목록에서 스냅숏을 읽지 않으려고)
+  test_count  INTEGER NOT NULL DEFAULT 0,
+  created_by  UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_requirement_baselines_project ON requirement_baselines(project_id, created_at);
+
+-- Use Case(등록·요구사항 연결·목록). 식별자(code)는 프로젝트 안에서만 유일하다(routes/useCases.ts).
+CREATE TABLE use_cases (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  code        TEXT NOT NULL, -- 'UC-AAA-SFR-001'
+  name        TEXT,
+  category    requirement_category,
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (project_id, code)
+);
+CREATE TABLE requirement_use_cases (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requirement_id  TEXT NOT NULL REFERENCES requirement_items(id) ON DELETE CASCADE,
+  use_case_id     UUID NOT NULL REFERENCES use_cases(id) ON DELETE CASCADE,
+  UNIQUE (requirement_id, use_case_id)
 );
 
 CREATE TABLE design_items (
@@ -426,6 +479,9 @@ CREATE TABLE design_items (
   project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   type        design_item_type NOT NULL,
   description TEXT,
+  category    requirement_category, -- 기능구분(식별자에 들어간다)
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -434,6 +490,18 @@ CREATE TABLE test_cases (
   project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   status      test_case_status NOT NULL DEFAULT 'NOT_STARTED',
   description TEXT,
+  category    requirement_category, -- 기능구분(식별자에 들어간다)
+  device_id   TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 담당 CSCI(선택)
+  software_unit_id UUID REFERENCES software_units(id) ON DELETE SET NULL, -- 담당 CSC/CSU(선택)
+  purpose        TEXT, -- 개요 및 목적. 시험명은 description
+  assumptions    TEXT, -- 가정 및 제약사항
+  problems       TEXT, -- 직면한 문제점
+  test_date      TEXT, -- 시험일시(적은 그대로)
+  test_place     TEXT,
+  tester         TEXT,
+  witness        TEXT,
+  result_summary TEXT, -- 시험결과 요약
+  test_spec      JSONB, -- 고정 표(선행 조건·입력자료·예상 결과·평가 기준)와 시험 절차(services/testSpec.ts)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -513,6 +581,17 @@ CREATE TABLE project_schedule_items (
 CREATE INDEX idx_schedule_items_project ON project_schedule_items(project_id, sort_order);
 
 -- 감사 로그: 누가 언제 무엇을 했는지(로그인, 확정, 승인, 권한 변경 등). 비밀번호 같은 비밀은 남기지 않는다.
+
+-- 프로젝트 이전(내보내기·가져오기·병합): 다른 설치에서 가져온 행의 "처음 만든 곳의 id". project 행은 프로젝트 계보 id.
+CREATE TABLE entity_origins (
+  project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  entity_type TEXT NOT NULL,
+  local_id    TEXT NOT NULL,
+  origin_id   TEXT NOT NULL,
+  PRIMARY KEY (project_id, entity_type, local_id)
+);
+CREATE UNIQUE INDEX entity_origins_origin_uq ON entity_origins (project_id, entity_type, origin_id);
+
 CREATE TABLE audit_logs (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   at          TIMESTAMPTZ NOT NULL DEFAULT now(),

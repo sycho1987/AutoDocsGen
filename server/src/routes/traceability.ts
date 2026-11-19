@@ -1,10 +1,13 @@
+import { refreshRequirementDocs } from "../services/requirementDocs";
+import { parseMethods } from "../services/verification";
+import { loadParents } from "../services/requirementParents";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { asyncHandler, conflictOnUnique, notFound, parseBody, unprocessable } from "../http";
 
 // 추적 연결(요구사항↔설계↔시험)과 추적성 매트릭스. 식별자 관리는 traceabilityItems.ts.
-export const traceabilityRouter = Router();
+export const traceabilityRouter = Router({ caseSensitive: true });
 
 const LinkUpdate = z.object({
   requirementId: z.string().min(1).optional(),
@@ -26,13 +29,23 @@ const LinkCreate = z.object({
 traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(async (req, res) => {
   const categoryFilter = req.query.category as string | undefined;
   const coverageFilter = req.query.coverage as string | undefined;
+  const deviceFilter = req.query.deviceId as string | undefined; // 담당 CSCI로 거르기(빈 값 = 전체, "none" = 체계 수준)
 
   const reqParams: any[] = [req.params.projectId];
-  let reqSql = `SELECT id, project_id AS "projectId", category, description, parent_requirement_id AS "parentRequirementId" FROM requirement_items WHERE project_id = $1`;
+  let reqSql = `SELECT r.id, r.project_id AS "projectId", r.category, r.description, r.parent_requirement_id AS "parentRequirementId",
+       r.title, r.source, r.source_ref AS "sourceRef", r.verification_methods AS "verificationMethods", r.subcategory, r.design_overview AS "designOverview", r.design_decisions AS "designDecisions",
+       r.device_id AS "deviceId", r.software_unit_id AS "softwareUnitId", d.name AS "deviceName", su.name AS "softwareUnitName"
+     FROM requirement_items r LEFT JOIN devices d ON d.id = r.device_id LEFT JOIN software_units su ON su.id = r.software_unit_id WHERE r.project_id = $1`;
   if (categoryFilter) {
     reqParams.push(categoryFilter);
-    reqSql += ` AND category = $${reqParams.length}`;
+    reqSql += ` AND r.category = $${reqParams.length}`;
   }
+  if (deviceFilter === "none") reqSql += ` AND r.device_id IS NULL`;
+  else if (deviceFilter) {
+    reqParams.push(deviceFilter);
+    reqSql += ` AND r.device_id = $${reqParams.length}`;
+  }
+  reqSql += ` ORDER BY r.id`;
   const requirements = await pool.query(reqSql, reqParams);
   const reqIds = requirements.rows.map((r) => r.id);
 
@@ -49,7 +62,7 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   const testIds = [...new Set(links.map((l) => l.testId).filter(Boolean))];
 
   const designs = designIds.length
-    ? (await pool.query(`SELECT id, project_id AS "projectId", type, description FROM design_items WHERE id = ANY($1)`, [designIds])).rows
+    ? (await pool.query(`SELECT id, project_id AS "projectId", type, category, description FROM design_items WHERE id = ANY($1)`, [designIds])).rows
     : [];
   const tests = testIds.length
     ? (await pool.query(`SELECT id, project_id AS "projectId", description FROM test_cases WHERE id = ANY($1)`, [testIds])).rows
@@ -57,7 +70,13 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   const designById = new Map(designs.map((d) => [d.id, d]));
   const testById = new Map(tests.map((t) => [t.id, t]));
 
-  let rows = requirements.rows.map((requirement) => {
+  // 상위 요구사항(여러 개)과, 이 요구사항을 상위로 둔 요구사항(체계 요구사항의 할당 대상)
+  const parents = await loadParents(pool, req.params.projectId);
+  const children = new Map<string, string[]>();
+  for (const [child, list] of parents) for (const p of list) (children.get(p) ?? children.set(p, []).get(p)!).push(child);
+
+  let rows = requirements.rows.map((r) => {
+    const requirement = { ...r, verificationMethods: parseMethods(r.verificationMethods), parentRequirementIds: parents.get(r.id) ?? [], allocatedTo: (children.get(r.id) ?? []).sort() };
     const myLinks = links.filter((l) => l.requirementId === requirement.id);
     const rowDesigns = [...new Set(myLinks.map((l) => l.designId).filter(Boolean))].map((id) => designById.get(id));
     const rowTests = [...new Set(myLinks.map((l) => l.testId).filter(Boolean))].map((id) => testById.get(id));
@@ -65,7 +84,8 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
       requirement,
       designs: rowDesigns,
       tests: rowTests,
-      hasCoverageGap: rowDesigns.length === 0 && rowTests.length === 0,
+      // 체계 요구사항은 SW 요구사항에 할당되면(하위 요구사항이 있으면) 추적이 이어진 것으로 본다(설계·시험은 SW 요구사항 쪽에서 잇는다).
+      hasCoverageGap: rowDesigns.length === 0 && rowTests.length === 0 && requirement.allocatedTo.length === 0,
     };
   });
 
@@ -107,11 +127,13 @@ traceabilityRouter.post("/traceability-links", asyncHandler(async (req, res) => 
                device_id AS "deviceId", software_unit_id AS "softwareUnitId", source_file_id AS "sourceFileId"`,
     [requirementId, designId ?? null, testId ?? null, deviceId ?? null, softwareUnitId ?? null, sourceFileId ?? null]
   );
+  if (projectId) await refreshRequirementDocs(projectId);
   res.status(201).json(rows[0]);
 }));
 
 traceabilityRouter.delete("/traceability-links/:linkId", asyncHandler(async (req, res) => {
   await pool.query(`DELETE FROM traceability_links WHERE id = $1`, [req.params.linkId]);
+  if (req.access?.projectId) await refreshRequirementDocs(req.access.projectId);
   res.status(204).send();
 }));
 
@@ -166,5 +188,6 @@ traceabilityRouter.patch("/traceability-links/:linkId", asyncHandler(async (req,
       [next.requirementId, next.designId, next.testId, next.deviceId, next.softwareUnitId, req.params.linkId]
     )
     .catch(conflictOnUnique("같은 내용의 추적 연결이 이미 있습니다."));
+  if (req.access?.projectId) await refreshRequirementDocs(req.access.projectId);
   res.json(rows[0]);
 }));

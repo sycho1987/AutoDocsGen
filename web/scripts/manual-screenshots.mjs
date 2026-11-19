@@ -1,5 +1,5 @@
 // 사용자 매뉴얼(docs/manual)에 들어가는 화면 캡처를 만든다.
-//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("산출물 검증용", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
+//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("해안감시체계 시연", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
 //  - 사용: (server, web 빌드 후) node scripts/manual-screenshots.mjs
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,7 +48,7 @@ const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "script
 });
 if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);
 const P = seed.stdout.match(/projects\/([0-9a-f-]{36})/)[1];
-const PROJECT_NAME = "산출물 검증용";
+const PROJECT_NAME = "해안감시체계 시연";
 
 const token = (await (await fetch(`${BASE}/api/v1/auth/login`, {
   method: "POST", headers: { "content-type": "application/json" },
@@ -59,7 +59,8 @@ const docs = await api(`/projects/${P}/documents`);
 const docOf = (code, deviceId = null) => docs.find((d) => d.documentTypeCode === code && (d.deviceId ?? null) === deviceId);
 
 // ---- 화면 캡처 ----
-const browser = await chromium.launch({ channel: "chrome" });
+// 설치된 Google Chrome을 쓴다. CHROME_PATH가 있으면 그 실행 파일을 쓴다(서버의 PDF·도식 렌더링과 같은 변수).
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.5, locale: "ko-KR" });
 if (process.env.MANUAL_HC) await ctx.addInitScript(() => localStorage.setItem("autodocsgen_contrast", "high"));
 const page = await ctx.newPage();
@@ -103,15 +104,22 @@ await shot("03-new-project");
 await page.goto(`${BASE}/projects/${P}`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await shot("04-project-home", { fullPage: true });
+// 문서 탭: 개발 단계별로 묶인 문서 목록(상태 거르기)
+await page.goto(`${BASE}/projects/${P}?tab=docs`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+await page.getByLabel("상태로 거르기").waitFor();
+await shot("36-home-docs");
 
 // CSCI/장비: [편집] 상태 + 행 수정 입력 + CSC/CSU 구성 펼침
+await page.goto(`${BASE}/projects/${P}?tab=config`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
-await page.locator("tr", { has: page.getByRole("button", { name: "VAL-HW-001 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
+await page.locator("tr", { has: page.getByRole("button", { name: "CSS-SRV 수정" }) }).first().getByRole("button", { name: "CSC/CSU 구성" }).click();
 await page.locator(".sunken").first().waitFor();
-await page.getByRole("button", { name: "VAL-HW-001 수정" }).click();
+await page.getByRole("button", { name: "CSS-SRV 수정" }).click();
 await page.locator(".card", { has: page.getByRole("heading", { name: "CSCI/장비 목록" }) }).last().screenshot({ path: path.join(outDir, "17-devices.png") });
 console.log("shot 17-devices");
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=docs`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 
 await page.getByRole("button", { name: "산출물 현황 편집" }).click();
@@ -120,7 +128,7 @@ await page.locator(".card", { has: page.getByRole("heading", { name: "산출물 
 console.log("shot 05-tailoring-edit");
 
 // 프로젝트 일정 카드: 읽기(간트 타임라인 + 표)와 편집 상태
-await page.reload();
+await page.goto(`${BASE}/projects/${P}?tab=schedule`);
 await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
 const scheduleCard = page.locator("#card-schedule");
 await scheduleCard.scrollIntoViewIfNeeded();
@@ -132,17 +140,54 @@ await page.waitForTimeout(300);
 await scheduleCard.screenshot({ path: path.join(outDir, "25-schedule-edit.png") });
 console.log("shot 25-schedule-edit");
 
+// 도식 카드: 한 문서(SDD)로 거른 목록과 내려받기 버튼
+await page.goto(`${BASE}/projects/${P}?tab=diagrams`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+const diagramsCard = page.locator("#card-diagrams");
+{
+  // SDD로 거른다(옵션 이름은 "SDD …")
+  const options = diagramsCard.getByLabel("문서").locator("option");
+  const labels = await options.allTextContents();
+  const i = Math.max(1, labels.findIndex((l) => l.startsWith("SDD")));
+  await diagramsCard.getByLabel("문서").selectOption(await options.nth(i).getAttribute("value"));
+}
+await diagramsCard.scrollIntoViewIfNeeded();
+await page.waitForTimeout(500);
+await diagramsCard.screenshot({ path: path.join(outDir, "30-diagrams-card.png") });
+console.log("shot 30-diagrams-card");
+
+// 프로젝트 이전 카드와 합치기 미리보기: 이 서버에서 내보낸 파일을 같은 프로젝트에 합쳐 보는 화면(바뀐 것이 없으면 모두 "같음")
+await page.goto(`${BASE}/projects/${P}?tab=settings`);
+await page.getByRole("heading", { name: PROJECT_NAME }).waitFor();
+const transferCard = page.locator("#card-transfer");
+await transferCard.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await transferCard.screenshot({ path: path.join(outDir, "31-transfer-card.png") });
+console.log("shot 31-transfer-card");
+const pkgFile = path.join(os.tmpdir(), `autodocsgen-manual-pkg-${process.pid}.zip`);
+fs.writeFileSync(pkgFile, Buffer.from(await (await fetch(`${BASE}/api/v1/projects/${P}/package`, { headers: { authorization: `Bearer ${token}` } })).arrayBuffer()));
+await transferCard.getByRole("button", { name: "이전 파일 합치기" }).click();
+const mergeDialog = page.getByRole("dialog", { name: /이전 파일 합치기/ });
+await mergeDialog.locator("input[type=file]").setInputFiles(pkgFile);
+await mergeDialog.getByRole("button", { name: "미리보기" }).click();
+await mergeDialog.getByText(/미리보기입니다/).waitFor();
+await page.waitForTimeout(500);
+await mergeDialog.screenshot({ path: path.join(outDir, "32-transfer-merge-preview.png") });
+console.log("shot 32-transfer-merge-preview");
+fs.rmSync(pkgFile, { force: true });
+await page.keyboard.press("Escape");
+
 // 문서 편집기
 const open = async (doc, chapter) => {
   await page.goto(`${BASE}/projects/${P}/documents/${doc.id}`);
   await page.locator(".section-tree-item").first().waitFor();
   if (chapter) await page.locator(".section-tree-item", { hasText: new RegExp(`^${chapter.replace(/\./g, "\\.")} `) }).click();
 };
-await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await open(docOf("SDD"), "1.2");
 await shot("06-editor");
-await open(docOf("SDD", "VAL-HW-001"), "1.2.1");
+await open(docOf("SDD"), "1.2.1");
 await shot("28-editor-locked");
-await open(docOf("SDD", "VAL-HW-001"), "3.1");
+await open(docOf("SDD"), "3.1");
 await shotPanel("07-editor-auto-structure");
 await open(docOf("IDD"), "3.1.1.1.2");
 await shot("08-editor-table");
@@ -161,7 +206,7 @@ await page.getByRole("complementary").waitFor();
 await shot("22-help-panel");
 await page.getByRole("button", { name: /접어두기/ }).click();
 
-await open(docOf("SDD", "VAL-HW-001"), "1.2");
+await open(docOf("SDD"), "1.2");
 await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
 await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();
 await shot("12-version-panel");
@@ -178,16 +223,56 @@ await shot("15-preview");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
-await page.goto(`${BASE}/projects/${P}/traceability`);
-await page.getByRole("heading", { name: "요구사항 추적표" }).waitFor();
+// 확정하지 않은 문서(STD, TRR 준비 중): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
+await open(docOf("STD"), "4.2");
+await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+await page.getByLabel("내보낼 내용").waitFor();
+await shot("33-export-draft");
+await page.getByRole("button", { name: /작성 중 HTML 미리보기/ }).click();
+await page.frameLocator("iframe.preview-frame").getByText("작성 중(미확정)").first().waitFor();
+await shot("34-preview-draft");
+await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
+await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+// 요구사항 화면: 추적표 탭(전체 매트릭스), 이어서 관리 탭(식별자 규칙·식별자 목록)
+await page.goto(`${BASE}/projects/${P}/requirements?tab=trace`);
+await page.getByRole("heading", { name: "추적표", exact: true }).waitFor();
 await shot("16-traceability", { fullPage: true });
+await page.goto(`${BASE}/projects/${P}/requirements?tab=manage`);
+await page.getByRole("heading", { name: "식별자 목록" }).waitFor();
+// 식별자 규칙·점검·일괄 재부여 창
+await page.getByRole("button", { name: "식별자 규칙 규칙·점검" }).click();
+const rulesDialog = page.getByRole("dialog", { name: /식별자 규칙/ });
+await rulesDialog.getByText("규칙 점검").first().waitFor();
+await page.waitForTimeout(500);
+await rulesDialog.screenshot({ path: path.join(outDir, "35-id-rules.png") });
+console.log("shot 35-id-rules");
+await rulesDialog.getByRole("button", { name: "닫기" }).click();
 // 요구사항 식별자 관리 창(목록 + 추가/수정/삭제)
 await page.getByRole("button", { name: "요구사항 식별자 편집" }).click();
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).waitFor();
-await page.getByRole("button", { name: /R-VCS-SFR-001 수정/ }).click();
+await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).getByRole("button", { name: /^R-SRV-SFR-\d{3} 수정$/ }).first().click(); // 식별자는 규칙대로 자동 부여된 것
 await page.getByRole("dialog", { name: "요구사항 식별자 관리" }).screenshot({ path: path.join(outDir, "23-trace-dialog.png") });
 console.log("shot 23-trace-dialog");
 await page.keyboard.press("Escape");
+
+// 요구사항 화면: 개요(검토회의 준비도·CSCI별 현황·기준선), SW 요구사항 탭(바로 고치는 표)
+await page.goto(`${BASE}/projects/${P}/requirements`);
+await page.getByRole("heading", { name: "검토회의 준비도" }).waitFor();
+await page.waitForTimeout(500);
+await shot("40-requirements-overview", { fullPage: true });
+await page.goto(`${BASE}/projects/${P}/requirements?tab=software`);
+await page.getByRole("heading", { name: "SW 요구사항 · SRS" }).waitFor();
+await page.waitForTimeout(500);
+await shot("41-requirements-software");
+// 일정 탭: 일정 아래 검토회의 준비도, 다음 회의(CDR)를 펼쳐 확인 항목과 발표자료 초안
+await page.goto(`${BASE}/projects/${P}?tab=schedule`);
+const readinessCard = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
+await readinessCard.getByRole("button", { name: /^CDR/ }).click();
+await readinessCard.getByRole("button", { name: "발표자료(PPTX) 내려받기" }).waitFor();
+await page.waitForTimeout(300);
+await readinessCard.screenshot({ path: path.join(outDir, "42-review-readiness.png") });
+console.log("shot 42-review-readiness");
 
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());

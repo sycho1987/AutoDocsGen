@@ -1,3 +1,4 @@
+import { syncRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -10,7 +11,7 @@ import { asyncHandler, conflictOnUnique, notFound, parseBody, withTransaction } 
 
 
 // 프로젝트의 산출문서: 목록·CSCI 전용 문서 추가/삭제·테일러링(PUT)·상세 조회. 절은 documentSections.ts, 버전·점검은 documentVersions.ts.
-export const documentsRouter = Router();
+export const documentsRouter = Router({ caseSensitive: true });
 const PROJECT_DOC_STATUS = [
   "TAILORED_OUT",
   "PLANNED",
@@ -70,7 +71,7 @@ documentsRouter.post("/projects/:projectId/documents/instances", asyncHandler(as
     const substitutionTokens = await getSubstitutionTokens(client, projectId);
     await seedDocumentSections(client, doc.id, documentTypeCode, substitutionTokens);
     await autoPopulateStructureSection(client, doc.id, documentTypeCode, deviceId, projectId);
-    await autoPopulateTraceabilitySections(client, doc.id, documentTypeCode, deviceId);
+    await autoPopulateTraceabilitySections(client, doc.id, documentTypeCode, deviceId, projectId);
 
     return { ...doc, deviceName: device.rows[0].name };
   }).catch(conflictOnUnique("해당 CSCI에 이미 같은 종류의 문서가 있습니다."));
@@ -128,7 +129,7 @@ documentsRouter.put("/projects/:projectId/documents", asyncHandler(async (req, r
       if (item.status !== "TAILORED_OUT") {
         await seedDocumentSections(client, doc.id, item.documentTypeCode, substitutionTokens);
         await autoPopulateStructureSection(client, doc.id, item.documentTypeCode, doc.deviceId, projectId);
-        await autoPopulateTraceabilitySections(client, doc.id, item.documentTypeCode, doc.deviceId);
+        await autoPopulateTraceabilitySections(client, doc.id, item.documentTypeCode, doc.deviceId, projectId);
       }
 
       result.push(doc);
@@ -165,6 +166,9 @@ documentsRouter.get("/projects/:projectId/documents/:documentId", asyncHandler(a
   if (doc.documentTypeCode === "SDP") await syncConceptImage(pool, req.params.projectId).catch(() => 0);
   // 구성(CSC/CSU)을 등록하기 전에 만든 SDD도 열 때 목차(3.2.2.x·4.1.x)가 구성을 따라가게 한다.
   if (doc.documentTypeCode === "SDD") await syncUnitSections(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: "SDD", deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[unitSections]", err instanceof Error ? err.message : err));
+
+  // 요구사항을 등록한 뒤에 만든 것이 아닌 문서도 열 때 요구사항 자료를 따라가게 한다(services/requirementDocs.ts).
+  await syncRequirementDocs(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: doc.documentTypeCode, deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[requirements]", err instanceof Error ? err.message : err));
 
   const sectionsResult = await pool.query(
     `SELECT ds.id, ds.project_document_id AS "projectDocumentId", ds.template_section_id AS "templateSectionId",

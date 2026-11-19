@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Project } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { ProgressRing } from "../components/ProgressRing";
+import { ProjectImportDialog } from "../components/ProjectImportDialog";
 import { projectListHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 
@@ -11,6 +12,8 @@ export function ProjectListPage() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const role = useAuth().user?.role;
+  const navigate = useNavigate();
+  const [importing, setImporting] = useState(false);
   const canCreate = role === "AUTHOR" || role === "ADMIN"; // 서버 권한표의 CREATE_PROJECT와 같다
   useHelp(useMemo(() => projectListHelp(canCreate), [canCreate]));
 
@@ -29,11 +32,26 @@ export function ProjectListPage() {
           <p>산출문서를 관리할 프로젝트를 선택하거나 새로 만드세요.</p>
         </div>
         {canCreate && (
-          <Link to="/projects/new" className="btn btn-primary">
-            + 새 프로젝트
-          </Link>
+          <div className="row">
+            <button type="button" className="btn btn-tertiary" onClick={() => setImporting(true)}>
+              이전 파일 가져오기
+            </button>
+            <Link to="/projects/new" className="btn btn-primary">
+              + 새 프로젝트
+            </Link>
+          </div>
         )}
       </div>
+      {importing && (
+        <ProjectImportDialog
+          mode="new"
+          onClose={() => setImporting(false)}
+          onDone={(report) => {
+            setImporting(false);
+            if (report.project.id) navigate(`/projects/${report.project.id}`);
+          }}
+        />
+      )}
 
       {error && <div role="alert" className="banner banner-danger mb-4">{error}</div>}
       {projects === null && !error && <p>불러오는 중...</p>}

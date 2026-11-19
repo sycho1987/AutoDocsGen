@@ -30,14 +30,18 @@ export interface HwpxTemplate {
 
 const cache = new Map<string, HwpxTemplate | null>();
 
-export function loadHwpxTemplate(code: string): HwpxTemplate | null {
-  if (cache.has(code)) return cache.get(code)!;
-  const dir = path.join(ASSET_ROOT, code.replace(/[^A-Za-z0-9]/g, ""));
-  let tpl: HwpxTemplate | null = null;
+/**
+ * 문서 종류별 조각이 없을 때(개별 서식 파일이 없는 문서) 쓰는 공통 조각. 별첨1-2 "7. 기술문서 작성서식 예"의 표지·경고·이력서·목차 견본에서
+ * 뽑았고(assets/hwpx/COMMON, build_hwpx_templates.py), 견본이 SDD라서 문서 이름만 바꿔 쓴다.
+ */
+const DONOR = { code: "COMMON", nameKr: "소프트웨어설계기술서" };
+
+function readTemplate(dirName: string): HwpxTemplate | null {
+  const dir = path.join(ASSET_ROOT, dirName.replace(/[^A-Za-z0-9]/g, ""));
   try {
     const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
     const meta = JSON.parse(read("meta.json")) as { bins: { id: string; file: string; mime: string }[] };
-    tpl = {
+    return {
       header: read("header.xml"),
       frontXml: read("front.xml"),
       leadXml: read("lead.xml"),
@@ -45,7 +49,23 @@ export function loadHwpxTemplate(code: string): HwpxTemplate | null {
       bins: meta.bins.map((b) => ({ ...b, data: fs.readFileSync(path.join(dir, "bin", b.file)) })),
     };
   } catch {
-    tpl = null;
+    return null;
+  }
+}
+
+/**
+ * 문서 종류의 한글 서식 조각을 읽는다. 개별 서식 파일(.hwpx)이 없는 문서(별첨1-2 표준 목차만 있는 문서)는
+ * 별첨1-2의 공통 조각(COMMON)에서 문서 이름만 바꿔 쓴다. 공통 조각도 없으면 null.
+ */
+export function loadHwpxTemplate(code: string, names?: { nameKr: string }): HwpxTemplate | null {
+  if (cache.has(code)) return cache.get(code)!;
+  let tpl = readTemplate(code);
+  if (!tpl && names) {
+    const donor = readTemplate(DONOR.code);
+    if (donor) {
+      const swap = (xml: string) => xml.split(DONOR.nameKr).join(names.nameKr);
+      tpl = { ...donor, header: swap(donor.header), frontXml: swap(donor.frontXml), leadXml: swap(donor.leadXml), tocXml: swap(donor.tocXml) };
+    }
   }
   cache.set(code, tpl);
   return tpl;
@@ -158,20 +178,20 @@ export interface TemplateContext {
   org: string;
 }
 
-/** 자리표시자 → 프로젝트 값. 문단 하나의 글자를 받아 새 글자를 돌려준다. */
+/** 자리표시자 → 프로젝트 값. 문단 하나의 글자를 받아 새 글자를 돌려준다. 값은 함수로 넣는다(값에 든 `$&`·`$1`이 치환 문법으로 해석되지 않게). */
 export function replacePlaceholders(text: string, c: TemplateContext): string {
   let t = text;
-  t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), c.code);
-  t = t.replace(/AAA체계(\s*AAC-601K)?/g, c.system);
-  t = t.replace("장비명 또는 구성품명", c.system);
-  t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", `${c.nameKr}(${c.vShort})`);
-  t = t.replace(/\(v\d+(?:\.\d+)*\)/g, `(${c.vShort})`);
-  t = t.replace(/\(Ver\s*\d+(?:\.\d+)*\)/g, `(${c.versionNo})`);
-  t = t.replace(/^\s*\([A-Za-z][A-Za-z ,\-:&]*\)\s*$/, `(${c.nameEn})`);
-  t = t.replace(/(제정일자\s*:\s*)YYYY\.MM\.DD/, `$1${c.firstDate}`);
-  t = t.replace(/(개정일자\s*:\s*)YYYY\.MM\.DD/, `$1${c.revisionDate}`);
-  t = t.replace(/^(\s*)YYYY\.MM\.DD(\s*)$/, `$1${c.publishDate}$2`);
-  t = t.replace(/방\s*위\s*사\s*업\s*청\s*\d*\s*팀?/, c.org);
+  t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), () => c.code);
+  t = t.replace(/AAA체계(\s*\(?\s*AAC-601K\s*\)?)?/g, () => c.system);
+  t = t.replace("장비명 또는 구성품명", () => c.system);
+  t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", () => `${c.nameKr}(${c.vShort})`);
+  t = t.replace(/\(v\d+(?:\.\d+)*\)/g, () => `(${c.vShort})`);
+  t = t.replace(/\(Ver\s*\d+(?:\.\d+)*\)/g, () => `(${c.versionNo})`);
+  t = t.replace(/^\s*\([A-Za-z][A-Za-z ,\-:&]*\)\s*$/, () => `(${c.nameEn})`);
+  t = t.replace(/(제정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.firstDate);
+  t = t.replace(/(개정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.revisionDate);
+  t = t.replace(/^(\s*)YYYY\.MM\.DD(\s*)$/, (_m, a: string, b: string) => a + c.publishDate + b);
+  t = t.replace(/방\s*위\s*사\s*업\s*청\s*\d*\s*팀?/, () => c.org);
   return t;
 }
 

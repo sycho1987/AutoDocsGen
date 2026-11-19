@@ -8,7 +8,7 @@ import { asyncHandler, notFound, parseBody } from "../http";
 
 
 // 문서 버전 확정·조회·미리보기·작성 규칙 점검.
-export const documentVersionsRouter = Router();
+export const documentVersionsRouter = Router({ caseSensitive: true });
 // 작성자/검토자/승인자는 버전 확정과 별개로, 문서 편집기의 별도 팝업(서명자 관리)에서 관리한다
 // (server/src/routes/review.ts의 document_version_signers CRUD).
 const DocumentVersionCreate = z.object({
@@ -60,8 +60,16 @@ documentVersionsRouter.get("/document-versions/:versionId", asyncHandler(async (
   res.json({ ...version, snapshot: snapshotResult.rows });
 }));
 
+// HTML 미리보기: 확정 버전, 또는 문서의 작성 중인 현재 내용(확정·검토·승인 없이 볼 수 있다).
 documentVersionsRouter.get("/document-versions/:versionId/preview", asyncHandler(async (req, res) => {
   const html = await renderDocumentVersionHtml(req.params.versionId);
+  if (!html) throw notFound();
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(html);
+}));
+
+documentVersionsRouter.get("/documents/:documentId/preview", asyncHandler(async (req, res) => {
+  const html = await renderDocumentVersionHtml({ documentId: req.params.documentId });
   if (!html) throw notFound();
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.send(html);

@@ -2,14 +2,15 @@ import { Router } from "express";
 import { pool } from "../db";
 import { asyncHandler } from "../http";
 
-export const documentTypesRouter = Router();
+export const documentTypesRouter = Router({ caseSensitive: true });
 
 documentTypesRouter.get("/", asyncHandler(async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT code, name_kr AS "nameKr", name_en AS "nameEn",
             default_target AS "defaultTarget",
             standardization_required AS "standardizationRequired",
-            mergeable_into AS "mergeableInto"
+            mergeable_into AS "mergeableInto",
+            display_order AS "displayOrder"
      FROM document_type_templates ORDER BY display_order, code`
   );
   res.json(rows.map((r) => ({ ...r, defaultTarget: Boolean(r.defaultTarget), standardizationRequired: Boolean(r.standardizationRequired) })));

@@ -2,6 +2,7 @@ import { QueryableClient } from "../db";
 import { syncConceptImage } from "./conceptImage";
 import { runGenerators } from "./generators";
 import { syncUnitSections } from "./unitSections";
+import { syncRequirementDocs } from "./requirementDocs";
 import { tailoringSummary } from "./tailoring";
 
 // 문서를 만들거나 열 때, 구성·테일러링·추적성 데이터에서 자동으로 채우는 절(SDD 3.1, SCS 3, 추적표 장, SDP 3.2).
@@ -106,24 +107,12 @@ export async function autoPopulateTraceabilitySections(
   client: QueryableClient,
   documentId: string,
   documentTypeCode: string,
-  deviceId: string | null
+  deviceId: string | null,
+  projectId: string
 ) {
+  // SRS·SDD·STD: 요구사항·시험 자료에서 해당 장절과 추적성 표를 만든다(services/requirementDocs.ts).
+  await syncRequirementDocs(client, { id: documentId, projectId, documentTypeCode, deviceId });
   if (!deviceId) return;
-
-  if (documentTypeCode === "SRS") {
-    const rows = await client.query(
-      `SELECT DISTINCT r.id, r.parent_requirement_id AS "parentRequirementId"
-       FROM traceability_links tl JOIN requirement_items r ON r.id = tl.requirement_id
-       WHERE tl.device_id = $1 ORDER BY r.id`,
-      [deviceId]
-    );
-    if (rows.rowCount === 0) return;
-    await addGeneratedBlock(client, documentId, "3", "TABLE", {
-      columns: ["체계요구사항ID", "CSCI 요구사항ID", "비고"],
-      rows: rows.rows.map((r) => [r.parentRequirementId ?? "", r.id, ""]),
-      caption: "요구사항 추적 예시",
-    });
-  }
 
   if (documentTypeCode === "IDD") {
     const rows = await client.query(
@@ -152,20 +141,6 @@ export async function autoPopulateTraceabilitySections(
       columns: ["요구사항ID", "데이터베이스/소프트웨어 단위"],
       rows: rows.rows.map((r) => [r.requirementId, r.unitName]),
       caption: "요구사항 추적표 예시",
-    });
-  }
-
-  if (documentTypeCode === "STD") {
-    const rows = await client.query(
-      `SELECT DISTINCT test_id AS "testId", requirement_id AS "requirementId"
-       FROM traceability_links WHERE device_id = $1 AND test_id IS NOT NULL ORDER BY test_id`,
-      [deviceId]
-    );
-    if (rows.rowCount === 0) return;
-    await addGeneratedBlock(client, documentId, "9", "TABLE", {
-      columns: ["시험ID", "CSCI 요구사항ID"],
-      rows: rows.rows.map((r) => [r.testId, r.requirementId]),
-      caption: "요구사항-시험 추적 예시",
     });
   }
 }

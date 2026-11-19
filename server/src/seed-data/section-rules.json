@@ -1,5 +1,5 @@
 {
- "_comment": "절 단위 작성 규칙(초안). 기본값은 REQUIRED(필수, 삭제 불가)이며, 여기 적힌 절만 예외다. 근거는 별첨 양식의 작성 가이드 문구이고 사업관리부서 협의 결과에 따라 프로젝트에서 조정한다. 검토 결과는 docs/tailoring-rules-review.md 참고.",
+ "_comment": "절 단위 작성 규칙(초안). 기본값은 REQUIRED(필수, 삭제 불가)이며, 여기 적힌 절만 예외다. 근거는 별첨 양식의 작성 가이드 문구이고 사업관리부서 협의 결과에 따라 프로젝트에서 조정한다. 검토 결과는 docs/rules/tailoring-rules.md 참고.",
  "sections": [
   {
    "doc": "SDP",
@@ -1025,6 +1025,83 @@
    "level": "OPTIONAL",
    "ruleNote": "구매/공개 소프트웨어가 있는 경우에 획득절차·설치절차를 부록으로 제공한다(없으면 작성하지 않는다)",
    "evidence": "양식 PDF(SCS): \"구매소프트웨어가 있을 경우 획득절차 및 설치절차를 부록으로 제공한다\" — 시드 가이드 문구에는 없어 PDF 대조로 보완"
+  },
+  {
+   "doc": "SSRS",
+   "chapterNo": "6.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "SSDD",
+   "chapterNo": "6.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "ICD",
+   "chapterNo": "7.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "SUM",
+   "chapterNo": "6.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "SCOM",
+   "chapterNo": "7.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "STrP",
+   "chapterNo": "7.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "OTESP",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "OTESR",
+   "chapterNo": "6.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "SIR",
+   "chapterNo": "4.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "COM",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
+  },
+  {
+   "doc": "CPM",
+   "chapterNo": "5.2",
+   "title": "기타 참고자료",
+   "naAllowed": true,
+   "evidence": "다른 문서의 동일한 \"기타 참고자료\" 절과 같은 성격(이 문서의 표준 목차에는 기재 없음)"
   }
  ]
 }

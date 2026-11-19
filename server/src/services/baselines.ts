@@ -38,9 +38,13 @@ export async function upsertBaseline(
 ) {
   const { baselineType, approvingBody, documentVersionIds } = input;
   return withTransaction(async (client) => {
-    const statuses = await client.query(`SELECT id, status FROM document_versions WHERE id = ANY($1)`, [documentVersionIds]);
-    const notApproved = statuses.rows.filter((r) => r.status !== "APPROVED");
-    if (notApproved.length > 0 || statuses.rowCount !== documentVersionIds.length) {
+    // 이 프로젝트의 문서 버전만 넣을 수 있다(다른 프로젝트의 버전 id를 끼워 넣지 못하게).
+    const statuses = await client.query(
+      `SELECT dv.id, dv.status, pd.project_id AS "projectId" FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE dv.id = ANY($1)`,
+      [documentVersionIds]
+    );
+    const notApproved = statuses.rows.filter((r) => r.status !== "APPROVED" || r.projectId !== projectId);
+    if (notApproved.length > 0 || statuses.rows.length !== new Set(documentVersionIds).size) {
       throw conflict("포함하려는 문서버전 중 APPROVED가 아니거나 존재하지 않는 버전이 있습니다.");
     }
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import { AuthImage } from "../components/AuthImage";
 import type {
   ContentBlock,
   Device,
@@ -10,29 +9,31 @@ import type {
   ProjectProgress,
   Project,
   ProjectDocument,
-  ScheduleItem,
 } from "../api/types";
-import { Breadcrumb } from "../components/Breadcrumb";
-import { EditCard, EditFooter, OpenLink } from "../components/EditCard";
-import { ProgressBar } from "../components/ProgressBar";
+import { EditCard } from "../components/EditCard";
 import { ProgressRing } from "../components/ProgressRing";
-import { StatusBadge } from "../components/StatusBadge";
-import { FileUploadButton } from "../components/FileUploadButton";
 import { projectHomeHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { HelpOpenButton } from "../help/HelpPanel";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
+import { ConceptCard } from "./project-home/ConceptCard";
+import { DocumentsCard } from "./project-home/DocumentsCard";
 import { ScheduleCard } from "./project-home/ScheduleCard";
+import { RequirementsCard, ReviewReadinessCard } from "./project-home/RequirementsCard";
+import { DiagramsCard } from "./project-home/DiagramsCard";
 import { MembersCard } from "./project-home/MembersCard";
-import { AddCsciDocumentForm } from "./project-home/AddCsciDocumentForm";
+import { HwpImportCard } from "./project-home/HwpImportCard";
+import { TransferCard } from "./project-home/TransferCard";
 import { useDevices } from "./project-home/useDevices";
 import { DeviceManager } from "./project-home/DeviceManager";
-import { DocSelectionPanel } from "./project-home/DocSelectionPanel";
 import { GlossaryEditor } from "./project-home/GlossaryEditor";
 import { ProjectInfoCard, type ProjectFields } from "./project-home/ProjectInfoCard";
-import { HomeNav, type HomeNavItem } from "./project-home/HomeNav";
+import { OverviewTab } from "./project-home/OverviewTab";
+import { Tabs, type TabItem } from "../components/Tabs";
+
+const HOME_TABS = ["overview", "schedule", "docs", "config", "diagrams", "settings"];
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -40,6 +41,15 @@ export function ProjectHomePage() {
   const canEdit = can("EDIT");
   useHelp(useMemo(() => projectHomeHelp(canEdit), [canEdit]));
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  // 예전 "추적·도식"(trace)·"요구사항"(req) 탭 주소는 구성·요구사항 탭으로
+  const raw = params.get("tab") ?? "";
+  const asked = raw === "trace" || raw === "req" ? "config" : raw;
+  const tab = HOME_TABS.includes(asked) ? asked : "overview";
+  const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
+  // 개요의 "점검 오류 문서" 칸: 문서 탭을 점검 오류가 있는 문서만으로 연다
+  const issuesOnly = tab === "docs" && params.get("issues") === "1";
+  const goIssues = () => setParams({ tab: "docs", issues: "1" }, { replace: true });
   const { busy, setBusy, notice, setNotice, showError, run } = usePageActions();
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[] | null>(null);
@@ -48,7 +58,6 @@ export function ProjectHomePage() {
   const [progress, setProgress] = useState<ProjectProgress | null>(null);
   // 왼쪽 목록에 한 줄로 보여 줄 요약(추적표·참여자는 여기서 건수만 읽는다)
   const [counts, setCounts] = useState<{ requirements: number; gaps: number; members: number } | null>(null);
-  const [scheduleItems, setScheduleItems] = useState<ScheduleItem[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [editingDocSelection, setEditingDocSelection] = useState(false);
   const [editingConcept, setEditingConcept] = useState(false);
@@ -164,18 +173,13 @@ export function ProjectHomePage() {
     }
   }
 
-  const visible = documents?.filter((d) => d.status !== "TAILORED_OUT") ?? [];
-
-  const glossaryCount = (glossaryBlock?.latestRevision?.payload as { rows?: unknown[] } | undefined)?.rows?.length ?? 0;
-  const navItems: HomeNavItem[] = [
-    { id: "card-info", title: "프로젝트 정보", summary: project?.modelNo ? `모델번호 ${project.modelNo}` : "모델번호 미입력" },
-    { id: "card-concept", title: "프로젝트 개념도", summary: conceptDiagram?.latestRevision ? "등록됨" : "미등록" },
-    { id: "card-glossary", title: "용어 및 약어", summary: `${glossaryCount}개` },
-    { id: "card-devices", title: "CSCI/장비 목록", summary: `${dev.devices.length}개` },
-    { id: "card-docs", title: "산출물 현황", summary: progress ? `${progress.documentCount}개 · 평균 ${progress.percent}%` : "…" },
-    { id: "card-schedule", title: "프로젝트 일정", summary: scheduleItems ? `작업 ${scheduleItems.filter((i) => i.kind === "TASK").length}건 · 마일스톤 ${scheduleItems.filter((i) => i.kind === "MILESTONE").length}건` : "…" },
-    { id: "card-trace", title: "요구사항 추적표", summary: counts ? `요구사항 ${counts.requirements}건 · 갭 ${counts.gaps}` : "…" },
-    { id: "card-members", title: "프로젝트 참여자", summary: counts ? `${counts.members}명` : "…" },
+  const tabItems: TabItem[] = [
+    { id: "overview", label: "개요", badge: progress ? `${progress.percent}%` : undefined },
+    { id: "schedule", label: "일정" },
+    { id: "docs", label: "문서", badge: progress ? `${progress.documentCount}개` : undefined },
+    { id: "config", label: "구성·요구사항", badge: `CSCI ${dev.devices.length}개${counts ? ` · 요구사항 ${counts.requirements}건` : ""}` },
+    { id: "diagrams", label: "도식" },
+    { id: "settings", label: "설정", badge: counts ? `참여자 ${counts.members}명` : undefined },
   ];
 
   return (
@@ -189,18 +193,16 @@ export function ProjectHomePage() {
         </div>
       )}
 
-      <Breadcrumb items={[{ label: project?.name ?? "프로젝트" }]} />
-      <div className="page-header">
-        <div className="row gap-4">
-          {progress && <ProgressRing percent={progress.percent} label="프로젝트 산출문서 작성 진도" size={84} />}
+      <div className="page-header home-header">
+        <div className="row gap-3 home-title">
+          {progress && <ProgressRing percent={progress.percent} label="프로젝트 산출문서 작성 진도" size={56} />}
           <div>
             <h1>{project?.name ?? "불러오는 중..."}</h1>
-            {project?.modelNo && <p>모델번호 {project.modelNo}</p>}
-            {progress && (
-              <p>
-                작성 진도 {progress.percent}% · 작성 대상 문서 {progress.documentCount}개 평균 · 승인 {progress.approvedCount}/{progress.documentCount}개
-              </p>
-            )}
+            <p>
+              {project?.modelNo ? `모델번호 ${project.modelNo}` : ""}
+              {project?.modelNo && progress ? " · " : ""}
+              {progress ? `작성 진도 ${progress.percent}% · 작성 대상 ${progress.documentCount}개 · 승인 ${progress.approvedCount}/${progress.documentCount}` : ""}
+            </p>
           </div>
         </div>
         <div className="row">
@@ -245,184 +247,136 @@ export function ProjectHomePage() {
         </div>
       )}
 
-      <div className="home-layout">
-        <HomeNav items={navItems} />
-        <div className="home-main">
-      <fieldset disabled={!canEdit} className="fieldset-plain">
-        <ProjectInfoCard
-          project={project}
-          busy={busy}
-          canEdit={canEdit}
-          editing={editing}
-          onEdit={() => setEditing(true)}
-          onSave={saveEdit}
-          onCancel={() => setEditing(false)}
-        />
+      <Tabs items={tabItems} active={tab} onChange={goTab} label="프로젝트 홈 구역" idPrefix="home">
+        {tab === "overview" && (
+          <OverviewTab
+            projectId={projectId ?? ""}
+            documents={documents}
+            progress={progress}
+            deviceCount={dev.devices.length}
+            requirementCount={counts?.requirements ?? 0}
+            gapCount={counts?.gaps ?? 0}
+            refreshKey={documents}
+            onGoTab={goTab}
+            onGoIssues={goIssues}
+          >
+            {/* 프로젝트 개요: 모든 문서 1장(표지·적용범위·체계개요·용어)에 공통으로 들어가는 정보 */}
+            <fieldset disabled={!canEdit} className="fieldset-plain stack">
+              <div className="overview-columns">
+                  <ProjectInfoCard
+                    project={project}
+                    busy={busy}
+                    canEdit={canEdit}
+                    editing={editing}
+                    onEdit={() => setEditing(true)}
+                    onSave={saveEdit}
+                    onCancel={() => setEditing(false)}
+                  />
+                  <ConceptCard
+                    concept={conceptDiagram}
+                    editing={editingConcept}
+                    canEdit={canEdit}
+                    busy={busy}
+                    onEdit={() => setEditingConcept(true)}
+                    onClose={() => setEditingConcept(false)}
+                    onUpload={uploadConceptDiagram}
+                  />
+              </div>
+                <EditCard
+                  anchorId="card-glossary"
+                  title="용어 및 약어"
+                  hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
+                  editing={editingGlossary}
+                  canEdit={canEdit}
+                  onEdit={() => setEditingGlossary(true)}
+                >
+                  <GlossaryEditor
+                    block={glossaryBlock}
+                    busy={busy}
+                    setBusy={setBusy}
+                    ensureBlock={ensureGlossaryBlock}
+                    onSaved={reload}
+                    onError={showError}
+                    editing={editingGlossary}
+                    onClose={() => setEditingGlossary(false)}
+                  />
+                </EditCard>
+            </fieldset>
+          </OverviewTab>
+        )}
 
-        <EditCard
-          anchorId="card-concept"
-          title="프로젝트 개념도"
-          hint="여기에 올린 이미지는 프로젝트 공유 블록으로 저장되어, 각 문서의 표지·1장 개요에서 공통으로 가져다 쓸 수 있습니다."
-          editing={editingConcept}
-          canEdit={canEdit}
-          onEdit={() => setEditingConcept(true)}
-        >
-          {conceptDiagram?.latestRevision ? (
-            <div className="image-frame mb-3">
-              <AuthImage assetUrl={(conceptDiagram.latestRevision.payload as { assetUrl?: string }).assetUrl ?? ""} alt="프로젝트 개념도" />
-            </div>
-          ) : (
-            <div className="empty-state">등록된 개념도가 없습니다.{editingConcept ? "" : " 오른쪽 위 [편집]에서 이미지를 올리세요."}</div>
-          )}
-          {editingConcept && (
-            <>
-              <FileUploadButton accept="image/*" disabled={busy} label={conceptDiagram?.latestRevision ? "이미지 바꾸기" : "이미지 선택"} onFile={uploadConceptDiagram} />
-              <span className="hint block mt-1">
-                올리면 바로 저장됩니다. AI로 개념도를 생성하는 기능은 아직 실제 이미지 생성 서비스가 연동되어 있지 않아 제공하지 않습니다.
-              </span>
-              <EditFooter onCancel={() => setEditingConcept(false)} />
-            </>
-          )}
-        </EditCard>
-
-        <EditCard
-          anchorId="card-glossary"
-          title="용어 및 약어"
-          hint='프로젝트 공유 블록으로 관리되어, 각 문서의 "참고사항 > 용어/약어 설명" 절에서 공통으로 가져다 쓸 수 있습니다.'
-          editing={editingGlossary}
-          canEdit={canEdit}
-          onEdit={() => setEditingGlossary(true)}
-        >
-          <GlossaryEditor
-            block={glossaryBlock}
-            busy={busy}
-            setBusy={setBusy}
-            ensureBlock={ensureGlossaryBlock}
-            onSaved={reload}
-            onError={showError}
-            editing={editingGlossary}
-            onClose={() => setEditingGlossary(false)}
-          />
-        </EditCard>
-
-        <EditCard
-          anchorId="card-devices"
-          title="CSCI/장비 목록"
-          hint='CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤 아래 "산출물 현황"에서 CSCI별 문서를 추가하세요.'
-          editing={editingDevices}
-          canEdit={canEdit}
-          onEdit={() => setEditingDevices(true)}
-          headerExtra={<HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />}
-        >
-          <DeviceManager
-            devices={dev.devices}
-            busy={busy}
-            expandedDeviceId={dev.expandedDeviceId}
-            unitsByDevice={dev.unitsByDevice}
-            onAdd={dev.addDevice}
-            onSetParent={dev.setDeviceParent}
-            onDelete={dev.deleteDevice}
-            onUpdate={dev.updateDevice}
-            onToggleExpand={dev.toggleDeviceExpand}
-            onAddUnit={dev.addUnit}
-            onDeleteUnit={dev.deleteUnit}
-            onUpdateUnit={dev.updateUnit}
-            editing={editingDevices}
-            onClose={() => setEditingDevices(false)}
-          />
-        </EditCard>
-
-        <EditCard
-          anchorId="card-docs"
-          title="산출물 현황"
-          hint="[편집]에서 작성할 산출물을 고르고(테일러링) CSCI별 문서를 추가·삭제합니다. 문서 내용은 [편집기 열기]에서 씁니다."
-          editing={editingDocSelection}
-          canEdit={canEdit}
-          onEdit={() => setEditingDocSelection(true)}
-        >
-          {editingDocSelection && (
-            <DocSelectionPanel
+        {tab === "docs" && (
+          <fieldset disabled={!canEdit} className="fieldset-plain">
+            <DocumentsCard
+              key={issuesOnly ? "issues" : "all"}
+              initialIssuesOnly={issuesOnly}
+              projectId={projectId ?? ""}
               docTypes={docTypes}
-              documents={documents ?? []}
+              documents={documents}
+              progress={progress}
+              devices={dev.devices}
+              editing={editingDocSelection}
+              canEdit={canEdit}
               busy={busy}
-              onSave={saveDocSelection}
+              onEdit={() => setEditingDocSelection(true)}
               onCancel={() => setEditingDocSelection(false)}
+              onSave={saveDocSelection}
+              onAddCsciDocument={addCsciDocument}
+              onDeleteCsciDocument={deleteCsciDocument}
             />
-          )}
-          {documents === null && <p>불러오는 중...</p>}
-          {documents !== null && visible.length === 0 && (
-            <div className="empty-state">테일러링에서 선택된 산출물이 없습니다.</div>
-          )}
-          <div className="table-wrap mb-3">
-            {visible.length > 0 && (
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">문서종류</th>
-                    <th scope="col">CSCI/장비</th>
-                    <th scope="col">상태</th>
-                    <th scope="col">작성 진도</th>
-                    <th scope="col"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((d) => (
-                    <tr key={d.id}>
-                      <td>{d.documentTypeCode}</td>
-                      <td>{d.deviceName ?? "전체(공통)"}</td>
-                      <td>
-                        <StatusBadge status={d.status} />
-                      </td>
-                      <td>
-                        {(() => {
-                          const pr = progress?.documents.find((x) => x.documentId === d.id);
-                          if (!pr) return <span className="hint">-</span>;
-                          if (!pr.applicable) return <span className="hint">다른 문서에 포함</span>;
-                          const c = pr.counts;
-                          return (
-                            <ProgressBar
-                              percent={pr.percent}
-                              label={`${d.documentTypeCode}${d.deviceName ? ` ${d.deviceName}` : ""} 작성 진도`}
-                              detail={`작성됨 ${c.done}절 · 작성 중 ${c.inProgress}절 · 미작성 ${c.notStarted}절 · 제외 ${c.excluded}절`}
-                            />
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        <div className="row">
-                          <OpenLink to={`/projects/${projectId}/documents/${d.id}`}>편집기 열기</OpenLink>
-                          {editingDocSelection && d.deviceId && (
-                            <button className="btn btn-ghost text-danger" disabled={busy} onClick={() => deleteCsciDocument(d.id)}>
-                              삭제
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-          {editingDocSelection && <AddCsciDocumentForm docTypes={docTypes} devices={dev.devices} busy={busy} onAdd={addCsciDocument} />}
-        </EditCard>
+          </fieldset>
+        )}
 
-        {projectId && <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} onItems={setScheduleItems} />}
+        {tab === "config" && (
+          <fieldset disabled={!canEdit} className="fieldset-plain">
+            <EditCard
+              anchorId="card-devices"
+              title="CSCI/장비 목록"
+              hint='CSCI가 여러 개인 사업에서, SDD·SRS 같은 문서를 CSCI별로 따로 작성해야 할 때 여기에 등록한 뒤 "문서" 탭에서 CSCI별 문서를 추가하세요.'
+              editing={editingDevices}
+              canEdit={canEdit}
+              onEdit={() => setEditingDevices(true)}
+              headerExtra={<HelpOpenButton label="CSCI/CSC/CSU 등록 방법 도움말 열기" />}
+            >
+              <DeviceManager
+                devices={dev.devices}
+                busy={busy}
+                expandedDeviceId={dev.expandedDeviceId}
+                unitsByDevice={dev.unitsByDevice}
+                onAdd={dev.addDevice}
+                onSetParent={dev.setDeviceParent}
+                onDelete={dev.deleteDevice}
+                onUpdate={dev.updateDevice}
+                onToggleExpand={dev.toggleDeviceExpand}
+                onAddUnit={dev.addUnit}
+                onDeleteUnit={dev.deleteUnit}
+                onUpdateUnit={dev.updateUnit}
+                editing={editingDevices}
+                onClose={() => setEditingDevices(false)}
+              />
+            </EditCard>
+            {projectId && <RequirementsCard projectId={projectId} />}
+            <HwpImportCard projectId={projectId ?? ""} devices={dev.devices} canEdit={canEdit} onImported={() => Promise.all([reload(), dev.refreshUnits()]).catch(showError)} onError={showError} />
+          </fieldset>
+        )}
 
-        <EditCard
-          anchorId="card-trace"
-          title="요구사항 추적표"
-          hint="요구사항 ↔ 설계 ↔ 시험을 등록하고 연결하면, 각 SW기술문서의 추적표는 여기서 자동으로 파생됩니다."
-          editing={false}
-          headerExtra={<OpenLink to={`/projects/${projectId}/traceability`}>추적표 열기</OpenLink>}
-        >
-          <span className="hint">등록과 연결은 추적표 화면에서 합니다.</span>
-        </EditCard>
-      </fieldset>
+        {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있다. */}
+        {tab === "diagrams" && projectId && <DiagramsCard projectId={projectId} refreshKey={documents} />}
 
-      {projectId && <MembersCard projectId={projectId} access={access} />}
-        </div>
-      </div>
+        {tab === "schedule" && projectId && (
+          <fieldset disabled={!canEdit} className="fieldset-plain">
+            <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} />
+            <ReviewReadinessCard projectId={projectId} refreshKey={documents} />
+          </fieldset>
+        )}
+
+        {tab === "settings" && (
+          <>
+            {projectId && <MembersCard projectId={projectId} access={access} />}
+            {projectId && <TransferCard projectId={projectId} projectName={project?.name ?? ""} isOwner={!!access?.isOwner} onMerged={() => reload().catch(showError)} />}
+          </>
+        )}
+      </Tabs>
     </div>
   );
 }

@@ -1,23 +1,25 @@
 import { Router } from "express";
 import { z } from "zod";
+import { chapterNoSchema } from "../schemas";
 import { pool } from "../db";
 import { runGenerators } from "../services/generators";
 import { syncConceptImage } from "../services/conceptImage";
 import { restoreSectionSamples } from "../services/documentSeeding";
+import { sectionInDocument } from "../services/ownership";
 import { assertSectionEditable } from "../services/sectionGuards";
 import { clearNotApplicable, markNotApplicable, removeSection, restoreSection } from "../services/sectionTailoring";
-import { asyncHandler, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { asyncHandler, conflictOnUnique, notFound, parseBody, unprocessable, updateSet, withTransaction } from "../http";
 
 
 // 문서의 절: 추가·수정·삭제(규칙에 따라)·해당없음·복원·양식 예시 복원.
-export const documentSectionsRouter = Router();
+export const documentSectionsRouter = Router({ caseSensitive: true });
 // 절 행의 응답 컬럼(표시 제목은 사용자가 바꾼 제목이 있으면 그것, 없으면 표준 제목).
 const SECTION_COLUMNS = `id, project_document_id AS "projectDocumentId", template_section_id AS "templateSectionId",
   parent_section_id AS "parentSectionId", title_override AS "titleOverride",
   order_index AS "orderIndex", chapter_no AS "chapterNo", COALESCE(title_override, title) AS title`;
 
 const SectionCreate = z.object({
-  chapterNo: z.string().min(1),
+  chapterNo: chapterNoSchema,
   title: z.string().min(1),
   parentSectionId: z.string().uuid().optional(),
 });
@@ -26,6 +28,9 @@ documentSectionsRouter.post("/projects/:projectId/documents/:documentId/sections
   const body = parseBody(SectionCreate, req.body);
   const { documentId } = req.params;
   const { chapterNo, title, parentSectionId } = body;
+  if (parentSectionId) {
+    if (!(await sectionInDocument(parentSectionId, documentId))) throw unprocessable("상위 절이 이 문서의 것이 아닙니다.");
+  }
   const maxOrder = await pool.query(
     `SELECT COALESCE(MAX(order_index), -1) + 1 AS next FROM document_sections WHERE project_document_id = $1`,
     [documentId]
@@ -40,7 +45,7 @@ documentSectionsRouter.post("/projects/:projectId/documents/:documentId/sections
 }));
 
 const SectionUpdate = z.object({
-  chapterNo: z.string().min(1).optional(),
+  chapterNo: chapterNoSchema.optional(),
   title: z.string().min(1).optional(),
 });
 
@@ -52,22 +57,12 @@ documentSectionsRouter.patch("/projects/:projectId/documents/:documentId/section
     throw unprocessable("chapterNo 또는 title 중 하나는 필요합니다.");
   }
   await assertSectionEditable(sectionId);
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (chapterNo) {
-    values.push(chapterNo);
-    sets.push(`chapter_no = $${values.length}`);
-  }
-  if (title) {
-    // title_override에 저장한다 — 템플릿 기반 절이면 원래 표준 제목(title)을 보존하면서 표시만 바꾼다.
-    values.push(title);
-    sets.push(`title_override = $${values.length}`);
-  }
-  values.push(sectionId, documentId);
+  // 제목은 title_override에 저장한다 — 템플릿 기반 절이면 원래 표준 제목(title)을 보존하면서 표시만 바꾼다.
+  const u = updateSet({ chapter_no: chapterNo || undefined, title_override: title || undefined });
   const { rows } = await pool.query(
-    `UPDATE document_sections SET ${sets.join(", ")} WHERE id = $${values.length - 1} AND project_document_id = $${values.length}
+    `UPDATE document_sections SET ${u.sql} WHERE id = ${u.next()} AND project_document_id = ${u.next()}
      RETURNING ${SECTION_COLUMNS}`,
-    values
+    [...u.values, sectionId, documentId]
   ).catch(conflictOnUnique("이미 같은 장번호의 절이 있습니다."));
   if (!rows[0]) throw notFound();
   res.json(rows[0]);

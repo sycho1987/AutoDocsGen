@@ -99,12 +99,14 @@ def main():
     print("테일러링 규칙 확인: 필수 규격화 대상 제외 409 / 기본 작성 대상 사유 없이 제외 422 / 선택 문서 제외 200")
 
     detail = call("GET", f"/api/v1/projects/{project_id}/documents/{document_id}", expect=200)
-    section_12 = next(s for s in detail["sections"] if s["chapterNo"] == "1.2")
+    # 블록을 넣을 수 있는 절: 내용 제한(표준 문안 FIXED·구분용 NO_CONTENT 등)이 없는 앞쪽 절 두 개.
+    # (예전에는 1.1·1.2였는데, 1.1은 표준 문안 절이라 블록을 추가할 수 없다 — 마이그레이션 008)
+    free = [s for s in detail["sections"] if s.get("contentLock") in (None, "NONE") and "." in s["chapterNo"]]
+    section_11, section_12 = free[0], free[1]
     print("sections:", [s["chapterNo"] for s in detail["sections"]])
 
     section("TEXT / TABLE / IMAGE / DIAGRAM blocks")
-    # 1.1(적용범위)은 절별 내용 제한(FIXED)으로 블록 추가가 막혀 있으므로(2026-10-13 도입), 잠기지 않은 1.2를 쓴다.
-    text_block = call("POST", f"/api/v1/sections/{section_12['id']}/blocks", {"blockType": "TEXT", "scope": "LOCAL", "orderIndex": 1}, expect=201)
+    text_block = call("POST", f"/api/v1/sections/{section_11['id']}/blocks", {"blockType": "TEXT", "scope": "LOCAL", "orderIndex": 0}, expect=201)
     call("POST", f"/api/v1/blocks/{text_block['id']}/revisions", {"payload": {"markdown": "적용범위 본문"}}, expect=201)
 
     wb = openpyxl.Workbook()
@@ -126,7 +128,7 @@ def main():
         "3df40000000a49444154789c6300010000050001"
         "0d0a2db40000000049454e44ae426082"
     )
-    image_block = call("POST", f"/api/v1/sections/{section_12['id']}/blocks", {"blockType": "IMAGE", "scope": "LOCAL", "orderIndex": 2}, expect=201)
+    image_block = call("POST", f"/api/v1/sections/{section_11['id']}/blocks", {"blockType": "IMAGE", "scope": "LOCAL", "orderIndex": 1}, expect=201)
     call("POST", f"/api/v1/blocks/{image_block['id']}/revisions/image", files={"file": ("dot.png", png_1x1, "image/png")}, expect=201)
 
     diagram = call("POST", f"/api/v1/blocks/{text_block['id']}/diagram-preview", {"diagramType": "usecase", "prompt": "로그인"}, expect=200)
@@ -264,11 +266,12 @@ def main():
     call(
         "POST",
         f"/api/v1/projects/{project_id}/requirements",
-        {"id": csci_req, "category": "SFR", "parentRequirementId": sys_req},
+        # 0.8부터 CSCI별 SRS에는 담당 CSCI가 그 CSCI인 요구사항만 들어간다
+        {"id": csci_req, "category": "SFR", "parentRequirementId": sys_req, "deviceId": device_id},
         expect=201,
     )
     call("POST", f"/api/v1/projects/{project_id}/design-items", {"id": iface_design, "type": "INTERFACE"}, expect=201)
-    call("POST", f"/api/v1/projects/{project_id}/test-cases", {"id": csu_test, "status": "PASS"}, expect=201)
+    call("POST", f"/api/v1/projects/{project_id}/test-cases", {"id": csu_test, "status": "PASS", "deviceId": device_id}, expect=201)
 
     # 시험/인터페이스 링크는 deviceId로, CSU 링크는 softwareUnitId만 줘서 deviceId가 자동 채워지는지도 확인.
     call(
@@ -299,11 +302,14 @@ def main():
         )
         detail = call("GET", f"/api/v1/projects/{project_id}/documents/{doc['id']}", expect=200)
         section_ = next(s for s in detail["sections"] if s["chapterNo"] == chapter_no)
-        table = next(b for b in section_["blocks"] if b["blockType"] == "TABLE")
-        return table["latestRevision"]["payload"]["rows"]
+        # 요구사항 자료에서 만든 표(0.8부터 SRS 3장은 generator "req-trace")가 있으면 그것을, 없으면 첫 표를 본다
+        tables = [b for b in section_["blocks"] if b["blockType"] == "TABLE"]
+        generated = [b for b in tables if (b["latestRevision"]["payload"].get("generator") or {}).get("kind") == "req-trace"]
+        return (generated or tables)[0]["latestRevision"]["payload"]["rows"]
 
     srs_rows = csci_doc_table("SRS", "3")
-    assert [sys_req, csci_req, ""] in srs_rows, srs_rows
+    # SRS 3장: [SW 요구사항, 체계 요구사항(상위), SW 설계 식별자, SW 시험 식별자]
+    assert any(r[:2] == [csci_req, sys_req] for r in srs_rows), srs_rows
     print("SRS 3장 자동 반영 확인(상위요구사항 포함):", srs_rows)
 
     idd_rows = csci_doc_table("IDD", "4")
@@ -315,7 +321,8 @@ def main():
     print("DBDD 5장 자동 반영 확인(CSU 단위):", dbdd_rows)
 
     std_rows = csci_doc_table("STD", "9")
-    assert [csu_test, csci_req] in std_rows, std_rows
+    # STD 9장: [SW 시험 식별자, SW 요구사항 식별자, SW 설계 식별자]
+    assert any(r[:2] == [csu_test, csci_req] for r in std_rows), std_rows
     print("STD 9장 자동 반영 확인:", std_rows)
 
     section("CSCI별 문서 인스턴스")

@@ -22,63 +22,53 @@ export function setToken(token: string | null) {
   else localStorage.removeItem("autodocsgen_token");
 }
 
-async function request<T>(method: string, path: string, body?: unknown, isForm = false): Promise<T> {
-  const headers: Record<string, string> = {};
+function authHeaders(): Record<string, string> {
   const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
-  });
+/** 토큰 만료/무효 시 세션이 남아있는 것처럼 보이며 화면이 "불러오는 중"에 멈추는 대신, 즉시 로그인 화면으로 되돌린다. */
+function handleUnauthorized(res: Response) {
+  if (res.status === 401 && window.location.pathname !== "/login") {
+    setToken(null);
+    window.location.assign("/login");
+  }
+}
 
-  if (res.status === 204) return undefined as T;
-
+/** JSON 응답을 읽고, 실패면 로그인 만료를 처리한 뒤 ApiError를 던진다. */
+async function readJson<T>(res: Response): Promise<T> {
   const text = await res.text();
   const data = text ? JSON.parse(text) : undefined;
-
   if (!res.ok) {
-    // 토큰 만료/무효 시 세션이 남아있는 것처럼 보이며 화면이 "불러오는 중"에 멈추는 대신, 즉시 로그인 화면으로 되돌린다.
-    if (res.status === 401 && window.location.pathname !== "/login") {
-      setToken(null);
-      window.location.assign("/login");
-    }
+    handleUnauthorized(res);
     throw new ApiError(res.status, data?.title ?? `요청 실패 (${res.status})`, data?.detail);
   }
   return data as T;
 }
 
+async function request<T>(method: string, path: string, body?: unknown, isForm = false): Promise<T> {
+  const headers = authHeaders();
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 204) return undefined as T;
+  return readJson<T>(res);
+}
+
 /** 목록 응답과 함께 전체 개수(X-Total-Count 헤더)를 돌려준다. */
 async function getWithTotal<T>(path: string): Promise<{ data: T; total: number }> {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(`${BASE_URL}${path}`, { headers });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : undefined;
-  if (!res.ok) {
-    if (res.status === 401 && window.location.pathname !== "/login") {
-      setToken(null);
-      window.location.assign("/login");
-    }
-    throw new ApiError(res.status, data?.title ?? `요청 실패 (${res.status})`, data?.detail);
-  }
-  return { data: data as T, total: Number(res.headers.get("X-Total-Count") ?? 0) };
+  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
+  return { data: await readJson<T>(res), total: Number(res.headers.get("X-Total-Count") ?? 0) };
 }
 
 async function requestText(path: string): Promise<string> {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
   const text = await res.text();
   if (!res.ok) {
-    if (res.status === 401 && window.location.pathname !== "/login") {
-      setToken(null);
-      window.location.assign("/login");
-    }
+    handleUnauthorized(res);
     throw new ApiError(res.status, `요청 실패 (${res.status})`);
   }
   return text;
@@ -95,17 +85,29 @@ export const api = {
   postForm: <T>(path: string, form: FormData) => request<T>("POST", path, form, true),
 };
 
-export async function downloadFile(path: string, filename: string) {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(`${BASE_URL}${path}`, { headers });
-  if (!res.ok) throw new ApiError(res.status, `다운로드 실패 (${res.status})`);
+/** 응답의 Content-Disposition(filename*=UTF-8'')에서 파일 이름을 읽는다. */
+function filenameOf(res: Response): string | null {
+  const m = res.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/i);
+  try {
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 로그인이 필요한 파일을 내려받는다. filename을 주지 않으면 서버가 정한 이름(Content-Disposition)을 쓴다. */
+export async function downloadFile(path: string, filename?: string) {
+  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
+  if (!res.ok) {
+    // 서버의 안내(예: 요청 한도, 내보낼 도식 없음)를 그대로 보여 준다.
+    const data = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, data?.title ?? `다운로드 실패 (${res.status})`, data?.detail);
+  }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = filename ?? filenameOf(res) ?? "download";
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -114,10 +116,7 @@ export async function downloadFile(path: string, filename: string) {
 
 /** 로그인이 필요한 파일을 토큰으로 받아 blob 주소로 돌려준다(쓴 뒤 URL.revokeObjectURL로 해제). */
 export async function fetchBlobUrl(path: string): Promise<string> {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
   if (!res.ok) throw new ApiError(res.status, `파일을 불러오지 못했습니다 (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }

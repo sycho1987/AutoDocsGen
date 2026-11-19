@@ -45,6 +45,21 @@ const DOC_TYPE_META: Record<
   SIG: { nameKr: "소프트웨어설치절차서", nameEn: "Software Installation Guide", defaultTarget: true, standardizationRequired: true, mergeableInto: "SPS", displayOrder: 18 },
   // 내장형 소프트웨어에만 해당(계약요구 자료목록 기준). 다른 문서에 병합되지 않는 독립 문서.
   SCS: { nameKr: "소프트웨어목록명세서", nameEn: "Software Catalog Specification", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 19 },
+  // 별첨1-2 "5. 기술문서 목록"에 있으나 개별 서식(별첨1-3~1-17)이 없는 문서 11종. 표준 목차(6. 기술문서 표준서식)에서 절 구조만 만들었다
+  // (server/scripts/build_standard_toc.py, docs/rules/standard-toc-review.md). 필수 규격화 대상이 아니므로 기본 선택·필수는 아니며,
+  // 사업에 따라 작성 대상으로 고른다. SSRS·SSDD·ICD는 체계 수준 문서, SCOM·COM·CPM은 운영·프로그래밍 매뉴얼이다.
+  SSRS: { nameKr: "체계요구사항명세서", nameEn: "System/Subsystem Requirements Specification", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 1 },
+  SSDD: { nameKr: "체계설계기술서", nameEn: "System/Subsystem Design Description", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 3 },
+  ICD: { nameKr: "인터페이스통제문서", nameEn: "Interface Control Document", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 5 },
+  SUM: { nameKr: "사용자지침서", nameEn: "Software User Manual", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 12 },
+  SCOM: { nameKr: "체계운영자지침서", nameEn: "System Computer Operator Manual", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 13 },
+  STrP: { nameKr: "소프트웨어전이계획서", nameEn: "Software Transition Plan", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 17 },
+  OTESP: { nameKr: "운용시험평가지원계획서", nameEn: "Operational Test and Evaluation Support Plan", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 20 },
+  OTESR: { nameKr: "운용시험평가지원결과서", nameEn: "Operational Test and Evaluation Support Result", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 21 },
+  SIR: { nameKr: "소프트웨어설치결과서", nameEn: "Software Installation Result", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 22 },
+  // 신규개발·특수목적용 컴퓨터 또는 상업용 매뉴얼이 없을 경우에만 작성(서식 안내)
+  COM: { nameKr: "컴퓨터운영매뉴얼", nameEn: "Computer Operation Manual", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 23 },
+  CPM: { nameKr: "컴퓨터프로그래밍매뉴얼", nameEn: "Computer Programming Manual", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 24 },
 };
 
 function parentChapterNo(chapterNo: string): string | null {

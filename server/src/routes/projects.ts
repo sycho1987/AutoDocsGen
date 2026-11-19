@@ -3,10 +3,10 @@ import { z } from "zod";
 import { pool } from "../db";
 import { loadProjectProgress } from "../services/progress";
 import { getSubstitutionTokens, seedDocumentSections } from "../services/documentSeeding";
-import { asyncHandler, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { asyncHandler, notFound, parseBody, unprocessable, updateSet, withTransaction } from "../http";
 import { auditReq } from "../services/audit";
 
-export const projectsRouter = Router();
+export const projectsRouter = Router({ caseSensitive: true });
 
 const ProjectCreate = z.object({
   name: z.string().min(1),
@@ -75,42 +75,10 @@ const ProjectUpdate = z.object({
 
 projectsRouter.patch("/:projectId", asyncHandler(async (req, res) => {
   const { name, modelNo, managingOrg, deviceAbbr, systemVersion } = parseBody(ProjectUpdate, req.body);
-  if (
-    !name &&
-    modelNo === undefined &&
-    managingOrg === undefined &&
-    deviceAbbr === undefined &&
-    systemVersion === undefined
-  ) {
-    throw unprocessable("수정할 필드가 없습니다.");
-  }
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (name) {
-    values.push(name);
-    sets.push(`name = $${values.length}`);
-  }
-  if (modelNo !== undefined) {
-    values.push(modelNo);
-    sets.push(`model_no = $${values.length}`);
-  }
-  if (managingOrg !== undefined) {
-    values.push(managingOrg);
-    sets.push(`managing_org = $${values.length}`);
-  }
-  if (deviceAbbr !== undefined) {
-    values.push(deviceAbbr);
-    sets.push(`device_abbr = $${values.length}`);
-  }
-  if (systemVersion !== undefined) {
-    values.push(systemVersion);
-    sets.push(`system_version = $${values.length}`);
-  }
-  values.push(req.params.projectId);
-  const { rows } = await pool.query(
-    `UPDATE projects SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING ${PROJECT_COLUMNS}`,
-    values
-  );
+  // 이름은 비울 수 없으므로 빈 값이면 바꾸지 않는다.
+  const u = updateSet({ name: name || undefined, model_no: modelNo, managing_org: managingOrg, device_abbr: deviceAbbr, system_version: systemVersion });
+  if (u.empty) throw unprocessable("수정할 필드가 없습니다.");
+  const { rows } = await pool.query(`UPDATE projects SET ${u.sql} WHERE id = ${u.next()} RETURNING ${PROJECT_COLUMNS}`, [...u.values, req.params.projectId]);
   if (!rows[0]) throw notFound();
   await auditReq(req, "PROJECT_UPDATED", { targetType: "project", targetId: req.params.projectId, projectId: req.params.projectId, detail: { fields: Object.keys(req.body ?? {}) } });
   res.json(rows[0]);

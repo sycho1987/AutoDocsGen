@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { pool } from "./db";
+import { isUuid } from "./http";
 import { Capability, can, ROLE_LABELS, rolesWith, UserRole } from "./permissions";
 
 // 접근 통제: 모든 /api/v1 요청(로그인·관리자 전용 라우터 제외)을 (프로젝트, 필요한 능력)으로 분류해 검사한다.
@@ -67,10 +68,12 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: /^\/exports\/[^/]+(\/file)?$/, need: "NONE" }, // 내보내기 작업·파일: 라우트가 요청한 본인(또는 관리자)만 허용
   { methods: ["GET"], re: /^\/projects$/, need: "NONE" }, // 목록은 라우트가 참여 프로젝트만 돌려준다
   { methods: ["POST"], re: /^\/projects$/, need: "CREATE_PROJECT", global: true },
+  { methods: ["POST"], re: /^\/project-imports(\/preview)?$/, need: "CREATE_PROJECT", global: true }, // 합치기(merge)는 라우트가 대상 프로젝트 소유자를 확인한다
   { methods: ALL, re: /^\/(users|audit-logs)(\/.*)?$/, need: "NONE" }, // 관리자 전용 라우터가 따로 막는다
   // ---- 프로젝트 (경로의 프로젝트 id) ----
   { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/clone$`), need: "CREATE_PROJECT", from: "project", global: true },
   { methods: ["DELETE"], re: new RegExp(`^/projects/${SEG}$`), need: "OWNER", from: "project" },
+  { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/package$`), need: "OWNER", from: "project" }, // 프로젝트 이전 파일(전체 사본)
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/(members|access)$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
@@ -80,14 +83,17 @@ export const RULES: readonly Rule[] = [
   // ---- 문서 · 버전 ----
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "VERSION_CONFIRM", from: "document" },
-  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|slides|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
+  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
+  // 작성 중인 문서의 미리보기·내보내기(확정·검토·승인 없이, 읽기 권한)
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx)$`), need: "READ", from: "document" },
+  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/workflow$`), need: "APPROVE", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/signers$`), need: "SIGNERS_MANAGE", from: "version" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/signers/${SEG}$`), need: "SIGNERS_MANAGE", from: "signer" },
   { methods: ["POST"], re: new RegExp(`^/signers/${SEG}/sign$`), need: "SIGN", from: "signer" },
   // ---- 블록 · 절 · 구성 ----
-  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/revisions$`), need: "READ", from: "block" },
+  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions|diagram-image)$`), need: "READ", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },
@@ -123,7 +129,6 @@ async function projectOf(kind: LookupKind, id: string | undefined, req: Request)
   return row?.p ?? null;
 }
 
-const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 /** 사용자의 이 프로젝트에서의 유효 역할과 소유자 여부. 참여자가 아니면 null. */
 export async function accessOf(userId: string, globalRole: string, projectId: string): Promise<ProjectAccess | null> {
@@ -151,7 +156,14 @@ async function nestedIdsBelong(path: string, projectId: string): Promise<boolean
   }
   const device = path.match(/^\/projects\/[^/]+\/devices\/([^/]+)/);
   if (device && device[1] !== "import") {
-    if (!(await pool.query(`SELECT 1 FROM devices WHERE id = $1 AND project_id = $2`, [device[1], projectId])).rows[0]) return false;
+    // 경로는 인코딩된 그대로라(req.path) 한글·공백이 든 식별자는 풀어서 비교한다. 잘못된 인코딩은 거절.
+    let deviceId: string;
+    try {
+      deviceId = decodeURIComponent(device[1]);
+    } catch {
+      return false;
+    }
+    if (!(await pool.query(`SELECT 1 FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId])).rows[0]) return false;
   }
   return true;
 }
@@ -162,7 +174,14 @@ export async function authorize(req: Request, res: Response, next: NextFunction)
     const user = req.user!;
     const found = classify(req.method, req.path.replace(/\/+$/, "") || "/");
     if (!found) return deny(res, 403, "허용되지 않은 경로입니다.");
-    const { rule, id } = found;
+    const { rule } = found;
+    // 경로 조각은 인코딩된 그대로다. 사람이 정한 식별자(장비 id 등)는 풀어서 조회한다(라우트의 req.params와 같은 값). 잘못된 인코딩은 대상 없음.
+    let id = found.id;
+    try {
+      if (id !== undefined) id = decodeURIComponent(id);
+    } catch {
+      return deny(res, 404, "대상을 찾을 수 없습니다.");
+    }
     if (rule.need === "NONE") return next();
 
     // 전체 역할 기준 능력(프로젝트 만들기)

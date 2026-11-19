@@ -1,5 +1,5 @@
 import { buildBody } from "./body";
-import { loadVersionData } from "./data";
+import { DocRef, loadVersionData } from "./data";
 import { escapeHtml, shortVersion } from "./format";
 import { buildCoverHtml, buildHistoryHtml, buildTocHtml, buildWarningHtml } from "./frontMatter";
 import { STYLE_TAG } from "./styles";
@@ -20,8 +20,8 @@ ${STYLE_TAG}
 </html>`;
 }
 
-async function buildParts(versionId: string) {
-  const data = await loadVersionData(versionId);
+async function buildParts(ref: DocRef) {
+  const data = await loadVersionData(ref);
   if (!data) return null;
   const { version } = data;
   const { tocEntries, chapters } = buildBody(data.snapshot, data.sections);
@@ -41,8 +41,8 @@ async function buildParts(versionId: string) {
 }
 
 // HTML 미리보기: 머리말/꼬리말/쪽번호 없이 A4 용지 모양으로 표지부터 본문까지 이어서 보여준다.
-export async function renderDocumentVersionHtml(versionId: string): Promise<string | null> {
-  const parts = await buildParts(versionId);
+export async function renderDocumentVersionHtml(ref: DocRef): Promise<string | null> {
+  const parts = await buildParts(ref);
   if (!parts) return null;
   const body = [
     parts.coverHtml,
@@ -81,8 +81,8 @@ export interface PrintPlan {
 // 표지~목차는 쪽번호 없이, 본문 1장부터 1쪽으로 번호를 매긴다(SDD 등 별첨1-3~ 양식 예시와 동일).
 // 각 쪽 머리말의 "장절번호 제목"은 장이 바뀔 때마다 갱신되어야 하는데, Chromium/Puppeteer의 헤더/푸터는 인쇄 단위(문서) 전체에
 // 고정된 내용만 지원하므로 장 단위로 별도 PDF를 렌더링한 뒤 병합해서 구현한다(services/pdfExport.ts).
-export async function renderDocumentVersionPrintPlan(versionId: string): Promise<PrintPlan | null> {
-  const parts = await buildParts(versionId);
+export async function renderDocumentVersionPrintPlan(ref: DocRef): Promise<PrintPlan | null> {
+  const parts = await buildParts(ref);
   if (!parts) return null;
   const wrap = (inner: string) => wrapHtmlDocument(parts.title, inner, "print");
   return {

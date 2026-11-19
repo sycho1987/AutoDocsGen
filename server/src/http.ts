@@ -62,3 +62,31 @@ export async function withTransaction<T>(fn: (client: QueryableClient) => Promis
     client.release();
   }
 }
+
+export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+/**
+ * 내려받기 파일 이름 헤더(Content-Disposition). RFC 5987: encodeURIComponent가 남기는 ' ( ) * 도 인코딩해야
+ * 이름에 따옴표·괄호가 있어도 깨지지 않는다.
+ */
+export const attachment = (filename: string) =>
+  `attachment; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+
+/**
+ * UPDATE의 SET 절을 만든다. 값이 undefined인 열은 건너뛴다("바꾸지 않음"). 열 이름은 코드에서만 오고 값은 모두 파라미터다.
+ *   const u = updateSet({ name: d.name, id_code: d.idCode });
+ *   if (u.empty) throw unprocessable("수정할 필드가 없습니다.");
+ *   await pool.query(`UPDATE devices SET ${u.sql} WHERE id = ${u.next()}`, [...u.values, id]);
+ * next()는 호출할 때마다 다음 자리표시자($n)를 돌려준다(WHERE 절의 값은 values 뒤에 같은 순서로 붙인다).
+ */
+export function updateSet(columns: Record<string, unknown>): { sql: string; values: unknown[]; empty: boolean; next: () => string } {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  for (const [column, value] of Object.entries(columns)) {
+    if (value === undefined) continue;
+    values.push(value);
+    sets.push(`${column} = $${values.length}`);
+  }
+  let n = values.length;
+  return { sql: sets.join(", "), values, empty: sets.length === 0, next: () => `$${++n}` };
+}

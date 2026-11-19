@@ -89,16 +89,17 @@ export function useVersions(d: EditorDeps) {
       });
     },
 
-    openPreview(versionId: string) {
+    // base: 확정 버전이면 `/document-versions/:id`, 작성 중인 내용이면 `/documents/:id`(확정·검토·승인 없이 쓸 수 있다)
+    openPreview(base: string) {
       return d.run(async () => {
-        setPreviewHtml(await api.getText(`/document-versions/${versionId}/preview`));
+        setPreviewHtml(await api.getText(`${base}/preview`));
       });
     },
 
-    exportPdf(versionId: string) {
+    exportPdf(base: string) {
       setExportJob(null);
       return d.run(async () => {
-        let job = await api.post<ExportJob>(`/document-versions/${versionId}/exports`);
+        let job = await api.post<ExportJob>(`${base}/exports`);
         setExportJob(job);
         // 큰 문서나 느린 환경에서도 끝까지 기다리도록 최대 2분간 확인한다.
         for (let i = 0; i < 240 && job.status !== "DONE" && job.status !== "FAILED"; i++) {

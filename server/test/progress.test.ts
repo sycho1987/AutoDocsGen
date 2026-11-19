@@ -104,4 +104,16 @@ describe("진도 API", () => {
     const other = await createProjectWithDoc(api, "SDD", { name: "다른진도체계" });
     await api.get(`/projects/${projectId}/documents/${other.doc.id}/progress`).expect(404);
   });
+
+  it("점검 요약: 작성 대상 문서마다 오류·경고 건수를 돌려주고, 다른 프로젝트 것은 섞이지 않는다", async () => {
+    const summary = (await api.get(`/projects/${projectId}/checks-summary`).expect(200)).body as { documentId: string; errors: number; warnings: number }[];
+    expect(summary.length).toBeGreaterThan(0);
+    expect(summary.some((c) => c.documentId === docId)).toBe(true);
+    for (const c of summary) {
+      expect(Number.isInteger(c.errors)).toBe(true);
+      expect(Number.isInteger(c.warnings)).toBe(true);
+    }
+    const other = await createProjectWithDoc(api, "SDD", { name: "점검요약다른체계" });
+    expect(summary.some((c) => c.documentId === other.doc.id)).toBe(false);
+  });
 });

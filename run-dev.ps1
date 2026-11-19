@@ -14,7 +14,10 @@ try {
 $Port = if ($env:PORT) { $env:PORT } else { "3001" }
 $env:WEB_DIST_DIR = Join-Path $PSScriptRoot "web\dist"
 $env:PORT = $Port
-if (-not $env:JWT_SECRET) { $env:JWT_SECRET = "autodocsgen-local-dev" }
+# 비밀키를 지정하지 않으면 실행할 때마다 새로 만든다(저장소에 적힌 고정 값으로는 누구나 토큰을 위조할 수 있다). 다시 시작하면 다시 로그인해야 한다.
+if (-not $env:JWT_SECRET) { $env:JWT_SECRET = (node -p "require('crypto').randomBytes(32).toString('hex')").Trim() }
+# 기본은 이 컴퓨터에서만 접속한다. 같은 망의 다른 컴퓨터에서 쓰려면 $env:HOST="0.0.0.0"(그때는 JWT_SECRET·계정 비밀번호를 먼저 바꾼다).
+if (-not $env:HOST) { $env:HOST = "127.0.0.1" }
 $env:CORS_ORIGIN = "http://localhost:$Port"
 
 $Db = if ($env:DB) { $env:DB } else { "pg" }
