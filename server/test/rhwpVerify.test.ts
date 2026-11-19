@@ -6,7 +6,7 @@ import { readInfo, rhwpAvailable, verify, withTempHwp } from "../src/services/rh
 import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 
-// 내보낸 한글(HWPX)이 실제 한글 해석기(rhwp)로 열리는지 확인한다(한컴 한글에서 열어 보는 것을 대신하지는 않는다). rhwp가 없으면 건너뛴다(docs/rhwp.md).
+// 내보낸 한글(HWPX)이 실제 한글 해석기(rhwp)로 열리는지 확인한다(한컴 한글에서 열어 보는 것을 대신하지는 않는다). rhwp가 없으면 건너뛴다(docs/design/rhwp.md).
 describe.skipIf(!rhwpAvailable())("내보낸 HWPX를 rhwp로 열어 확인", () => {
   let api: Api;
   beforeAll(async () => {

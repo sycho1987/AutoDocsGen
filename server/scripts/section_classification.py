@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""절 분류표 생성: format-sections.json(목차 템플릿) + section-rules.json(규칙) + 자동 생성 대상 → docs/section-classification.{md,csv}.
+"""절 분류표 생성: format-sections.json(목차 템플릿) + section-rules.json(규칙) + 자동 생성 대상 → docs/rules/section-classification.csv(같은 폴더의 .md는 사람이 쓴 해설).
 실행: python3 -I server/scripts/section_classification.py"""
 import csv, json, re, collections, pathlib
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -67,7 +67,7 @@ for doc in DOCS:
         else:
             lim = "자유"
         rows.append(dict(doc=doc, no=no, title=s["title"], cls=cls, flags="; ".join(flags), why=why, lim=lim, lock=lock))
-with open(root / "docs/section-classification.csv", "w", newline="", encoding="utf-8-sig") as f:
+with open(root / "docs/rules/section-classification.csv", "w", newline="", encoding="utf-8-sig") as f:
     w = csv.writer(f); w.writerow(["문서","절","제목","분류","보조 표시","근거","내용 제한"])
     for r in rows: w.writerow([r["doc"], r["no"], r["title"], r["cls"], r["flags"], r["why"], r["lim"]])
 locks = [dict(doc=r["doc"], chapterNo=r["no"], lock=r["lock"]) for r in rows if r["lock"] != "NONE"]

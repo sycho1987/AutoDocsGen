@@ -1,7 +1,7 @@
 # KRDS 준수 현황 (공식 소스 대조)
 
 기준: KRDS 공식 저장소 `github.com/KRDS-uiux/krds-uiux`(2026-01-12 커밋 `d6bb184`)의 `tokens/`, `resources/css/token/krds_tokens.css`, `resources/scss/component/*.scss`, `resources/scss/common/*.scss`.
-2026-10-13에 이 소스와 앱 CSS를 다시 대조해 엄격하게 맞췄다(예전 방식과 바뀐 점은 [history.md](history.md) 2장).
+앱 CSS는 이 소스와 대조해 엄격하게 맞춘다(바뀐 경위는 [history.md](../status/history.md) 2장).
 
 ## 1. 구조
 
@@ -31,7 +31,7 @@
 - **모달**: 딤 background-dim, radius-xlarge1, padding-10(모바일 padding-8), 제목 heading-medium, 테두리·그림자 공식, **오른쪽 위 X 아이콘 닫기 버튼**(이름 "닫기").
 - **주 메뉴(GNB)**: 높이 size-height-6, 좌우 padding-5, navigation-depth-medium 굵게, hover/pressed `action-secondary`, 선택은 아래 막대(`action-secondary-active`).
   관리 하위 메뉴는 공식 main_menu 색.
-- **브레드크럼**: 화면 상단을 줄이려고 2026-10-24에 모든 화면에서 뺐다(추적표·편집기에는 "프로젝트 홈" 링크 `BackLink`로 대체). 공식 규격(label-small, 항목 padding-2·radius-medium2, 오른쪽 화살표 아이콘 구분)에서 벗어난 의도적 생략이다.
+- **브레드크럼**: 화면 상단을 줄이려고 쓰지 않는다(추적표·편집기에는 "프로젝트 홈" 링크 `BackLink`). 공식 규격(label-small, 항목 padding-2·radius-medium2, 오른쪽 화살표 아이콘 구분)에서 벗어난 의도적 생략이다.
 - **탭**(도움 패널): 높이 size-height-7, heading-xsmall, 선택은 text-secondary + 아래선 action-active.
 - **건너뛰기 링크**: 면 background-inverse, 글자 text-basic-inverse, 높이 size-height-5.
 - **카드·알림**: 카드 padding-card-medium(PC 24/모바일 20)·radius-xlarge1, 알림은 surface-X-subtler 면 + border-X-light + 공식 상태 아이콘.

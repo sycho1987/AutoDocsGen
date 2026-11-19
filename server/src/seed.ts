@@ -46,7 +46,7 @@ const DOC_TYPE_META: Record<
   // 내장형 소프트웨어에만 해당(계약요구 자료목록 기준). 다른 문서에 병합되지 않는 독립 문서.
   SCS: { nameKr: "소프트웨어목록명세서", nameEn: "Software Catalog Specification", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 19 },
   // 별첨1-2 "5. 기술문서 목록"에 있으나 개별 서식(별첨1-3~1-17)이 없는 문서 11종. 표준 목차(6. 기술문서 표준서식)에서 절 구조만 만들었다
-  // (server/scripts/build_standard_toc.py, docs/standard-toc-review.md). 필수 규격화 대상이 아니므로 기본 선택·필수는 아니며,
+  // (server/scripts/build_standard_toc.py, docs/rules/standard-toc-review.md). 필수 규격화 대상이 아니므로 기본 선택·필수는 아니며,
   // 사업에 따라 작성 대상으로 고른다. SSRS·SSDD·ICD는 체계 수준 문서, SCOM·COM·CPM은 운영·프로그래밍 매뉴얼이다.
   SSRS: { nameKr: "체계요구사항명세서", nameEn: "System/Subsystem Requirements Specification", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 1 },
   SSDD: { nameKr: "체계설계기술서", nameEn: "System/Subsystem Design Description", defaultTarget: false, standardizationRequired: false, mergeableInto: null, displayOrder: 3 },

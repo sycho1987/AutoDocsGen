@@ -57,7 +57,7 @@ function loadConfig() {
   return cfg;
 }
 
-/** 데이터가 없으면 설치 때의 데모 데이터(지금 버전으로 만든 "산출물 검증용" 프로젝트)를 복사한다. */
+/** 데이터가 없으면 설치 때의 데모 데이터(설치한 버전으로 만든 데모 프로젝트 "해안감시체계 시연")를 복사한다. */
 function ensureData() {
   if (fs.existsSync(DB_FILE)) return false;
   const demo = path.join(APP_DIR, "demo");

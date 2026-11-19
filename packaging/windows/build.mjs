@@ -78,11 +78,13 @@ function buildAll() {
     run(npm, ["ci", "--no-audit", "--no-fund"], { cwd: serverDir });
     run(npm, ["ci", "--no-audit", "--no-fund"], { cwd: webDir, env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" } });
   }
+  // tsc는 지난 빌드의 파일(지운 소스의 .js)을 남기므로 서버 빌드 폴더를 비우고 빌드한다(웹은 vite가 비운다).
+  fs.rmSync(path.join(serverDir, "dist"), { recursive: true, force: true });
   run(npm, ["run", "build"], { cwd: serverDir });
   run(npm, ["run", "build"], { cwd: webDir });
 }
 
-/** 2) 지금 버전의 데모 데이터: 빈 DB → 시드 → 서버를 잠깐 띄워 "산출물 검증용" 프로젝트를 만든다(도식 렌더링에 Chrome/Edge 필요). */
+/** 2) 지금 버전의 데모 데이터: 빈 DB → 시드 → 서버를 잠깐 띄워 데모 프로젝트("해안감시체계 시연", server/src/demo/demoProject.ts)를 만든다(도식 렌더링에 Chrome/Edge 필요). */
 async function buildDemoData(demoDir) {
   fs.rmSync(demoDir, { recursive: true, force: true });
   fs.mkdirSync(demoDir, { recursive: true });

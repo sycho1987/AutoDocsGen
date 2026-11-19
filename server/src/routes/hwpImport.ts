@@ -14,7 +14,7 @@ import { RHWP_MISSING, readInfo, readTables, rhwpAvailable, sniffHwp, withTempHw
 import { deviceInProject } from "../services/ownership";
 import { createUnit } from "../services/units";
 
-// 기존 한글 문서(.hwp/.hwpx)에서 CSC/CSU 구성과 요구사항 식별자를 읽어 프로젝트에 더한다(rhwp 도구 사용, docs/rhwp.md).
+// 기존 한글 문서(.hwp/.hwpx)에서 CSC/CSU 구성과 요구사항 식별자를 읽어 프로젝트에 더한다(rhwp 도구 사용, docs/design/rhwp.md).
 //  - GET  /projects/:id/hwp-import/status    도구 설치 여부(읽기)
 //  - POST /projects/:id/hwp-import/preview   저장 없이 무엇이 추가되는지 보여 준다(편집 권한)
 //  - POST /projects/:id/hwp-import           반영(편집 권한). 프로젝트 안의 기존 항목은 건드리지 않고 없는 것만 더한다

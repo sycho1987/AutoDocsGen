@@ -5,7 +5,7 @@ import { rhwpAvailable, sniffHwp, type RhwpTable } from "../src/services/rhwp";
 import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 
-// 기존 한글 문서(.hwp/.hwpx)에서 CSC/CSU 구성과 요구사항 식별자를 가져온다(rhwp 도구, docs/rhwp.md).
+// 기존 한글 문서(.hwp/.hwpx)에서 CSC/CSU 구성과 요구사항 식별자를 가져온다(rhwp 도구, docs/design/rhwp.md).
 // 표 해석(extractFromTables)은 항상, 실제 도구를 쓰는 시험은 도구가 설치된 때만 돈다.
 
 const table = (rows: string[][]): RhwpTable => ({ cells: rows.flatMap((r, row) => r.map((text, col) => ({ row, col, rowSpan: 1, colSpan: 1, text }))) });

@@ -14,7 +14,7 @@
 - 절별 **내용 제한** `content_lock`(NONE/NO_CONTENT/FIXED/EDIT_ONLY): 구분용 절은 내용 삽입 금지, 표준 문안·고정 형식은 수정·추가·삭제 금지, 첨삭 허용 식별자 규칙은 기존 블록 첨삭만.
   값은 `server/src/seed-data/section-locks.json`(`python3 -I server/scripts/section_classification.py`가 생성)에서 시드하고, `routes/blocks.ts`가 `sectionGuards.assertSectionContent/assertBlockContent`로 409 거부한다.
   표준 문안은 프로젝트 정보 변경 후 "양식 예시 다시 가져오기"(restore-samples)가 새 리비전으로 다시 채운다.
-  분류 근거는 `docs/section-classification.md`.
+  분류 근거는 `docs/rules/section-classification.md`.
   기존 PostgreSQL DB는 `008_content_lock.postgres.sql` 적용 후 `npm run seed`.
 - 기존 DB 적용: `db/migrations/001_tailoring_rules.postgres.sql` 실행 후 `cd server && npm run seed`.
   새 DB는 `schema.sql` / `schema.sqlite.sql`에 이미 포함.
@@ -46,7 +46,7 @@
 
 ### 검증
 - 테스트: 서버 `npm test`(`test/tailoring.test.ts`, `test/checks.test.ts` 포함), 웹 `npm run test:e2e`, `scripts/smoke_test.py`.
-  현재 수량은 `docs/progress.md` 참고.
+  현재 수량은 `docs/status/progress.md` 참고.
 - 승인 단계가 있는 기존 테스트/스모크는 `overrideReason`(테스트용 예외 승인)을 사용한다.
 
 ## 2. 문서별 규칙 검토 결과

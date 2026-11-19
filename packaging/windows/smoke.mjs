@@ -59,8 +59,8 @@ try {
     assert(/listening on 127\.0\.0\.1:/.test(log), "HOST가 127.0.0.1이 아님");
   });
   const projects = await json("/projects");
-  const demo = projects.find((p) => p.name === "산출물 검증용");
-  await check("데모 프로젝트(산출물 검증용)가 들어 있다", async () => assert(demo, `프로젝트 목록: ${projects.map((p) => p.name).join(", ")}`));
+  const demo = projects.find((p) => p.name === "해안감시체계 시연");
+  await check("데모 프로젝트(해안감시체계 시연)가 들어 있다", async () => assert(demo, `프로젝트 목록: ${projects.map((p) => p.name).join(", ")}`));
   if (demo) {
     const docs = await json(`/projects/${demo.id}/documents`);
     const sdd = docs.find((d) => d.documentTypeCode === "SDD" && !d.deviceId);

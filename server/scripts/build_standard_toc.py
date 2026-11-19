@@ -2,7 +2,7 @@
 """별첨1-2 "6. 기술문서 표준서식"의 표준 목차에서 누락 문서 11종의 절 템플릿을 만들고, 기존 문서에 빠진 고정 절을 보강한다.
 
 입력:  Format/별첨1-2. 기술문서 작성서식.pdf (저장소에 없음 — .gitignore), server/src/seed-data/format-sections.json
-출력:  server/src/seed-data/format-sections.json (새 문서 11종을 추가·갱신, SDD 보강), docs/standard-toc-review.md (대조 결과)
+출력:  server/src/seed-data/format-sections.json (새 문서 11종을 추가·갱신, SDD 보강), docs/rules/standard-toc-review.md (대조 결과)
 실행:  python3 -I server/scripts/build_standard_toc.py   (이어서 python3 -I server/scripts/section_classification.py, cd server && npm run seed)
 
 기존 11종(SDP·SRS·SDD·IDD·DBDD·STD·SVD·SPS·SIP·SIG·SCS)은 개별 서식(별첨1-3~1-17)에서 이미 절 단위로 추출해 두었으므로 고치지 않는다.
@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 ROOT = Path(__file__).resolve().parents[2]
 PDF = ROOT / "Format" / "별첨1-2. 기술문서 작성서식.pdf"
 SECTIONS = ROOT / "server" / "src" / "seed-data" / "format-sections.json"
-REPORT = ROOT / "docs" / "standard-toc-review.md"
+REPORT = ROOT / "docs" / "rules" / "standard-toc-review.md"
 
 # 표준서식 번호 → (문서 코드, 영문명). 서식-10·11은 별첨1-2에서 <삭제>.
 NEW_DOCS = {
@@ -225,7 +225,7 @@ def main():
                "- 1장(개요)·2장(관련문서)은 SDP와 같은 구성·예시를 복사했다(표준 목차의 1.1 적용범위, 1.2 체계개요, 1.3 문서개요, 2.1 정부 문서, 2.2 비정부 문서와 번호·제목이 같다).",
                "- 마지막 \"참고사항/부록(필요시)\" 장에는 기존 문서(SIP 등)처럼 용어/약어 설명·기타 참고자료 절을 두었다.",
                "- 표준 목차에서 번호 없이 붙은 설명(예: 4장 \"시험평가시 …\")은 해당 절의 작성 안내문(guidance)으로 옮겼다.",
-               "- 개별 서식 파일이 없으므로 양식 예시(표·그림)는 없다. 절별 필수/선택 규칙은 기본값(필수)이며 사업관리부서 확인이 필요하다(`docs/tailoring-rules.md`).", ""]
+               "- 개별 서식 파일이 없으므로 양식 예시(표·그림)는 없다. 절별 필수/선택 규칙은 기본값(필수)이며 사업관리부서 확인이 필요하다(`docs/rules/tailoring-rules.md`).", ""]
     for n, code, name, stage, cnt, log in summary:
         report.append(f"### {code} — {name} ({cnt}절)")
         report.append(f"- 작성 단계/기관: {stage}")

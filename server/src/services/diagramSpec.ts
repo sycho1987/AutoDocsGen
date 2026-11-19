@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // 로컬 LLM이 만드는 "구조(JSON)"를 Mermaid 코드로 바꾼다. LLM은 문법이 아니라 내용(노드·관계)만 정하고, 코드는 서버가 결정적으로 만든다.
-// 그래서 문법 오류가 원천 차단되고, 라벨은 한 곳에서 이스케이프된다(docs/diagrams-guide.md 5.2).
+// 그래서 문법 오류가 원천 차단되고, 라벨은 한 곳에서 이스케이프된다(docs/design/diagrams-guide.md 5.2).
 
 const label = z.string().trim().min(1).max(80);
 const id = z.string().trim().min(1).max(40);
