@@ -24,10 +24,11 @@
 ## 문서 안내
 - 사용 매뉴얼·진행 현황·규칙·다이어그램 가이드는 `docs/README.md`에서 시작한다.
 
-## 파일 소개
-- "Format" 폴더에 있는 한글파일은 국방 사업에서 개발하는 소프트웨어와 관련한 산출물을 작성하기 위한 양식들이다.
-  + HWP 문서는 모두 PDF로 변환하였다.
-- 자세한 내용은 "Guide" 폴더에 있는 두 문서 (본문 및 부록) 참고할 것.
+## 참고 자료 (`reference/`, 저장소 제외)
+- `reference/format/`: 국방 사업 SW 산출물 양식(별첨1-1~1-17, `.hwp`·`.hwpx`와 변환한 `.pdf`).
+- `reference/guide/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 개정안 본문·부록. 규칙의 근거는 여기서 찾는다.
+- `reference/ci/`: 기관 로고 원본(화면에 쓰는 로고는 `web/public`에 따로 있다), `reference/samples/`: 양식으로 작성해 본 문서.
+- 서버 실행에는 필요 없고, 서식 조각·표준 목차 재생성 스크립트와 일부 시험(없으면 건너뜀)만 쓴다. 목록과 쓰는 곳은 `reference/README.md`(이 파일만 저장소에 올린다).
 
 ## 목적
 - 해당 문서를 작성함에 있어 문서 자체를 작성하기보다 한글 포맷에 맞추는 과정에 많은 노력이 소모됨.
@@ -66,7 +67,7 @@
 - 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 기술문서 목록 22종 (별첨1-2)
-- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(Format/ 필요).
+- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).
   이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
 - 새 문서는 기본 선택·필수 규격화 대상이 아니다(`seed.ts`의 `DOC_TYPE_META`).
@@ -164,7 +165,7 @@
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
-  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `Format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
+  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
 
 ## 데모 프로젝트 "해안감시체계 시연"

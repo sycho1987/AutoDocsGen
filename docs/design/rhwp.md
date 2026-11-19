@@ -35,7 +35,7 @@
 
 ## 5. 검증한 것
 - 우리가 내보낸 HWPX 28개(기술문서 22종 + CSCI별 SDD·SRS)를 모두 열어 쪽 수·문단 수를 읽었다(`rhwpVerify.test.ts`).
-- 기관 서식 원본(바이너리 `.hwp`, `Format/` — 저장소에 없음)의 표도 읽는다(그 시험은 `Format/`이 있을 때만).
+- 기관 서식 원본(바이너리 `.hwp`, `reference/format/` — 저장소에 없음)의 표도 읽는다(그 시험은 `reference/format/`이 있을 때만).
 - 내보낸 SDD를 다른 프로젝트에 가져오면 CSC/CSU가 같은 구조로 생기고, SRS의 요구사항 표가 요구사항으로 들어간다(`hwpImport.test.ts`).
 
 ## 6. 보안

@@ -12,7 +12,7 @@
 | `server/src/services/docExport/hwpx.ts` | 한글 출력(zip + XML 직접 생성). 본문 문단·표·그림·캡션·개요 수준 제목 |
 | `server/src/services/docExport/hwpxTemplate.ts` | 문서 종류별 샘플 서식 조각(개별 서식이 없는 문서는 별첨1-2 견본에서 뽑은 `assets/hwpx/COMMON`에 이름만 바꿔)을 프로젝트 값으로 채운다(자리표시자 치환, 서명란, 이력 행, 목차 필드) |
 | `server/assets/hwpx/<코드>/` | 샘플에서 뗀 조각: `header.xml`(스타일·글꼴·모양), `front.xml`(표지·경고·이력서·목차 자리), `lead.xml`(본문 첫 쪽의 쪽 설정·머리말·꼬리말·쪽번호), `toc.xml`(목차 항목 견본), `meta.json` |
-| `server/scripts/build_hwpx_templates.py` | `Format/*.hwpx`(별첨1-3~1-16)에서 위 조각을 다시 만든다 |
+| `server/scripts/build_hwpx_templates.py` | `reference/format/*.hwpx`(별첨1-3~1-16)에서 위 조각을 다시 만든다 |
 | 라우트 | `routes/exportRoutes.ts`, 접근 규칙은 `access.ts`의 `document-versions/:id/(docx|hwpx)`(읽기 권한) |
 
 ## 2. HWPX를 만드는 방식
@@ -63,6 +63,6 @@
   WEBP는 PNG로 바꾼다.
 
 ## 5. 서식이 바뀌면
-`Format/`의 `.hwpx` 샘플을 갱신한 뒤 `python3 -I server/scripts/build_hwpx_templates.py`를 실행하고 `cd server && npm test`로 확인한다.
-조각은 저장소에 들어 있어 서버 실행에는 `Format/`이 필요 없다.
+`reference/format/`의 `.hwpx` 샘플을 갱신한 뒤 `python3 -I server/scripts/build_hwpx_templates.py`를 실행하고 `cd server && npm test`로 확인한다.
+조각은 저장소에 들어 있어 서버 실행에는 `reference/format/`이 필요 없다.
 새 문서 종류를 추가하면 `scripts/build_hwpx_templates.py`의 `FILES` 표와 `hwpxTemplate.ts`의 코드 목록에 넣는다.

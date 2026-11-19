@@ -22,7 +22,7 @@ interface DocTypeSeed {
 
 // displayOrder는 별첨1-2 "5. 기술문서 목록"에 정리된 서식 번호(서식-1~24) 순서를 그대로 따른다
 // (서식-2 SDP, 서식-4 SRS, 서식-6 SDD, 서식-7 IDD, 서식-8 DBDD, 서식-9 STD, 서식-14 SVD, 서식-15 SPS, 서식-16 SIP, 서식-18 SIG, 서식-19 SCS).
-// defaultTarget 기본값의 출처: Guide/무기체계 소프트웨어 개발 및 관리 매뉴얼 개정안(본문) 제1장,
+// defaultTarget 기본값의 출처: reference/guide/무기체계 소프트웨어 개발 및 관리 매뉴얼 개정안(본문) 제1장,
 // "세부 프로세스 및 산출물" 표(매뉴얼 쪽수 7~9)의 "필수 규격화 대상" 컬럼(○ 표시 문서: SRS·SDD·IDD·DBDD·STD·SPS·SIP·SIG).
 // standardizationRequired(필수 규격화 대상)는 같은 표의 ○ 표시(SRS·SDD·IDD·DBDD·STD·SPS·SIP·SIG)이며 매뉴얼 5. 테일러링 지침에 따라
 // 테일러링으로 제외할 수 없다(IDD·DBDD는 SDD에, SIG는 SPS에 포함하는 경우만 별도 작성 생략 가능). SCS는 부록5 점검표에서 규격화 대상 예시로

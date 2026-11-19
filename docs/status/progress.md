@@ -155,5 +155,5 @@
 - HTTPS(리버스 프록시) 뒤에 두고 `NODE_ENV=production`, 32자 이상 `JWT_SECRET`, `TRUST_PROXY`를 설정한다(`security-review.md` 3장).
 - 기존 PostgreSQL DB에는 `db/migrations/001`~`012`를 순서대로 적용한다(목록은 `CLAUDE.md`).
   SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
-- 저장소에는 `Format/`, `Guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
+- 저장소에는 `reference/format/`, `reference/guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
   `web/public`의 기관 로고와 KRDS 서체는 포함되어 있으므로 저장소를 공개로 바꾸기 전에 사용 조건을 확인한다.

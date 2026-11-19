@@ -27,7 +27,7 @@
 ## 4. 주의
 - 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 개발·시연 전용이다.
 - `JWT_SECRET`은 실행할 때마다 새로 만든다(고정 비밀값을 zip에 넣지 않는다).
-- `Format/`, `Guide/`, 기관 로고 원본, `server/.env`, `server/uploads`는 저장소와 패키지에 넣지 않는다.
+- `reference/format/`, `reference/guide/`, 기관 로고 원본, `server/.env`, `server/uploads`는 저장소와 패키지에 넣지 않는다.
 
 ## 5. 새 세션 시작 방법
 1. Windows PC에서 저장소를 받고 `windows` 브랜치로 바꾼다.

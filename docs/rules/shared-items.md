@@ -82,5 +82,5 @@
 
 ## 4. 다시 뽑는 방법
 
-양식이 바뀌면 `Format/`의 샘플에서 절 구조를 다시 추출해(`format-sections.json` 갱신, 테일러링 규칙은 `docs/rules/tailoring-rules.md`) 이 표를 같은 방식으로 다시 계산한다.
+양식이 바뀌면 `reference/format/`의 샘플에서 절 구조를 다시 추출해(`format-sections.json` 갱신, 테일러링 규칙은 `docs/rules/tailoring-rules.md`) 이 표를 같은 방식으로 다시 계산한다.
 제목 비교는 공백을 무시하고, 지침과 예시는 정규화한 문자열이 같으면 "동일"로 본다.

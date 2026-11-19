@@ -9,6 +9,7 @@
 ### 2026-11-19
 - **문서 정리**: `docs/` 바로 아래 섞여 있던 문서를 종류별 폴더(`status/`·`rules/`·`design/`·`security/`·`plans/`·`sharing/`, 매뉴얼은 `manual/` 그대로)로 옮기고 코드·CLAUDE.md·스크립트의 경로를 고쳤다. 이력은 이 문서에만 두기로 하고, 다른 문서에 섞여 있던 경위(브레드크럼을 뺀 날짜, 줄 그은 해결 항목, 작성·갱신 날짜, 진행 단계 ①~⑨ 목록 등)를 지웠다. `windows-standalone.md`는 "계획" 상태로 남아 있었는데 `windows` 브랜치에서 2026-10-14에 패키징이 끝났으므로 현재 상태(브랜치 운영·남은 일)로 다시 썼다.
 - **데모 프로젝트 교체**: "산출물 검증용"(기술문서 22종 전부·CSCI 3 × CSC 3 × CSU 3, 기능 검증 위주)을 지우고 검토회의 흐름 중심의 "해안감시체계 시연"으로 바꿨다(사용자 결정). 착수 → SRR → SFR → SSR → PDR을 마치고 CDR을 준비하는 사업으로, 회의마다 문서를 확정·서명·승인하고 요구사항 기준선(SRR·SSR·PDR)을 남기며, 준비도가 회의마다 다르게 나오도록 자료를 일부러 비워 둔다. 구현 `server/src/demo/demoProject.ts`(옛 `validationProject.ts` 삭제), `--no-versions` 선택지는 없앴다. 개발 DB의 옛 데모 프로젝트를 지우고 옛 데모 사용자 6명(`demo.*@example.com`)은 비활성화했다(새 사용자는 `css.*@example.com`). 매뉴얼 부록 C와 캡처를 새 데모로 다시 만들었다.
+- **참고 자료 폴더 정리**: 루트의 `Format/`·`Guide/`·`ADD CI/`(저장소 제외)를 `reference/format`·`guide`·`ci`로 모으고, 무엇을 두는지와 쓰는 스크립트를 적은 `reference/README.md`만 저장소에 올렸다. 파일 이름의 NFD(macOS) 한글을 NFC로 맞췄고, 양식이 아닌 이미지 1개를 지우고 별첨본과 다른 SDP 사본은 `reference/samples/`로 옮겼다. 스크립트·시험 경로를 고쳤고 HWPX 서식 조각을 다시 만들어도 결과가 같은 것을 확인했다. 브랜치는 `main`에 합쳐진 `docs/section-audit`·`refactor/security-recheck`를 지웠고, 설치판 작업이 남아 있는 `origin/ccr-19a70bfc-8uhbws`는 사용자 결정으로 남겨 두었다.
 - **승인 점검 오류 수정**: 요구사항에서 SRS 2.2.n 같은 하위 절이 생기면 상위 절(2.2)의 양식 예시가 지워지는데, 작성 규칙 점검이 그 상위 절을 "필수 절에 내용 없음" 오류로 보아 기능 요구사항이 있는 SRS는 예외 승인 없이 승인할 수 없었다(새 데모에서 문서를 승인하다 발견). 자료에서 만든 하위 절을 가진 상위 절은 비어 있어도 오류로 보지 않는다(`services/documentChecks.ts`, 시험 `checks.test.ts`).
 
 ### 2026-11-18
