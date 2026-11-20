@@ -1,4 +1,4 @@
-import { GeneratedDoc, GeneratorDef, Queryable } from "./generatedBlocks";
+import { GeneratedDoc, GeneratorDef, Queryable, mermaidLabel } from "./generatedBlocks";
 
 // CSCI → CSC → CSU 구성(software_units)에서 구조도를 자동으로 그린다(색 구분 없이 구조만).
 //  - SDD 3.1  소프트웨어 형상항목      (CSCI별 문서: 그 CSCI의 트리 / 프로젝트 공통 문서: 체계 → 모든 CSCI)
@@ -31,9 +31,6 @@ export interface StructureDiagram {
   detail: "full" | "csc";
 }
 
-// Mermaid 따옴표 라벨 안에서 문법을 깨거나 HTML로 해석될 수 있는 문자를 안전한 문자로 바꾼다.
-const esc = (s: string) => s.replace(/"/g, "'").replace(/</g, "＜").replace(/>/g, "＞").replace(/[\r\n]+/g, " ").trim();
-const label = (name: string, extra?: string | null) => `"${esc(name)}${extra ? `<br/>${esc(extra)}` : ""}"`;
 
 /**
  * 구성 데이터를 Mermaid flowchart로 만든다. 순수 함수(입력이 같으면 항상 같은 결과).
@@ -59,11 +56,11 @@ export function buildStructureDiagram(input: { rootLabel: string; devices: Struc
   };
 
   let rootId = "R";
-  if (!singleDevice) node(rootId, label(rootLabel));
+  if (!singleDevice) node(rootId, mermaidLabel(rootLabel));
 
   devices.forEach((device, di) => {
     const deviceId = `D${di}`;
-    node(deviceId, label(device.name, device.id));
+    node(deviceId, mermaidLabel(device.name, device.id));
     if (singleDevice) rootId = deviceId;
     else lines.push(`  ${rootId} --> ${deviceId}`);
 
@@ -72,12 +69,12 @@ export function buildStructureDiagram(input: { rootLabel: string; devices: Struc
       const cscId = `${deviceId}C${ci}`;
       const csus = device.units.filter((u) => u.level === "CSU" && u.parentUnitId === csc.id);
       const collapsed = detail === "csc" && csus.length > 0 ? `CSU ${csus.length}개` : csc.designIdentifier;
-      node(cscId, label(csc.name, collapsed));
+      node(cscId, mermaidLabel(csc.name, collapsed));
       lines.push(`  ${deviceId} --> ${cscId}`);
       if (detail === "full") {
         csus.forEach((csu, ui) => {
           const csuId = `${cscId}U${ui}`;
-          node(csuId, label(csu.name, csu.designIdentifier));
+          node(csuId, mermaidLabel(csu.name, csu.designIdentifier));
           lines.push(`  ${cscId} --> ${csuId}`);
         });
       }

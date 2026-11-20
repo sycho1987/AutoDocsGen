@@ -6,6 +6,12 @@
 
 ## 1. 날짜별 이력 (최신순)
 
+### 2026-11-20
+- **코드 정리(오컴의 면도날)**: 동작이 같은 정리와 예전 주소 호환 제거만 했고, 화면 없이 API만 있는 기능(형상 기준선·변경요청, 외부 라이브러리·산출물 파일·SW 목록, 장비 분류, 테일러링 요약)은 사용자 결정으로 남겨 두었다.
+  자동 생성 도식 세 곳(`structureDiagrams`·`hardwareDiagrams`·`tableDiagrams`)에 똑같이 있던 Mermaid 라벨 함수를 `generatedBlocks.ts`의 `mermaidText`·`mermaidLabel` 하나로 합쳤고, `hwpxTemplate.ts`의 `levelOf` 사본을 `render/format.ts` 것으로 바꿨으며, 쓰지 않는 import·타입(`Signer`)·상수(`REQUIREMENT_CATEGORIES`)를 지웠다.
+  예전 주소 `/projects/:id/traceability`(요구사항 화면 추적표 탭으로 넘김)와 프로젝트 홈의 예전 탭 이름 `?tab=trace|req`의 처리를 지웠다.
+  남아 있던 `/traceability` 화면 제목을 요구사항 화면(`/requirements`) 제목으로 바꿨고, 화면 흐름도(`design/architecture/screen-flow`)를 지금의 탭 구성과 요구사항 화면에 맞게 다시 그렸다.
+
 ### 2026-11-19
 - **문서 정리**: `docs/` 바로 아래 섞여 있던 문서를 종류별 폴더(`status/`·`rules/`·`design/`·`security/`·`plans/`·`sharing/`, 매뉴얼은 `manual/` 그대로)로 옮기고 코드·CLAUDE.md·스크립트의 경로를 고쳤다. 이력은 이 문서에만 두기로 하고, 다른 문서에 섞여 있던 경위(브레드크럼을 뺀 날짜, 줄 그은 해결 항목, 작성·갱신 날짜, 진행 단계 ①~⑨ 목록 등)를 지웠다. `windows-standalone.md`는 "계획" 상태로 남아 있었는데 `windows` 브랜치에서 2026-10-14에 패키징이 끝났으므로 현재 상태(브랜치 운영·남은 일)로 다시 썼다.
 - **데모 프로젝트 교체**: "산출물 검증용"(기술문서 22종 전부·CSCI 3 × CSC 3 × CSU 3, 기능 검증 위주)을 지우고 검토회의 흐름 중심의 "해안감시체계 시연"으로 바꿨다(사용자 결정). 착수 → SRR → SFR → SSR → PDR을 마치고 CDR을 준비하는 사업으로, 회의마다 문서를 확정·서명·승인하고 요구사항 기준선(SRR·SSR·PDR)을 남기며, 준비도가 회의마다 다르게 나오도록 자료를 일부러 비워 둔다. 구현 `server/src/demo/demoProject.ts`(옛 `validationProject.ts` 삭제), `--no-versions` 선택지는 없앴다. 개발 DB의 옛 데모 프로젝트를 지우고 옛 데모 사용자 6명(`demo.*@example.com`)은 비활성화했다(새 사용자는 `css.*@example.com`). 매뉴얼 부록 C와 캡처를 새 데모로 다시 만들었다.

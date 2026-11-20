@@ -154,13 +154,6 @@ export interface ProjectDocumentDetail extends ProjectDocument {
 
 export type DocumentVersionStatus = "DRAFT" | "IN_REVIEW" | "APPROVED" | "BASELINED";
 
-export interface Signer {
-  org?: string;
-  dept?: string;
-  title?: string;
-  name: string;
-}
-
 export interface DocumentVersion {
   id: string;
   projectDocumentId: string;

@@ -799,9 +799,6 @@ test("요구사항·설계·시험을 등록해 연결하면 추적표에 '연�
 
 test("요구사항: 체계 요구사항 → SW 요구사항 → 할당 → 시험을 단계 탭에서 이어서 작성한다", async () => {
   const projectId = page.url().match(/projects\/([^/?]+)/)![1];
-  // 예전 추적표 주소는 요구사항 화면의 추적표 탭으로 간다
-  await page.goto(`/projects/${projectId}/traceability`);
-  await expect(page.getByRole("tab", { name: /^추적표/ })).toHaveAttribute("aria-selected", "true");
   await page.goto(`/projects/${projectId}/requirements?tab=system`);
   await expect(page.getByRole("heading", { name: "요구사항", level: 1 })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^체계 요구사항/ })).toHaveAttribute("aria-selected", "true");

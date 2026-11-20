@@ -1,4 +1,4 @@
-import { GeneratedDoc, GeneratorDef, Queryable } from "./generatedBlocks";
+import { GeneratedDoc, GeneratorDef, Queryable, mermaidLabel } from "./generatedBlocks";
 import { MAX_BREADTH_TD } from "./structureDiagrams";
 
 // 장비 계층(devices.parent_device_id)과 CSC 구성으로 하드웨어 관점의 도식을 자동으로 그린다(색 구분 없이 구조만).
@@ -19,8 +19,6 @@ export interface HardwareDevice {
   cscs: { name: string; designIdentifier: string | null }[];
 }
 
-const esc = (s: string) => s.replace(/"/g, "'").replace(/</g, "＜").replace(/>/g, "＞").replace(/[\r\n]+/g, " ").trim();
-const label = (name: string, extra?: string | null) => `"${esc(name)}${extra ? `<br/>${esc(extra)}` : ""}"`;
 
 /** 상위 장비가 목록에 없거나 순환하면 최상위로 취급한다. */
 function childrenMap(devices: HardwareDevice[]): { roots: HardwareDevice[]; children: Map<string, HardwareDevice[]> } {
@@ -45,13 +43,13 @@ export function buildHardwareFamilyTree(input: { rootLabel: string; devices: Har
   const lines: string[] = [];
   let nodeCount = 1;
   let maxBreadth = roots.length;
-  lines.push(`  R[${label(rootLabel)}]`);
+  lines.push(`  R[${mermaidLabel(rootLabel)}]`);
   const walk = (d: HardwareDevice, parentNode: string, path: string) => {
     if (visited.has(d.id)) return;
     visited.add(d.id);
     const node = `D${nodeCount}`;
     nodeCount += 1;
-    lines.push(`  ${node}[${label(d.name, d.id)}]`, `  ${parentNode} --> ${node}`);
+    lines.push(`  ${node}[${mermaidLabel(d.name, d.id)}]`, `  ${parentNode} --> ${node}`);
     const kids = children.get(d.id) ?? [];
     maxBreadth = Math.max(maxBreadth, kids.length);
     kids.forEach((k) => walk(k, node, `${path}/${d.id}`));
@@ -68,7 +66,7 @@ export function buildHardwareSoftwareLink(input: { devices: HardwareDevice[] }):
   const lines = ["flowchart LR"];
   let nodeCount = 0;
   withSw.forEach((d, i) => {
-    lines.push(`  H${i}[${label(d.name, d.id)}] -->|포함| S${i}[${label(`${d.name} SW`, `CSC ${d.cscCount}개`)}]`);
+    lines.push(`  H${i}[${mermaidLabel(d.name, d.id)}] -->|포함| S${i}[${mermaidLabel(`${d.name} SW`, `CSC ${d.cscCount}개`)}]`);
     nodeCount += 2;
   });
   return { source: lines.join("\n"), nodeCount };
@@ -88,13 +86,13 @@ export function buildDeviceSoftwareBreakdown(input: { devices: HardwareDevice[];
   const lines = [`flowchart ${device.cscs.length > MAX_BREADTH_TD ? "LR" : "TD"}`];
   let nodeCount = 0;
   chain.forEach((d, i) => {
-    lines.push(`  H${i}[${label(d.name, d.id)}]`);
+    lines.push(`  H${i}[${mermaidLabel(d.name, d.id)}]`);
     if (i > 0) lines.push(`  H${i - 1} --> H${i}`);
     nodeCount += 1;
   });
   const last = `H${chain.length - 1}`;
   device.cscs.forEach((c, i) => {
-    lines.push(`  C${i}[${label(c.name, c.designIdentifier)}]`, `  ${last} --> C${i}`);
+    lines.push(`  C${i}[${mermaidLabel(c.name, c.designIdentifier)}]`, `  ${last} --> C${i}`);
     nodeCount += 1;
   });
   return { source: lines.join("\n"), nodeCount };

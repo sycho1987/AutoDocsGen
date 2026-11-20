@@ -1,4 +1,4 @@
-import { GeneratedDoc, GeneratorDef, Queryable } from "./generatedBlocks";
+import { GeneratedDoc, GeneratorDef, Queryable, mermaidText } from "./generatedBlocks";
 
 // 문서 안의 표(사용자가 입력·업로드한 원천)를 읽어 도식을 자동으로 그린다(색 구분 없이 구조만).
 //  - IDD 3.1.1.1.1 외부 인터페이스 구성도 ← 3.1.1.1.2 외부 인터페이스 목록
@@ -17,7 +17,6 @@ interface TableData {
   rows: string[][];
 }
 
-const esc = (s: string) => s.replace(/"/g, "'").replace(/</g, "＜").replace(/>/g, "＞").replace(/[\r\n]+/g, " ").trim();
 const cell = (r: string[], i: number) => String(r[i] ?? "").trim();
 /** 비었거나 "[…]"/"{{…}}" 예시가 남은 칸 */
 export const isPlaceholder = (s: string) => s === "" || /^\[.*\]$/.test(s) || s.includes("{{") || (s.startsWith("[") && s.includes("]"));
@@ -87,9 +86,9 @@ export function buildInterfaceDiagram(rootLabel: string, links: InterfaceLink[])
   if (links.length === 0) return null;
   const byTarget = new Map<string, string[]>();
   for (const l of links) byTarget.set(l.target, [...(byTarget.get(l.target) ?? []), l.id]);
-  const lines = ["flowchart LR", `  SYS["${esc(rootLabel)}"]`];
+  const lines = ["flowchart LR", `  SYS["${mermaidText(rootLabel)}"]`];
   [...byTarget].forEach(([target, ids], i) => {
-    lines.push(`  X${i}["${esc(target)}"]`, `  SYS <-->|"${esc(ids.join(", "))}"| X${i}`);
+    lines.push(`  X${i}["${mermaidText(target)}"]`, `  SYS <-->|"${mermaidText(ids.join(", "))}"| X${i}`);
   });
   return { source: lines.join("\n"), nodeCount: byTarget.size + 1 };
 }
@@ -110,12 +109,12 @@ export function buildOrganizationDiagram(tables: TableData[], rootLabel = "시�
     }
   }
   if (groups.size === 0) return null;
-  const lines = [`flowchart ${groups.size > 5 ? "LR" : "TD"}`, `  R["${esc(rootLabel)}"]`];
+  const lines = [`flowchart ${groups.size > 5 ? "LR" : "TD"}`, `  R["${mermaidText(rootLabel)}"]`];
   let n = 1;
   for (const [group, orgs] of groups) {
     const g = `G${n}`;
-    lines.push(`  ${g}["${esc(group)}"]`, `  R --> ${g}`);
-    orgs.forEach((o, i) => lines.push(`  ${g}O${i}["${esc(o)}"]`, `  ${g} --> ${g}O${i}`));
+    lines.push(`  ${g}["${mermaidText(group)}"]`, `  R --> ${g}`);
+    orgs.forEach((o, i) => lines.push(`  ${g}O${i}["${mermaidText(o)}"]`, `  ${g} --> ${g}O${i}`));
     n += 1;
   }
   return { source: lines.join("\n"), nodeCount: n + [...groups.values()].reduce((s, o) => s + o.length, 0) };
