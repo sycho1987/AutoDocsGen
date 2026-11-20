@@ -6,6 +6,16 @@
 
 ## 1. 날짜별 이력 (최신순)
 
+### 2026-11-20
+- **코드 정리**: 큰 화면 파일을 나눴다.
+  프로젝트 홈(`ProjectHomePage.tsx`)에서 머리(복제·삭제, `HomeHeader`)·프로젝트 개요(정보·개념도·용어, `ProjectCommonSection`)·구성 탭(`ConfigTab`)을 떼어 내고, 홈 자료를 순서대로 읽던 것을 한꺼번에 읽게 했다.
+  일정 카드는 타임라인(`ScheduleTimeline`)·편집 표(`ScheduleDraftTable`)로, 문서 편집기 목차는 절 줄(`SectionTree`)과 제외한 절·절 추가(`SectionTreeForms`)로 나누고, 절 삭제·해당없음의 사유 칸 두 벌을 하나(`ReasonPanel`)로 합치면서 레이블이 없던 입력 칸에 이름을 달았다.
+  쓰이지 않던 내보내기(`Signer` 형식, `REQUIREMENT_CATEGORIES`)와 일정 카드의 `onItems`를 지웠다.
+  의존성: `npm audit fix`로 웹(vite)과 서버의 호환 범위 안 취약점을 고치고, 서버 시험 도구를 vitest 5(`@types/node` 22, 설정 파일은 `vitest.config.mts`)로 올려 개발 도구 경고(vitest·tinypool)를 없앴다.
+  남은 것은 운영 의존성 3종(zod 4 전환 필요, exceljs·pptxgenjs의 하위 패키지)이다.
+  남은 일에서 외부 인증(SSO)을 뺐다(사용자 결정: 예정 없음).
+  CLAUDE.md의 옛 `Format` 경로를 `reference/format/`으로 고쳤다.
+
 ### 2026-11-19
 - **문서 정리**: `docs/` 바로 아래 섞여 있던 문서를 종류별 폴더(`status/`·`rules/`·`design/`·`security/`·`plans/`·`sharing/`, 매뉴얼은 `manual/` 그대로)로 옮기고 코드·CLAUDE.md·스크립트의 경로를 고쳤다. 이력은 이 문서에만 두기로 하고, 다른 문서에 섞여 있던 경위(브레드크럼을 뺀 날짜, 줄 그은 해결 항목, 작성·갱신 날짜, 진행 단계 ①~⑨ 목록 등)를 지웠다. `windows-standalone.md`는 "계획" 상태로 남아 있었는데 `windows` 브랜치에서 2026-10-14에 패키징이 끝났으므로 현재 상태(브랜치 운영·남은 일)로 다시 썼다.
 - **데모 프로젝트 교체**: "산출물 검증용"(기술문서 22종 전부·CSCI 3 × CSC 3 × CSU 3, 기능 검증 위주)을 지우고 검토회의 흐름 중심의 "해안감시체계 시연"으로 바꿨다(사용자 결정). 착수 → SRR → SFR → SSR → PDR을 마치고 CDR을 준비하는 사업으로, 회의마다 문서를 확정·서명·승인하고 요구사항 기준선(SRR·SSR·PDR)을 남기며, 준비도가 회의마다 다르게 나오도록 자료를 일부러 비워 둔다. 구현 `server/src/demo/demoProject.ts`(옛 `validationProject.ts` 삭제), `--no-versions` 선택지는 없앴다. 개발 DB의 옛 데모 프로젝트를 지우고 옛 데모 사용자 6명(`demo.*@example.com`)은 비활성화했다(새 사용자는 `css.*@example.com`). 매뉴얼 부록 C와 캡처를 새 데모로 다시 만들었다.

@@ -37,7 +37,7 @@ Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLi
 
 처음부터 설정하는 순서는 아래와 같습니다.
 
-필요한 것: Node.js(개발은 v26에서 확인), Google Chrome 또는 Edge, PostgreSQL 16 이상(SQLite로 대체 가능).
+필요한 것: Node.js(개발은 v26에서 확인, 서버 시험은 22.12 이상), Google Chrome 또는 Edge, PostgreSQL 16 이상(SQLite로 대체 가능).
 
 ```bash
 # 1) 의존성 설치
