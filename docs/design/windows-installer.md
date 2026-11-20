@@ -62,5 +62,5 @@
   시연이 아닌 실제 사용이면 처음 로그인 후 바꾼다.
 
 ## 5. 저장소에 없어서 따로 챙길 것
-- `Format/`, `Guide/`, `ADD CI/`(기관 로고 원본)는 `.gitignore`로 빠져 있다.
+- 참고 자료 `reference/`(양식·가이드·기관 로고 원본, `reference/README.md`만 저장소에 있다)는 `.gitignore`로 빠져 있다.
   설치판에는 필요 없다(로고·서체는 `web/public`, 한글 서식 조각은 `server/assets/hwpx`에 들어 있다).

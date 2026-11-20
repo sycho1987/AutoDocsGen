@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""국방 SW 기술문서 샘플(Format/*.hwpx)에서 HWPX 내보내기용 템플릿을 뽑는다.
+"""국방 SW 기술문서 샘플(reference/format/*.hwpx)에서 HWPX 내보내기용 템플릿을 뽑는다.
 
 각 샘플의 "표지 → 경고 → (계약요구 자료목록) → 제·개정 이력서 → 목차" 앞부분과 본문 첫 쪽의 쪽 설정·머리말·꼬리말·쪽번호를
 그대로 떼어 server/assets/hwpx/<문서코드>/ 에 저장한다. 서버(services/docExport/hwpxTemplate.ts)는 이 조각의 자리표시자
 (AAA체계, YYYY.MM.DD 등)만 프로젝트 값으로 바꾸고 본문은 샘플의 스타일(header.xml)로 새로 만든다.
 
-  python3 -I server/scripts/build_hwpx_templates.py            # Format/ 의 샘플에서 다시 만든다
-결과물(assets/hwpx)은 저장소에 포함되므로 Format/ 없이도 서버가 동작한다.
+  python3 -I server/scripts/build_hwpx_templates.py            # reference/format/ 의 샘플에서 다시 만든다
+결과물(assets/hwpx)은 저장소에 포함되므로 reference/format/ 없이도 서버가 동작한다.
 """
 import glob
 import json
@@ -209,7 +209,7 @@ def build(no, code, path, common=False):
 
 
 def main():
-    for path in sorted(glob.glob(os.path.join(ROOT, "Format", "*.hwpx"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "reference", "format", "*.hwpx"))):
         name = unicodedata.normalize("NFC", os.path.basename(path))
         m = re.search(r"별첨(1-\d+)\.", name)
         if not m:

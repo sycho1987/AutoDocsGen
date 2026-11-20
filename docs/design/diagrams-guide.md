@@ -426,4 +426,4 @@ node scripts/eval_llm_diagrams.js "qwen3-coder:30b,exaone3.5:7.8b"   # 로컬 LL
 node scripts/eval_llm_diagrams.js "qwen3-coder:30b" gantt      # 특정 도식만
 npx ts-node --transpile-only scripts/eval_diagram_specs.ts "gemma4:26b-mlx,qwen3-coder:30b"   # 구조(JSON) 방식 모델 평가(4.4)
 ```
-양식 그림 추출은 `Format/*.pdf`의 "그림 N." 캡션과 삽입 이미지를 기준으로 했으며, 그림의 개수·번호는 양식 예시 기준이다.
+양식 그림 추출은 `reference/format/*.pdf`의 "그림 N." 캡션과 삽입 이미지를 기준으로 했으며, 그림의 개수·번호는 양식 예시 기준이다.
