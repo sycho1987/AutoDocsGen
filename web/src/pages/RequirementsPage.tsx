@@ -22,7 +22,7 @@ import { TestSpecDialog } from "./traceability/TestSpecDialog";
 //   단계 탭  체계(SRR·SFR → SSRS) / SW(SSR → SRS) / 설계(PDR·CDR → SDD) / 시험(TRR → STD): 그 회의의 준비도와 바로 고치는 표
 //   추적표   전체 매트릭스와 시험 케이스
 //   관리     식별자 목록 편집, 식별자 규칙, 엑셀 내려받기·올리기, 문서의 표에서 읽어 들이기
-// 저장하면 서버가 해당 문서의 장절과 추적성 표를 다시 맞춘다. 탭은 주소의 ?tab=으로 고른다(예전 /traceability 주소는 추적표 탭으로 온다).
+// 저장하면 서버가 해당 문서의 장절과 추적성 표를 다시 맞춘다. 탭은 주소의 ?tab=으로 고른다.
 const STAGES = {
   system: { label: "체계 요구사항", milestones: ["SRR", "SFR"], docs: "SSRS" },
   software: { label: "SW 요구사항", milestones: ["SSR"], docs: "SRS" },

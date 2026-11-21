@@ -1,6 +1,7 @@
 import { DOMParser, XMLSerializer, Document, Element, Node } from "@xmldom/xmldom";
 import fs from "fs";
 import path from "path";
+import { levelOf } from "../../render/format";
 import { ExportDoc } from "./model";
 
 // 기술문서 샘플(별첨1-3~1-16 .hwpx)에서 떼어 둔 앞부분(표지·경고·이력서·목차)과 본문 첫 쪽 설정을 프로젝트 값으로 채운다.
@@ -297,10 +298,6 @@ function fillContractList(tbl: El, enabled: Set<string>): void {
     if (current.startsWith("△")) continue; // 다른 문서에 포함되는 문서는 견본 그대로 둔다
     setCell(cells[2], enabled.has(code) ? "○" : "");
   }
-}
-
-function levelOf(no: string): number {
-  return no.split(".").length;
 }
 
 // ───────────────────────────── 한글 차례(TABLEOFCONTENTS) 필드 ─────────────────────────────

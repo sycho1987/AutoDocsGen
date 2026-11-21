@@ -1,5 +1,5 @@
 import { Request, Router } from "express";
-import { asyncHandler, attachment, notFound, unprocessable } from "../http";
+import { asyncHandler, attachment, notFound } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
 import { createSlots } from "../services/concurrency";
 import crypto from "crypto";

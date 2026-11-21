@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DocumentSection, SectionProgressState, SectionTailoringRecord } from "../../api/types";
+import type { DocumentSection, SectionProgressState } from "../../api/types";
 
 type ActionPanel = "edit" | "remove" | "na" | null;
 
@@ -16,6 +16,57 @@ function ProgressMark({ state }: { state?: SectionProgressState }) {
 }
 
 const LEVEL_LABEL = { CONDITIONAL: "조건부", OPTIONAL: "생략 가능" } as const;
+
+/** 절 삭제·해당없음 표시에 사유를 받는 칸(필수면 사유 없이 누를 수 없다) */
+function ReasonPanel({
+  notes,
+  label,
+  placeholder,
+  required,
+  submitLabel,
+  danger = false,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  notes: (string | null)[];
+  /** 화면 읽기용 이름 */
+  label: string;
+  /** 칸 안의 안내(뒤에 "(필수)"·"(선택)"이 붙는다) */
+  placeholder: string;
+  required: boolean;
+  submitLabel: string;
+  danger?: boolean;
+  busy: boolean;
+  onSubmit: (reason?: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <div className="stack gap-1 p-2 sunken">
+      {notes.filter(Boolean).map((n) => (
+        <span key={n} className="hint">
+          {n}
+        </span>
+      ))}
+      <input
+        className="input"
+        aria-label={`${label} (${required ? "필수" : "선택"})`}
+        placeholder={`${placeholder} (${required ? "필수" : "선택"})`}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <div className="row">
+        <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} disabled={busy || (required && !reason.trim())} onClick={() => onSubmit(reason.trim() || undefined)}>
+          {submitLabel}
+        </button>
+        <button className="btn btn-ghost" onClick={onCancel}>
+          취소
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function SectionTreeRow({
   section,
@@ -44,17 +95,13 @@ export function SectionTreeRow({
   const [panel, setPanel] = useState<ActionPanel>(null);
   const [chapterNo, setChapterNo] = useState(section.chapterNo);
   const [title, setTitle] = useState(section.title);
-  const [reason, setReason] = useState("");
 
   const level = section.requirementLevel;
   const isOwn = level === null; // 직접 추가한 절
   const removalNeedsReason = level === "CONDITIONAL";
   const naNeedsReason = !section.naAllowed;
 
-  function close() {
-    setPanel(null);
-    setReason("");
-  }
+  const close = () => setPanel(null);
 
   const label = (
     <>
@@ -104,8 +151,8 @@ export function SectionTreeRow({
     return (
       <div className="stack gap-1 p-1 sunken">
         <div className="row gap-1">
-          <input className="input w-6rem" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
-          <input className="input flex-1" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input className="input w-6rem" aria-label="장번호" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
+          <input className="input flex-1" aria-label="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="row">
           <button
@@ -180,140 +227,41 @@ export function SectionTreeRow({
       )}
 
       {active && panel === "remove" && (
-        <div className="stack gap-1 p-2 sunken">
-          {section.ruleNote && <span className="hint">조건: {section.ruleNote}</span>}
-          <span className="hint">하위 절이 있으면 함께 제외됩니다. 제외한 절은 목록에서 복원할 수 있습니다(내용은 예시 상태로 돌아갑니다).</span>
-          <input
-            className="input"
-            placeholder={removalNeedsReason ? "삭제 사유 (필수)" : "삭제 사유 (선택)"}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <div className="row">
-            <button
-              className="btn btn-danger"
-              disabled={busy || (removalNeedsReason && !reason.trim())}
-              onClick={() => {
-                onDelete(reason.trim() || undefined);
-                close();
-              }}
-            >
-              삭제
-            </button>
-            <button className="btn btn-ghost" onClick={close}>
-              취소
-            </button>
-          </div>
-        </div>
+        <ReasonPanel
+          notes={[section.ruleNote ? `조건: ${section.ruleNote}` : null, "하위 절이 있으면 함께 제외됩니다. 제외한 절은 목록에서 복원할 수 있습니다(내용은 예시 상태로 돌아갑니다)."]}
+          label="삭제 사유"
+          placeholder="삭제 사유"
+          required={removalNeedsReason}
+          submitLabel="삭제"
+          danger
+          busy={busy}
+          onSubmit={(why) => {
+            onDelete(why);
+            close();
+          }}
+          onCancel={close}
+        />
       )}
 
       {active && panel === "na" && (
-        <div className="stack gap-1 p-2 sunken">
-          <span className="hint">
-            {naNeedsReason
+        <ReasonPanel
+          notes={[
+            naNeedsReason
               ? "표준 목차의 필수 절입니다. 해당 사항이 없는 사유를 남기면 절은 유지되고 내용이 '해당없음'으로 표시됩니다."
-              : "이 절은 가이드에서 '해당없음' 기재를 허용합니다. 절은 유지되고 내용이 '해당없음'으로 표시됩니다."}
-          </span>
-          <input
-            className="input"
-            placeholder={naNeedsReason ? "사유 (필수)" : "사유 (선택)"}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <div className="row">
-            <button
-              className="btn btn-primary"
-              disabled={busy || (naNeedsReason && !reason.trim())}
-              onClick={() => {
-                onMarkNotApplicable(reason.trim() || undefined);
-                close();
-              }}
-            >
-              해당없음으로 표시
-            </button>
-            <button className="btn btn-ghost" onClick={close}>
-              취소
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** 표준 목차에서 제외한 절 목록 — 사유를 보여 주고 복원할 수 있다. */
-export function RemovedSections({
-  removed,
-  busy,
-  onRestore,
-}: {
-  removed: SectionTailoringRecord[];
-  busy: boolean;
-  onRestore: (chapterNo: string) => void;
-}) {
-  if (removed.length === 0) return null;
-  return (
-    <details className="mt-3">
-      <summary className="hint">제외한 절 ({removed.length})</summary>
-      <div className="stack gap-1 mt-2">
-        {removed.map((r) => (
-          <div key={r.chapterNo} className="row between gap-1">
-            <div className="flex-1">
-              <div>
-                {r.chapterNo} {r.title}
-              </div>
-              {r.reason && <div className="hint">사유: {r.reason}</div>}
-            </div>
-            <button className="btn btn-ghost" disabled={busy} onClick={() => onRestore(r.chapterNo)}>
-              복원
-            </button>
-          </div>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-export function AddSectionForm({
-  busy,
-  onAdd,
-}: {
-  busy: boolean;
-  onAdd: (chapterNo: string, title: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [chapterNo, setChapterNo] = useState("");
-  const [title, setTitle] = useState("");
-
-  if (!open) {
-    return (
-      <button className="btn btn-ghost mt-2" onClick={() => setOpen(true)}>
-        + 목차에 절 추가
-      </button>
-    );
-  }
-
-  return (
-    <div className="stack mt-2 p-2 sunken">
-      <input className="input" aria-label="장번호 (예: 9 또는 9.1)" placeholder="장번호 (예: 9 또는 9.1)" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
-      <input className="input" aria-label="제목" placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <div className="row">
-        <button
-          className="btn btn-primary"
-          disabled={busy || !chapterNo || !title}
-          onClick={() => {
-            onAdd(chapterNo, title);
-            setChapterNo("");
-            setTitle("");
-            setOpen(false);
+              : "이 절은 가이드에서 '해당없음' 기재를 허용합니다. 절은 유지되고 내용이 '해당없음'으로 표시됩니다.",
+          ]}
+          label="해당없음 사유"
+          placeholder="사유"
+          required={naNeedsReason}
+          submitLabel="해당없음으로 표시"
+          busy={busy}
+          onSubmit={(why) => {
+            onMarkNotApplicable(why);
+            close();
           }}
-        >
-          추가
-        </button>
-        <button className="btn btn-ghost" onClick={() => setOpen(false)}>
-          취소
-        </button>
-      </div>
+          onCancel={close}
+        />
+      )}
     </div>
   );
 }

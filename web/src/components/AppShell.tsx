@@ -10,7 +10,7 @@ import { ContrastToggle } from "./ContrastToggle";
 // 화면(주소)별 문서 제목 — 스크린리더와 브라우저 탭에서 어디인지 알 수 있게 한다(KRDS: 페이지마다 고유한 제목).
 const TITLES: [RegExp, string][] = [
   [/^\/projects\/new$/, "새 프로젝트"],
-  [/^\/projects\/[^/]+\/traceability$/, "요구사항 추적표"],
+  [/^\/projects\/[^/]+\/requirements$/, "요구사항"],
   [/^\/projects\/[^/]+\/documents\/[^/]+$/, "문서 편집기"],
   [/^\/projects\/[^/]+$/, "프로젝트"],
   [/^\/admin\/users$/, "사용자 관리"],

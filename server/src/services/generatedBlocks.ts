@@ -9,6 +9,11 @@ import { prepareRevisionPayload } from "./revisionPayload";
 //  - force(사용자가 "다시 생성"을 누름)는 지정한 블록을 무조건 대체한다. 이전 리비전은 남는다.
 
 export type Queryable = Pick<QueryableClient, "query">;
+
+// Mermaid 따옴표 라벨 안에서 문법을 깨거나 HTML로 해석될 수 있는 문자를 안전한 문자로 바꾼다.
+export const mermaidText = (s: string) => s.replace(/"/g, "'").replace(/</g, "＜").replace(/>/g, "＞").replace(/[\r\n]+/g, " ").trim();
+/** 이름(과 둘째 줄)을 담은 Mermaid 라벨 */
+export const mermaidLabel = (name: string, extra?: string | null) => `"${mermaidText(name)}${extra ? `<br/>${mermaidText(extra)}` : ""}"`;
 export type GeneratedBlockType = "DIAGRAM" | "TABLE" | "TEXT";
 
 export interface GeneratedDoc {
@@ -26,7 +31,7 @@ export interface GeneratorDef {
   chapterNo: string;
   blockType: GeneratedBlockType;
   caption: string;
-  /** 무엇이 바뀌면 다시 만드는가: structure=장비/CSC/CSU 구성, table=원천 표의 저장, schedule=프로젝트 일정 변경, schedule=프로젝트 일정 변경 */
+  /** 무엇이 바뀌면 다시 만드는가: structure=장비/CSC/CSU 구성, table=원천 표의 저장, schedule=프로젝트 일정 변경 */
   trigger: "structure" | "table" | "schedule" | "idrules" | "requirements";
   /** trigger가 table일 때 원천 표가 있는 절(같은 문서) */
   sourceChapterNo?: string;
