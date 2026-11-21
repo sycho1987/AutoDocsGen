@@ -1,6 +1,5 @@
 // 문서에 넣는 다이어그램의 유형 목록과 유형별 시작 코드(뼈대).
-// NOTE: 로컬 LLM 연동 전 플레이스홀더. prompt를 그대로 다이어그램으로 바꾸지 않고, 사람이 다시 채울 수 있는 뼈대만 생성한다.
-// 실제 생성기(docs/design/diagrams-guide.md 5절)로 교체할 때도 이 유형 목록(id)은 그대로 쓴다.
+// AI 초안(services/diagramLlm.ts)도 이 유형 목록(id)을 쓴다.
 
 export interface DiagramTypeInfo {
   id: string;

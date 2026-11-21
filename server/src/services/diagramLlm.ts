@@ -2,7 +2,7 @@ import { DIAGRAM_TYPES } from "./diagram";
 import { renderMermaid } from "./diagramRender";
 import { isSpecType, SPEC_JSON_SCHEMAS, SpecType, specToMermaid } from "./diagramSpec";
 
-// 설명(프롬프트) → 로컬 LLM이 "구조(JSON)"를 만들고 → 서버가 Mermaid 코드로 바꿔 검증·렌더링한다(docs/design/diagrams-guide.md 5.2).
+// 설명(프롬프트) → 로컬 LLM이 "구조(JSON)"를 만들고 → 서버가 Mermaid 코드로 바꿔 검증·렌더링한다(docs/design/diagrams-guide.md 4.2).
 //  - 로컬 Ollama만 쓴다(기본 127.0.0.1). 외부 주소는 OLLAMA_ALLOW_REMOTE=1을 명시해야 하며 문서 내용이 그곳으로 나가므로 권하지 않는다.
 //  - LLM의 출력은 구조 JSON 스키마(Ollama 구조화 출력)와 zod로 검증하고, 라벨은 서버가 이스케이프한다. 코드를 LLM이 직접 쓰지 않는다.
 

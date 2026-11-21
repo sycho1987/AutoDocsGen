@@ -1,7 +1,7 @@
 # KRDS 준수 현황 (공식 소스 대조)
 
 기준: KRDS 공식 저장소 `github.com/KRDS-uiux/krds-uiux`(2026-01-12 커밋 `d6bb184`)의 `tokens/`, `resources/css/token/krds_tokens.css`, `resources/scss/component/*.scss`, `resources/scss/common/*.scss`.
-앱 CSS는 이 소스와 대조해 엄격하게 맞춘다(바뀐 경위는 [history.md](../status/history.md) 2장).
+앱 CSS는 이 소스와 대조해 엄격하게 맞춘다.
 
 ## 1. 구조
 
@@ -31,8 +31,9 @@
 - **모달**: 딤 background-dim, radius-xlarge1, padding-10(모바일 padding-8), 제목 heading-medium, 테두리·그림자 공식, **오른쪽 위 X 아이콘 닫기 버튼**(이름 "닫기").
 - **주 메뉴(GNB)**: 높이 size-height-6, 좌우 padding-5, navigation-depth-medium 굵게, hover/pressed `action-secondary`, 선택은 아래 막대(`action-secondary-active`).
   관리 하위 메뉴는 공식 main_menu 색.
-- **브레드크럼**: 화면 상단을 줄이려고 쓰지 않는다(추적표·편집기에는 "프로젝트 홈" 링크 `BackLink`). 공식 규격(label-small, 항목 padding-2·radius-medium2, 오른쪽 화살표 아이콘 구분)에서 벗어난 의도적 생략이다.
-- **탭**(도움 패널): 높이 size-height-7, heading-xsmall, 선택은 text-secondary + 아래선 action-active.
+- **브레드크럼**: 화면 상단을 줄이려고 쓰지 않는다(요구사항 화면·편집기에는 "프로젝트 홈" 링크 `BackLink`).
+  공식 규격에서 벗어난 의도적 생략이다.
+- **탭**: 화면 탭(프로젝트 홈·요구사항 화면)은 높이 size-height-6, 도움 패널 탭은 size-height-7, 글자 heading-xsmall, 선택은 text-secondary + 아래선 action-active.
 - **건너뛰기 링크**: 면 background-inverse, 글자 text-basic-inverse, 높이 size-height-5.
 - **카드·알림**: 카드 padding-card-medium(PC 24/모바일 20)·radius-xlarge1, 알림은 surface-X-subtler 면 + border-X-light + 공식 상태 아이콘.
 - **링크**: 공식 reset(밑줄 없음), 색은 link-default/hover/pressed, 본문 속 링크는 밑줄 + 방문색.
@@ -48,7 +49,7 @@
 | 진도 막대·링, 간트 타임라인, 편집기 목차(side navigation 변형) | 공식 진행 표시·간트 없음. element 색·action-secondary 색 조합. |
 | 헤더 "선명한 화면" 토글, 도움 패널 | 공식 패턴 이름은 다르나(help panel은 있음) 색·크기는 공식 토큰만 사용. |
 
-## 4. 아직 하지 않은 것 · 알려진 차이
+## 4. 대조하지 않은 것 · 알려진 차이
 
 - **공식 컴포넌트 41종 중 앱이 쓰지 않는 것**(캘린더·캐러셀·페이지네이션·툴팁·코치마크·언어 선택·Step 외 변형 등)은 대조하지 않았다.
   쓰게 되면 해당 `_*.scss`를 보고 맞춘다.

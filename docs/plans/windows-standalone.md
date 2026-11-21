@@ -14,13 +14,13 @@
   `main`의 변경을 `windows`로 가져오는 방향만 쓴다.
 - `windows`에만 있는 것: `scripts/package-windows.ps1`(PowerShell 7+, 빌드 PC는 인터넷 필요), `scripts/windows-demo-templates/`(`run-demo.bat`·`reset-demo.bat`·`README.txt`·`tools/`), `start.ps1`·`run-dev.ps1`.
 - 패키지(`AutoDocsGen-Demo.zip`)에는 포터블 Node·Python, 빌드한 서버·웹, 기본 시드와 데모 프로젝트를 미리 채운 SQLite 파일(`autodocsgen.sqlite3`, 복원용 `autodocsgen.seed.sqlite3`)이 들어 있다.
-  `db/schema.sqlite.sql`도 들어 있어, 새 서버가 예전 SQLite 파일을 열면 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
+  `db/schema.sqlite.sql`도 들어 있어, 서버가 이전 버전의 SQLite 파일을 열면 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
 
 ## 3. 남은 일
-1. `main`을 `windows`로 가져온다(지금 `main`이 앞서 있다).
-   `main`에서 문서를 `docs/` 아래 종류별 폴더로 옮겼으므로, 이 문서(`docs/plans/windows-standalone.md`)와 `windows`의 `docs/windows-standalone.md`가 충돌하면 `windows` 쪽 내용을 새 위치로 옮긴다.
-2. 데모 프로젝트가 "해안감시체계 시연"(검토회의 흐름 중심)으로 바뀌었으므로 패키지를 다시 만든다.
-   패키징 스크립트가 `server/scripts/seed_demo_project.ts`를 실행하므로 스크립트는 고칠 필요가 없다(안내 문구의 "검증용 프로젝트"만 고친다).
+1. `main`을 `windows`로 가져온다(`main`이 앞서 있다).
+   `main`의 문서는 `docs/` 아래 종류별 폴더에 있으므로, `windows`의 `docs/windows-standalone.md`는 내용을 이 문서(`docs/plans/windows-standalone.md`)로 옮긴다.
+2. 데모 "해안감시체계 시연"으로 패키지를 다시 만든다.
+   패키징 스크립트는 `server/scripts/seed_demo_project.ts`를 그대로 실행하므로, 안내 문구의 "검증용 프로젝트"만 고친다.
 3. Windows PC에서 패키지를 만들고 `run-demo.bat`을 실제로 더블클릭해 확인한다(`/health`, 로그인, 데모 프로젝트, PDF 내보내기, `tools/smoke-test.bat`).
 4. 서버 시험(`cd server && npm test`)을 Windows에서 돌려 경로·줄바꿈·Chrome 경로 차이로 인한 실패가 없는지 본다.
 

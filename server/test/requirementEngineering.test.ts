@@ -22,9 +22,10 @@ type Sec = { chapterNo: string; blocks: { latestRevision: { payload: { rows?: st
 const rowsIn = async (api: Api, pid: string, docId: string, chapterNo: string, kind: string) =>
   ((await getDocumentDetail(api, pid, docId)).sections as unknown as Sec[]).find((s) => s.chapterNo === chapterNo)?.blocks.find((b) => b.latestRevision?.payload.generator?.kind === kind)?.latestRevision?.payload.rows;
 
+// 한 프로젝트에 CSCI를 여럿 만들므로 약어는 카운터가 남는 뒤 10자를 쓴다(앞 10자는 같은 밀리초에 겹칠 수 있다).
 const newDevice = async (api: Api, pid: string, prefix: string) => {
   const id = uniq(prefix);
-  await api.post(`/projects/${pid}/devices`, { id, name: `${prefix} CSCI`, idCode: uniq("E").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+  await api.post(`/projects/${pid}/devices`, { id, name: `${prefix} CSCI`, idCode: uniq("E").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(-10) }).expect(201);
   return id;
 };
 

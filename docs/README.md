@@ -24,7 +24,7 @@
 | 문서 | 내용 |
 |---|---|
 | [status/progress.md](status/progress.md) | 지금 상태: 기능 현황, 품질, 남은 일, 알려진 한계, 운영 전 할 일 |
-| [status/history.md](status/history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈 |
+| [status/history.md](status/history.md) | 개발 이력: 날짜별 변경, 바뀐 결정·없앤 것, 해결한 이슈, 보안 점검 기록, 도식 실험 기록 |
 | [status/release-notes.md](status/release-notes.md) | 버전 이력: 버전별 변경 요약(보고·공유용) |
 
 ## rules — 규칙 · 분석 (양식 기준)
@@ -39,8 +39,8 @@
 ## design — 설계 · 구조 · 기능별 기술 문서
 | 문서 | 내용 |
 |---|---|
-| [design/architecture.md](design/architecture.md) | 화면 흐름도, 데이터 구조(ERD), 코드 구조의 경계(그림은 `design/architecture/`) |
-| [design/diagrams-guide.md](design/diagrams-guide.md) | 문서별 필요 도식, 생성 방식(자동·AI 초안), 실험 결과, 구현 현황 |
+| [design/architecture.md](design/architecture.md) | 화면 흐름도, 데이터 구조(ERD), 코드 경계(그림은 `design/architecture/`) |
+| [design/diagrams-guide.md](design/diagrams-guide.md) | 문서별 필요 도식, 만드는 방식(자동 생성·AI 초안), 구현, 한계 |
 | [design/export-office.md](design/export-office.md) | 한글(HWPX)·Word(DOCX) 내보내기 구조, 검증 상태, 미확인 가정 |
 | [design/project-transfer.md](design/project-transfer.md) | 프로젝트 이전(내보내기·가져오기·합치기): 파일 형식, 합치기 규칙, 한계 |
 | [design/rhwp.md](design/rhwp.md) | 한글 문서 읽기(rhwp): 설치, 한글 문서에서 구성·식별자 가져오기 규칙, 한계, 보안 |
@@ -49,8 +49,8 @@
 ## security — 보안
 | 문서 | 내용 |
 |---|---|
-| [security/security-review.md](security/security-review.md) | 보안 점검 결과·조치, **남은 위험과 운영 전 권고**, 재점검 방법 |
-| [security/owasp-review.md](security/owasp-review.md) | OWASP Top 10:2025·API Top 10:2023 항목별 점검표, 침투성 시험 |
+| [security/security-review.md](security/security-review.md) | 지금의 보안 통제, **남은 위험과 운영 전 권고**, 다시 점검하는 방법 |
+| [security/owasp-review.md](security/owasp-review.md) | OWASP Top 10:2025·API Top 10:2023 항목별 통제·시험·상태 |
 
 ## plans — 계획 · 인계
 | 문서 | 내용 |

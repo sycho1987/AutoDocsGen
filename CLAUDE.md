@@ -28,7 +28,8 @@
 - `reference/format/`: 국방 사업 SW 산출물 양식(별첨1-1~1-17, `.hwp`·`.hwpx`와 변환한 `.pdf`).
 - `reference/guide/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 개정안 본문·부록. 규칙의 근거는 여기서 찾는다.
 - `reference/ci/`: 기관 로고 원본(화면에 쓰는 로고는 `web/public`에 따로 있다), `reference/samples/`: 양식으로 작성해 본 문서.
-- 서버 실행에는 필요 없고, 서식 조각·표준 목차 재생성 스크립트와 일부 시험(없으면 건너뜀)만 쓴다. 목록과 쓰는 곳은 `reference/README.md`(이 파일만 저장소에 올린다).
+- 서버 실행에는 필요 없고, 서식 조각·표준 목차 재생성 스크립트와 일부 시험(없으면 건너뜀)만 쓴다.
+  목록과 쓰는 곳은 `reference/README.md`(이 파일만 저장소에 올린다).
 
 ## 목적
 - 해당 문서를 작성함에 있어 문서 자체를 작성하기보다 한글 포맷에 맞추는 과정에 많은 노력이 소모됨.
@@ -94,7 +95,8 @@
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
   요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
-- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다. 기준선은 기록이라 고치거나 지우지 않는다.
+- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다.
+  기준선은 기록이라 고치거나 지우지 않는다.
 - 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). **요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.**
 - 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도는 `services/milestoneReadiness.ts`: 항목은 매뉴얼 2장 "산출물 검토시 고려할 사항"에서 자료로 판단할 수 있는 것만, 항목마다 근거 조항을 단다(근거 없는 규칙을 만들지 않는다).
@@ -113,7 +115,9 @@
 ## 프로젝트 홈 (탭)
 - 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
   **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
-- 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다. 문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다. 설정 탭에는 참여자·이전만, 구성 탭에는 CSCI 구성과 한글 가져오기만 둔다.
+- 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
+  문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.
+  설정 탭에는 참여자·이전만, 구성 탭에는 CSCI 구성과 한글 가져오기만 둔다.
 - 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
 
 ## 프로젝트 일정 (간트·마일스톤)
@@ -124,7 +128,7 @@
 
 ## 자동 생성 표·도식
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`).
-  보호 규칙과 대상 절은 `docs/design/diagrams-guide.md` 6.3~6.4 참고.
+  보호 규칙과 대상 절은 `docs/design/diagrams-guide.md` 4.3 참고.
 
 ## 한글 문서 읽기 (rhwp)
 - 기존 한글 문서(.hwp/.hwpx)의 표에서 CSC/CSU 구성·요구사항 식별자를 가져온다(구성 탭 `HwpImportCard`, `routes/hwpImport.ts`, 표 해석 `services/hwpImport.ts`, 실행기 `services/rhwp.ts`).
@@ -141,7 +145,7 @@
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
 - 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
   모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
-  자세한 내용은 `docs/design/diagrams-guide.md` 6.2.
+  자세한 내용은 `docs/design/diagrams-guide.md` 4.2.
 
 ## 도식 이미지 내보내기
 - 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip).
@@ -170,7 +174,8 @@
 
 ## 데모 프로젝트 "해안감시체계 시연"
 - 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
-  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다. PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
+  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
+  PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
   다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
 - 역할별 데모 사용자 6명(`css.*@example.com`, 작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`). 이미 있는 사용자는 재사용한다.
 - 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`TAILORING`), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)도 이 데모로 찍는다.
