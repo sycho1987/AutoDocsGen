@@ -2,6 +2,8 @@
 
 > Windows PC에 설치 파일 하나로 설치해 쓰는 판의 구성·빌드·한계를 적는다.
 > 설치판은 `windows` 브랜치에서만 관리한다. `main`의 변경을 `windows`로 가져오는 방향만 쓰고, `windows`를 `main`에 합치지 않는다.
+> `main`은 기능 개발의 기준(맥북의 Claude Code에서 작업)이므로 `windows` 쪽 작업에서는 `main`을 고치거나 푸시하지 않는다.
+> `windows`에서는 `main`을 합쳐 오고, Windows 실행 환경에 필요한 것(설치판·실행 스크립트·Windows에서만 드러난 문제)만 고친다.
 > 쓰는 사람을 위한 안내는 [../manual/windows-install.md](../manual/windows-install.md), 지난 일·결정의 경위는 [../status/history.md](../status/history.md)에 있다.
 
 ## 1. 목표와 방식

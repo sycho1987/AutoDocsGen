@@ -51,6 +51,28 @@ erDiagram
     string device_id FK
     uuid software_unit_id FK
   }
+  requirement_parents {
+    uuid id PK
+    string requirement_id FK
+    string parent_requirement_id FK
+  }
+  requirement_baselines {
+    uuid id PK
+    uuid project_id FK
+    string milestone
+    json snapshot
+  }
+  use_cases {
+    uuid id PK
+    uuid project_id FK
+    string code
+    string device_id FK
+  }
+  requirement_use_cases {
+    uuid id PK
+    string requirement_id FK
+    uuid use_case_id FK
+  }
   design_items {
     string id PK
     uuid project_id FK
@@ -148,6 +170,13 @@ erDiagram
   external_libraries ||--o{ software_catalog_items : "external_library_id"
   projects ||--o{ requirement_items : "project_id"
   requirement_items ||--o{ requirement_items : "parent_requirement_id"
+  requirement_items ||--o{ requirement_parents : "requirement_id"
+  requirement_items ||--o{ requirement_parents : "parent_requirement_id"
+  projects ||--o{ requirement_baselines : "project_id"
+  projects ||--o{ use_cases : "project_id"
+  devices ||--o{ use_cases : "device_id"
+  requirement_items ||--o{ requirement_use_cases : "requirement_id"
+  use_cases ||--o{ requirement_use_cases : "use_case_id"
   projects ||--o{ design_items : "project_id"
   projects ||--o{ test_cases : "project_id"
   requirement_items ||--o{ traceability_links : "requirement_id"
