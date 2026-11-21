@@ -6,6 +6,9 @@
 
 ## 1. 날짜별 이력 (최신순)
 
+### 2026-11-21
+- **버전 규칙과 0.9.1**: 셋째 자리(수정·정리·문서·의존성, 직전 묶음의 작은 보완)와 1.0 기준(운영 전 할 일과 사용자 확인이 끝난 뒤)을 정하고(사용자 결정), `v0.9` 뒤 커밋 10개를 `0.9.1`로 묶었다. 검토회의 발표자료·SQLite 자동 보강은 0.9 묶음의 마무리로 보고 여기에 넣었다.
+
 ### 2026-11-20
 - **코드 정리(오컴의 면도날)**: 동작이 같은 정리와 예전 주소 호환 제거만 했고, 화면 없이 API만 있는 기능(형상 기준선·변경요청, 외부 라이브러리·산출물 파일·SW 목록, 장비 분류, 테일러링 요약)은 사용자 결정으로 남겨 두었다.
   자동 생성 도식 세 곳(`structureDiagrams`·`hardwareDiagrams`·`tableDiagrams`)에 똑같이 있던 Mermaid 라벨 함수를 `generatedBlocks.ts`의 `mermaidText`·`mermaidLabel` 하나로 합쳤고, `hwpxTemplate.ts`의 `levelOf` 사본을 `render/format.ts` 것으로 바꿨으며, 쓰지 않는 import·타입(`Signer`)·상수(`REQUIREMENT_CATEGORIES`)를 지웠다.

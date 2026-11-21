@@ -7,6 +7,8 @@
 - 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 테스트(`server npm test`, `web npm run test:e2e`)와 화면 확인을 거친다.
   실패는 숨기지 말고 그대로 보고한다.
 - 완료 정의: 테스트 통과 → 화면 확인 → 문서 동기화(`/docs-sync`) → 새 눈 검토(`/code-review`, `security-reviewer`) → 출시(`/ship`).
+- 버전은 `주.부.수`: 기능 묶음이 끝나면 부, 수정·정리·문서만 쌓이면 수를 올린다(1.0은 운영 전 할 일과 사용자 확인이 끝난 뒤).
+  규칙과 올릴 때 맞출 파일은 `docs/status/release-notes.md` 머리.
 - 공유 설정: `.claude/commands/`(`/docs-sync`, `/ship`), `.claude/agents/`(`security-reviewer`, `docs-sync-checker`, `test-triager`), `.claude/settings.json`(허용·거부 명령).
   자세한 방법과 이유는 `docs/sharing/claude-code-workflow.md`.
 - 기능이 끝나면 남은 일을 `docs/status/progress.md`(지금 상태만)에, 날짜별 변경·바뀐 결정·해결한 이슈를 `docs/status/history.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
