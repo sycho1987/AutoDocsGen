@@ -7,10 +7,14 @@
 ## 1. 날짜별 이력 (최신순)
 
 ### 2026-11-20
-- **코드 정리**: 큰 화면 파일을 나눴다.
+- **코드 정리(오컴의 면도날)**: 동작이 같은 정리와 예전 주소 호환 제거만 했고, 화면 없이 API만 있는 기능(형상 기준선·변경요청, 외부 라이브러리·산출물 파일·SW 목록, 장비 분류, 테일러링 요약)은 사용자 결정으로 남겨 두었다.
+  자동 생성 도식 세 곳(`structureDiagrams`·`hardwareDiagrams`·`tableDiagrams`)에 똑같이 있던 Mermaid 라벨 함수를 `generatedBlocks.ts`의 `mermaidText`·`mermaidLabel` 하나로 합쳤고, `hwpxTemplate.ts`의 `levelOf` 사본을 `render/format.ts` 것으로 바꿨으며, 쓰지 않는 import·타입(`Signer`)·상수(`REQUIREMENT_CATEGORIES`)를 지웠다.
+  예전 주소 `/projects/:id/traceability`(요구사항 화면 추적표 탭으로 넘김)와 프로젝트 홈의 예전 탭 이름 `?tab=trace|req`의 처리를 지웠다.
+  남아 있던 `/traceability` 화면 제목을 요구사항 화면(`/requirements`) 제목으로 바꿨고, 화면 흐름도(`design/architecture/screen-flow`)를 지금의 탭 구성과 요구사항 화면에 맞게 다시 그렸다.
+- **코드 정리(큰 화면 파일·의존성)**: 큰 화면 파일을 나눴다.
   프로젝트 홈(`ProjectHomePage.tsx`)에서 머리(복제·삭제, `HomeHeader`)·프로젝트 개요(정보·개념도·용어, `ProjectCommonSection`)·구성 탭(`ConfigTab`)을 떼어 내고, 홈 자료를 순서대로 읽던 것을 한꺼번에 읽게 했다.
   일정 카드는 타임라인(`ScheduleTimeline`)·편집 표(`ScheduleDraftTable`)로, 문서 편집기 목차는 절 줄(`SectionTree`)과 제외한 절·절 추가(`SectionTreeForms`)로 나누고, 절 삭제·해당없음의 사유 칸 두 벌을 하나(`ReasonPanel`)로 합치면서 레이블이 없던 입력 칸에 이름을 달았다.
-  쓰이지 않던 내보내기(`Signer` 형식, `REQUIREMENT_CATEGORIES`)와 일정 카드의 `onItems`를 지웠다.
+  일정 카드의 쓰지 않던 `onItems`를 지웠다.
   의존성: `npm audit fix`로 웹(vite)과 서버의 호환 범위 안 취약점을 고치고, 서버 시험 도구를 vitest 5(`@types/node` 22, 설정 파일은 `vitest.config.mts`)로 올려 개발 도구 경고(vitest·tinypool)를 없앴다.
   남은 것은 운영 의존성 3종(zod 4 전환 필요, exceljs·pptxgenjs의 하위 패키지)이다.
   남은 일에서 외부 인증(SSO)을 뺐다(사용자 결정: 예정 없음).

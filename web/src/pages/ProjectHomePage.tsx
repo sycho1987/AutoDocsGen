@@ -36,9 +36,7 @@ export function ProjectHomePage() {
   const canEdit = can("EDIT");
   useHelp(useMemo(() => projectHomeHelp(canEdit), [canEdit]));
   const [params, setParams] = useSearchParams();
-  // 예전 "추적·도식"(trace)·"요구사항"(req) 탭 주소는 구성·요구사항 탭으로
-  const raw = params.get("tab") ?? "";
-  const asked = raw === "trace" || raw === "req" ? "config" : raw;
+  const asked = params.get("tab") ?? "";
   const tab = HOME_TABS.includes(asked) ? asked : "overview";
   const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
   // 개요의 "점검 오류 문서" 칸: 문서 탭을 점검 오류가 있는 문서만으로 연다

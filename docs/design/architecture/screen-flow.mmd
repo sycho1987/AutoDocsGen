@@ -8,17 +8,17 @@ flowchart LR
 
   subgraph HOMETABS["프로젝트 홈의 탭 (카드는 각각 편집 → 저장/취소)"]
     direction TB
-    H0["개요<br/>(시작 안내·진도·점검 오류 문서)"]
+    H0["개요<br/>(현황·프로젝트 정보·개념도·용어)"]
     H5["문서<br/>(개발 단계별 묶음·상태 거르기·테일러링·CSCI별 문서)"]
-    H4["구성<br/>(개념도·CSCI/장비·CSC/CSU)"]
-    H8["추적·도식<br/>(추적표 열기·SVG·PNG·zip 내려받기)"]
+    H4["구성·요구사항<br/>(CSCI/장비·CSC/CSU·한글 가져오기)"]
+    H8["도식<br/>(SVG·PNG·zip 내려받기)"]
     H7["일정<br/>(작업·마일스톤 → SDP 6장 간트)"]
-    H6["설정<br/>(프로젝트 정보·용어·참여자·이전)"]
+    H6["설정<br/>(참여자·이전)"]
   end
   HOME --- HOMETABS
   HOME -- "복제·삭제" --> LIST
 
-  H8 -- "추적표 열기 →" --> TRACE["요구사항 추적표<br/>/projects/:id/traceability"]
+  H4 -- "요구사항 열기 →" --> TRACE["요구사항<br/>/projects/:id/requirements<br/>(단계 탭·추적표·관리)"]
   TRACE -- "홈 링크" --> HOME
   subgraph TRACEDLG["관리 창 (목록·추가·수정·삭제)"]
     direction TB
