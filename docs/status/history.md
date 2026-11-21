@@ -11,6 +11,14 @@
   자동 생성 도식 세 곳(`structureDiagrams`·`hardwareDiagrams`·`tableDiagrams`)에 똑같이 있던 Mermaid 라벨 함수를 `generatedBlocks.ts`의 `mermaidText`·`mermaidLabel` 하나로 합쳤고, `hwpxTemplate.ts`의 `levelOf` 사본을 `render/format.ts` 것으로 바꿨으며, 쓰지 않는 import·타입(`Signer`)·상수(`REQUIREMENT_CATEGORIES`)를 지웠다.
   예전 주소 `/projects/:id/traceability`(요구사항 화면 추적표 탭으로 넘김)와 프로젝트 홈의 예전 탭 이름 `?tab=trace|req`의 처리를 지웠다.
   남아 있던 `/traceability` 화면 제목을 요구사항 화면(`/requirements`) 제목으로 바꿨고, 화면 흐름도(`design/architecture/screen-flow`)를 지금의 탭 구성과 요구사항 화면에 맞게 다시 그렸다.
+- **코드 정리(큰 화면 파일·의존성)**: 큰 화면 파일을 나눴다.
+  프로젝트 홈(`ProjectHomePage.tsx`)에서 머리(복제·삭제, `HomeHeader`)·프로젝트 개요(정보·개념도·용어, `ProjectCommonSection`)·구성 탭(`ConfigTab`)을 떼어 내고, 홈 자료를 순서대로 읽던 것을 한꺼번에 읽게 했다.
+  일정 카드는 타임라인(`ScheduleTimeline`)·편집 표(`ScheduleDraftTable`)로, 문서 편집기 목차는 절 줄(`SectionTree`)과 제외한 절·절 추가(`SectionTreeForms`)로 나누고, 절 삭제·해당없음의 사유 칸 두 벌을 하나(`ReasonPanel`)로 합치면서 레이블이 없던 입력 칸에 이름을 달았다.
+  일정 카드의 쓰지 않던 `onItems`를 지웠다.
+  의존성: `npm audit fix`로 웹(vite)과 서버의 호환 범위 안 취약점을 고치고, 서버 시험 도구를 vitest 5(`@types/node` 22, 설정 파일은 `vitest.config.mts`)로 올려 개발 도구 경고(vitest·tinypool)를 없앴다.
+  남은 것은 운영 의존성 3종(zod 4 전환 필요, exceljs·pptxgenjs의 하위 패키지)이다.
+  남은 일에서 외부 인증(SSO)을 뺐다(사용자 결정: 예정 없음).
+  CLAUDE.md의 옛 `Format` 경로를 `reference/format/`으로 고쳤다.
 - **문서 최신화(사용자 요청 "최신으로, 간단하게, 이력은 이력에만")**: `security-review.md`의 점검 기록 표(1~29번)와 `owasp-review.md`의 발견 표를 이 문서 4장으로, `diagrams-guide.md`의 실험(4.1·4.2·4.4)을 5장으로 옮겼다.
   보안 문서는 지금의 통제·남은 위험만, 도식 가이드는 원칙·구현·한계만 남겨 장 번호가 바뀌었다(구현 4장).
   `progress.md`를 짧게 다시 썼고, 그 밖의 문서에서 지난 경위와 "했다"식 서술을 지우고 한 줄에 한 문장으로 맞췄다.

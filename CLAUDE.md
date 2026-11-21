@@ -170,7 +170,7 @@
 - 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
-  서식이 바뀌면 Format의 .hwpx를 갱신한 뒤 재생성한다.
+  서식이 바뀌면 `reference/format/`의 .hwpx를 갱신한 뒤 재생성한다.
 
 ## 데모 프로젝트 "해안감시체계 시연"
 - 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
