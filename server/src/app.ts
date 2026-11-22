@@ -27,6 +27,17 @@ if (process.env.TRUST_PROXY) {
 }
 app.use(securityHeaders);
 app.use(express.json());
+// NUL 문자(\u0000)는 PostgreSQL 글자 칸에 저장할 수 없어(오류 → 500) 주소·본문 어디에 있든 요청 오류로 막는다.
+// SQLite는 그대로 저장하므로 두 DB의 동작을 같게 하려고 DB에 닿기 전에 거른다.
+const hasNul = (v: unknown): boolean =>
+  typeof v === "string" ? v.includes("\u0000") : v !== null && typeof v === "object" ? Object.entries(v).some(([k, x]) => k.includes("\u0000") || hasNul(x)) : false;
+app.use((req, res, next) => {
+  if (/%00/i.test(req.originalUrl) || hasNul(req.body)) {
+    res.status(422).json({ title: "Validation failed", status: 422, detail: "주소나 입력값에 쓸 수 없는 문자(NUL)가 있습니다." });
+    return;
+  }
+  next();
+});
 
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 

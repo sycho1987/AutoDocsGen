@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-11-21, 버전 0.9.1.
+> 기준일 2026-11-22, 버전 0.9.2.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -60,18 +60,19 @@
 |---|---|---|
 | 사용자 매뉴얼(Markdown + PDF) | ✅ | 재생성은 매뉴얼 부록 B |
 | 데모 "해안감시체계 시연" | ✅ | `npm run seed:demo`, 매뉴얼 부록 C |
-| DB | ✅ | PostgreSQL, SQLite(빠진 표·칸 자동 보강) |
+| DB | ✅ | PostgreSQL(메인), SQLite(Windows 데모용, 같은 구조를 시험이 확인, 빠진 표·칸 자동 보강) |
 | Windows 포터블 데모 | ✅ | `windows` 브랜치. 다시 패키징은 3.1 |
 
 ## 2. 품질 현황
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP) | 461 | `cd server && npm test` |
-| e2e(Playwright) | 29 | `cd web && npm run test:e2e` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | 465 × PostgreSQL·SQLite | `cd server && npm test` |
+| e2e(Playwright) | 29 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
-시험은 임시 DB와 임시 업로드 폴더를 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
+시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
+PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_URL`).
 
 ## 3. 남은 일
 

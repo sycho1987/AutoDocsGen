@@ -27,19 +27,19 @@
 
 ## 기술 스택
 
-Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL 또는 SQLite · Mermaid 12.2.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
+Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL(SQLite는 Windows 포터블 데모용) · Mermaid 12.2.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
 
 ## 빠른 시작
 
 이미 DB를 준비했다면 한 줄로 실행합니다(의존성 설치·빌드는 필요할 때만 자동으로 합니다).
 
 ```bash
-./start.sh                # PostgreSQL / SQLite로 시험: DB=sqlite ./start.sh
+./start.sh                # PostgreSQL / Windows 데모와 같은 SQLite로: DB=sqlite ./start.sh
 ```
 
 처음부터 설정하는 순서는 아래와 같습니다.
 
-필요한 것: Node.js(개발은 v26에서 확인, 서버 시험은 22.12 이상), Google Chrome 또는 Edge, PostgreSQL 16 이상(SQLite로 대체 가능).
+필요한 것: Node.js(개발은 v26에서 확인, 서버 시험은 22.12 이상), Google Chrome 또는 Edge, PostgreSQL 16 이상(시험은 이 PC의 PostgreSQL에 임시 DB를 만든다).
 
 ```bash
 # 1) 의존성 설치
@@ -53,7 +53,7 @@ psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기
 
 # 3) 빌드 후 실행 (웹을 서버가 함께 서빙, http://localhost:3001)
 (cd server && npm run build) && (cd web && npm run build)
-./run-dev.sh                    # SQLite로 시험하려면: DB=sqlite ./run-dev.sh
+./run-dev.sh                    # SQLite로 띄우려면: DB=sqlite ./run-dev.sh
 ```
 
 개발용 관리자 계정: `dev@autodocsgen.local` / `dev1234` — **개발 전용**입니다.
@@ -73,8 +73,8 @@ cd server && npm run seed:demo
 ## 테스트
 
 ```bash
-cd server && npm test                 # Vitest(임시 SQLite, PostgreSQL 불필요)
-cd web && npm run test:e2e            # Playwright(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
+cd server && npm test                 # Vitest: 임시 PostgreSQL DB와 임시 SQLite에서 차례로(하나만: npm run test:pg / test:sqlite)
+cd web && npm run test:e2e            # Playwright: PostgreSQL·SQLite 서버에서 같은 화면 흐름(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
 python3 server/scripts/smoke_test.py  # 실행 중인 서버 대상 스모크 테스트
 ```
 
@@ -83,7 +83,7 @@ python3 server/scripts/smoke_test.py  # 실행 중인 서버 대상 스모크 �
 ```
 server/   API 서버, 렌더링(PDF/HTML/PPTX), 자동 생성 규칙, 시드·테스트
 web/      React 웹 앱, e2e 테스트, 매뉴얼 화면 캡처 스크립트
-db/       스키마(PostgreSQL/SQLite)와 마이그레이션
+db/       스키마(PostgreSQL 메인, SQLite는 같은 구조)와 PostgreSQL 마이그레이션
 api/      OpenAPI 명세
 docs/     매뉴얼, 현황·이력, 규칙, 설계, 보안, 계획, 공유 자료
 reference/ 양식·가이드 원본(저장소 제외, README만)

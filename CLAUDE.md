@@ -20,6 +20,8 @@
   **지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다**("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
 
 ## 실행
+- **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 포터블 데모용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
+  스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/`)을 함께 고친다.
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원).
   빌드 없이 바로 띄우려면 `./run-dev.sh`.
 
@@ -50,15 +52,18 @@
 - 다이어그램을 넣을 경우, 프롬프트를 입력하면 로컬 LLM이 원하는 다이어그램 (예. 유스케이스 다이어그램, 시퀀스 다이어그램, 클래스 다이어그램 등)을 생성하여 넣을 수 있으면 좋겠음.
 
 ## 테스트
-- 서버 (`server/`): `npm test` — Vitest.
-  임시 SQLite DB에서 돌아서 PostgreSQL이 필요 없다.
+- 서버 (`server/`): `npm test` — Vitest를 **PostgreSQL(`--mode pg`)과 SQLite(`--mode sqlite`)에서 차례로** 돌린다(하나만: `npm run test:pg`·`test:sqlite`).
+  실행마다 임시 DB를 만들고 지운다(`scripts/test_db.js`). 강제 종료로 남은 임시 DB·파일·업로드 폴더(이름 끝의 프로세스 번호가 끝난 것)는 다음 실행이 시작할 때 `sweep`으로 지운다. PostgreSQL 임시 DB는 관리자 연결(`TEST_PG_ADMIN_URL`, 기본 `postgres://localhost:5432/postgres`)로 만든다(앱 계정에는 DB 생성 권한이 없다).
+  시험의 SQL은 두 DB에서 같게 쓴다: 불리언은 파라미터(`active = $1`, `[true]`)로, `COUNT(*)`는 `Number()`로 감싼다(PostgreSQL은 문자열로 준다), 정렬이 NULL에 따라 달라지면 `NULLS FIRST/LAST`를 적는다.
+  감사 기록은 응답을 보낸 뒤에 쓰이므로(`auditTrail`) 바로 조회하는 시험은 `expect.poll`로 기다린다.
   + `test/api.test.ts` API 통합 테스트(supertest), `test/render.test.ts` PDF/미리보기 조립 단위 테스트, `test/pdf.test.ts` 실제 Chrome으로 PDF를 만들어 쪽번호·목차 쪽번호·머리말/꼬리말·삭제한 문구를 확인(Chrome이 없으면 건너뜀).
-  + `python3 scripts/smoke_test.py`는 실행 중인 서버(PostgreSQL/SQLite 모두)를 대상으로 하는 기존 스모크 테스트.
+  + `python3 scripts/smoke_test.py`는 실행 중인 서버(PostgreSQL/SQLite 모두)를 대상으로 하는 스모크 시험(`SMOKE_BASE`로 주소 지정).
 - 시험·e2e·매뉴얼 캡처는 임시 DB와 임시 업로드 폴더(`UPLOAD_DIR`)를 써서 개발 DB·`server/uploads`를 건드리지 않는다.
 - 테스트의 HTTP 요청은 `test/server.ts`의 단일 서버(127.0.0.1)를 쓴다.
   `request(app)`처럼 app을 직접 넘기면 요청마다 임시 서버가 뜨고, macOS에서 Chrome 디버깅 포트와 번호가 겹치면 "본문 없는 404"가 간헐적으로 난다.
 - 웹 (`web/`): `npm run test:e2e` — Playwright.
-  웹·서버를 먼저 빌드한 뒤 별도 포트(3101)에 임시 DB로 서버를 띄워 실제 화면 흐름을 확인한다.
+  웹·서버를 먼저 빌드한 뒤 임시 DB로 서버를 두 개(PostgreSQL 3101, SQLite 3103) 띄워 같은 화면 흐름을 프로젝트 `pg`·`sqlite`로 한 번씩 확인한다(하나만: `npx playwright test --project=pg`).
+- 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)

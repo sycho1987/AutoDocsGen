@@ -15,24 +15,25 @@ const webDist = path.resolve(here, "..", "dist");
 const outDir = process.env.MANUAL_OUT_DIR ?? path.resolve(here, "..", "..", "docs", "manual", "images");
 const PORT = 3102;
 const BASE = `http://localhost:${PORT}`;
-const dbPath = path.join(os.tmpdir(), `autodocsgen-manual-${process.pid}.sqlite3`);
+const dbName = `autodocsgen_manual_${process.pid}`; // 메인 DB(PostgreSQL)의 임시 DB, server/scripts/test_db.js
 const uploadDir = path.join(os.tmpdir(), `autodocsgen-manual-uploads-${process.pid}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const must = (args, env = {}) => {
   const r = spawnSync("node", args, { cwd: serverDir, env: { ...process.env, ...env }, encoding: "utf-8" });
   if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  return r.stdout;
 };
-must(["scripts/init_sqlite.js", dbPath]);
-must(["-r", "ts-node/register/transpile-only", "src/seed.ts"], { DB_DRIVER: "sqlite", SQLITE_PATH: dbPath });
+must(["scripts/test_db.js", "sweep"]);
+const dbEnv = JSON.parse(must(["scripts/test_db.js", "create", "pg", dbName]));
 const server = spawn("node", ["dist/app.js"], {
   cwd: serverDir,
   stdio: "ignore",
-  env: { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, UPLOAD_DIR: uploadDir, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
+  env: { ...process.env, ...dbEnv, UPLOAD_DIR: uploadDir, WEB_DIST_DIR: webDist, PORT: String(PORT), JWT_SECRET: "manual", CORS_ORIGIN: BASE },
 });
 const cleanup = () => {
   server.kill("SIGKILL");
-  try { fs.unlinkSync(dbPath); } catch {}
+  spawnSync("node", ["scripts/test_db.js", "drop", "pg", dbName], { cwd: serverDir });
   try { fs.rmSync(uploadDir, { recursive: true, force: true }); } catch {}
 };
 process.on("exit", cleanup);

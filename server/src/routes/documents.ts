@@ -44,7 +44,7 @@ documentsRouter.get("/projects/:projectId/documents", asyncHandler(async (req, r
     `SELECT ${PROJECT_DOC_COLUMNS}, d.name AS "deviceName" FROM project_documents pd
      JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
      LEFT JOIN devices d ON d.id = pd.device_id
-     WHERE pd.project_id = $1 ORDER BY dtt.display_order, pd.document_type_code, d.name`,
+     WHERE pd.project_id = $1 ORDER BY dtt.display_order, pd.document_type_code, d.name NULLS FIRST`,
     [req.params.projectId]
   );
   res.json(rows);

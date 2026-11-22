@@ -153,7 +153,7 @@ CREATE TABLE document_sections (
   title_override        TEXT,
   order_index            INT NOT NULL DEFAULT 0,
   generated_kind         TEXT, -- NULL이 아니면 구성(CSC/CSU)에서 자동 생성된 절(services/unitSections.ts)
-  generated_unit_id      UUID REFERENCES software_units(id) ON DELETE SET NULL,
+  generated_unit_id      UUID, -- software_units(id) 참조는 그 표를 만든 뒤에 단다(아래 ALTER TABLE)
   generated_key          TEXT, -- 자동 생성 절의 대상이 요구사항·시험일 때 그 식별자(services/requirementDocs.ts)
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (project_document_id, chapter_no)
@@ -216,6 +216,10 @@ CREATE TABLE software_units (
     (level = 'CSU' AND parent_unit_id IS NOT NULL)
   )
 );
+
+-- document_sections는 software_units보다 먼저 만들어지므로 참조를 여기서 단다.
+ALTER TABLE document_sections ADD CONSTRAINT document_sections_generated_unit_id_fkey
+  FOREIGN KEY (generated_unit_id) REFERENCES software_units(id) ON DELETE SET NULL;
 
 CREATE TABLE external_libraries (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),

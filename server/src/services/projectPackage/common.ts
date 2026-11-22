@@ -22,11 +22,18 @@ export function normOut(col: string, v: unknown): unknown {
   return v;
 }
 
-/** 두 값이 같은지(JSON은 모양까지 비교) */
+/** 키를 정렬한 JSON 문자열(PostgreSQL jsonb는 객체 키 순서를 바꿔 저장하므로 순서와 무관하게 비교한다) */
+function canonicalJson(v: unknown): string {
+  return JSON.stringify(v, (_k, x) =>
+    x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x,
+  );
+}
+
+/** 두 값이 같은지(JSON은 모양까지 비교, 객체 키 순서는 무시) */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a == null || b == null) return a == null && b == null;
-  if (typeof a === "object" || typeof b === "object") return JSON.stringify(a) === JSON.stringify(b);
+  if (typeof a === "object" || typeof b === "object") return canonicalJson(a) === canonicalJson(b);
   return String(a) === String(b);
 }
 

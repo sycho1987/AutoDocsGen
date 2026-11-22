@@ -10,6 +10,8 @@
   Chrome 또는 Edge만 설치되어 있으면 된다(도식·PDF·PPTX, `services/chrome.ts`가 표준 설치 경로를 찾는다).
 
 ## 2. 브랜치 운영
+- 메인 DB는 PostgreSQL이고, 데모는 같은 구조의 SQLite(`db/schema.sqlite.sql`)를 쓴다.
+  두 스키마가 같은지는 `main`의 시험(`schemaParity.test.ts`)이 확인한다.
 - `windows` 브랜치는 `main`에 합치지 않는다.
   `main`의 변경을 `windows`로 가져오는 방향만 쓴다.
 - `windows`에만 있는 것: `scripts/package-windows.ps1`(PowerShell 7+, 빌드 PC는 인터넷 필요), `scripts/windows-demo-templates/`(`run-demo.bat`·`reset-demo.bat`·`README.txt`·`tools/`), `start.ps1`·`run-dev.ps1`.
@@ -22,7 +24,8 @@
 2. 데모 "해안감시체계 시연"으로 패키지를 다시 만든다.
    패키징 스크립트는 `server/scripts/seed_demo_project.ts`를 그대로 실행하므로, 안내 문구의 "검증용 프로젝트"만 고친다.
 3. Windows PC에서 패키지를 만들고 `run-demo.bat`을 실제로 더블클릭해 확인한다(`/health`, 로그인, 데모 프로젝트, PDF 내보내기, `tools/smoke-test.bat`).
-4. 서버 시험(`cd server && npm test`)을 Windows에서 돌려 경로·줄바꿈·Chrome 경로 차이로 인한 실패가 없는지 본다.
+4. 서버 시험을 Windows에서 돌려 경로·줄바꿈·Chrome 경로 차이로 인한 실패가 없는지 본다.
+   PostgreSQL이 없는 PC이므로 `cd server && npm run test:sqlite`(데모가 쓰는 SQLite로 같은 시험)를 쓴다.
 
 ## 4. 주의
 - 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 개발·시연 전용이다.

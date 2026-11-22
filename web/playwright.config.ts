@@ -1,9 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
-// E2E는 별도 포트(3101)에 임시 SQLite DB로 서버를 띄워 실행한다(개발 서버·개발 DB와 섞이지 않는다).
+// E2E는 같은 시험을 PostgreSQL(메인, 포트 3101)과 SQLite(Windows 데모용, 포트 3103) 서버에서 한 번씩 돌린다.
+// 서버마다 실행할 때 새로 만드는 임시 DB를 쓴다(server/scripts/test_db.js, 개발 서버·개발 DB와 섞이지 않는다).
+// PostgreSQL 임시 DB는 관리자 연결(TEST_PG_ADMIN_URL, 기본 postgres://localhost:5432/postgres)로 만든다. 하나만 돌리려면 --project=pg 또는 --project=sqlite.
 // 웹 빌드(web/dist)와 서버 빌드(server/dist)가 필요하다 — `npm run test:e2e`가 먼저 빌드한다.
 // 브라우저는 새로 내려받지 않고 설치된 Google Chrome을 쓴다(없으면 `npx playwright install chromium` 후 channel 줄을 지운다).
-const PORT = 3101;
+const SERVERS = { pg: 3101, sqlite: 3103 } as const;
 
 export default defineConfig({
   testDir: "e2e",
@@ -13,16 +15,16 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
     channel: "chrome",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  webServer: {
+  projects: Object.entries(SERVERS).map(([name, port]) => ({ name, use: { baseURL: `http://localhost:${port}` } })),
+  webServer: Object.entries(SERVERS).map(([db, port]) => ({
     command: "node e2e/start-server.mjs",
-    url: `http://localhost:${PORT}/health`,
-    timeout: 60_000,
+    url: `http://localhost:${port}/health`,
+    timeout: 120_000,
     reuseExistingServer: false,
-    env: { E2E_PORT: String(PORT) },
-  },
+    env: { E2E_PORT: String(port), E2E_DB: db },
+  })),
 });
