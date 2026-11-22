@@ -57,7 +57,7 @@ async function loadTables(db: Db, projectId: string): Promise<Table[]> {
      JOIN section_block_bindings sbb ON sbb.section_id = ds.id
      JOIN content_blocks cb ON cb.id = sbb.block_id AND cb.block_type = 'TABLE'
      WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD')
-     ORDER BY pd.document_type_code, pd.device_id, ds.chapter_no, sbb.order_index`,
+     ORDER BY pd.document_type_code, pd.device_id NULLS FIRST, ds.chapter_no, sbb.order_index`,
     [projectId]
   );
   const out: Table[] = [];

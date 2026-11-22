@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pool } from "../src/db";
 import { assetPathOf } from "../src/services/uploads";
+import { sameValue } from "../src/services/projectPackage/common";
 import { Api, loginClient, uniq } from "./helpers";
 import { PNG_1X1 } from "./fixtures";
 import { testServer } from "./server";
@@ -404,5 +405,15 @@ describe("이전 파일 검증", () => {
     const res = await importReq("/project-imports", bad, { mode: "new" }).expect(201);
     expect(res.body.report.project.name).toBe(evil);
     expect((await pool.query(`SELECT COUNT(*) AS n FROM users`)).rows[0].n).toBeTruthy();
+  });
+});
+
+describe("합치기의 값 비교", () => {
+  it("JSON은 객체 키 순서와 무관하게 비교한다(PostgreSQL jsonb는 키 순서를 바꿔 저장한다)", () => {
+    const written = { steps: [{ procedure: "실행", expected: "표시", result: "", note: "", branch: false }], criteria: ["기준"] };
+    const fromJsonb = { criteria: ["기준"], steps: [{ note: "", branch: false, result: "", expected: "표시", procedure: "실행" }] };
+    expect(sameValue(written, fromJsonb)).toBe(true);
+    expect(sameValue(written, { ...fromJsonb, criteria: ["다른 기준"] })).toBe(false);
+    expect(sameValue([1, 2], [2, 1])).toBe(false); // 배열 순서는 의미가 있다
   });
 });

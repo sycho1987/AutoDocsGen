@@ -13,7 +13,7 @@
 
 **서버에서 띄우기(개발·기관 서버)**
 1. 터미널에서 프로젝트 폴더의 `./start.sh`를 실행합니다(필요하면 설치·빌드를 자동으로 하고 서버를 띄우며, 이미 실행 중이면 안내만 합니다).
-   빌드 없이 바로 띄우려면 `./run-dev.sh`, PostgreSQL 없이 시험하려면 `DB=sqlite ./run-dev.sh`입니다.
+   빌드 없이 바로 띄우려면 `./run-dev.sh`, PostgreSQL 없이 띄우려면 `DB=sqlite ./run-dev.sh`(Windows 설치판과 같은 SQLite 파일)입니다.
    Windows(PowerShell)에서는 같은 역할의 `.\start.ps1` / `.\run-dev.ps1`을 씁니다(SQLite는 `$env:DB="sqlite"; .\run-dev.ps1`).
    브라우저가 `http://localhost:3001`로 열립니다.
 2. 개발용 계정(`dev@autodocsgen.local` / `dev1234`)으로 로그인합니다.
@@ -918,7 +918,7 @@ SVG는 확대가 필요한 발표자료나 그림 편집용입니다(2.6).
 관리자가 사용자 관리에서 계정을 만들고(9.3), 프로젝트 소유자가 참여자로 등록합니다(9.2).
 
 **Q. 데이터는 어디에 저장되나요?**
-PostgreSQL(또는 SQLite 파일).
+PostgreSQL(Windows 설치판은 SQLite 파일).
 외부 서비스로 내용을 보내지 않습니다.
 
 ## 부록 A. 용어
@@ -933,7 +933,7 @@ PostgreSQL(또는 SQLite 파일).
 | 양식 예시 | 문서를 만들 때 양식에서 가져오는 예시 문장·표·도식. `[모델번호]` 같은 자리표시자가 들어 있습니다 |
 
 ## 부록 B. 매뉴얼 화면 다시 만들기
-화면이 바뀌면 `cd web && node scripts/manual-screenshots.mjs`(서버·웹 빌드 후)로 캡처를 다시 만들고, `cd server && node scripts/build_manual.js`로 PDF를 만듭니다.
+화면이 바뀌면 `cd web && node scripts/manual-screenshots.mjs`(서버·웹 빌드 후, 이 PC의 PostgreSQL에 임시 DB를 만든다)로 캡처를 다시 만들고, `cd server && node scripts/build_manual.js`로 PDF를 만듭니다.
 
 ## 부록 C. 데모 프로젝트 "해안감시체계 시연"
 검토회의 흐름대로 진행된 가상의 사업 **"해안감시체계 시연"** 을 한 번에 만듭니다.

@@ -74,10 +74,10 @@ describe("사용자 관리 (관리자 전용)", () => {
 
   it("마지막 활성 관리자는 강등·비활성화할 수 없고, 다른 관리자가 있으면 가능하다", async () => {
     // 다른 테스트가 만든 관리자를 포함해 이 시점의 활성 관리자들을 일시적으로 하나로 줄여서 확인한다.
-    const adminRows = (await pool.query(`SELECT id FROM users WHERE role = 'ADMIN' AND active = 1`)).rows as { id: string }[];
+    const adminRows = (await pool.query(`SELECT id FROM users WHERE role = 'ADMIN' AND active = $1`, [true])).rows as { id: string }[];
     const me = (await admin.get("/auth/me").expect(200)).body as { id: string };
     const others = adminRows.map((r) => r.id).filter((id) => id !== me.id);
-    for (const id of others) await pool.query(`UPDATE users SET active = 0 WHERE id = $1`, [id]);
+    for (const id of others) await pool.query(`UPDATE users SET active = $2 WHERE id = $1`, [id, false]);
     try {
       expect((await admin.patch(`/users/${me.id}`, { role: "AUTHOR" }).expect(409)).body.detail).toMatch(/마지막 활성 관리자/);
       await admin.patch(`/users/${me.id}`, { active: false }).expect(409);
@@ -87,8 +87,8 @@ describe("사용자 관리 (관리자 전용)", () => {
       await admin.patch(`/users/${me.id}`, { role: "AUTHOR" }).expect(200); // 이제 다른 활성 관리자가 있다
       await pool.query(`UPDATE users SET role = 'ADMIN' WHERE id = $1`, [me.id]);
     } finally {
-      for (const id of others) await pool.query(`UPDATE users SET active = 1 WHERE id = $1`, [id]);
-      await pool.query(`UPDATE users SET role = 'ADMIN', active = 1 WHERE id = $1`, [me.id]);
+      for (const id of others) await pool.query(`UPDATE users SET active = $2 WHERE id = $1`, [id, true]);
+      await pool.query(`UPDATE users SET role = 'ADMIN', active = $2 WHERE id = $1`, [me.id, true]);
     }
   });
 

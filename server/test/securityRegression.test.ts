@@ -376,8 +376,8 @@ describe("추가 점검(2026-11-15)", () => {
     await admin.post(`/signers/${signer.id}/sign`).expect(201);
     await admin.patch(`/signers/${signer.id}`, { name: "다른 사람" }).expect(409);
     await admin.patch(`/signers/${signer.id}`, { orderIndex: 3 }).expect(200);
-    const logs = (await pool.query(`SELECT action FROM audit_logs WHERE target_id = $1`, [signer.id])).rows.map((r: { action: string }) => r.action);
-    expect(logs.filter((a: string) => a === "SIGNER_UPDATED")).toHaveLength(2);
+    // 감사 기록은 응답을 보낸 뒤에 쓰이므로(auditTrail의 finish) 잠깐 기다린다.
+    await expect.poll(async () => (await pool.query(`SELECT action FROM audit_logs WHERE target_id = $1 AND action = 'SIGNER_UPDATED'`, [signer.id])).rows.length).toBe(2);
   });
 
   it("API 응답은 저장하지 않도록(no-store) 내려간다", async () => {

@@ -4,20 +4,20 @@ import path from "path";
 
 const root = path.join(__dirname, "..");
 
-function run(cmd: string, args: string[], env: NodeJS.ProcessEnv) {
-  const r = spawnSync(cmd, args, { cwd: root, env: { ...process.env, ...env }, encoding: "utf-8" });
-  if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} 실패:\n${r.stdout}\n${r.stderr}`);
+function testDb(cmd: "create" | "drop" | "sweep") {
+  const kind = process.env.AUTODOCSGEN_TEST_DB_KIND!;
+  const name = process.env.AUTODOCSGEN_TEST_DB_NAME!;
+  const r = spawnSync("node", ["scripts/test_db.js", cmd, ...(cmd === "sweep" ? [] : [kind, name])], { cwd: root, encoding: "utf-8" });
+  if (r.status !== 0) throw new Error(`임시 ${kind} DB ${cmd} 실패:\n${r.stdout}\n${r.stderr}`);
 }
 
 export function setup() {
-  const dbPath = process.env.AUTODOCSGEN_TEST_DB!;
-  run("node", ["scripts/init_sqlite.js", dbPath], {});
-  run("node", ["-r", "ts-node/register/transpile-only", "src/seed.ts"], { DB_DRIVER: "sqlite", SQLITE_PATH: dbPath });
+  testDb("sweep"); // 강제 종료된 이전 실행이 남긴 임시 DB
+  testDb("create");
 }
 
 export function teardown() {
-  const dbPath = process.env.AUTODOCSGEN_TEST_DB;
-  if (dbPath && fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
+  testDb("drop");
   const uploads = process.env.AUTODOCSGEN_TEST_UPLOADS;
   if (uploads) fs.rmSync(uploads, { recursive: true, force: true });
 }

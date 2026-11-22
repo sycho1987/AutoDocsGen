@@ -252,6 +252,6 @@ describe("감사 로그", () => {
     await reviewer.call("put", `/projects/${"00000000-0000-0000-0000-000000000000"}/documents`, []).expect(404);
     expect((await logs("&action=DOCUMENTS_SELECTED")).length).toBe(before);
     await admin.delete("/audit-logs").then((r) => expect([403, 404]).toContain(r.status));
-    expect((await pool.query(`SELECT COUNT(*) AS n FROM audit_logs`)).rows[0].n).toBeGreaterThan(0);
+    expect(Number((await pool.query(`SELECT COUNT(*) AS n FROM audit_logs`)).rows[0].n)).toBeGreaterThan(0);
   });
 });
