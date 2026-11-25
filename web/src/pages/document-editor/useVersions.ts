@@ -50,11 +50,12 @@ export function useVersions(d: EditorDeps) {
       });
     },
 
-    // 점검 오류가 있으면 서버가 승인을 막는다. 관리자는 overrideReason(예외 승인 사유)을 함께 보내 승인할 수 있다.
-    advanceWorkflow(toState: string, reason?: string) {
+    // 점검 오류가 있으면 서버가 승인을 막는다. 엄격 프로젝트는 관리자가 overrideReason(예외 승인 사유)을 함께 보내 승인하고,
+    // 유연 프로젝트는 오류를 확인했다는 표시(acknowledgeChecks)를 보내면 승인 권한자가 승인한다.
+    advanceWorkflow(toState: string, reason?: string, acknowledgeChecks?: boolean) {
       if (!latestVersion) return;
       return d.run(async () => {
-        await api.post(`/document-versions/${latestVersion.id}/workflow`, { toState, overrideReason: reason });
+        await api.post(`/document-versions/${latestVersion.id}/workflow`, { toState, overrideReason: reason, acknowledgeChecks });
         setOverrideReason("");
         await reloadVersions();
         await d.reloadDetail();

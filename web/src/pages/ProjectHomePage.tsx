@@ -57,7 +57,7 @@ export function ProjectHomePage() {
   async function reload() {
     if (!projectId) return;
     const base = `/projects/${projectId}`;
-    const [p, docs, blocks, devices, prog, matrix, members, types] = await Promise.all([
+    const [p, docs, blocks, devices, prog, matrix, members] = await Promise.all([
       api.get<Project>(base),
       api.get<ProjectDocument[]>(`${base}/documents`),
       api.get<ContentBlock[]>(`${base}/blocks`),
@@ -65,8 +65,9 @@ export function ProjectHomePage() {
       api.get<ProjectProgress>(`${base}/progress`),
       api.get<{ hasCoverageGap: boolean }[]>(`${base}/traceability-matrix`).catch(() => []),
       api.get<ProjectMember[]>(`${base}/members`).catch(() => []),
-      docTypes.length === 0 ? api.get<DocumentTypeTemplate[]>(`/document-types`) : Promise.resolve(null),
     ]);
+    // 문서 규칙은 프로젝트의 절차 적용 수준에 맞춘 것을 읽는다(유연이면 SRS·SDD·STD만 필수). 수준은 바뀌지 않으므로 한 번만.
+    const types = docTypes.length === 0 ? await api.get<DocumentTypeTemplate[]>(`/document-types?level=${p.controlLevel ?? "STRICT"}`) : null;
     setProject(p);
     setDocuments(docs);
     setSharedBlocks(blocks);
@@ -175,6 +176,7 @@ export function ProjectHomePage() {
               initialIssuesOnly={issuesOnly}
               projectId={projectId ?? ""}
               docTypes={docTypes}
+              controlLevel={project?.controlLevel ?? "STRICT"}
               documents={documents}
               progress={progress}
               devices={dev.devices}
@@ -207,7 +209,7 @@ export function ProjectHomePage() {
         {tab === "schedule" && projectId && (
           <fieldset disabled={!canEdit} className="fieldset-plain">
             <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} />
-            <ReviewReadinessCard projectId={projectId} refreshKey={documents} />
+            <ReviewReadinessCard projectId={projectId} refreshKey={documents} onError={showError} />
           </fieldset>
         )}
 

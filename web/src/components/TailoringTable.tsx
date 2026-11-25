@@ -1,20 +1,23 @@
-import type { DocumentTypeTemplate } from "../api/types";
+import type { ControlLevel, DocumentTypeTemplate } from "../api/types";
 import type { TailoringChoices, TailoringMode } from "../lib/tailoring";
 
-function categoryBadge(t: DocumentTypeTemplate) {
-  if (t.standardizationRequired) return <span className="badge badge-danger">필수 규격화</span>;
+// docTypes는 프로젝트 수준에 맞춘 규칙이다(GET /document-types?level=). 유연이면 필수는 SRS·SDD·STD뿐이라 "필수"로 표시한다.
+function categoryBadge(t: DocumentTypeTemplate, level: ControlLevel) {
+  if (t.standardizationRequired) return <span className="badge badge-danger">{level === "FLEXIBLE" ? "필수" : "필수 규격화"}</span>;
   if (t.defaultTarget) return <span className="badge badge-primary">기본 작성</span>;
   return <span className="badge">선택</span>;
 }
 
 /** 산출물별로 작성 / 제외 / 포함을 고르고 사유를 적는 표. 필수 규격화 대상은 제외를 고를 수 없다. */
 export function TailoringTable({
+  level = "STRICT",
   docTypes,
   choices,
   initial,
   errors,
   onChange,
 }: {
+  level?: ControlLevel;
   docTypes: DocumentTypeTemplate[];
   choices: TailoringChoices;
   /** 이미 제외돼 있던 문서는 '제외'를 계속 보여 줄 수 있어야 하므로, 저장된 초기 선택을 함께 받는다. */
@@ -42,7 +45,7 @@ export function TailoringTable({
               <tr key={t.code}>
                 <td>{t.code}</td>
                 <td>{t.nameKr}</td>
-                <td>{categoryBadge(t)}</td>
+                <td>{categoryBadge(t, level)}</td>
                 <td>
                   <select
                     className="select"

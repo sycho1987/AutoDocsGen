@@ -23,6 +23,9 @@
 - **문서 단위**(`services/tailoring.ts`): 필수 규격화 대상은 제외 불가(IDD·DBDD→SDD, SIG→SPS에 포함하는 경우만 예외).
   기본 작성 대상(SDP 등)을 제외·포함할 때는 사유 필수.
   새로 제외하는 항목만 검사하므로 이미 제외된 문서는 다른 저장을 막지 않는다.
+- **절차 적용 수준**(`services/programType.ts`): 프로젝트의 사업 유형에 따라 엄격(체계개발·성능개량)·유연(기술연구 성격의 사업)이 기본으로 정해진다(근거: 매뉴얼 1장 3.나·5.라).
+  유연 프로젝트는 SRS·SDD·STD만 필수이고 나머지 문서는 사유 없이 고르거나 뺄 수 있다(`effectiveDocRule`, `GET /document-types?level=FLEXIBLE`).
+  SDP를 빼면 테일러링 결과는 화면(`tailoring-summary`)에만 남는다.
 - 테일러링 결과는 SDP **3.2 문서화상의 요구사항과 제약사항** 절에 표로 자동 반영(`autoPopulateTailoringSection`), `GET /projects/:id/tailoring-summary`로도 조회.
 - **절 단위**(`services/sectionTailoring.ts`): 필수=삭제 불가(사유를 남긴 "해당없음"만 가능), 조건부=사유 필수 삭제, 생략 가능=자유 삭제, 직접 추가한 절=자유.
   제외한 절은 `section_tailoring_records`에 사유와 함께 남고 **복원** 가능(하위 절 포함, 내용은 예시 상태로 복원).
@@ -37,6 +40,7 @@
   - **INFO**: 제외한 절(사유), 필수 절을 "해당없음"으로 표시한 것, IDD/DBDD를 별도 작성하므로 SDD의 중복 절을 삭제할 수 있음.
 - **승인 게이트**(`POST /document-versions/:id/workflow`): ERROR가 있으면 409(응답 `errors`에 목록).
   관리자(ADMIN)만 `overrideReason`을 남겨 예외 승인할 수 있고(사유는 워크플로 코멘트에 기록), 그 외 사용자는 403.
+  유연 프로젝트는 `acknowledgeChecks: true`(오류 확인)를 보내면 승인 권한자가 사유 없이 승인하고, 코멘트에 "점검 오류 n건 확인 후 승인"이 남는다.
 - 화면: 제개정·검토 관리 창에 점검 결과(절로 이동 링크)와 오류 시 승인 차단/관리자 예외 승인, 미리보기·내보내기 창에 점검 요약.
 
 ### 검증

@@ -1,6 +1,8 @@
 import { pool } from "../db";
 import { checkIdentifiers } from "./identifiers";
 import { notFound } from "../http";
+import { loadProjectControl } from "./programType";
+import { loadDocTypeRules } from "./tailoring";
 
 // 문서(또는 확정 버전)가 작성 규칙을 지키는지 점검한다.
 //  - ERROR   : 엄격하게 적용되는 규칙 위반. 승인(APPROVED)을 막는다(관리자는 사유를 남기고 예외 승인 가능).
@@ -211,17 +213,19 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   }
 
   // ---- 프로젝트 수준 ----
+  // 유연 프로젝트는 SRS·SDD·STD만 필수다(programType.ts).
+  const { controlLevel } = await loadProjectControl(pool, doc.projectId);
+  const docRules = await loadDocTypeRules(pool, controlLevel);
   const excluded = (
     await pool.query(
       `SELECT pd.document_type_code AS code FROM project_documents pd
-       JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
-       WHERE pd.project_id = $1 AND pd.device_id IS NULL AND pd.status = 'TAILORED_OUT'
-         AND pd.merged_into_document_id IS NULL AND dtt.standardization_required`,
+       WHERE pd.project_id = $1 AND pd.device_id IS NULL AND pd.status = 'TAILORED_OUT' AND pd.merged_into_document_id IS NULL`,
       [doc.projectId]
     )
-  ).rows.map((r) => r.code);
+  ).rows.map((r) => r.code as string).filter((code) => docRules.get(code)?.standardizationRequired);
   if (excluded.length > 0) {
-    add("WARNING", "REQUIRED_DOC_EXCLUDED", `필수 규격화 대상 문서가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
+    const label = controlLevel === "FLEXIBLE" ? "필수 문서" : "필수 규격화 대상 문서";
+    add("WARNING", "REQUIRED_DOC_EXCLUDED", `${label}가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
   }
   // ---- 요구사항 연계: 문서에 들어갈 자료가 비어 있는 항목 ----
   {

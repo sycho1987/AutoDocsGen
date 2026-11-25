@@ -10,7 +10,8 @@ import { DiagramCache, prepareImportedPayload } from "../revisionPayload";
 import { chapterNoSchema, isSafeId } from "../../schemas";
 import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } from "./common";
 import { lineageOf } from "./export";
-import { IGNORE_DIFF, LIMITS, PROJECT_COLS, RefType, Row, Spec, SPECS } from "./spec";
+import { isControlLevel, isProgramType } from "../programType";
+import { IGNORE_DIFF, LIMITS, PROJECT_COLS, PROJECT_FIXED_COLS, RefType, Row, Spec, SPECS } from "./spec";
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
 import { subcategoryProblem } from "../requirementSections";
@@ -149,6 +150,14 @@ class Importer {
       const name = (opts.newName ?? String(incoming.name ?? "")).trim();
       if (!name) throw unprocessable("프로젝트 이름이 비어 있습니다.");
       const values = cols.map((c) => (c === "name" ? name : (incoming[c] ?? null)));
+      // 사업 유형·수준이 없거나(이전 형식) 알 수 없는 값이면 기본값(체계개발·엄격)을 쓴다.
+      const fixCol = (col: string, ok: (v: unknown) => boolean) => {
+        const i = cols.indexOf(col);
+        if (!ok(values[i])) values[i] = null;
+      };
+      fixCol("program_type", isProgramType);
+      fixCol("control_level", isControlLevel);
+      if (values[cols.indexOf("control_level")] == null) values[cols.indexOf("control_level_reason")] = null;
       const withVal = cols.filter((_c, i) => values[i] != null);
       await this.db.query(`INSERT INTO projects (id, ${withVal.join(", ")}) VALUES ($1, ${withVal.map((_c, i) => `$${i + 2}`).join(", ")})`, [id, ...values.filter((v) => v != null)]);
       this.projectId = id;
@@ -166,7 +175,8 @@ class Importer {
       throw conflict("이 프로젝트는 이전 파일의 프로젝트와 같은 프로젝트에서 나온 사본이 아니어서 합칠 수 없습니다. 같은 프로젝트에서 내보낸 파일을 쓰거나 '새 프로젝트로 가져오기'를 선택하세요.");
     this.report.project.name = String(target.name);
     // 프로젝트 기본 정보는 정책에 따라 고른다.
-    const changed = cols.filter((c) => !sameValue(normOut(c, target[c]), normOut(c, incoming[c] ?? null)));
+    // 사업 유형·수준은 만들 때만 정하므로 합치기에서 바꾸지 않는다.
+    const changed = cols.filter((c) => !PROJECT_FIXED_COLS.has(c)).filter((c) => !sameValue(normOut(c, target[c]), normOut(c, incoming[c] ?? null)));
     if (changed.length === 0) this.count("projects").unchanged++;
     else {
       // 프로젝트 정보도 같은 정책을 따른다: newer는 프로젝트의 수정 시각이 최신인 쪽(시각을 알 수 없으면 가져온 값).

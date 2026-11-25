@@ -5,7 +5,7 @@ import type { BlockType, CheckResult, DiagramTypeInfo, DocumentProgress, Project
 import { ProgressBar } from "../components/ProgressBar";
 import { StatusBadge } from "../components/StatusBadge";
 import { BackLink } from "../components/BackLink";
-import { useProjectName } from "../lib/useProjectName";
+import { useProjectSummary } from "../lib/useProjectName";
 import { editorHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { HelpOpenButton } from "../help/HelpPanel";
@@ -48,7 +48,7 @@ export function DocumentEditorPage() {
   const [progress, setProgress] = useState<DocumentProgress | null>(null);
   const isAdmin = useAuth().user?.role === "ADMIN";
   const { access, can } = useProjectAccess(projectId);
-  const projectName = useProjectName(projectId);
+  const { name: projectName, controlLevel } = useProjectSummary(projectId);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const readOnly = !can("EDIT");
 
@@ -270,6 +270,7 @@ export function DocumentEditorPage() {
           checks={checks}
           busy={busy}
           isAdmin={isAdmin}
+          controlLevel={controlLevel}
           can={can}
           overrideReason={v.overrideReason}
           onOverrideReasonChange={v.setOverrideReason}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
-import type { Device, DocumentCheckSummary, DocumentTypeTemplate, ProjectDocument, ProjectProgress } from "../../api/types";
+import type { ControlLevel, Device, DocumentCheckSummary, DocumentTypeTemplate, ProjectDocument, ProjectProgress } from "../../api/types";
 import { EditCard, OpenLink } from "../../components/EditCard";
 import { ProgressBar } from "../../components/ProgressBar";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -14,6 +14,7 @@ const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작
 export function DocumentsCard({
   projectId,
   docTypes,
+  controlLevel,
   documents,
   progress,
   devices,
@@ -29,6 +30,7 @@ export function DocumentsCard({
 }: {
   projectId: string;
   docTypes: DocumentTypeTemplate[];
+  controlLevel: ControlLevel;
   documents: ProjectDocument[] | null;
   progress: ProjectProgress | null;
   devices: Device[];
@@ -73,6 +75,7 @@ export function DocumentsCard({
       {editing && (
         <DocSelectionPanel
           docTypes={docTypes}
+          controlLevel={controlLevel}
           documents={documents ?? []}
           busy={busy}
           onSave={onSave}

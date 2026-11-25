@@ -18,6 +18,10 @@ CREATE TABLE projects (
   managing_org   TEXT,
   device_abbr    TEXT,
   system_version TEXT,
+  program_type   TEXT NOT NULL DEFAULT 'SYSTEM_DEV' CHECK (program_type IN ('SYSTEM_DEV','PERFORMANCE_UPGRADE','EXPLORATORY_DEV','CORE_TECH','CORE_SW','PARTS_LOCALIZATION','BASIC_RESEARCH','FUTURE_CHALLENGE')),
+  control_level  TEXT NOT NULL DEFAULT 'STRICT' CHECK (control_level IN ('STRICT','FLEXIBLE')),
+  control_level_reason TEXT,
+  skipped_milestones TEXT,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT (now()),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT (now())
 );

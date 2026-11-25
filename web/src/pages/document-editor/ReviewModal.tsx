@@ -1,4 +1,4 @@
-import type { CheckResult, DocumentVersion, ReviewWorkflowState } from "../../api/types";
+import type { CheckResult, ControlLevel, DocumentVersion, ReviewWorkflowState } from "../../api/types";
 import { Modal } from "../../components/Modal";
 import { ChecksPanel } from "./ChecksPanel";
 import { VersionPanel } from "./VersionPanel";
@@ -6,7 +6,8 @@ import { VersionPanel } from "./VersionPanel";
 // 프로토타입 단계라 다단계 검토(검토의뢰/관련기관검토/검토회의/결과반영)는 아직 두지 않고 "작성 -> 승인"만 다룬다.
 const REVIEW_SEQUENCE = ["DRAFTING", "APPROVED"] as const;
 
-// "제개정 · 검토 관리" 창: 버전 확정, 작성 규칙 점검, 검토·승인(점검 오류가 있으면 관리자만 사유를 남기고 예외 승인).
+// "제개정 · 검토 관리" 창: 버전 확정, 작성 규칙 점검, 검토·승인.
+// 점검 오류가 있으면 엄격 프로젝트는 관리자만 사유를 남기고 예외 승인, 유연 프로젝트는 오류를 확인한 뒤 승인 권한자가 승인한다.
 export function ReviewModal({
   versions,
   latestVersion,
@@ -14,6 +15,7 @@ export function ReviewModal({
   checks,
   busy,
   isAdmin,
+  controlLevel,
   can,
   overrideReason,
   onOverrideReasonChange,
@@ -28,11 +30,12 @@ export function ReviewModal({
   checks: CheckResult | null;
   busy: boolean;
   isAdmin: boolean;
+  controlLevel: ControlLevel;
   can: (capability: "VERSION_CONFIRM" | "APPROVE") => boolean;
   overrideReason: string;
   onOverrideReasonChange: (value: string) => void;
   onConfirmVersion: (changeSummary: string) => void;
-  onAdvance: (toState: string, reason?: string) => void;
+  onAdvance: (toState: string, reason?: string, acknowledgeChecks?: boolean) => void;
   onSelectChapter: (chapterNo: string) => void;
   onClose: () => void;
 }) {
@@ -68,7 +71,24 @@ export function ReviewModal({
                 </button>
               </div>
             )}
-            {nextState && blockedByChecks && (
+            {nextState && blockedByChecks && controlLevel === "FLEXIBLE" && (
+              <div className="stack gap-1">
+                <span className="hint text-warning">
+                  점검 오류 {checks?.summary.errors}건이 있습니다. 유연 프로젝트이므로 내용을 확인한 뒤 승인할 수 있습니다(승인 기록에 남습니다).
+                </span>
+                <div className="row">
+                  <button
+                    className="btn btn-primary"
+                    disabled={busy || !can("APPROVE")}
+                    title={can("APPROVE") ? undefined : "승인은 승인자·관리자만 할 수 있습니다"}
+                    onClick={() => onAdvance(nextState, undefined, true)}
+                  >
+                    오류 확인 후 승인
+                  </button>
+                </div>
+              </div>
+            )}
+            {nextState && blockedByChecks && controlLevel !== "FLEXIBLE" && (
               <div className="stack gap-1">
                 <span className="hint text-danger">
                   점검 오류 {checks?.summary.errors}건이 있어 승인할 수 없습니다. 오류를 해결하세요.

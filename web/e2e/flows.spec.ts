@@ -224,6 +224,50 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toBeVisible();
 });
 
+test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 필수이며, 열지 않는 회의를 빼고, 점검 오류는 확인 후 승인한다", async () => {
+  const home = page.url();
+  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
+  await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
+  await page.getByLabel("사업명").fill("E2E 유연 사업");
+  // 핵심기술을 고르면 수준이 유연이 되고, 산출물 선택이 유연 규칙으로 바뀐다.
+  await page.getByLabel("사업 유형").selectOption("CORE_TECH");
+  await expect(page.getByLabel("절차 적용 수준")).toHaveValue("FLEXIBLE");
+  await expect(page.getByLabel("SRS 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
+  await expect(page.getByLabel("SPS 적용", { exact: true })).toHaveValue("EXCLUDE");
+  await page.getByLabel("SDP 적용", { exact: true }).selectOption("EXCLUDE");
+  // 기본 수준과 다르게 정하면 사유가 있어야 만들 수 있다.
+  await page.getByLabel("절차 적용 수준").selectOption("STRICT");
+  await expect(page.getByRole("button", { name: "프로젝트 생성" })).toBeDisabled();
+  await page.getByLabel("절차 적용 수준").selectOption("FLEXIBLE");
+  await page.getByLabel("SDP 적용", { exact: true }).selectOption("EXCLUDE");
+  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await expect(page.getByRole("heading", { name: "E2E 유연 사업" })).toBeVisible();
+  await expect(page.getByText(/핵심기술\(시험개발\) · 절차 유연/)).toBeVisible();
+
+  // 일정 탭: 열지 않는 회의를 고르면 준비도에서 빠진다.
+  await openTab(page, "일정");
+  const readiness = page.getByRole("group", { name: "검토회의" });
+  await expect(readiness.getByRole("button", { name: /^SRR/ })).toBeVisible();
+  await page.getByRole("group", { name: "열지 않는 검토회의" }).getByLabel(/^SRR/).check();
+  await expect(readiness.getByRole("button", { name: /^SRR/ })).toHaveCount(0);
+  await expect(readiness.getByRole("button", { name: /^SSR/ })).toBeVisible();
+
+  // 점검 오류가 있어도 확인한 뒤 승인한다(관리자 예외 승인 사유 없이).
+  await openTab(page, "문서");
+  await page.getByRole("row", { name: /SDD/ }).getByRole("link", { name: "편집기 열기" }).click();
+  await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
+  await page.locator(".modal-panel input.input").first().fill("E2E 유연 제정");
+  await page.getByRole("button", { name: "버전 확정", exact: true }).click();
+  await expect(page.getByText(/점검 오류 \d+건이 있습니다. 유연 프로젝트이므로/)).toBeVisible();
+  await expect(page.getByPlaceholder("예외 승인 사유 (필수)")).toHaveCount(0);
+  await page.getByRole("button", { name: "오류 확인 후 승인" }).click();
+  await expect(page.locator(".step.current")).toHaveText("APPROVED");
+  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+  await page.goto(home);
+  await openTab(page, "문서");
+});
+
 test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도 남아 있다", async () => {
   await page.getByRole("row", { name: /SDD/ }).getByRole("link", { name: "편집기 열기" }).click();
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();

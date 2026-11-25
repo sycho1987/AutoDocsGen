@@ -1,6 +1,7 @@
 import { QueryableClient } from "../db";
 import { loadParents } from "./requirementParents";
 import { DECISION_SECTIONS } from "./requirementSections";
+import { loadProjectControl } from "./programType";
 import { normalizeSpec } from "./testSpec";
 import { parseMethods } from "./verification";
 
@@ -10,6 +11,7 @@ import { parseMethods } from "./verification";
 //   SRR 체계요구사항검토회의 → SSRS   SFR 체계기능검토회의 → SSDD   SSR 소프트웨어요구사항검토회의 → SRS
 //   PDR 기본설계검토회의 → (개략) SDD   CDR 상세설계검토회의 → (상세) SDD   TRR 시험준비검토회의 → STD
 // 회의 날짜는 프로젝트 일정의 마일스톤 가운데 이름에 회의 약어(SRR 등)가 들어 있는 것에서 읽는다.
+// 유연 프로젝트(services/programType.ts)는 오류를 경고로 낮추고, 열지 않는 회의(skipped_milestones)는 빼고 돌려준다.
 
 type Db = Pick<QueryableClient, "query">;
 
@@ -84,6 +86,8 @@ const filled = (v: string | null | undefined) => Boolean(v && v.trim());
 
 /** 프로젝트의 마일스톤별 준비도. */
 export async function loadMilestoneReadiness(db: Db, projectId: string): Promise<MilestoneReadiness[]> {
+  const control = await loadProjectControl(db, projectId);
+  const flexible = control.controlLevel === "FLEXIBLE";
   const reqs = (
     await db.query(
       `SELECT id, category, device_id AS "deviceId", title, description, source, source_ref AS "sourceRef", verification_methods AS "verificationMethods",
@@ -129,10 +133,11 @@ export async function loadMilestoneReadiness(db: Db, projectId: string): Promise
 
   const out: MilestoneReadiness[] = [];
   for (const m of MILESTONES) {
+    if (control.skippedMilestones.includes(m.code)) continue;
     const findings: ReadinessFinding[] = [];
     const push = (code: string, severity: Severity, message: string, basis: string, items: string[], always = false) => {
       if (items.length === 0 && !always) return;
-      findings.push({ code, severity, message, basis, items: items.slice(0, MAX_ITEMS), count: items.length });
+      findings.push({ code, severity: flexible ? "warning" : severity, message, basis, items: items.slice(0, MAX_ITEMS), count: items.length });
     };
     if (m.code === "SRR") {
       push("SYSTEM_REQUIREMENT_NONE", "error", "체계 요구사항(담당 CSCI 없는 요구사항)이 하나도 없습니다.", BASIS.SRR_DOC, system.length ? [] : ["-"]);

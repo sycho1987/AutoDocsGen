@@ -51,6 +51,7 @@
 
 .text-default { color: var(--color-text) !important; }
 .text-danger { color: var(--color-text-danger) !important; }
+.text-warning { color: var(--color-text-warning) !important; }
 .text-muted { color: var(--color-text-muted) !important; }
 .font-heading-xs { font: var(--font-heading-xsmall) !important; }
 .font-body-sm { font: var(--font-body-small) !important; }

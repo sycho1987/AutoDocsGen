@@ -417,3 +417,28 @@ describe("합치기의 값 비교", () => {
     expect(sameValue([1, 2], [2, 1])).toBe(false); // 배열 순서는 의미가 있다
   });
 });
+
+describe("사업 유형·수준의 이전", () => {
+  it("새 프로젝트로 가져오면 유형·수준·열지 않는 회의가 따라오고, 합치기는 유형·수준을 바꾸지 않는다", async () => {
+    const src = (await api.post("/projects", { name: uniq("유형이전"), programType: "CORE_TECH", controlLevel: "STRICT", controlLevelReason: "체계 탑재" }).expect(201)).body;
+    const pkg = (await exportPkg(src.id).expect(200)).body as Buffer;
+    const copyId = (await importReq("/project-imports", pkg, { mode: "new" }).expect(201)).body.report.project.id as string;
+    expect((await api.get(`/projects/${copyId}`).expect(200)).body).toMatchObject({ programType: "CORE_TECH", controlLevel: "STRICT", controlLevelReason: "체계 탑재" });
+
+    // 알 수 없는 값은 기본값(체계개발·엄격)으로 들어온다.
+    const odd = await rewrite(pkg, (data) => {
+      data.project.program_type = "WHATEVER";
+      data.project.control_level = "LOOSE";
+    });
+    const oddId = (await importReq("/project-imports", odd, { mode: "new" }).expect(201)).body.report.project.id as string;
+    expect((await api.get(`/projects/${oddId}`).expect(200)).body).toMatchObject({ programType: "SYSTEM_DEV", controlLevel: "STRICT", controlLevelReason: null });
+
+    // 합치기: 원본 파일의 유형·수준이 달라도 대상 프로젝트의 값은 그대로다.
+    const changed = await rewrite(pkg, (data) => {
+      data.project.program_type = "SYSTEM_DEV";
+      data.project.control_level = "FLEXIBLE";
+    });
+    await importReq("/project-imports", changed, { mode: "merge", targetProjectId: copyId, policy: "incoming" }).expect(200);
+    expect((await api.get(`/projects/${copyId}`).expect(200)).body).toMatchObject({ programType: "CORE_TECH", controlLevel: "STRICT" });
+  });
+});

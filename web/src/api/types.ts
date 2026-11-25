@@ -1,3 +1,12 @@
+/** 절차 적용 수준: 엄격(체계개발·성능개량 기본) / 유연(기술연구 성격의 사업 기본) */
+export type ControlLevel = "STRICT" | "FLEXIBLE";
+
+export interface ProgramTypeInfo {
+  code: string;
+  name: string;
+  defaultLevel: ControlLevel;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -6,6 +15,12 @@ export interface Project {
   managingOrg: string | null;
   deviceAbbr: string | null;
   systemVersion: string | null;
+  /** 사업 유형과 절차 적용 수준(만들 때만 정한다, 서버 services/programType.ts) */
+  programType: string;
+  controlLevel: ControlLevel;
+  controlLevelReason: string | null;
+  /** 유연 프로젝트에서 열지 않는 검토회의(준비도에서 뺀다) */
+  skippedMilestones: string[];
   createdAt: string;
   updatedAt: string;
   /** 프로젝트 목록에서만 내려오는 작성 진도(%)와 작성 대상·승인 문서 수 */

@@ -72,7 +72,15 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`을 순서대로 먼저 적용한다.
+
+## 사업 유형 · 절차 적용 수준 (엄격/유연)
+- 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
+  유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
+  기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
+- 유연이면: SRS·SDD·STD만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 점검 오류가 있어도 `acknowledgeChecks`로 승인 권한자가 승인, 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
+  **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
+  마이그레이션 `013_program_type`.
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).

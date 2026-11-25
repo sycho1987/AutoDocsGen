@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import type { Project, ProjectProgress } from "../../api/types";
+import { ProgramTypeFields } from "../../components/ProgramTypeFields";
 import { ProgressRing } from "../../components/ProgressRing";
+import { controlError, controlPayload, LEVEL_LABEL, programTypeName, useProgramTypes, type ProgramControl } from "../../lib/programType";
 
-// 프로젝트 홈 머리: 이름·작성 진도와 [복제]·[프로젝트 삭제].
+// 프로젝트 홈 머리: 이름·사업 유형·작성 진도와 [복제]·[프로젝트 삭제]. 복제할 때 사업 유형·수준을 다시 고를 수 있다.
 export function HomeHeader({
   projectId,
   project,
@@ -29,12 +31,15 @@ export function HomeHeader({
   const navigate = useNavigate();
   const [cloning, setCloning] = useState(false);
   const [cloneName, setCloneName] = useState("");
+  const catalog = useProgramTypes();
+  const [cloneControl, setCloneControl] = useState<ProgramControl>({ programType: "SYSTEM_DEV", controlLevel: "STRICT", controlLevelReason: "" });
+  const cloneError = catalog ? controlError(catalog.programTypes, cloneControl) : null;
 
   async function cloneProject() {
-    if (!cloneName) return;
+    if (!cloneName || !catalog) return;
     setBusy(true);
     try {
-      const cloned = await api.post<Project>(`/projects/${projectId}/clone`, { name: cloneName });
+      const cloned = await api.post<Project>(`/projects/${projectId}/clone`, { name: cloneName, ...controlPayload(catalog.programTypes, cloneControl) });
       navigate(`/projects/${cloned.id}`);
     } catch (err) {
       onError(err);
@@ -64,8 +69,9 @@ export function HomeHeader({
           <div>
             <h1>{project?.name ?? "불러오는 중..."}</h1>
             <p>
-              {project?.modelNo ? `모델번호 ${project.modelNo}` : ""}
-              {project?.modelNo && progress ? " · " : ""}
+              {project ? `${programTypeName(catalog?.programTypes, project.programType)} · 절차 ${LEVEL_LABEL[project.controlLevel]}` : ""}
+              {project?.modelNo ? ` · 모델번호 ${project.modelNo}` : ""}
+              {project && progress ? " · " : ""}
               {progress ? `작성 진도 ${progress.percent}% · 작성 대상 ${progress.documentCount}개 · 승인 ${progress.approvedCount}/${progress.documentCount}` : ""}
             </p>
           </div>
@@ -77,6 +83,7 @@ export function HomeHeader({
             title={canClone ? undefined : "프로젝트를 만들 수 있는 역할(작성자·관리자)만 복제할 수 있습니다"}
             onClick={() => {
               setCloneName(`${project?.name ?? ""} (복제)`);
+              if (project) setCloneControl({ programType: project.programType, controlLevel: project.controlLevel, controlLevelReason: project.controlLevelReason ?? "" });
               setCloning(true);
             }}
           >
@@ -97,7 +104,12 @@ export function HomeHeader({
           <span className="hint flex-full">
             기본정보·산출물 선택·개념도·용어집이 복제됩니다. 버전·CR·추적성·베이스라인·CSCI별 문서는 새로 시작합니다.
           </span>
-          <button className="btn btn-primary" disabled={busy || !cloneName} onClick={cloneProject}>
+          {catalog && (
+            <div className="flex-full">
+              <ProgramTypeFields types={catalog.programTypes} value={cloneControl} onChange={setCloneControl} />
+            </div>
+          )}
+          <button className="btn btn-primary" disabled={busy || !cloneName || !catalog || !!cloneError} onClick={cloneProject}>
             복제 생성
           </button>
           <button className="btn btn-ghost" onClick={() => setCloning(false)}>

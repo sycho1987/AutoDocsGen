@@ -32,7 +32,9 @@ export async function planReviewDeck(projectId: string, code: MilestoneCode, inc
   const meta = MILESTONES.find((m) => m.code === code)!;
   const project = (await q(`SELECT name, model_no AS "modelNo", managing_org AS "managingOrg" FROM projects WHERE id = $1`, [projectId]))[0];
   if (!project) return null;
-  const readiness = (await loadMilestoneReadiness(pool, projectId)).find((m) => m.code === code)!;
+  // 유연 프로젝트에서 열지 않기로 한 회의는 준비도에 없다 → 발표자료도 없다(라우트가 404).
+  const readiness = (await loadMilestoneReadiness(pool, projectId)).find((m) => m.code === code);
+  if (!readiness) return null;
 
   const devices = (await q(`SELECT id, name, id_code AS "idCode", parent_device_id AS "parentId" FROM devices WHERE project_id = $1 ORDER BY id`, [projectId])) as { id: string; name: string; idCode: string | null; parentId: string | null }[];
   const deviceName = new Map(devices.map((d) => [d.id, d.name]));

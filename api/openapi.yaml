@@ -220,8 +220,21 @@ components:
         managingOrg: { type: string, nullable: true, description: "작성관리기관명 (표지 하단, 예: 방위사업청 OOO팀)" }
         deviceAbbr: { type: string, nullable: true, description: "장비약어 (모든 문서 1.1 적용범위식별 표에 공통 사용)" }
         systemVersion: { type: string, nullable: true, description: "체계/장비 버전번호 (문서 자체 버전(Ver x.y)과 별개)" }
+        programType: { $ref: "#/components/schemas/ProgramType" }
+        controlLevel: { $ref: "#/components/schemas/ControlLevel" }
+        controlLevelReason: { type: string, nullable: true, description: "사업 유형의 기본 수준과 다르게 정한 사유" }
+        skippedMilestones: { type: array, items: { type: string }, description: "유연 프로젝트에서 열지 않는 검토회의(준비도에서 뺀다)" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    ProgramType:
+      type: string
+      enum: [SYSTEM_DEV, PERFORMANCE_UPGRADE, EXPLORATORY_DEV, CORE_TECH, CORE_SW, PARTS_LOCALIZATION, BASIC_RESEARCH, FUTURE_CHALLENGE]
+      description: "사업 유형(만들 때만 정한다). 체계개발·성능개량은 기본 엄격, 나머지는 기본 유연(server/src/services/programType.ts)"
+    ControlLevel:
+      type: string
+      enum: [STRICT, FLEXIBLE]
+      description: "절차 적용 수준. 유연이면 SRS·SDD·STD만 필수 문서, 점검 오류는 확인 후 승인, 준비도 오류는 경고로 낮춘다"
 
     ProjectCreate:
       type: object
@@ -232,6 +245,9 @@ components:
         managingOrg: { type: string }
         deviceAbbr: { type: string }
         systemVersion: { type: string }
+        programType: { $ref: "#/components/schemas/ProgramType" }
+        controlLevel: { $ref: "#/components/schemas/ControlLevel" }
+        controlLevelReason: { type: string, description: "유형의 기본 수준과 다르게 정하면 필수" }
 
     ProjectDocument:
       type: object
@@ -417,6 +433,8 @@ components:
       properties:
         toState: { $ref: "#/components/schemas/ReviewState" }
         comment: { type: string }
+        overrideReason: { type: string, description: "엄격 프로젝트: 점검 오류가 있을 때 관리자가 남기는 예외 승인 사유" }
+        acknowledgeChecks: { type: boolean, description: "유연 프로젝트: 점검 오류를 확인했다는 표시(사유 없이 승인 권한자가 승인)" }
 
     # ---- D. 형상관리 · 형상변경(CR) ----
     Baseline:
@@ -906,12 +924,20 @@ paths:
     get:
       tags: [Master Data]
       summary: "산출물 24종 목록 (기본 작성대상·병합규칙 포함) — 온보딩 3단계에서 사용"
+      parameters:
+        - { name: level, in: query, required: false, schema: { $ref: "#/components/schemas/ControlLevel" }, description: "FLEXIBLE이면 유연 프로젝트의 규칙(SRS·SDD·STD만 필수·기본 작성)으로 돌려준다" }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/DocumentTypeTemplate" } }
+
+  /document-types/program-types:
+    get:
+      tags: [Master Data]
+      summary: 사업 유형과 기본 절차 적용 수준, 유연 프로젝트의 필수 문서
+      responses: { "200": { description: "{ programTypes: [{ code, name, defaultLevel }], flexibleRequiredDocs }" } }
 
   /document-types/{code}/sections:
     parameters: [{ $ref: "#/components/parameters/docTypeCode" }]
@@ -975,6 +1001,7 @@ paths:
                 managingOrg: { type: string }
                 deviceAbbr: { type: string }
                 systemVersion: { type: string }
+                skippedMilestones: { type: array, items: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }, description: "유연 프로젝트만. 사업 유형·수준은 바꿀 수 없다(복제)" }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -999,6 +1026,10 @@ paths:
               required: [name]
               properties:
                 name: { type: string }
+                programType: { $ref: "#/components/schemas/ProgramType" }
+                controlLevel: { $ref: "#/components/schemas/ControlLevel" }
+                controlLevelReason: { type: string }
+      description: "사업 유형·수준을 생략하면 원본과 같다. 유형만 주면 그 유형의 기본 수준."
       responses:
         "201":
           description: Created
@@ -1981,7 +2012,7 @@ paths:
       tags: [Traceability]
       summary: "마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도 점검 — 요구사항·설계·시험 자료가 그 검토회의에서 확인하는 것을 갖추었는가"
       description: "항목은 무기체계 소프트웨어 개발 및 관리 매뉴얼의 단계별 '산출물 검토시 고려할 사항' 가운데 자료로 판단할 수 있는 것이고, 각 항목에 근거(basis)가 있다. 회의 날짜는 일정의 마일스톤 이름에 회의 약어가 들어 있는 것에서 읽는다."
-      responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog }" } }
+      responses: { "200": { description: "{ milestones: [{ code, name, docs, date, status: ready|warnings|blocked, findings: [{ code, severity, message, basis, items, count }] }], catalog, controlLevel, skipped } — 유연 프로젝트는 오류를 경고로 낮추고 열지 않는 회의(skipped)를 뺀다" } }
 
   /projects/{projectId}/milestones/{code}/slides:
     parameters:

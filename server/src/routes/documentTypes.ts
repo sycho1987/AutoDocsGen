@@ -1,10 +1,14 @@
 import { Router } from "express";
 import { pool } from "../db";
-import { asyncHandler } from "../http";
+import { asyncHandler, unprocessable } from "../http";
+import { effectiveDocRule, FLEXIBLE_REQUIRED_DOCS, isControlLevel, PROGRAM_TYPES } from "../services/programType";
 
 export const documentTypesRouter = Router({ caseSensitive: true });
 
-documentTypesRouter.get("/", asyncHandler(async (_req, res) => {
+// level=FLEXIBLE이면 유연 프로젝트의 규칙(SRS·SDD·STD만 필수·기본 작성)으로 바꿔 돌려준다(services/programType.ts).
+documentTypesRouter.get("/", asyncHandler(async (req, res) => {
+  const level = req.query.level === undefined ? "STRICT" : req.query.level;
+  if (!isControlLevel(level)) throw unprocessable("level은 STRICT 또는 FLEXIBLE이어야 합니다.");
   const { rows } = await pool.query(
     `SELECT code, name_kr AS "nameKr", name_en AS "nameEn",
             default_target AS "defaultTarget",
@@ -13,8 +17,13 @@ documentTypesRouter.get("/", asyncHandler(async (_req, res) => {
             display_order AS "displayOrder"
      FROM document_type_templates ORDER BY display_order, code`
   );
-  res.json(rows.map((r) => ({ ...r, defaultTarget: Boolean(r.defaultTarget), standardizationRequired: Boolean(r.standardizationRequired) })));
+  res.json(rows.map((r) => effectiveDocRule({ ...r, defaultTarget: Boolean(r.defaultTarget), standardizationRequired: Boolean(r.standardizationRequired) }, level)));
 }));
+
+// 사업 유형과 기본 절차 적용 수준(새 프로젝트·복제 화면용).
+documentTypesRouter.get("/program-types", (_req, res) => {
+  res.json({ programTypes: PROGRAM_TYPES, flexibleRequiredDocs: FLEXIBLE_REQUIRED_DOCS });
+});
 
 documentTypesRouter.get("/:code/sections", asyncHandler(async (req, res) => {
   const { rows } = await pool.query(

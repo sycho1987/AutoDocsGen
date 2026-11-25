@@ -61,7 +61,7 @@ const SEG = "([^/]+)";
 
 export const RULES: readonly Rule[] = [
   // ---- 프로젝트와 무관 ----
-  { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections)?$/, need: "NONE" },
+  { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections|\/program-types)?$/, need: "NONE" },
   { methods: ["GET"], re: /^\/(diagram-types|excel-template)$/, need: "NONE" },
   { methods: ["GET"], re: /^\/permissions$/, need: "NONE" }, // 역할별 권한표(화면 안내용)
   { methods: ["GET"], re: /^\/assets\/[^/]+$/, need: "NONE" }, // 이미지: 라우트가 참여 프로젝트를 확인한다

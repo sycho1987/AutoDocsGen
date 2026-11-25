@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../db";
 import { asyncHandler, HttpError, notFound, conflict, parseBody, unprocessable, updateSet } from "../http";
 import { runVersionChecks } from "../services/documentChecks";
+import { loadProjectControl } from "../services/programType";
 import { applyTransition, latestState, REVIEW_STATES } from "../services/reviewWorkflow";
 
 export const reviewRouter = Router({ caseSensitive: true });
@@ -12,6 +13,8 @@ const TransitionRequest = z.object({
   comment: z.string().optional(),
   // 점검 오류(ERROR)가 있어도 승인해야 할 때 관리자가 남기는 사유. 워크플로 코멘트에 기록된다.
   overrideReason: z.string().optional(),
+  // 유연 프로젝트: 점검 오류를 확인했다는 표시. 사유 없이 승인 권한자가 승인할 수 있다(services/programType.ts).
+  acknowledgeChecks: z.boolean().optional(),
 });
 
 reviewRouter.get("/document-versions/:versionId/workflow", asyncHandler(async (req, res) => {
@@ -24,19 +27,32 @@ reviewRouter.post("/document-versions/:versionId/workflow", asyncHandler(async (
   const body = parseBody(TransitionRequest, req.body);
   let comment = body.comment;
 
-  // 승인은 엄격한 규칙(점검 ERROR)을 모두 지켰을 때만 가능하다. 예외는 관리자가 사유를 남기는 경우뿐이다.
+  // 엄격 프로젝트의 승인은 점검 ERROR를 모두 해결했을 때만 가능하다. 예외는 관리자가 사유를 남기는 경우뿐이다.
+  // 유연 프로젝트는 오류를 경고로 보여 주고, 확인(acknowledgeChecks)하면 승인 권한자가 승인한다.
   if (body.toState === "APPROVED") {
     const checks = await runVersionChecks(req.params.versionId);
     if (checks.summary.errors > 0) {
       const errors = checks.findings.filter((f) => f.severity === "ERROR");
-      const reason = body.overrideReason?.trim();
-      if (!reason) {
-        throw new HttpError(409, `점검 오류 ${errors.length}건이 있어 승인할 수 없습니다. 오류를 해결하거나 관리자가 예외 사유를 남겨야 합니다.`, undefined, errors);
+      const projectId = (await pool.query(
+        `SELECT pd.project_id AS "projectId" FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE dv.id = $1`,
+        [req.params.versionId]
+      )).rows[0]?.projectId;
+      const flexible = projectId && (await loadProjectControl(pool, projectId)).controlLevel === "FLEXIBLE";
+      if (flexible) {
+        if (!body.acknowledgeChecks) {
+          throw new HttpError(409, `점검 오류 ${errors.length}건이 있습니다. 확인한 뒤 승인하세요(유연 프로젝트).`, undefined, errors);
+        }
+        comment = [comment, `[점검 오류 ${errors.length}건 확인 후 승인(유연 프로젝트)]`].filter(Boolean).join("\n");
+      } else {
+        const reason = body.overrideReason?.trim();
+        if (!reason) {
+          throw new HttpError(409, `점검 오류 ${errors.length}건이 있어 승인할 수 없습니다. 오류를 해결하거나 관리자가 예외 사유를 남겨야 합니다.`, undefined, errors);
+        }
+        if (req.user?.role !== "ADMIN") {
+          throw new HttpError(403, "점검 오류가 있는 문서의 예외 승인은 관리자만 할 수 있습니다.");
+        }
+        comment = [comment, `[점검 오류 ${errors.length}건 예외 승인] ${reason}`].filter(Boolean).join("\n");
       }
-      if (req.user?.role !== "ADMIN") {
-        throw new HttpError(403, "점검 오류가 있는 문서의 예외 승인은 관리자만 할 수 있습니다.");
-      }
-      comment = [comment, `[점검 오류 ${errors.length}건 예외 승인] ${reason}`].filter(Boolean).join("\n");
     }
   }
 

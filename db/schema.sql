@@ -115,6 +115,10 @@ CREATE TABLE projects (
   managing_org   TEXT, -- 작성관리기관명 (표지 하단, 예: "방위사업청 OOO팀")
   device_abbr    TEXT, -- 장비약어 (모든 문서 1.1 적용범위식별 표에 공통 사용, 예: "SS1(Sample System 1)")
   system_version TEXT, -- 체계/장비 버전번호 (문서 자체의 버전(Ver x.y)과 별개, 예: "Version 1.00")
+  program_type   TEXT NOT NULL DEFAULT 'SYSTEM_DEV' CHECK (program_type IN ('SYSTEM_DEV','PERFORMANCE_UPGRADE','EXPLORATORY_DEV','CORE_TECH','CORE_SW','PARTS_LOCALIZATION','BASIC_RESEARCH','FUTURE_CHALLENGE')), -- 사업 유형(services/programType.ts), 만들 때만 정한다
+  control_level  TEXT NOT NULL DEFAULT 'STRICT' CHECK (control_level IN ('STRICT','FLEXIBLE')), -- 절차 적용 수준(엄격/유연)
+  control_level_reason TEXT, -- 유형의 기본 수준과 다르게 정한 사유
+  skipped_milestones TEXT, -- 유연 프로젝트에서 열지 않는 검토회의 'SFR,TRR'
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
