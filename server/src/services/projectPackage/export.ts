@@ -88,8 +88,7 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
   tables.review_workflow_states = (
     await q(
       `SELECT id, entity_type, entity_id, state, transitioned_by, transitioned_at, comment FROM review_workflow_states
-       WHERE (entity_type = 'DOCUMENT_VERSION' AND entity_id IN (${versionIdText}))
-          OR (entity_type = 'CR' AND entity_id IN (SELECT cr_no FROM configuration_change_requests WHERE project_id = $1))
+       WHERE entity_type = 'DOCUMENT_VERSION' AND entity_id IN (${versionIdText})
        ORDER BY transitioned_at, id`,
       [projectId]
     )
@@ -97,7 +96,7 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
     if (r.transitioned_by) userIds.add(String(r.transitioned_by));
     return {
       id: gid("review_workflow_states", r.id), entity_type: r.entity_type,
-      entity_id: r.entity_type === "DOCUMENT_VERSION" ? gid("document_versions", r.entity_id) : gid("configuration_change_requests", r.entity_id),
+      entity_id: gid("document_versions", r.entity_id),
       state: r.state, transitioned_by: r.transitioned_by ? String(r.transitioned_by) : null, transitioned_at: normOut("transitioned_at", r.transitioned_at), comment: r.comment ?? null,
     };
   });

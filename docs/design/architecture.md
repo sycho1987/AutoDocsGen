@@ -9,7 +9,7 @@ ERD는 `db/schema.sql`의 키와 주요 열만, 화면 흐름은 `web/src/App.ts
 
 - 모든 화면은 로그인 뒤에 열린다.
   사용자 관리·감사 로그는 관리자에게만 보이는 **관리** 메뉴 안에 있다.
-- 프로젝트 홈은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)이고, 카드와 창은 모두 읽기 → 편집 → 저장/취소다.
+- 프로젝트 홈은 탭 7개(개요 / 일정 / 문서 / 구성·요구사항 / 형상 / 도식 / 설정)이고, 카드와 창은 모두 읽기 → 편집 → 저장/취소다.
 - 다른 화면으로 가는 버튼은 이름 끝에 →가 붙는다.
   되돌아가는 길은 주 메뉴의 **프로젝트 목록**과 요구사항 화면·편집기 제목 위의 **"프로젝트 홈"** 링크다.
 
@@ -27,7 +27,8 @@ ERD는 `db/schema.sql`의 키와 주요 열만, 화면 흐름은 `web/src/App.ts
 CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계·시험은 추적 연결(`traceability_links`)로 잇는다.
 상위 요구사항은 `requirement_parents`, Use Case는 `use_cases`·`requirement_use_cases`, 검토회의 시점 스냅숏은 `requirement_baselines`다.
 번호 규칙은 `projects.id_rules`, CSCI 약어는 `devices.id_code`에 있다(`rules/identifier-rules.md`).
-형상 기준선(`baselines`)과 변경요청(`configuration_change_requests`)은 문서 버전에 걸리고, 지금은 API만 있다.
+형상 기준선(`baselines`, 차수로 쌓이는 기록)과 변경요청(`configuration_change_requests`, 상태 이력 `change_request_events`)은 문서 버전에 걸린다(기준선 ↔ `baseline_document_versions`, 새 버전의 근거 ↔ `document_version_change_requests`).
+화면은 프로젝트 홈 "형상" 탭이다.
 프로젝트 일정(`project_schedule_items`)은 SDP 6장 간트·일정 표의 원천이다.
 `entity_origins`는 다른 서버에서 가져온 행의 출처 id다(`project-transfer.md`).
 

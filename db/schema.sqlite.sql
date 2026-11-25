@@ -298,8 +298,12 @@ CREATE TABLE baselines (
   approved_date   DATE,
   approving_body  TEXT,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT (now()),
-  UNIQUE (project_id, baseline_type)
+  seq             INTEGER NOT NULL DEFAULT 1,
+  milestone       TEXT,
+  note            TEXT,
+  created_by      TEXT REFERENCES users(id) ON DELETE SET NULL
 );
+CREATE UNIQUE INDEX uq_baselines_seq ON baselines(project_id, baseline_type, seq);
 
 CREATE TABLE baseline_document_versions (
   baseline_id           TEXT NOT NULL REFERENCES baselines(id) ON DELETE CASCADE,
@@ -369,6 +373,25 @@ CREATE TABLE committee_opinions (
   opinion      TEXT,
   signed       BOOLEAN NOT NULL DEFAULT 0
 );
+
+CREATE TABLE change_request_events (
+  id           TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  cr_no        TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
+  from_status  TEXT,
+  to_status    TEXT NOT NULL,
+  comment      TEXT,
+  actor_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT (now())
+);
+CREATE INDEX idx_change_request_events_cr ON change_request_events(cr_no, created_at);
+
+CREATE TABLE document_version_change_requests (
+  id                   TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  document_version_id  TEXT NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
+  cr_no                TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
+  UNIQUE (document_version_id, cr_no)
+);
+CREATE INDEX idx_dv_change_requests_cr ON document_version_change_requests(cr_no);
 
 -- =========================================================
 -- E. 추적성 (요구사항 · 설계 · 시험)

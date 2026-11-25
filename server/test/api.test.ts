@@ -171,24 +171,30 @@ describe("문서 버전과 검토 워크플로우", () => {
 });
 
 describe("베이스라인", () => {
-  it("APPROVED가 아닌 버전이 섞이면 409이고 아무것도 만들어지지 않는다(롤백)", async () => {
+  it("대상 문서에 승인된 버전이 없으면 409이고 아무것도 만들어지지 않는다(롤백), 대상 문서가 없어도 409", async () => {
     const { project, doc } = await createProjectWithDoc(api);
-    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "초안" }).expect(201)).body;
-    await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT", documentVersionIds: [version.id] }).expect(409);
+    await api.post(`/documents/${doc.id}/versions`, { changeSummary: "초안" }).expect(201);
+    const res = await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT" }).expect(409);
+    expect(res.body.detail).toMatch(/승인된 버전이 없는 문서.*SDD/);
+    await api.post(`/projects/${project.id}/baselines`, { baselineType: "FUNCTIONAL" }).expect(409); // SSRS·SSDD를 고르지 않음
     expect((await api.get(`/projects/${project.id}/baselines`).expect(200)).body).toEqual([]);
   });
 
-  it("승인된 버전으로는 만들어지고, 같은 유형을 다시 만들면 갱신된다", async () => {
+  it("종류만 고르면 최신 승인 버전으로 만들어지고, 다시 설정하면 다음 차수가 생기며 예전 기록은 남는다", async () => {
     const { project, doc } = await createProjectWithDoc(api);
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "초안" }).expect(201)).body;
     await api.post(`/document-versions/${version.id}/workflow`, OVERRIDE_APPROVAL).expect(201);
 
-    const body = { baselineType: "DEVELOPMENT", approvingBody: "심의위원회", documentVersionIds: [version.id] };
-    const first = (await api.post(`/projects/${project.id}/baselines`, body).expect(201)).body;
-    const second = (await api.post(`/projects/${project.id}/baselines`, { ...body, approvingBody: "다시" }).expect(201)).body;
-    expect(second.id).toBe(first.id);
-    const fetched = (await api.get(`/baselines/${first.id}`).expect(200)).body;
-    expect(fetched).toMatchObject({ approvingBody: "다시", documentVersionIds: [version.id] });
+    const first = (await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT", note: "CDR" }).expect(201)).body;
+    expect(first).toMatchObject({ seq: 1, milestone: "CDR", note: "CDR", documents: [{ documentTypeCode: "SDD", versionId: version.id, versionNo: "Ver 1.0" }] });
+    const docs = (await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; status: string }[];
+    expect(docs.find((d) => d.id === doc.id)!.status).toBe("BASELINED");
+
+    const second = (await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT" }).expect(201)).body;
+    expect(second.id).not.toBe(first.id);
+    expect(second.seq).toBe(2);
+    expect(((await api.get(`/projects/${project.id}/baselines`).expect(200)).body as { seq: number }[]).map((b) => b.seq).sort()).toEqual([1, 2]);
+    expect((await api.get(`/baselines/${first.id}`).expect(200)).body).toMatchObject({ seq: 1, documents: [{ versionId: version.id }] });
   });
 });
 

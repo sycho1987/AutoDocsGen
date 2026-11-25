@@ -40,10 +40,10 @@ export function useVersions(d: EditorDeps) {
     setOverrideReason,
     reloadVersions,
 
-    confirmVersion(changeSummary: string) {
+    confirmVersion(changeSummary: string, changeRequestNos: string[] = []) {
       if (!d.documentId) return;
       return d.run(async () => {
-        await api.post(`/documents/${d.documentId}/versions`, { changeSummary });
+        await api.post(`/documents/${d.documentId}/versions`, { changeSummary, changeRequestNos: changeRequestNos.length ? changeRequestNos : undefined });
         await reloadVersions();
         await d.reloadDetail();
         d.setNotice("새 버전을 확정했습니다.");

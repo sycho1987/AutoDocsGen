@@ -61,17 +61,7 @@ reviewRouter.post("/document-versions/:versionId/workflow", asyncHandler(async (
 }));
 
 
-reviewRouter.get("/change-requests/:crNo/workflow", asyncHandler(async (req, res) => {
-  const state = await latestState("CR", req.params.crNo);
-  if (!state) throw notFound();
-  res.json(state);
-}));
-
-reviewRouter.post("/change-requests/:crNo/workflow", asyncHandler(async (req, res) => {
-  const body = parseBody(TransitionRequest, req.body);
-  const result = await applyTransition("CR", req.params.crNo, body.toState, body.comment, req.user?.id);
-  res.status(201).json(result);
-}));
+// 변경요청의 상태는 문서 결재 흐름과 따로 관리한다(routes/configManagement.ts의 transitions·decisions).
 
 const SIGNER_ROLES = ["AUTHOR", "REVIEWER", "APPROVER"] as const;
 const SignerCreate = z.object({

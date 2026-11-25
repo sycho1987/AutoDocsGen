@@ -428,3 +428,77 @@ export interface HwpImportPlan {
   warnings: string[];
   added?: { units: number; requirements: number };
 }
+
+// ---- 형상관리(서버 services/configBaselines.ts, services/changeRequests.ts) ----
+export type BaselineType = "FUNCTIONAL" | "DEVELOPMENT" | "PRODUCT";
+
+export interface BaselineDocument {
+  documentId: string;
+  documentTypeCode: string;
+  deviceName: string | null;
+  versionId: string;
+  versionNo: string;
+}
+
+export interface ConfigBaseline {
+  id: string;
+  baselineType: BaselineType;
+  seq: number;
+  milestone: string | null;
+  note: string | null;
+  approvedDate: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  documents: BaselineDocument[];
+}
+
+export type CrStatus = "REQUESTED" | "UNDER_REVIEW" | "APPROVED" | "CONDITIONAL" | "REJECTED" | "REFLECTED";
+export type CrControlClass = "CLASS1_TECHNICAL" | "CLASS2_TECHNICAL" | "SPEC_RELAXATION" | "EXEMPTION";
+
+export interface ChangeRequest {
+  crNo: string;
+  category: string | null;
+  requestDate: string;
+  requesterName: string | null;
+  controlClass: CrControlClass;
+  priority: "URGENT" | "NORMAL";
+  title: string;
+  purpose: string | null;
+  reason: string | null;
+  status: CrStatus;
+}
+
+export interface ChangeDetailItem {
+  id: string;
+  targetDocumentId: string;
+  documentTypeCode: string;
+  deviceName: string | null;
+  sectionRef: string | null;
+  beforeContent: string | null;
+  afterContent: string | null;
+}
+
+export interface ChangeImpactAnalysis {
+  performanceImpact: string | null;
+  costImpact: string | null;
+  scheduleImpact: string | null;
+  logisticsImpact: string | null;
+  otherImpact: string | null;
+  overallOpinion: string | null;
+  conclusion: string | null;
+}
+
+export interface ChangeRequestDetail extends ChangeRequest {
+  events: { fromStatus: string | null; toStatus: CrStatus; comment: string | null; createdAt: string; actorName: string | null }[];
+  detailItems: ChangeDetailItem[];
+  impactAnalysis: ChangeImpactAnalysis | null;
+  decisions: { id: string; meetingDate: string | null; decision: string; decisionNote: string | null }[];
+  versions: { versionId: string; versionNo: string; documentId: string; documentTypeCode: string; deviceName: string | null }[];
+}
+
+export interface ChangeControl {
+  controlLevel: ControlLevel;
+  baselined: boolean;
+  required: boolean;
+  candidates: { crNo: string; title: string; status: CrStatus; targetsDocument: boolean }[];
+}

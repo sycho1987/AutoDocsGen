@@ -9,6 +9,7 @@ const REVIEW_SEQUENCE = ["DRAFTING", "APPROVED"] as const;
 // "제개정 · 검토 관리" 창: 버전 확정, 작성 규칙 점검, 검토·승인.
 // 점검 오류가 있으면 엄격 프로젝트는 관리자만 사유를 남기고 예외 승인, 유연 프로젝트는 오류를 확인한 뒤 승인 권한자가 승인한다.
 export function ReviewModal({
+  documentId,
   versions,
   latestVersion,
   workflow,
@@ -24,6 +25,7 @@ export function ReviewModal({
   onSelectChapter,
   onClose,
 }: {
+  documentId?: string;
   versions: DocumentVersion[] | null;
   latestVersion: DocumentVersion | null;
   workflow: ReviewWorkflowState | null;
@@ -34,7 +36,7 @@ export function ReviewModal({
   can: (capability: "VERSION_CONFIRM" | "APPROVE") => boolean;
   overrideReason: string;
   onOverrideReasonChange: (value: string) => void;
-  onConfirmVersion: (changeSummary: string) => void;
+  onConfirmVersion: (changeSummary: string, changeRequestNos: string[]) => void;
   onAdvance: (toState: string, reason?: string, acknowledgeChecks?: boolean) => void;
   onSelectChapter: (chapterNo: string) => void;
   onClose: () => void;
@@ -46,7 +48,7 @@ export function ReviewModal({
   return (
     <Modal title="제개정 · 검토 관리" onClose={onClose} panelStyle={{ width: "min(60rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" }}>
       <div className="stack">
-        <VersionPanel versions={versions} onConfirm={onConfirmVersion} busy={busy} canConfirm={can("VERSION_CONFIRM")} />
+        <VersionPanel documentId={documentId} versions={versions} onConfirm={onConfirmVersion} busy={busy} canConfirm={can("VERSION_CONFIRM")} />
 
         <div className="card">
           <h2>작성 규칙 점검</h2>

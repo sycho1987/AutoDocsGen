@@ -12,7 +12,8 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   APPROVED: [],
 };
 
-export type WorkflowEntity = "DOCUMENT_VERSION" | "CR";
+// 변경요청(CR)의 상태는 services/changeRequests.ts가 따로 관리한다(예전 CR 기록은 읽지 않는다).
+export type WorkflowEntity = "DOCUMENT_VERSION";
 
 const STATE_COLUMNS = `id, entity_type AS "entityType", entity_id AS "entityId", state,
   transitioned_by AS "transitionedBy", transitioned_at AS "transitionedAt", comment`;

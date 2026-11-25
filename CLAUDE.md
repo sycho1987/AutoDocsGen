@@ -72,7 +72,7 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_config_control.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
@@ -81,6 +81,17 @@
 - 유연이면: SRS·SDD·STD만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 점검 오류가 있어도 `acknowledgeChecks`로 승인 권한자가 승인, 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
   **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
   마이그레이션 `013_program_type`.
+
+## 형상관리 (형상 기준선 · 변경요청)
+- 기준선은 `services/configBaselines.ts`: 종류(기능 SSRS·SSDD@SFR, 개발 SRS·SDD·IDD@CDR, 제품 SPS·SVD)만 고르면 최신 승인 버전을 묶는다(매뉴얼 3장 Ⅰ.3.나.마).
+  **기록이라 고치거나 지우지 않고**, 다시 설정하면 같은 종류의 다음 차수(`seq`)를 만든다.
+- 변경요청은 `services/changeRequests.ts`: 상태는 요청 → 사전검토(보완 요구 시 요청) → 승인·조건부·기각(심의 결정으로만) → 반영(자동) 한 흐름이고 이력은 `change_request_events`.
+  결정 뒤에는 세부내역·영향 분석을 고치지 않는다.
+  문서 결재 흐름(`review_workflow_states`)에는 넣지 않는다.
+- 새 버전은 근거 변경요청(`document_version_change_requests`)을 여럿 들 수 있다. **엄격 프로젝트에서 기준선에 든 문서의 새 버전은 그 문서를 세부내역에 넣은 승인된 변경요청이 필요하다**(`validateVersionChangeRequests`).
+  세부내역의 대상 문서가 모두 확정되면 변경요청이 '반영'이 된다(`refreshReflected`).
+- 화면은 프로젝트 홈 "형상" 탭(`pages/project-home/ConfigManagementTab.tsx`)과 편집기의 버전 확정(`VersionPanel`).
+  마이그레이션 `014_config_control`(SQLite의 예전 기준선 표는 `sqliteUpgrade.ts`의 `REBUILD`가 다시 만든다).
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).
@@ -128,7 +139,7 @@
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
 ## 프로젝트 홈 (탭)
-- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
+- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 7개(개요 / 일정 / 문서 / 구성·요구사항 / 형상 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|cm|diagrams|settings`). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
   **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
 - 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
   문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.

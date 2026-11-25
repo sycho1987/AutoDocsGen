@@ -19,6 +19,7 @@
 | 프로젝트 일정 | ✅ | 작업·마일스톤 회의 → SDP 6장 간트·일정 표 |
 | 식별자 규칙·구성 연결 | ✅ | `{R\|D\|T}-{CSCI 약어}-{기능구분}-{NNN}`, 자동 부여·점검·일괄 재부여, 식별자 형식 표 자동 생성. `rules/identifier-rules.md` |
 | 프로젝트 이전 | ✅ | zip 내보내기(소유자)·새 프로젝트로 가져오기·사본 합치기(미리보기). `design/project-transfer.md` |
+| 형상 기준선·변경요청 | ✅ | 형상 탭. 기준선은 종류만 고르면 최신 승인 버전으로(차수로 쌓이는 기록), 변경요청은 요청 → 사전검토 → 결정 → 반영(자동). 엄격 프로젝트의 기준선 문서는 승인된 변경요청이 있어야 새 버전 확정. 매뉴얼 7.5 |
 | 사업 유형·절차 적용 수준 | ✅ | 만들 때 정함(체계개발·성능개량=엄격, 기술연구 성격=유연). 유연은 SRS·SDD·STD만 필수, 점검 오류는 확인 후 승인, 준비도 오류는 경고·열지 않는 회의 제외. 매뉴얼 2.1 |
 
 ### 1.2 편집 · 자동 생성 · 도식
@@ -31,7 +32,7 @@
 | 자동 생성 표·도식 | ✅ | 구성·장비 계층·원천 표·일정 → SDD·SPS·SCS·IDD·SRS·STD·SDP. 직접 고치면 갱신 중지. `design/diagrams-guide.md` 4.3 |
 | 도식 렌더링·AI 초안 | ✅ | 서버가 SVG로 그려 고정, 로컬 LLM은 구조(JSON)만 만든다(기본 `gemma4:26b-mlx`). 실사용 확인은 3.1 |
 | 도식 이미지 내보내기 | ✅ | 블록마다 SVG·PNG, 프로젝트 일괄 zip |
-| 프로젝트 홈 탭 | ✅ | 개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정 |
+| 프로젝트 홈 탭 | ✅ | 개요 / 일정 / 문서 / 구성·요구사항 / 형상 / 도식 / 설정 |
 
 ### 1.3 요구사항 · 검토 · 내보내기
 | 기능 | 상태 | 비고 |
@@ -68,8 +69,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | 477 × PostgreSQL·SQLite | `cd server && npm test` |
-| e2e(Playwright) | 30 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | 482 × PostgreSQL·SQLite | `cd server && npm test` |
+| e2e(Playwright) | 31 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
@@ -112,9 +113,8 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`는 한 가지 일을 하는 파일이라 나누지 않는다.
-- 형상관리(형상 기준선·변경요청)는 화면 없이 API만 있고, 문서와 연동하도록 다시 만든다(사용자 결정, 사업 유형·수준이 1단계).
-  남은 단계: 2단계 형상통제 정비(변경요청 상태 하나로, 기준선을 고치지 않는 기록으로·검토회의와 연결, 엄격 프로젝트는 기준선 문서를 고칠 때 승인된 변경요청 필요, 버전에 변경요청 연결, 최소 화면), 3단계 심의(매뉴얼 부록 9 별지3~5)·양식 출력·SVD 2.2 연동·데모.
-  지금 API의 결함(문서용 결재 흐름을 변경요청에 씀, 결정이 이전 상태와 무관하게 덮어씀, 같은 종류 기준선을 덮어씀)은 2단계에서 고친다.
+- 형상관리 3단계가 남았다: 심의(매뉴얼 부록 9 별지3 담당자 검토의견서·별지4·5 의결서와 위원 의견), 양식(별지1·2·4·5) 출력, SVD 2.2 "버전 변경 이력"·형상통제 현황 연동, 데모 자료.
+  위원 의견 API(`/decisions/:id/opinions`)는 있지만 화면이 없다.
 - 화면 없이 API만 있는 다른 기능: 외부 라이브러리·산출 파일·SW 목록, 장비 분류, 테일러링 요약.
   화면을 만들지 지울지 정해야 한다.
 - 운영 의존성의 남은 취약점: `zod` 3.x는 4.x로 주 버전을 올려야 해소되고(검증 코드 전체에 영향), `pptxgenjs → image-size`·`exceljs → uuid`는 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
@@ -141,7 +141,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 - 개발용 계정(`dev@autodocsgen.local`/`dev1234`), 데모 사용자 비밀번호, `.env` DB 비밀번호는 개발·시연 전용이다.
   운영 전 교체·삭제한다.
 - HTTPS(리버스 프록시) 뒤에 두고 `NODE_ENV=production`, 32자 이상 `JWT_SECRET`, `TRUST_PROXY`를 설정한다(`security-review.md` 3장).
-- 기존 PostgreSQL DB에는 `db/migrations/001`~`013`을 순서대로 적용한다(목록은 `CLAUDE.md`).
+- 기존 PostgreSQL DB에는 `db/migrations/001`~`014`를 순서대로 적용한다(목록은 `CLAUDE.md`).
   SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
 - 저장소에는 `reference/format/`, `reference/guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
   `web/public`의 기관 로고와 KRDS 서체는 포함되어 있으므로 저장소를 공개로 바꾸기 전에 사용 조건을 확인한다.

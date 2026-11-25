@@ -1188,6 +1188,61 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await expect(page.getByRole("row", { name: /참여자 추가/ }).first()).toBeVisible();
 });
 
+test("형상관리: 기준선을 설정하고, 변경요청을 승인하면 기준선 문서의 새 버전에 근거로 골라 확정하며, 변경요청은 반영된다", async () => {
+  // 준비(API): SDD만 고른 엄격 프로젝트, SDD Ver 1.0 승인
+  await page.goto("/");
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const headers = { authorization: `Bearer ${token}` };
+  const call = async (method: "post" | "put", path: string, data: unknown) => (await page.request[method](`/api/v1${path}`, { headers, data })).json();
+  const project = (await call("post", "/projects", { name: "E2E 형상 사업" })) as { id: string };
+  await call("put", `/projects/${project.id}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }]);
+  const docs = (await (await page.request.get(`/api/v1/projects/${project.id}/documents`, { headers })).json()) as { id: string; documentTypeCode: string }[];
+  const sdd = docs.find((d) => d.documentTypeCode === "SDD")!.id;
+  const v1 = (await call("post", `/documents/${sdd}/versions`, { changeSummary: "신규 제정" })) as { id: string };
+  await call("post", `/document-versions/${v1.id}/workflow`, { toState: "APPROVED", overrideReason: "E2E" });
+
+  // 형상 탭: 개발 기준선 설정
+  await page.goto(`/projects/${project.id}?tab=cm`);
+  await expect(page.getByRole("heading", { name: "형상 기준선" })).toBeVisible();
+  await page.getByLabel("종류").selectOption("DEVELOPMENT");
+  await page.getByRole("button", { name: "기준선 설정" }).click();
+  await expect(page.getByRole("cell", { name: "개발 기준선 1차" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "SDD Ver 1.0" })).toBeVisible();
+
+  // 변경요청 등록 → 세부내역(SDD) → 사전검토 → 승인
+  await page.getByRole("button", { name: "+ 변경요청" }).click();
+  await page.getByLabel("제목 (필수)").fill("E2E 표적 갱신 주기 변경");
+  await page.getByRole("button", { name: "등록", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /변경요청 CR-/ });
+  await expect(dialog.getByText("E2E 표적 갱신 주기 변경")).toBeVisible();
+  await dialog.getByLabel("대상 문서").selectOption({ label: "SDD" });
+  await dialog.getByLabel("장·절").fill("4.1");
+  await dialog.getByRole("button", { name: "세부내역 추가" }).click();
+  await expect(dialog.getByRole("cell", { name: "4.1", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "사전검토 시작" }).click();
+  await dialog.getByLabel("심의 결과").selectOption("APPROVED");
+  await dialog.getByRole("button", { name: "결정 등록" }).click();
+  await expect(dialog.getByRole("button", { name: "결정 등록" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "닫기" }).click();
+
+  // 편집기: 기준선 문서라 근거 변경요청을 골라야 확정된다
+  await page.goto(`/projects/${project.id}/documents/${sdd}`);
+  await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
+  await page.locator(".modal-panel input.input").first().fill("E2E 개정");
+  await expect(page.getByText(/형상 기준선에 든 문서입니다. 이 문서를 변경사항 세부내역에 넣은/)).toBeVisible();
+  const confirm = page.getByRole("button", { name: "버전 확정", exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("checkbox", { name: /E2E 표적 갱신 주기 변경/ }).check();
+  await confirm.click();
+  await expect(page.getByText("새 버전을 확정했습니다.")).toBeVisible();
+  await expect(page.locator(".modal-panel").getByText(/근거: CR-/)).toBeVisible();
+  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+  // 대상 문서(SDD)가 확정되어 변경요청은 반영
+  await page.goto(`/projects/${project.id}?tab=cm`);
+  await expect(page.getByRole("row", { name: /E2E 표적 갱신 주기 변경/ }).getByText("반영")).toBeVisible();
+});
+
 test("로그아웃하면 로그인 화면으로 돌아가고, 보호된 화면은 접근할 수 없다", async () => {
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page).toHaveURL(/\/login/);

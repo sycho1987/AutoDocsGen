@@ -27,8 +27,9 @@ import { HomeHeader } from "./project-home/HomeHeader";
 import { ProjectCommonSection } from "./project-home/ProjectCommonSection";
 import { ConfigTab } from "./project-home/ConfigTab";
 import { Tabs, type TabItem } from "../components/Tabs";
+import { ConfigManagementTab } from "./project-home/ConfigManagementTab";
 
-const HOME_TABS = ["overview", "schedule", "docs", "config", "diagrams", "settings"];
+const HOME_TABS = ["overview", "schedule", "docs", "config", "cm", "diagrams", "settings"];
 
 export function ProjectHomePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -110,6 +111,7 @@ export function ProjectHomePage() {
     { id: "schedule", label: "일정" },
     { id: "docs", label: "문서", badge: progress ? `${progress.documentCount}개` : undefined },
     { id: "config", label: "구성·요구사항", badge: `CSCI ${dev.devices.length}개${counts ? ` · 요구사항 ${counts.requirements}건` : ""}` },
+    { id: "cm", label: "형상" },
     { id: "diagrams", label: "도식" },
     { id: "settings", label: "설정", badge: counts ? `참여자 ${counts.members}명` : undefined },
   ];
@@ -204,6 +206,11 @@ export function ProjectHomePage() {
         )}
 
         {/* 도식 내려받기는 읽기 권한만 있어도 쓸 수 있다. */}
+        {/* 형상: 기준선·변경요청. 버튼은 역할 권한으로 막고(서버도 검사), 읽기 권한만 있어도 본다. */}
+        {tab === "cm" && projectId && project && (
+          <ConfigManagementTab projectId={projectId} controlLevel={project.controlLevel} documents={documents ?? []} can={can} onError={showError} onChanged={() => reload().catch(showError)} />
+        )}
+
         {tab === "diagrams" && projectId && <DiagramsCard projectId={projectId} refreshKey={documents} />}
 
         {tab === "schedule" && projectId && (

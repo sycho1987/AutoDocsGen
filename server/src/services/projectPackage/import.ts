@@ -594,7 +594,8 @@ class Importer {
     const count = this.count("review_workflow_states");
     for (const r of this.rows("review_workflow_states")) {
       const gid = String(r.id ?? "");
-      const entity = r.entity_type === "DOCUMENT_VERSION" ? this.resolve("version", String(r.entity_id)) : r.entity_type === "CR" ? this.resolve("cr", String(r.entity_id)) : null;
+      // 변경요청(CR)의 예전 결재 흐름 기록은 들이지 않는다(상태 이력은 change_request_events).
+      const entity = r.entity_type === "DOCUMENT_VERSION" ? this.resolve("version", String(r.entity_id)) : null;
       if (!gid || !entity) {
         count.skipped++;
         continue;

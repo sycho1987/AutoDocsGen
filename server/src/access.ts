@@ -78,11 +78,14 @@ export const RULES: readonly Rule[] = [
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
   { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/change-requests$`), need: "CR_CREATE", from: "project" },
+  // 형상 기준선 설정은 승인 권한(기준선은 사업관리부서가 승인하는 기록이다)
+  { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/baselines$`), need: "APPROVE", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "EDIT", from: "project" },
   // ---- 문서 · 버전 ----
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "VERSION_CONFIRM", from: "document" },
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/change-control$`), need: "READ", from: "document" },
   { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
   // 작성 중인 문서의 미리보기·내보내기(확정·검토·승인 없이, 읽기 권한)
@@ -103,9 +106,11 @@ export const RULES: readonly Rule[] = [
   { methods: ["POST"], re: /^\/traceability-links$/, need: "EDIT", from: "body-requirement" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/traceability-links/${SEG}$`), need: "EDIT", from: "link" },
   // ---- 변경요청 · 기준선 ----
-  { methods: ["GET"], re: new RegExp(`^/change-requests/${SEG}(/(decisions|detail-items|workflow))?$`), need: "READ", from: "cr" },
-  { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/(decisions|workflow)$`), need: "CR_DECIDE", from: "cr" },
+  { methods: ["GET"], re: new RegExp(`^/change-requests/${SEG}(/(decisions|detail-items))?$`), need: "READ", from: "cr" },
+  // 사전검토 시작·보완 요구(transitions)와 심의 결정은 변경 결정 권한
+  { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/(decisions|transitions)$`), need: "CR_DECIDE", from: "cr" },
   { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/detail-items$`), need: "EDIT", from: "cr" },
+  { methods: ["DELETE"], re: new RegExp(`^/change-requests/${SEG}/detail-items/[^/]+$`), need: "EDIT", from: "cr" },
   { methods: ["PUT"], re: new RegExp(`^/change-requests/${SEG}/impact-analysis$`), need: "EDIT", from: "cr" },
   { methods: ["POST"], re: new RegExp(`^/decisions/${SEG}/opinions$`), need: "CR_OPINION", from: "decision" },
   { methods: ["GET"], re: new RegExp(`^/baselines/${SEG}$`), need: "READ", from: "baseline" },

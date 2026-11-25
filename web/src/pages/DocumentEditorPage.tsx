@@ -264,6 +264,7 @@ export function DocumentEditorPage() {
 
       {managePanelOpen && (
         <ReviewModal
+          documentId={documentId}
           versions={v.versions}
           latestVersion={v.latestVersion}
           workflow={v.workflow}

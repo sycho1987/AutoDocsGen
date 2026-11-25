@@ -235,16 +235,19 @@ describe("명의 · 교차 프로젝트 참조 · payload 모양", () => {
     const analysis = (await request(testServer).put(`/api/v1/change-requests/${cr.crNo}/impact-analysis`).set("Authorization", `Bearer ${author.token}`).send({ conclusion: "x" }).expect(200)).body;
     expect(analysis.analystId).toBe(author.id);
 
+    // 변경 내역의 대상 문서는 같은 프로젝트의 문서만(결정 전에만 고칠 수 있다)
+    const B = await createProjectWithDoc(admin, "SDD");
+    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: B.doc.id }).expect(422);
+    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: A.doc.id }).expect(201);
+
+    await admin.post(`/change-requests/${cr.crNo}/transitions`, { toStatus: "UNDER_REVIEW" }).expect(201);
     const dec = (await admin.post(`/change-requests/${cr.crNo}/decisions`, { decision: "APPROVED" }).expect(201)).body as { id: string };
     await member.call("post", `/decisions/${dec.id}/opinions`, { memberId: other.id, opinion: "찬성", signed: true }).expect(403);
     expect((await member.call("post", `/decisions/${dec.id}/opinions`, { opinion: "찬성", signed: true }).expect(201)).body.memberId).toBe(member.id);
     expect((await admin.post(`/decisions/${dec.id}/opinions`, { memberId: other.id, opinion: "대리 등록" }).expect(201)).body.memberId).toBe(other.id);
     await admin.post(`/decisions/${dec.id}/opinions`, { memberId: crypto.randomUUID(), opinion: "없는 사람" }).expect(422);
-
-    // 변경 내역의 대상 문서는 같은 프로젝트의 문서만
-    const B = await createProjectWithDoc(admin, "SDD");
-    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: B.doc.id }).expect(422);
-    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: A.doc.id }).expect(201);
+    // 결정된 뒤에는 내역을 고칠 수 없다
+    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: A.doc.id }).expect(409);
   });
 
   it("다른 프로젝트의 버전·절·요구사항·CSC를 참조로 걸 수 없다", async () => {
@@ -254,8 +257,9 @@ describe("명의 · 교차 프로젝트 참조 · payload 모양", () => {
     await admin.post(`/document-versions/${vB.id}/workflow`, { toState: "APPROVED", overrideReason: "회귀 시험" }).expect(201);
     const vA = (await admin.post(`/documents/${A.doc.id}/versions`, { changeSummary: "v" }).expect(201)).body as { id: string };
     await admin.post(`/document-versions/${vA.id}/workflow`, { toState: "APPROVED", overrideReason: "회귀 시험" }).expect(201);
-    await admin.post(`/projects/${A.project.id}/baselines`, { baselineType: "FUNCTIONAL", documentVersionIds: [vB.id] }).expect(409);
-    await admin.post(`/projects/${A.project.id}/baselines`, { baselineType: "FUNCTIONAL", documentVersionIds: [vA.id] }).expect(201);
+    // 기준선은 버전을 받지 않고 그 프로젝트의 문서에서 고르므로 다른 프로젝트의 버전이 들어갈 수 없다.
+    const bl = (await admin.post(`/projects/${A.project.id}/baselines`, { baselineType: "DEVELOPMENT", documentVersionIds: [vB.id] }).expect(201)).body as { documents: { versionId: string }[] };
+    expect(bl.documents.map((d) => d.versionId)).toEqual([vA.id]);
 
     const secB = (await getDocumentDetail(admin, B.project.id, B.doc.id)).sections[0];
     await admin.post(`/projects/${A.project.id}/documents/${A.doc.id}/sections`, { chapterNo: "98", title: "x", parentSectionId: secB.id }).expect(422);

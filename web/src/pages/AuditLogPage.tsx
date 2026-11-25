@@ -23,7 +23,7 @@ const ACTION_LABELS: Record<string, string> = {
   REQUIREMENTS_EXCEL_IMPORTED: "요구사항 엑셀 올리기",
   REQUIREMENTS_HARVESTED: "문서의 표에서 요구사항 읽어 들이기",
   REQUIREMENT_BASELINE_CREATED: "요구사항 기준선 고정",
-  CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정", CR_OPINION_ADDED: "위원 의견 등록", CR_IMPACT_ANALYSIS: "영향 분석 저장", CR_DETAIL_ADDED: "변경 내역 추가",
+  CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정", CR_OPINION_ADDED: "위원 의견 등록", CR_IMPACT_ANALYSIS: "영향 분석 저장", CR_DETAIL_ADDED: "변경 내역 추가", CR_DETAIL_REMOVED: "변경 내역 삭제",
 };
 const label = (action: string) => ACTION_LABELS[action] ?? action;
 const PAGE_SIZE = 50;

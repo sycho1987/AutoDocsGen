@@ -42,6 +42,38 @@ describe("SQLite 스키마 보강", () => {
     }
   });
 
+  it("기준선 표(종류마다 하나였던 예전 정의)는 다시 만들어 차수로 여러 개를 둘 수 있고, 기존 기록과 연결은 그대로다", async () => {
+    const file = oldFile();
+    const db = new Database(file);
+    db.function("gen_random_uuid", () => crypto.randomUUID());
+    db.function("now", () => new Date().toISOString());
+    db.function("current_date", () => new Date().toISOString().slice(0, 10));
+    db.exec(`DROP INDEX uq_baselines_seq`);
+    db.exec(`DROP TABLE baselines`);
+    db.exec(`CREATE TABLE baselines (
+      id TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      baseline_type TEXT NOT NULL CHECK (baseline_type IN ('FUNCTIONAL','DEVELOPMENT','PRODUCT')),
+      approved_date DATE, approving_body TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT (now()),
+      UNIQUE (project_id, baseline_type))`);
+    db.prepare(`INSERT INTO baselines (id, project_id, baseline_type, approving_body) VALUES ('b1', 'p1', 'DEVELOPMENT', '예전 위원회')`).run();
+    db.close();
+
+    const pool = new SqlitePool(file);
+    try {
+      const row = pool.db.prepare(`SELECT id, baseline_type, approving_body, seq FROM baselines`).get();
+      expect(row).toEqual({ id: "b1", baseline_type: "DEVELOPMENT", approving_body: "예전 위원회", seq: 1 });
+      pool.db.prepare(`INSERT INTO baselines (project_id, baseline_type, seq) VALUES ('p1', 'DEVELOPMENT', 2)`).run();
+      expect(() => pool.db.prepare(`INSERT INTO baselines (project_id, baseline_type, seq) VALUES ('p1', 'DEVELOPMENT', 2)`).run()).toThrow(/UNIQUE/);
+      expect(pool.db.pragma("foreign_keys", { simple: true })).toBe(1);
+      expect(pool.db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'baselines__rebuild'`).get()).toBeUndefined();
+      expect(upgradeSqliteSchema(pool.db)).toEqual([]);
+    } finally {
+      await pool.end();
+    }
+  });
+
   it("빈 파일은 건드리지 않는다(init_sqlite.js가 만든다)", () => {
     const db = new Database(":memory:");
     expect(upgradeSqliteSchema(db)).toEqual([]);

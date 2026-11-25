@@ -348,8 +348,13 @@ CREATE TABLE baselines (
   approved_date   DATE,
   approving_body  TEXT,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (project_id, baseline_type)
+  -- 형상 기준선은 기록이다: 다시 설정하면 같은 종류의 다음 차수(seq)를 새로 만들고 예전 기록은 남긴다(services/configBaselines.ts).
+  seq             INTEGER NOT NULL DEFAULT 1,
+  milestone       TEXT, -- 설정한 검토회의(기능=SFR, 개발=CDR, 제품=없음)
+  note            TEXT,
+  created_by      UUID REFERENCES users(id) ON DELETE SET NULL
 );
+CREATE UNIQUE INDEX uq_baselines_seq ON baselines(project_id, baseline_type, seq);
 
 CREATE TABLE baseline_document_versions (
   baseline_id           UUID NOT NULL REFERENCES baselines(id) ON DELETE CASCADE,
@@ -417,6 +422,27 @@ CREATE TABLE committee_opinions (
   opinion      TEXT,
   signed       BOOLEAN NOT NULL DEFAULT false
 );
+
+-- 변경요청 상태 이력(요청 → 사전검토 → 승인/조건부/기각 → 반영). services/changeRequests.ts
+CREATE TABLE change_request_events (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cr_no        TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
+  from_status  TEXT,
+  to_status    TEXT NOT NULL,
+  comment      TEXT,
+  actor_id     UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_change_request_events_cr ON change_request_events(cr_no, created_at);
+
+-- 문서 버전의 근거가 된 변경요청(버전 하나가 여럿을 근거로 들 수 있다)
+CREATE TABLE document_version_change_requests (
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  document_version_id  UUID NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
+  cr_no                TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
+  UNIQUE (document_version_id, cr_no)
+);
+CREATE INDEX idx_dv_change_requests_cr ON document_version_change_requests(cr_no);
 
 -- =========================================================
 -- E. 추적성 (요구사항 · 설계 · 시험)

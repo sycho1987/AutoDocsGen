@@ -74,31 +74,21 @@ function postprocessRow(row: Row): Row {
   return out ?? row;
 }
 
-// `col = ANY($N)` (배열 파라미터) -> `col IN (?,?,...)`. 이 코드베이스에서 ANY(...)는 항상 그 쿼리의
-// 유일한 파라미터로만 쓰이므로(traceability.ts/configManagement.ts), 그 전제로 단순하게 치환한다.
-function expandAnyArrays(sql: string, params: unknown[]): { sql: string; params: unknown[] } {
-  const match = /=\s*ANY\(\$(\d+)\)/.exec(sql);
-  if (!match) return { sql, params };
-  const idx = Number(match[1]) - 1;
-  const arr = params[idx];
-  if (!Array.isArray(arr)) return { sql, params };
-  if (arr.length === 0) {
-    return { sql: sql.replace(/=\s*ANY\(\$\d+\)/, "IN (NULL)"), params: [] };
-  }
-  return {
-    sql: sql.replace(/=\s*ANY\(\$\d+\)/, `IN (${arr.map(() => "?").join(",")})`),
-    params: arr,
-  };
-}
-
+// `col = ANY($N)` (배열 파라미터) -> `col IN (?,?,...)`(빈 배열은 `IN (NULL)`), 나머지 `$N`은 `?`.
 // better-sqlite3는 `?1,?2`(번호 있는 위치 파라미터)를 배열 바인딩과 함께 쓸 수 없으므로(파라미터 개수 계산 버그성 제약),
 // `$N`을 전부 `?`(번호 없는 위치 파라미터)로 바꾸고, 파라미터 배열도 SQL에 등장하는 순서(중복 참조 포함)로 다시 만든다.
+// ANY는 다른 파라미터와 섞여도 된다(한 번에 같은 순서로 바꾼다).
 function translatePlaceholders(sql: string, params: unknown[]): { sql: string; params: unknown[] } {
-  // expandAnyArrays가 이미 $N을 전부 소비해 일반 `?`만 남은 경우(ANY(...) 확장), 여기서 다시 훑어봐도
-  // $N이 하나도 없으므로 params를 빈 배열로 덮어써 버리면 안 된다 — 그대로 통과시킨다.
   if (!/\$\d+/.test(sql)) return { sql, params };
   const ordered: unknown[] = [];
-  const newSql = sql.replace(/\$(\d+)/g, (_match, n: string) => {
+  const newSql = sql.replace(/=\s*ANY\(\$(\d+)\)|\$(\d+)/g, (_match, anyN: string | undefined, n: string | undefined) => {
+    if (anyN !== undefined) {
+      const arr = params[Number(anyN) - 1];
+      const list = Array.isArray(arr) ? arr : [arr];
+      if (list.length === 0) return "IN (NULL)";
+      ordered.push(...list);
+      return `IN (${list.map(() => "?").join(",")})`;
+    }
     ordered.push(params[Number(n) - 1]);
     return "?";
   });
@@ -155,7 +145,6 @@ export class SqlitePool implements SqliteQueryable {
 
     let sql = stripCasts(text);
     let boundParams = params;
-    ({ sql, params: boundParams } = expandAnyArrays(sql, boundParams));
     ({ sql, params: boundParams } = translatePlaceholders(sql, boundParams));
     const finalParams = boundParams.map(toBindable);
 

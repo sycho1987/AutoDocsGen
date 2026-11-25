@@ -15,6 +15,14 @@ const BACKFILL: Record<string, string> = {
   "requirement_baselines.test_count": `UPDATE requirement_baselines SET test_count = json_array_length(COALESCE(json_extract(snapshot, '$.tests'), '[]'))`,
 };
 
+/**
+ * 제약(UNIQUE 등)이 바뀌어 칸 추가만으로는 맞출 수 없는 표. 예전 정의에 해당하면 새 정의로 다시 만들고 같은 이름의 칸을 옮긴다.
+ * 형상 기준선(2026-11-25): 종류마다 하나(UNIQUE project_id, baseline_type) → 차수(seq)로 여러 개(services/configBaselines.ts).
+ */
+const REBUILD: Record<string, (oldSql: string) => boolean> = {
+  baselines: (sql) => /UNIQUE\s*\(\s*project_id\s*,\s*baseline_type\s*\)/i.test(sql),
+};
+
 export const SQLITE_SCHEMA_PATH = path.resolve(__dirname, "..", "..", "db", "schema.sqlite.sql");
 
 const columnsOf = (db: Database.Database, table: string) => db.prepare(`SELECT * FROM pragma_table_info(?)`).all(table) as ColumnInfo[];
@@ -44,6 +52,30 @@ export function upgradeSqliteSchema(db: Database.Database, schemaPath = SQLITE_S
     const master = ref.prepare(`SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid`).all() as MasterRow[];
     const changes: string[] = [];
     const backfills: string[] = [];
+    // 다시 만들 표: 다른 표가 이 표를 가리키므로 외래 키 검사를 끈 채(트랜잭션 밖에서만 바꿀 수 있다) 옮긴다.
+    const rebuilds = master.filter((m) => m.type === "table" && REBUILD[m.name] && existingTables.has(m.name)).filter((m) => {
+      const old = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`).get(m.name) as { sql: string } | undefined;
+      return !!old && REBUILD[m.name](old.sql);
+    });
+    if (rebuilds.length > 0) {
+      const fk = db.pragma("foreign_keys", { simple: true });
+      db.pragma("foreign_keys = OFF");
+      try {
+        db.transaction(() => {
+          for (const t of rebuilds) {
+            const tmp = `${t.name}__rebuild`;
+            const keep = columnsOf(db, t.name).map((c) => c.name).filter((c) => columnsOf(ref, t.name).some((r) => r.name === c)).map(quote).join(", ");
+            db.exec(t.sql!.replace(new RegExp(`^CREATE TABLE ${t.name}\\b`), `CREATE TABLE ${quote(tmp)}`));
+            db.exec(`INSERT INTO ${quote(tmp)} (${keep}) SELECT ${keep} FROM ${quote(t.name)}`);
+            db.exec(`DROP TABLE ${quote(t.name)}`);
+            db.exec(`ALTER TABLE ${quote(tmp)} RENAME TO ${quote(t.name)}`);
+            changes.push(`표 ${t.name} 다시 만듦`);
+          }
+        })();
+      } finally {
+        db.pragma(`foreign_keys = ${fk ? "ON" : "OFF"}`);
+      }
+    }
     db.transaction(() => {
       for (const t of master.filter((m) => m.type === "table")) {
         if (!existingTables.has(t.name)) {

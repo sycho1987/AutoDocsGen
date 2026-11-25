@@ -1,9 +1,12 @@
 import { Request, Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
-import { BASELINE_TYPES, getBaseline, listBaselines, upsertBaseline } from "../services/baselines";
+import { BASELINE_TYPES, createBaseline, getBaseline, listBaselines } from "../services/configBaselines";
+import { assertEditable, crStatus, nextCrNo, recordEvent, transition } from "../services/changeRequests";
 import { documentInProject } from "../services/ownership";
-import { asyncHandler, HttpError, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { asyncHandler, conflict, HttpError, notFound, parseBody, unprocessable, withTransaction } from "../http";
+
+// 형상관리: 형상 기준선(services/configBaselines.ts)과 변경요청(services/changeRequests.ts). 화면은 프로젝트 홈 "형상" 탭.
 
 /**
  * 요청자·분석자·위원처럼 "누가 했는가"를 남기는 값은 로그인한 사용자로 기록한다.
@@ -23,7 +26,7 @@ const CONTROL_CLASSES = ["CLASS1_TECHNICAL", "CLASS2_TECHNICAL", "SPEC_RELAXATIO
 const PRIORITIES = ["URGENT", "NORMAL"] as const;
 const BOARD_DECISIONS = ["APPROVED", "CONDITIONAL", "REJECTED"] as const;
 
-// ---------------- Baselines ----------------
+// ---------------- 형상 기준선(기록: 고치거나 지우지 않는다) ----------------
 
 configManagementRouter.get("/projects/:projectId/baselines", asyncHandler(async (req, res) => {
   res.json(await listBaselines(req.params.projectId));
@@ -31,12 +34,13 @@ configManagementRouter.get("/projects/:projectId/baselines", asyncHandler(async 
 
 const BaselineCreate = z.object({
   baselineType: z.enum(BASELINE_TYPES),
-  approvingBody: z.string().optional(),
-  documentVersionIds: z.array(z.string().uuid()).min(1),
+  note: z.string().max(2000).optional(),
 });
 
+// 종류만 고르면 매뉴얼이 정한 문서의 최신 승인 버전을 묶는다. 같은 종류를 다시 설정하면 다음 차수.
 configManagementRouter.post("/projects/:projectId/baselines", asyncHandler(async (req, res) => {
-  res.status(201).json(await upsertBaseline(req.params.projectId, parseBody(BaselineCreate, req.body)));
+  const body = parseBody(BaselineCreate, req.body);
+  res.status(201).json(await createBaseline(req.params.projectId, { ...body, userId: req.user?.id ?? null }));
 }));
 
 configManagementRouter.get("/baselines/:baselineId", asyncHandler(async (req, res) => {
@@ -45,150 +49,181 @@ configManagementRouter.get("/baselines/:baselineId", asyncHandler(async (req, re
   res.json(baseline);
 }));
 
-// ---------------- Change Requests ----------------
+// ---------------- 변경요청 ----------------
 
-async function nextCrNo(): Promise<string> {
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2$3");
-  const { rows } = await pool.query(`SELECT count(*)::int AS n FROM configuration_change_requests WHERE cr_no LIKE $1`, [
-    `CR-${datePart}-%`,
-  ]);
-  const seq = String(rows[0].n + 1).padStart(3, "0");
-  return `CR-${datePart}-${seq}`;
-}
-
-const CR_COLUMNS = `cr_no AS "crNo", project_id AS "projectId", category, request_date AS "requestDate",
-  requesting_org_id AS "requestingOrgId", requester_id AS "requesterId", control_class AS "controlClass",
-  priority, title, purpose, reason, status`;
+const CR_COLUMNS = `cr.cr_no AS "crNo", cr.project_id AS "projectId", cr.category, cr.request_date AS "requestDate",
+  cr.requesting_org_id AS "requestingOrgId", cr.requester_id AS "requesterId", u.name AS "requesterName", cr.control_class AS "controlClass",
+  cr.priority, cr.title, cr.purpose, cr.reason, cr.status, cr.created_at AS "createdAt", cr.updated_at AS "updatedAt"`;
+const CR_FROM = `configuration_change_requests cr LEFT JOIN users u ON u.id = cr.requester_id`;
 
 configManagementRouter.get("/projects/:projectId/change-requests", asyncHandler(async (req, res) => {
   const status = req.query.status as string | undefined;
-  const params: any[] = [req.params.projectId];
-  let sql = `SELECT ${CR_COLUMNS} FROM configuration_change_requests WHERE project_id = $1`;
+  const params: unknown[] = [req.params.projectId];
+  let sql = `SELECT ${CR_COLUMNS} FROM ${CR_FROM} WHERE cr.project_id = $1`;
   if (status) {
     params.push(status);
-    sql += ` AND status = $${params.length}`;
+    sql += ` AND cr.status = $${params.length}`;
   }
-  sql += ` ORDER BY request_date DESC`;
+  sql += ` ORDER BY cr.created_at DESC`;
   const { rows } = await pool.query(sql, params);
   res.json(rows);
 }));
 
 const CrCreate = z.object({
-  category: z.string().optional(),
+  category: z.string().max(200).optional(),
   requestingOrgId: z.string().uuid().optional(),
   requesterId: z.string().uuid().optional(),
   controlClass: z.enum(CONTROL_CLASSES),
   priority: z.enum(PRIORITIES),
-  title: z.string().min(1),
-  purpose: z.string().optional(),
-  reason: z.string().optional(),
+  title: z.string().min(1).max(500),
+  purpose: z.string().max(20000).optional(),
+  reason: z.string().max(20000).optional(),
 });
 
 configManagementRouter.post("/projects/:projectId/change-requests", asyncHandler(async (req, res) => {
   const d = parseBody(CrCreate, req.body);
-  const crNo = await nextCrNo();
-  const { rows } = await pool.query(
-    `INSERT INTO configuration_change_requests
-       (cr_no, project_id, category, requesting_org_id, requester_id, control_class, priority, title, purpose, reason)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-     RETURNING ${CR_COLUMNS}`,
-    [crNo, req.params.projectId, d.category ?? null, d.requestingOrgId ?? null, await actingUser(req, d.requesterId), d.controlClass, d.priority, d.title, d.purpose ?? null, d.reason ?? null]
-  );
-  res.status(201).json(rows[0]);
+  const requester = await actingUser(req, d.requesterId);
+  const crNo = await withTransaction(async (client) => {
+    const no = await nextCrNo(client);
+    await client.query(
+      `INSERT INTO configuration_change_requests
+         (cr_no, project_id, category, requesting_org_id, requester_id, control_class, priority, title, purpose, reason)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [no, req.params.projectId, d.category ?? null, d.requestingOrgId ?? null, requester, d.controlClass, d.priority, d.title, d.purpose ?? null, d.reason ?? null]
+    );
+    await recordEvent(client, no, null, "REQUESTED", null, req.user?.id ?? null);
+    return no;
+  });
+  res.status(201).json((await pool.query(`SELECT ${CR_COLUMNS} FROM ${CR_FROM} WHERE cr.cr_no = $1`, [crNo])).rows[0]);
 }));
 
+const DETAIL_COLUMNS = `ci.id, ci.cr_no AS "crNo", ci.target_document_id AS "targetDocumentId", pd.document_type_code AS "documentTypeCode", d.name AS "deviceName",
+  ci.section_ref AS "sectionRef", ci.before_content AS "beforeContent", ci.after_content AS "afterContent"`;
+const DETAIL_FROM = `change_detail_items ci JOIN project_documents pd ON pd.id = ci.target_document_id LEFT JOIN devices d ON d.id = pd.device_id`;
+
+// 상세: 요청서 내용, 상태 이력, 변경사항 세부내역, 영향 분석, 심의 결정, 근거로 든 문서 버전.
 configManagementRouter.get("/change-requests/:crNo", asyncHandler(async (req, res) => {
-  const { rows } = await pool.query(`SELECT ${CR_COLUMNS} FROM configuration_change_requests WHERE cr_no = $1`, [
-    req.params.crNo,
+  const { crNo } = req.params;
+  const cr = (await pool.query(`SELECT ${CR_COLUMNS} FROM ${CR_FROM} WHERE cr.cr_no = $1`, [crNo])).rows[0];
+  if (!cr) throw notFound();
+  const [events, details, impact, decisions, versions] = await Promise.all([
+    pool.query(
+      `SELECT e.from_status AS "fromStatus", e.to_status AS "toStatus", e.comment, e.created_at AS "createdAt", u.name AS "actorName"
+         FROM change_request_events e LEFT JOIN users u ON u.id = e.actor_id WHERE e.cr_no = $1 ORDER BY e.created_at, e.id`,
+      [crNo]
+    ),
+    pool.query(`SELECT ${DETAIL_COLUMNS} FROM ${DETAIL_FROM} WHERE ci.cr_no = $1 ORDER BY pd.document_type_code, ci.section_ref`, [crNo]),
+    pool.query(
+      `SELECT analyst_id AS "analystId", performance_impact AS "performanceImpact", cost_impact AS "costImpact", schedule_impact AS "scheduleImpact",
+              logistics_impact AS "logisticsImpact", other_impact AS "otherImpact", overall_opinion AS "overallOpinion", conclusion
+         FROM change_impact_analyses WHERE cr_no = $1`,
+      [crNo]
+    ),
+    pool.query(`SELECT id, meeting_date AS "meetingDate", decision, decision_note AS "decisionNote", created_at AS "createdAt" FROM control_board_decisions WHERE cr_no = $1 ORDER BY created_at`, [crNo]),
+    pool.query(
+      `SELECT dv.id AS "versionId", dv.version_no AS "versionNo", pd.id AS "documentId", pd.document_type_code AS "documentTypeCode", d.name AS "deviceName"
+         FROM document_version_change_requests l JOIN document_versions dv ON dv.id = l.document_version_id
+         JOIN project_documents pd ON pd.id = dv.project_document_id LEFT JOIN devices d ON d.id = pd.device_id
+        WHERE l.cr_no = $1 ORDER BY dv.created_at`,
+      [crNo]
+    ),
   ]);
-  if (!rows[0]) throw notFound();
-  res.json(rows[0]);
+  res.json({ ...cr, events: events.rows, detailItems: details.rows, impactAnalysis: impact.rows[0] ?? null, decisions: decisions.rows, versions: versions.rows });
 }));
 
-// ---------------- Change detail items (별지2) ----------------
+// 사전검토 시작(요청 → 사전검토), 보완 요구(사전검토 → 요청, 사유 필수).
+const TransitionRequest = z.object({ toStatus: z.enum(["UNDER_REVIEW", "REQUESTED"]), comment: z.string().max(2000).optional() });
+
+configManagementRouter.post("/change-requests/:crNo/transitions", asyncHandler(async (req, res) => {
+  const body = parseBody(TransitionRequest, req.body);
+  await withTransaction((client) => transition(client, req.params.crNo, body.toStatus, body.comment, req.user?.id ?? null));
+  res.status(201).json({ crNo: req.params.crNo, status: body.toStatus });
+}));
+
+// ---------------- 변경사항 세부내역(부록 9 별지2) ----------------
 
 const DetailItemCreate = z.object({
   targetDocumentId: z.string().uuid(),
-  sectionRef: z.string().optional(),
-  beforeContent: z.string().optional(),
-  afterContent: z.string().optional(),
+  sectionRef: z.string().max(200).optional(),
+  beforeContent: z.string().max(20000).optional(),
+  afterContent: z.string().max(20000).optional(),
 });
 
 configManagementRouter.get("/change-requests/:crNo/detail-items", asyncHandler(async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT id, cr_no AS "crNo", target_document_id AS "targetDocumentId", section_ref AS "sectionRef",
-            before_content AS "beforeContent", after_content AS "afterContent"
-     FROM change_detail_items WHERE cr_no = $1`,
-    [req.params.crNo]
-  );
-  res.json(rows);
+  res.json((await pool.query(`SELECT ${DETAIL_COLUMNS} FROM ${DETAIL_FROM} WHERE ci.cr_no = $1 ORDER BY pd.document_type_code, ci.section_ref`, [req.params.crNo])).rows);
 }));
 
 configManagementRouter.post("/change-requests/:crNo/detail-items", asyncHandler(async (req, res) => {
   const d = parseBody(DetailItemCreate, req.body);
+  await assertEditable(pool, req.params.crNo);
   // 대상 문서는 이 변경요청과 같은 프로젝트의 문서여야 한다.
   if (!(await documentInProject(d.targetDocumentId, req.access?.projectId))) throw unprocessable("대상 문서가 이 프로젝트의 것이 아닙니다.");
-  const { rows } = await pool.query(
-    `INSERT INTO change_detail_items (cr_no, target_document_id, section_ref, before_content, after_content)
-     VALUES ($1,$2,$3,$4,$5)
-     RETURNING id, cr_no AS "crNo", target_document_id AS "targetDocumentId", section_ref AS "sectionRef",
-               before_content AS "beforeContent", after_content AS "afterContent"`,
-    [req.params.crNo, d.targetDocumentId, d.sectionRef ?? null, d.beforeContent ?? null, d.afterContent ?? null]
-  );
-  res.status(201).json(rows[0]);
+  const id = (
+    await pool.query(
+      `INSERT INTO change_detail_items (cr_no, target_document_id, section_ref, before_content, after_content) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [req.params.crNo, d.targetDocumentId, d.sectionRef ?? null, d.beforeContent ?? null, d.afterContent ?? null]
+    )
+  ).rows[0].id;
+  res.status(201).json((await pool.query(`SELECT ${DETAIL_COLUMNS} FROM ${DETAIL_FROM} WHERE ci.id = $1`, [id])).rows[0]);
 }));
 
-// ---------------- Impact analysis (별지1 하단/별지3) ----------------
+configManagementRouter.delete("/change-requests/:crNo/detail-items/:itemId", asyncHandler(async (req, res) => {
+  await assertEditable(pool, req.params.crNo);
+  const { rowCount } = await pool.query(`DELETE FROM change_detail_items WHERE id = $1 AND cr_no = $2`, [req.params.itemId, req.params.crNo]);
+  if (!rowCount) throw notFound();
+  res.status(204).end();
+}));
+
+// ---------------- 영향성 분석(부록 9 별지1 하단) ----------------
 
 const ImpactAnalysisUpsert = z.object({
   analystId: z.string().uuid().optional(),
-  performanceImpact: z.string().optional(),
-  costImpact: z.string().optional(),
-  scheduleImpact: z.string().optional(),
-  logisticsImpact: z.string().optional(),
-  otherImpact: z.string().optional(),
-  overallOpinion: z.string().optional(),
-  conclusion: z.string().optional(),
+  performanceImpact: z.string().max(20000).optional(),
+  costImpact: z.string().max(20000).optional(),
+  scheduleImpact: z.string().max(20000).optional(),
+  logisticsImpact: z.string().max(20000).optional(),
+  otherImpact: z.string().max(20000).optional(),
+  overallOpinion: z.string().max(20000).optional(),
+  conclusion: z.string().max(20000).optional(),
 });
 
 configManagementRouter.put("/change-requests/:crNo/impact-analysis", asyncHandler(async (req, res) => {
   const d = parseBody(ImpactAnalysisUpsert, req.body);
+  await assertEditable(pool, req.params.crNo);
   const analystId = await actingUser(req, d.analystId);
   const existing = await pool.query(`SELECT id FROM change_impact_analyses WHERE cr_no = $1`, [req.params.crNo]);
   const columns = `id, cr_no AS "crNo", analyst_id AS "analystId", performance_impact AS "performanceImpact",
     cost_impact AS "costImpact", schedule_impact AS "scheduleImpact", logistics_impact AS "logisticsImpact",
     other_impact AS "otherImpact", overall_opinion AS "overallOpinion", conclusion`;
-  let result;
-  if (existing.rows[0]) {
-    result = await pool.query(
-      `UPDATE change_impact_analyses SET analyst_id=$1, performance_impact=$2, cost_impact=$3,
-         schedule_impact=$4, logistics_impact=$5, other_impact=$6, overall_opinion=$7, conclusion=$8
-       WHERE cr_no = $9 RETURNING ${columns}`,
-      [analystId, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null, req.params.crNo]
-    );
-  } else {
-    result = await pool.query(
-      `INSERT INTO change_impact_analyses
-         (cr_no, analyst_id, performance_impact, cost_impact, schedule_impact, logistics_impact, other_impact, overall_opinion, conclusion)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`,
-      [req.params.crNo, analystId, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null]
-    );
-  }
+  const values = [analystId, d.performanceImpact ?? null, d.costImpact ?? null, d.scheduleImpact ?? null, d.logisticsImpact ?? null, d.otherImpact ?? null, d.overallOpinion ?? null, d.conclusion ?? null, req.params.crNo];
+  const result = existing.rows[0]
+    ? await pool.query(
+        `UPDATE change_impact_analyses SET analyst_id=$1, performance_impact=$2, cost_impact=$3,
+           schedule_impact=$4, logistics_impact=$5, other_impact=$6, overall_opinion=$7, conclusion=$8
+         WHERE cr_no = $9 RETURNING ${columns}`,
+        values
+      )
+    : await pool.query(
+        `INSERT INTO change_impact_analyses
+           (analyst_id, performance_impact, cost_impact, schedule_impact, logistics_impact, other_impact, overall_opinion, conclusion, cr_no)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`,
+        values
+      );
   res.json(result.rows[0]);
 }));
 
-// ---------------- Control board decisions (별지4·5) ----------------
+// ---------------- 심의 결정(부록 9 별지4·5) ----------------
 
 const DecisionCreate = z.object({
-  meetingDate: z.string().optional(),
+  meetingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   decision: z.enum(BOARD_DECISIONS),
-  decisionNote: z.string().optional(),
+  decisionNote: z.string().max(20000).optional(),
 });
 
 configManagementRouter.get("/change-requests/:crNo/decisions", asyncHandler(async (req, res) => {
   const decisions = await pool.query(
     `SELECT id, cr_no AS "crNo", meeting_date AS "meetingDate", decision, decision_note AS "decisionNote"
-     FROM control_board_decisions WHERE cr_no = $1 ORDER BY meeting_date DESC`,
+     FROM control_board_decisions WHERE cr_no = $1 ORDER BY created_at`,
     [req.params.crNo]
   );
   const result = [];
@@ -203,22 +238,21 @@ configManagementRouter.get("/change-requests/:crNo/decisions", asyncHandler(asyn
   res.json(result);
 }));
 
+// 결정은 사전검토 중인 변경요청에만 한 번 내린다(승인·조건부 승인·기각).
 configManagementRouter.post("/change-requests/:crNo/decisions", asyncHandler(async (req, res) => {
   const d = parseBody(DecisionCreate, req.body);
+  const { crNo } = req.params;
   const result = await withTransaction(async (client) => {
+    const from = await crStatus(client, crNo);
+    if (from !== "UNDER_REVIEW") throw conflict("결정은 사전검토 중인 변경요청에만 내릴 수 있습니다.");
     const decision = await client.query(
       `INSERT INTO control_board_decisions (cr_no, meeting_date, decision, decision_note)
        VALUES ($1,$2,$3,$4)
        RETURNING id, cr_no AS "crNo", meeting_date AS "meetingDate", decision, decision_note AS "decisionNote"`,
-      [req.params.crNo, d.meetingDate ?? null, d.decision, d.decisionNote ?? null]
+      [crNo, d.meetingDate ?? null, d.decision, d.decisionNote ?? null]
     );
-
-    const crStatus = d.decision === "REJECTED" ? "REJECTED" : d.decision === "CONDITIONAL" ? "CONDITIONAL" : "APPROVED";
-    await client.query(`UPDATE configuration_change_requests SET status = $1, updated_at = now() WHERE cr_no = $2`, [
-      crStatus,
-      req.params.crNo,
-    ]);
-
+    await client.query(`UPDATE configuration_change_requests SET status = $1, updated_at = now() WHERE cr_no = $2`, [d.decision, crNo]);
+    await recordEvent(client, crNo, from, d.decision, d.decisionNote?.trim() || null, req.user?.id ?? null);
     return { ...decision.rows[0], opinions: [] };
   });
   res.status(201).json(result);
@@ -227,7 +261,7 @@ configManagementRouter.post("/change-requests/:crNo/decisions", asyncHandler(asy
 const OpinionCreate = z.object({
   // 생략하면 로그인한 사용자. 다른 사람의 id는 전체 관리자만 지정할 수 있다.
   memberId: z.string().uuid().optional(),
-  opinion: z.string().optional(),
+  opinion: z.string().max(20000).optional(),
   signed: z.boolean().optional(),
 });
 
