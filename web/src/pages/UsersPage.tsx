@@ -12,7 +12,7 @@ import { usePageActions } from "../lib/usePageActions";
 
 
 // 사용자 관리(관리자 전용): 추가, 이름·이메일·역할 수정, 비활성화/활성화, 비밀번호 초기화.
-// 삭제 대신 비활성화를 쓴다 — 작성 이력과 서명 기록의 사용자를 지키기 위해서다.
+// 삭제 대신 비활성화를 쓴다 — 작성 이력과 감사 기록의 사용자를 지키기 위해서다.
 export function UsersPage() {
   const { user: me } = useAuth();
   useHelp(usersHelp);

@@ -60,7 +60,7 @@ export function OverviewTab({ projectId, documents, progress, deviceCount, requi
   const steps = [
     { done: deviceCount > 0, title: "CSCI/장비와 CSC/CSU 구성 등록", detail: "문서를 CSCI별로 나누고 SDD 목차·식별자를 자동으로 만드는 바탕이 됩니다.", tab: "config", button: "구성·요구사항 탭에서 등록" },
     { done: visible.length > 0, title: "작성할 산출물 선택(테일러링)", detail: "사업에 필요한 문서만 고르고, 제외하는 문서는 사유를 남깁니다.", tab: "docs", button: "문서 탭에서 선택" },
-    { done: started, title: "문서 작성", detail: "문서 탭에서 편집기를 열어 절별로 쓰고, 점검과 버전 확정으로 검토·승인으로 넘깁니다.", tab: "docs", button: "문서 탭 열기" },
+    { done: started, title: "문서 작성", detail: "문서 탭에서 편집기를 열어 절별로 쓰고, 점검을 확인한 뒤 버전을 확정합니다.", tab: "docs", button: "문서 탭 열기" },
   ];
   const showGuide = documents !== null && steps.some((s) => !s.done);
 
@@ -102,8 +102,8 @@ export function OverviewTab({ projectId, documents, progress, deviceCount, requi
             <dd>{progress ? `${progress.documentCount}개` : "…"}</dd>
           </div>
           <div>
-            <dt>승인 완료</dt>
-            <dd>{progress ? `${progress.approvedCount}개` : "…"}</dd>
+            <dt>확정한 문서</dt>
+            <dd>{progress ? `${progress.confirmedCount}개` : "…"}</dd>
           </div>
           <div>
             <dt>점검 오류 문서</dt>

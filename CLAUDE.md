@@ -20,6 +20,8 @@
   **지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다**("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
 
 ## 실행
+- PostgreSQL의 DATE 칸은 `'YYYY-MM-DD'` 문자열로 받는다(`db.ts`의 타입 변환, SQLite와 같다).
+  Date로 받으면 한국 시각에서 JSON으로 하루 앞당겨진다.
 - **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 포터블 데모용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
   스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/`)을 함께 고친다.
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원).
@@ -67,31 +69,33 @@
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
-- 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
+- 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
 - 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_config_control.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_simplify_approval.postgres.sql`, `015_installed_software.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
   유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
   기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
-- 유연이면: SRS·SDD·STD만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 점검 오류가 있어도 `acknowledgeChecks`로 승인 권한자가 승인, 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
+- 유연이면: SRS·SDD·STD만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
   **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
   마이그레이션 `013_program_type`.
 
-## 형상관리 (형상 기준선 · 변경요청)
-- 기준선은 `services/configBaselines.ts`: 종류(기능 SSRS·SSDD@SFR, 개발 SRS·SDD·IDD@CDR, 제품 SPS·SVD)만 고르면 최신 승인 버전을 묶는다(매뉴얼 3장 Ⅰ.3.나.마).
-  **기록이라 고치거나 지우지 않고**, 다시 설정하면 같은 종류의 다음 차수(`seq`)를 만든다.
-- 변경요청은 `services/changeRequests.ts`: 상태는 요청 → 사전검토(보완 요구 시 요청) → 승인·조건부·기각(심의 결정으로만) → 반영(자동) 한 흐름이고 이력은 `change_request_events`.
-  결정 뒤에는 세부내역·영향 분석을 고치지 않는다.
-  문서 결재 흐름(`review_workflow_states`)에는 넣지 않는다.
-- 새 버전은 근거 변경요청(`document_version_change_requests`)을 여럿 들 수 있다. **엄격 프로젝트에서 기준선에 든 문서의 새 버전은 그 문서를 세부내역에 넣은 승인된 변경요청이 필요하다**(`validateVersionChangeRequests`).
-  세부내역의 대상 문서가 모두 확정되면 변경요청이 '반영'이 된다(`refreshReflected`).
-- 화면은 프로젝트 홈 "형상" 탭(`pages/project-home/ConfigManagementTab.tsx`)과 편집기의 버전 확정(`VersionPanel`).
-  마이그레이션 `014_config_control`(SQLite의 예전 기준선 표는 `sqliteUpgrade.ts`의 `REBUILD`가 다시 만든다).
+## 승인 절차 없음 · 문서별 작성자 명단
+- 도구의 목적(산출문서를 쉽게 쓰기)을 위해 **승인·서명·형상관리(기준선·변경요청·심의회) 절차를 두지 않는다**(규정의 절차는 도구 밖에서 한다).
+  문서 상태는 제외·계획·작성중(`TAILORED_OUT`/`PLANNED`/`DRAFTING`)뿐이고, 확정 여부는 버전(`document_versions`)으로 본다.
+  작성 규칙 점검은 알려 주기만 하고 확정을 막지 않는다.
+- 작성자·검토자·승인자 명단은 **문서마다**(`document_signers`, `routes/signers.ts`: `/documents/:id/signers`, `/document-signers/:id`) 두고, 버전을 확정하면 `document_version_signers`로 복사해 그 버전에 고정한다(`services/documentVersions.ts`).
+  서명란의 일자 칸은 비운다. 작성 중인 내용을 내보내면 문서의 지금 명단을 쓴다(`render/data.ts`).
+- 마이그레이션 `014_simplify_approval`(명단 옮기기, 승인 상태·옛 역할을 바꾸고 형상관리 표를 지운다). SQLite는 `sqliteUpgrade.ts`의 `TABLE_BACKFILL`이 같은 일을 한다.
+
+## 탑재 SW 목록 (SPS · SCS · 별첨1-17)
+- 구성·요구사항 탭의 `pages/project-home/InstalledSoftwareCard.tsx`: 디바이스 정보(용도·도면번호·부품번호), 외부 라이브러리(`external_libraries`, 여러 디바이스 `external_library_devices`), 디바이스·종류별 산출 파일(`artifact_files`, 엑셀로 통째로 바꾸기·한 줄 편집).
+  라우트 `routes/artifacts.ts`, 규칙·표 생성·엑셀은 `services/installedSoftware.ts`(SPS 2·2.1~2.3, SCS 4장, trigger `software`의 `refreshSoftwareBlocks`).
+  마이그레이션 `015_installed_software`.
 
 ## 기술문서 목록 22종 (별첨1-2)
 - 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).
@@ -121,7 +125,7 @@
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
   요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
-- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다.
+- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines`.
   기준선은 기록이라 고치거나 지우지 않는다.
 - 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). **요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.**
 - 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
@@ -139,11 +143,11 @@
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
 ## 프로젝트 홈 (탭)
-- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 7개(개요 / 일정 / 문서 / 구성·요구사항 / 형상 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|cm|diagrams|settings`). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
+- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 문서 탭에 테일러링 결과, 구성·요구사항 탭에 CSCI 구성·탑재 SW 목록·요구사항 바로 가기·한글 가져오기가 있다.
   **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
 - 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
   문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.
-  설정 탭에는 참여자·이전만, 구성 탭에는 CSCI 구성과 한글 가져오기만 둔다.
+  설정 탭에는 참여자·이전만 둔다.
 - 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
 
 ## 프로젝트 일정 (간트·마일스톤)
@@ -200,12 +204,13 @@
 
 ## 데모 프로젝트 "해안감시체계 시연"
 - 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
-  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
+  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
   PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
   다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
-- 역할별 데모 사용자 6명(`css.*@example.com`, 작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`). 이미 있는 사용자는 재사용한다.
+- 데모 사용자 4명(`css.*@example.com`, 작성 1·보기 3, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고, 문서마다 작성자·검토자·승인자 명단을 이들의 프로필로 채운다(`DEMO_USERS`의 `signs`·`docs`). 이미 있는 사용자는 재사용한다.
 - 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`TAILORING`), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)도 이 데모로 찍는다.
   양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
+  탑재 SW 자료(디바이스 정보·외부 라이브러리)는 같은 파일의 `DEVICE_INFO`·`EXTERNAL_LIBRARIES`.
   **서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.**
 
 ## 사용자 · 권한
@@ -216,7 +221,8 @@
 - 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다.
   **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사).
   새 라우터 파일은 `server/src/routes/index.ts`의 `API_ROUTERS`에 등록하고(앱과 시험이 같은 목록을 쓴다), `api/openapi.yaml`에도 경로를 추가한다(`test/owasp.test.ts`가 명세와 라우트의 불일치를 검사).
-  역할별 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+  역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(ADMIN), 능력은 READ·EDIT·CREATE_PROJECT뿐이다. 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+  계정 역할과 문서의 작성자·검토자·승인자 명단은 별개다.
 - 프로젝트는 `project_members`에 있는 사람만(전체 관리자 제외) 보고, 참여자별로 프로젝트 안의 역할을 따로 줄 수 있다.
   중요한 동작은 `audit_logs`에 남는다(`services/audit.ts`, 자동 기록 목록은 `services/auditTrail.ts`의 TRAIL).
 - 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.

@@ -48,9 +48,6 @@ export async function addTextBlock(api: Api, sectionId: string, markdown: string
   return block as { id: string };
 }
 
-/** 점검 오류가 있는 문서도 승인해야 하는 테스트용: 관리자 예외 승인(사유 기록). */
-export const OVERRIDE_APPROVAL = { toState: "APPROVED", overrideReason: "테스트: 점검 오류 예외 승인" };
-
 /**
  * PDF에서 뽑은 글자의 제어 문자를 공백으로 바꾼다. Chrome 157이 만든 PDF는 일부 글꼴의 공백이 pdf.js에서 U+0001로 읽혀
  * (화면에 보이는 모양은 같다) 공백을 무시하고 비교하는 시험이 어긋났다.

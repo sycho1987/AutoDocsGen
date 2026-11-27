@@ -51,9 +51,9 @@ describe("사용자 관리 (관리자 전용)", () => {
 
   it("수정: 이름·역할이 바뀌고, 역할 변경은 이미 발급된 토큰에도 바로 적용된다", async () => {
     const { user, call } = await userClient(admin);
-    const updated = (await admin.patch(`/users/${user.id}`, { name: "이름 변경", role: "APPROVER" }).expect(200)).body;
-    expect(updated).toMatchObject({ name: "이름 변경", role: "APPROVER" });
-    expect(((await call("get", "/auth/me").expect(200)).body as { role: string }).role).toBe("APPROVER");
+    const updated = (await admin.patch(`/users/${user.id}`, { name: "이름 변경", role: "REVIEWER" }).expect(200)).body;
+    expect(updated).toMatchObject({ name: "이름 변경", role: "REVIEWER" });
+    expect(((await call("get", "/auth/me").expect(200)).body as { role: string }).role).toBe("REVIEWER");
     await admin.patch(`/users/${user.id}`, {}).expect(422);
     await admin.patch(`/users/00000000-0000-0000-0000-000000000000`, { name: "없음" }).expect(404);
     const other = (await userClient(admin)).email;

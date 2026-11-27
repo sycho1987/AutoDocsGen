@@ -16,11 +16,20 @@ const BACKFILL: Record<string, string> = {
 };
 
 /**
- * 제약(UNIQUE 등)이 바뀌어 칸 추가만으로는 맞출 수 없는 표. 예전 정의에 해당하면 새 정의로 다시 만들고 같은 이름의 칸을 옮긴다.
- * 형상 기준선(2026-11-25): 종류마다 하나(UNIQUE project_id, baseline_type) → 차수(seq)로 여러 개(services/configBaselines.ts).
+ * 표를 새로 더할 때 함께 실행할 자료 옮기기(새 표만으로는 기존 자료와 맞지 않는 것).
+ * 문서별 작성자·검토자·승인자(2026-11-26, 승인 절차 제거): 각 문서의 최신 확정 버전 명단을 문서 명단으로 옮기고,
+ * 승인·검토·기준선 상태는 작성 중으로, 승인자·위원·요청자 역할은 보기(REVIEWER)로 바꾼다(PostgreSQL은 마이그레이션 014).
  */
-const REBUILD: Record<string, (oldSql: string) => boolean> = {
-  baselines: (sql) => /UNIQUE\s*\(\s*project_id\s*,\s*baseline_type\s*\)/i.test(sql),
+const TABLE_BACKFILL: Record<string, string[]> = {
+  document_signers: [
+    `INSERT INTO document_signers (project_document_id, role, order_index, org, dept, title, name)
+     SELECT dv.project_document_id, s.role, s.order_index, s.org, s.dept, s.title, s.name
+       FROM document_version_signers s JOIN document_versions dv ON dv.id = s.document_version_id
+      WHERE dv.id = (SELECT x.id FROM document_versions x WHERE x.project_document_id = dv.project_document_id ORDER BY x.created_at DESC LIMIT 1)`,
+    `UPDATE project_documents SET status = 'DRAFTING' WHERE status IN ('REVIEW','APPROVED','BASELINED')`,
+    `UPDATE users SET role = 'REVIEWER' WHERE role IN ('APPROVER','COMMITTEE_MEMBER','REQUESTER')`,
+    `UPDATE project_members SET role = 'REVIEWER' WHERE role IN ('APPROVER','COMMITTEE_MEMBER','REQUESTER')`,
+  ],
 };
 
 export const SQLITE_SCHEMA_PATH = path.resolve(__dirname, "..", "..", "db", "schema.sqlite.sql");
@@ -52,35 +61,12 @@ export function upgradeSqliteSchema(db: Database.Database, schemaPath = SQLITE_S
     const master = ref.prepare(`SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid`).all() as MasterRow[];
     const changes: string[] = [];
     const backfills: string[] = [];
-    // 다시 만들 표: 다른 표가 이 표를 가리키므로 외래 키 검사를 끈 채(트랜잭션 밖에서만 바꿀 수 있다) 옮긴다.
-    const rebuilds = master.filter((m) => m.type === "table" && REBUILD[m.name] && existingTables.has(m.name)).filter((m) => {
-      const old = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`).get(m.name) as { sql: string } | undefined;
-      return !!old && REBUILD[m.name](old.sql);
-    });
-    if (rebuilds.length > 0) {
-      const fk = db.pragma("foreign_keys", { simple: true });
-      db.pragma("foreign_keys = OFF");
-      try {
-        db.transaction(() => {
-          for (const t of rebuilds) {
-            const tmp = `${t.name}__rebuild`;
-            const keep = columnsOf(db, t.name).map((c) => c.name).filter((c) => columnsOf(ref, t.name).some((r) => r.name === c)).map(quote).join(", ");
-            db.exec(t.sql!.replace(new RegExp(`^CREATE TABLE ${t.name}\\b`), `CREATE TABLE ${quote(tmp)}`));
-            db.exec(`INSERT INTO ${quote(tmp)} (${keep}) SELECT ${keep} FROM ${quote(t.name)}`);
-            db.exec(`DROP TABLE ${quote(t.name)}`);
-            db.exec(`ALTER TABLE ${quote(tmp)} RENAME TO ${quote(t.name)}`);
-            changes.push(`표 ${t.name} 다시 만듦`);
-          }
-        })();
-      } finally {
-        db.pragma(`foreign_keys = ${fk ? "ON" : "OFF"}`);
-      }
-    }
     db.transaction(() => {
       for (const t of master.filter((m) => m.type === "table")) {
         if (!existingTables.has(t.name)) {
           db.exec(t.sql!);
           changes.push(`표 ${t.name}`);
+          backfills.push(...(TABLE_BACKFILL[t.name] ?? []));
           continue;
         }
         const have = new Set(columnsOf(db, t.name).map((c) => c.name));

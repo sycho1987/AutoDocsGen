@@ -8,7 +8,7 @@ import { DOC_PHASES, phaseOf } from "../../lib/docPhases";
 import { AddCsciDocumentForm } from "./AddCsciDocumentForm";
 import { DocSelectionPanel } from "./DocSelectionPanel";
 
-const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중", REVIEW: "검토중", APPROVED: "승인", BASELINED: "기준선" };
+const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중" };
 
 // 프로젝트 홈 "산출물 현황" 카드: 작성 대상 문서와 상태·진도·작성 규칙 점검(오류·경고 수, 현재 편집 중인 내용 기준), [편집]에서 산출물 선택(테일러링)과 CSCI별 문서 추가·삭제.
 export function DocumentsCard({
@@ -56,7 +56,7 @@ export function DocumentsCard({
       alive = false;
     };
   }, [projectId, documents]);
-  // 거르기는 승인을 막는 오류가 있는 문서만(경고는 거의 모든 문서에 있어 거르는 뜻이 없다). 경고 수는 칸에 그대로 보인다.
+  // 거르기는 점검 오류(고쳐야 할 것)가 있는 문서만(경고는 거의 모든 문서에 있어 거르는 뜻이 없다). 경고 수는 칸에 그대로 보인다.
   const hasIssue = (id: string) => (checks?.get(id)?.errors ?? 0) > 0;
   const statuses = [...new Set(visible.map((d) => d.status))];
   const shown = (statusFilter === "ALL" ? visible : visible.filter((d) => d.status === statusFilter)).filter((d) => !issuesOnly || hasIssue(d.id));
@@ -103,7 +103,7 @@ export function DocumentsCard({
             <input type="checkbox" checked={issuesOnly} onChange={(e) => setIssuesOnly(e.target.checked)} />
             점검 오류가 있는 문서만{checks ? ` (${visible.filter((d) => hasIssue(d.id)).length})` : ""}
           </label>
-          <span className="hint">개발 단계별로 묶어 보여 줍니다. 점검은 지금 편집 중인 내용 기준이며, 오류가 있으면 승인이 막힙니다.</span>
+          <span className="hint">개발 단계별로 묶어 보여 줍니다. 점검은 지금 편집 중인 내용 기준이며, 오류는 고쳐야 할 것입니다. 최신 확정은 가장 최근에 확정한 버전입니다.</span>
         </div>
       )}
       {visible.length > 0 && shown.length === 0 && <div className="empty-state">{issuesOnly ? "조건에 맞는 문서가 없습니다(점검 오류가 있는 문서 없음)." : "이 상태의 문서가 없습니다."}</div>}
@@ -128,6 +128,7 @@ export function DocumentsCard({
                     <th scope="col">문서종류</th>
                     <th scope="col">CSCI/장비</th>
                     <th scope="col">상태</th>
+                    <th scope="col">최신 확정</th>
                     <th scope="col">작성 진도</th>
                     <th scope="col">점검</th>
                     <th scope="col"></th>
@@ -140,6 +141,9 @@ export function DocumentsCard({
                       <td>{d.deviceName ?? "전체(공통)"}</td>
                       <td>
                         <StatusBadge status={d.status} />
+                      </td>
+                      <td className="nowrap">
+                        {d.latestVersionNo ?? <span className="hint">-</span>}
                       </td>
                       <td>
                         {(() => {

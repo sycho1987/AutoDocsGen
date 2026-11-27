@@ -3,10 +3,11 @@ import { EditCard } from "../../components/EditCard";
 import { HelpOpenButton } from "../../help/HelpPanel";
 import { DeviceManager } from "./DeviceManager";
 import { HwpImportCard } from "./HwpImportCard";
+import { InstalledSoftwareCard } from "./InstalledSoftwareCard";
 import { RequirementsCard } from "./RequirementsCard";
 import type { useDevices } from "./useDevices";
 
-// 프로젝트 홈 "구성·요구사항" 탭: CSCI/장비 목록(CSC/CSU 포함), 요구사항 바로 가기, 한글 문서에서 가져오기.
+// 프로젝트 홈 "구성·요구사항" 탭: CSCI/장비 목록(CSC/CSU 포함), 탑재 SW 목록, 요구사항 바로 가기, 한글 문서에서 가져오기.
 export function ConfigTab({
   projectId,
   dev,
@@ -52,6 +53,7 @@ export function ConfigTab({
           onClose={() => setEditingDevices(false)}
         />
       </EditCard>
+      <InstalledSoftwareCard projectId={projectId} devices={dev.devices} canEdit={canEdit} onError={onError} onDevicesChanged={onImported} />
       <RequirementsCard projectId={projectId} />
       <HwpImportCard projectId={projectId} devices={dev.devices} canEdit={canEdit} onImported={onImported} onError={onError} />
     </fieldset>

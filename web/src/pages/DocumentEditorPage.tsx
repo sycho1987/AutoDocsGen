@@ -5,12 +5,11 @@ import type { BlockType, CheckResult, DiagramTypeInfo, DocumentProgress, Project
 import { ProgressBar } from "../components/ProgressBar";
 import { StatusBadge } from "../components/StatusBadge";
 import { BackLink } from "../components/BackLink";
-import { useProjectSummary } from "../lib/useProjectName";
+import { useProjectName } from "../lib/useProjectName";
 import { editorHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { HelpOpenButton } from "../help/HelpPanel";
 import { Modal } from "../components/Modal";
-import { useAuth } from "../auth/useAuth";
 import { usePageActions } from "../lib/usePageActions";
 import { ChecksSummary } from "./document-editor/ChecksPanel";
 import { BlockEditor } from "./document-editor/BlockEditor";
@@ -33,8 +32,8 @@ const ADD_BLOCK_BUTTONS: { type: BlockType; label: string }[] = [
   { type: "DIAGRAM", label: "+ 다이어그램" },
 ];
 
-// 문서 편집기: 목차·블록 편집 화면과 제개정·서명·내보내기 창을 묶는다.
-// 절 동작은 document-editor/sectionActions.ts, 블록 동작은 blockActions.ts, 버전·서명·내보내기 상태와 동작은 useVersions.ts.
+// 문서 편집기: 목차·블록 편집 화면과 제개정·작성자 명단·내보내기 창을 묶는다.
+// 절 동작은 document-editor/sectionActions.ts, 블록 동작은 blockActions.ts, 버전·작성자 명단·내보내기 상태와 동작은 useVersions.ts.
 export function DocumentEditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId: string }>();
   const { busy, notice, setNotice, showError, run } = usePageActions();
@@ -46,9 +45,8 @@ export function DocumentEditorPage() {
   const [diagramTypes, setDiagramTypes] = useState<DiagramTypeInfo[]>([]);
   const [checks, setChecks] = useState<CheckResult | null>(null);
   const [progress, setProgress] = useState<DocumentProgress | null>(null);
-  const isAdmin = useAuth().user?.role === "ADMIN";
   const { access, can } = useProjectAccess(projectId);
-  const { name: projectName, controlLevel } = useProjectSummary(projectId);
+  const projectName = useProjectName(projectId);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const readOnly = !can("EDIT");
 
@@ -80,12 +78,11 @@ export function DocumentEditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
 
-  // 제개정·검토 관리 / 내보내기 창이 열려 있는 동안 작성 규칙 점검 결과를 최신으로 유지한다
-  // (확정 버전이 있으면 그 버전 기준, 없으면 작성 중인 내용 기준).
+  // 제개정 관리 / 내보내기 창이 열려 있는 동안 작성 규칙 점검 결과를 최신으로 유지한다.
+  // 승인 단계가 없으므로 점검은 늘 작성 중인 내용(다음에 확정할 내용) 기준이다.
   useEffect(() => {
     if (!(managePanelOpen || exportPanelOpen) || !documentId) return;
-    const latest = v.versions?.[0];
-    const url = latest ? `/document-versions/${latest.id}/checks` : `/projects/${projectId}/documents/${documentId}/checks`;
+    const url = `/projects/${projectId}/documents/${documentId}/checks`;
     let cancelled = false;
     api
       .get<CheckResult>(url)
@@ -97,7 +94,7 @@ export function DocumentEditorPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [managePanelOpen, exportPanelOpen, v.versions, v.workflow?.state, v.signers, detail]);
+  }, [managePanelOpen, exportPanelOpen, v.versions, v.signers, detail]);
 
   const activeSection = detail?.sections.find((s) => s.id === activeSectionId) ?? null;
   // 도움 패널: 지금 보고 있는 절의 작성 가이드를 맨 앞에 보여 준다.
@@ -152,7 +149,7 @@ export function DocumentEditorPage() {
             작성자 · 검토자 · 승인자 관리
           </button>
           <button className="btn btn-primary" onClick={() => setManagePanelOpen(true)}>
-            제개정 · 검토 관리
+            제개정 관리
           </button>
         </div>
       </div>
@@ -169,7 +166,6 @@ export function DocumentEditorPage() {
       {access && readOnly && (
         <div role="status" className="banner banner-info mb-4">
           이 프로젝트에서 내 역할은 <strong>{ROLE_LABELS[access.role]}</strong>입니다. 작성·수정 권한이 없어 읽기 전용입니다.
-          {can("SIGN") ? " 서명은 할 수 있습니다." : ""}
         </div>
       )}
 
@@ -264,19 +260,11 @@ export function DocumentEditorPage() {
 
       {managePanelOpen && (
         <ReviewModal
-          documentId={documentId}
           versions={v.versions}
-          latestVersion={v.latestVersion}
-          workflow={v.workflow}
           checks={checks}
           busy={busy}
-          isAdmin={isAdmin}
-          controlLevel={controlLevel}
-          can={can}
-          overrideReason={v.overrideReason}
-          onOverrideReasonChange={v.setOverrideReason}
+          canConfirm={can("EDIT")}
           onConfirmVersion={v.confirmVersion}
-          onAdvance={v.advanceWorkflow}
           onSelectChapter={goToChapter}
           onClose={() => setManagePanelOpen(false)}
         />
@@ -288,11 +276,8 @@ export function DocumentEditorPage() {
           onClose={() => setSignerPanelOpen(false)}
           panelStyle={{ width: "min(110rem, 96vw)", height: "auto", maxHeight: "95vh", overflowY: "auto" }}
         >
-          {v.latestVersion ? (
-            <SignerManagementPanel signers={v.signers} busy={busy} onAdd={v.addSigner} onDelete={v.deleteSigner} onSign={v.signSigner} canManage={can("SIGNERS_MANAGE")} canSign={can("SIGN")} members={members} />
-          ) : (
-            <div className="empty-state">확정된 버전이 있어야 작성자·검토자·승인자를 관리할 수 있습니다.</div>
-          )}
+          <p className="hint">이 문서의 명단입니다(문서마다 따로 둡니다). 버전을 확정하면 그때 명단이 그 버전의 표지·경고 쪽에 고정되고, 작성 중인 내용을 내보내면 지금 명단이 들어갑니다.</p>
+          <SignerManagementPanel signers={v.signers} busy={busy} onAdd={v.addSigner} onDelete={v.deleteSigner} canManage={can("EDIT")} members={members} />
         </Modal>
       )}
 

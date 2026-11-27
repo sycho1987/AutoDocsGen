@@ -2,7 +2,6 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { renderDocumentVersionHtml } from "../render";
-import { changeControlFor } from "../services/changeRequests";
 import { createDocumentVersion, DOCUMENT_VERSION_COLUMNS } from "../services/documentVersions";
 import { runDocumentChecks, runVersionChecks } from "../services/documentChecks";
 import { asyncHandler, notFound, parseBody } from "../http";
@@ -10,13 +9,10 @@ import { asyncHandler, notFound, parseBody } from "../http";
 
 // 문서 버전 확정·조회·미리보기·작성 규칙 점검.
 export const documentVersionsRouter = Router({ caseSensitive: true });
-// 작성자/검토자/승인자는 버전 확정과 별개로, 문서 편집기의 별도 팝업(서명자 관리)에서 관리한다
-// (server/src/routes/review.ts의 document_version_signers CRUD).
+// 작성자·검토자·승인자는 문서마다 관리하고(routes/signers.ts) 확정할 때 그 버전에 고정된다.
 const DocumentVersionCreate = z.object({
   changeSummary: z.string().min(1),
   relatedBasis: z.string().optional(),
-  // 이 버전의 근거가 된 변경요청 번호(엄격 프로젝트의 기준선 문서는 필수, services/changeRequests.ts)
-  changeRequestNos: z.array(z.string().min(1).max(64)).max(20).optional(),
 });
 
 documentVersionsRouter.get("/documents/:documentId/versions", asyncHandler(async (req, res) => {
@@ -31,20 +27,9 @@ documentVersionsRouter.get("/documents/:documentId/versions", asyncHandler(async
 documentVersionsRouter.post("/documents/:documentId/versions", asyncHandler(async (req, res) => {
   const body = parseBody(DocumentVersionCreate, req.body);
   const { documentId } = req.params;
-  const { changeSummary, relatedBasis, changeRequestNos } = body;
-  const result = await createDocumentVersion({
-    documentId,
-    changeSummary,
-    relatedBasis,
-    changeRequestNos,
-    userId: req.user?.id ?? null,
-  });
+  const { changeSummary, relatedBasis } = body;
+  const result = await createDocumentVersion({ documentId, changeSummary, relatedBasis, userId: req.user?.id ?? null });
   res.status(201).json(result);
-}));
-
-// 새 버전의 형상통제 상태: 기준선에 든 문서인지, 변경요청이 필요한지, 근거로 고를 수 있는 변경요청(편집기의 버전 확정 화면).
-documentVersionsRouter.get("/documents/:documentId/change-control", asyncHandler(async (req, res) => {
-  res.json(await changeControlFor(pool, req.params.documentId));
 }));
 
 documentVersionsRouter.get("/document-versions/:versionId", asyncHandler(async (req, res) => {

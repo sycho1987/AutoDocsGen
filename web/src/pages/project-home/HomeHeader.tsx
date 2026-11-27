@@ -72,7 +72,7 @@ export function HomeHeader({
               {project ? `${programTypeName(catalog?.programTypes, project.programType)} · 절차 ${LEVEL_LABEL[project.controlLevel]}` : ""}
               {project?.modelNo ? ` · 모델번호 ${project.modelNo}` : ""}
               {project && progress ? " · " : ""}
-              {progress ? `작성 진도 ${progress.percent}% · 작성 대상 ${progress.documentCount}개 · 승인 ${progress.approvedCount}/${progress.documentCount}` : ""}
+              {progress ? `작성 진도 ${progress.percent}% · 작성 대상 ${progress.documentCount}개 · 확정 ${progress.confirmedCount}/${progress.documentCount}` : ""}
             </p>
           </div>
         </div>

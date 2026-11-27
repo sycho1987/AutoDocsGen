@@ -19,6 +19,7 @@ const DeviceCreate = z.object({
   name: z.string().min(1),
   drawingNo: z.string().optional(),
   partNo: z.string().optional(),
+  purpose: z.string().max(500).optional(), // 용도(SPS 디바이스 목록)
   // 식별자에 쓰는 CSCI 약어(예: SRV). 영문 대문자·숫자 1~10자. 없으면 장비 식별자의 첫 마디를 쓴다.
   idCode: z.string().regex(CODE_PATTERN, "영문 대문자·숫자 1~10자").optional(),
   // 하드웨어 패밀리 트리의 상위 장비(같은 프로젝트의 장비 id). 없으면 최상위.
@@ -29,11 +30,15 @@ const DeviceUpdate = z.object({
   // 식별자(id) 변경. 이 장비를 가리키는 모든 데이터(CSC/CSU, 전용 문서, 하위 장비, 추적 연결 등)가 새 식별자로 옮겨진다.
   id: idSchema.optional(),
   name: z.string().min(1).optional(),
+  // 도면번호·SW탑재 부품번호·용도(SPS 디바이스 목록, 별첨1-17)
+  drawingNo: z.string().max(200).nullable().optional(),
+  partNo: z.string().max(200).nullable().optional(),
+  purpose: z.string().max(500).nullable().optional(),
   idCode: z.string().regex(CODE_PATTERN, "영문 대문자·숫자 1~10자").nullable().optional(),
   parentDeviceId: z.string().min(1).nullable().optional(),
 });
 
-const DEVICE_COLUMNS = `id, project_id AS "projectId", name, drawing_no AS "drawingNo", part_no AS "partNo", id_code AS "idCode", parent_device_id AS "parentDeviceId"`;
+const DEVICE_COLUMNS = `id, project_id AS "projectId", name, drawing_no AS "drawingNo", part_no AS "partNo", purpose, id_code AS "idCode", parent_device_id AS "parentDeviceId"`;
 
 /** 같은 프로젝트의 다른 CSCI가 이미 쓰는 약어면 409(식별자의 장비명이 겹치지 않게). */
 async function assertCodeFree(projectId: string, code: string, exceptDeviceId?: string): Promise<void> {
@@ -65,21 +70,21 @@ devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res)
   if (d.parentDeviceId) await assertValidParent(req.params.projectId, d.id, d.parentDeviceId);
   if (d.idCode) await assertCodeFree(req.params.projectId, d.idCode);
   const { rows } = await pool.query(
-    `INSERT INTO devices (id, project_id, name, drawing_no, part_no, id_code, parent_device_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
+    `INSERT INTO devices (id, project_id, name, drawing_no, part_no, purpose, id_code, parent_device_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
      RETURNING ${DEVICE_COLUMNS}`,
-    [d.id, req.params.projectId, d.name, d.drawingNo ?? null, d.partNo ?? null, d.idCode ?? null, d.parentDeviceId ?? null]
+    [d.id, req.params.projectId, d.name, d.drawingNo ?? null, d.partNo ?? null, d.purpose ?? null, d.idCode ?? null, d.parentDeviceId ?? null]
   ).catch(conflictOnUnique(`식별자 '${d.id}'은(는) 이미 사용 중입니다.`));
   await refreshStructureBlocks(req.params.projectId);
   res.status(201).json(rows[0]);
 }));
 
 // device_id로 장비를 가리키는 테이블들(식별자 변경 시 함께 옮긴다). 새 테이블이 장비를 참조하면 여기에 추가한다.
-const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "artifact_files", "classification_identifiers", "software_catalog_items", "traceability_links", "requirement_items", "design_items", "test_cases"];
+const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "external_library_devices", "artifact_files", "classification_identifiers", "traceability_links", "requirement_items", "design_items", "test_cases"];
 
 devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async (req, res) => {
   const { projectId, deviceId } = req.params;
   const d = parseBody(DeviceUpdate, req.body);
-  if (d.id === undefined && d.name === undefined && d.parentDeviceId === undefined && d.idCode === undefined) throw unprocessable("수정할 필드가 없습니다.");
+  if ([d.id, d.name, d.parentDeviceId, d.idCode, d.drawingNo, d.partNo, d.purpose].every((v) => v === undefined)) throw unprocessable("수정할 필드가 없습니다.");
   if (!(await deviceInProject(deviceId, projectId))) throw notFound();
   const newId = d.id && d.id !== deviceId ? d.id : undefined;
   if (newId && (await pool.query(`SELECT 1 FROM devices WHERE id = $1`, [newId])).rows[0]) throw conflict(`식별자 '${newId}'은(는) 이미 사용 중입니다.`);
@@ -92,8 +97,8 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
     if (newId) {
       // 기본키(id)를 바꾸려면 새 행을 만든 뒤 참조를 옮기고 옛 행을 지운다(참조 제약을 지키기 위한 순서).
       await client.query(
-        `INSERT INTO devices (id, project_id, name, drawing_no, part_no, id_code, parent_device_id, created_at)
-         SELECT $1, project_id, name, drawing_no, part_no, id_code, parent_device_id, created_at FROM devices WHERE id = $2`,
+        `INSERT INTO devices (id, project_id, name, drawing_no, part_no, purpose, id_code, parent_device_id, created_at)
+         SELECT $1, project_id, name, drawing_no, part_no, purpose, id_code, parent_device_id, created_at FROM devices WHERE id = $2`,
         [newId, deviceId]
       );
       for (const table of DEVICE_REFERENCES) await client.query(`UPDATE ${table} SET device_id = $1 WHERE device_id = $2`, [newId, deviceId]);
@@ -101,7 +106,7 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
       await client.query(`DELETE FROM devices WHERE id = $1`, [deviceId]);
       currentId = newId;
     }
-    const u = updateSet({ id_code: d.idCode, name: d.name, parent_device_id: d.parentDeviceId });
+    const u = updateSet({ id_code: d.idCode, name: d.name, parent_device_id: d.parentDeviceId, drawing_no: d.drawingNo, part_no: d.partNo, purpose: d.purpose });
     if (!u.empty) await client.query(`UPDATE devices SET ${u.sql} WHERE id = ${u.next()}`, [...u.values, currentId]);
     return (await client.query(`SELECT ${DEVICE_COLUMNS} FROM devices WHERE id = $1`, [currentId])).rows;
   }).catch(conflictOnUnique("같은 식별자의 장비나 문서가 이미 있습니다."));
@@ -125,7 +130,6 @@ devicesRouter.delete("/projects/:projectId/devices/:deviceId", asyncHandler(asyn
     throw conflict(`'${device.name}'을(를) 삭제하면 ${parts.join(", ")}가 함께 처리됩니다. 확인 후 다시 요청하세요(?confirm=true).`);
   }
   await withTransaction(async (client) => {
-    await client.query(`UPDATE software_catalog_items SET device_id = NULL WHERE device_id = $1`, [deviceId]);
     await client.query(`DELETE FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId]);
   });
   await refreshStructureBlocks(projectId);
@@ -133,13 +137,12 @@ devicesRouter.delete("/projects/:projectId/devices/:deviceId", asyncHandler(asyn
 }));
 
 // 별첨1-15 "디바이스목록" 양식: 식별자 | 디바이스명 | 용도 | 도면번호 | SW탑재부품번호
-// 현재 devices 테이블에는 "용도" 컬럼이 없어 그 열은 가져오지 않는다(스키마 확장 필요 시 후속 작업).
 devicesRouter.post("/projects/:projectId/devices/import", sheetUpload.single("file"), asyncHandler(async (req, res) => {
   const rows = await withSpreadsheet(req.file, readDataRows);
   let importedCount = 0;
   const skippedRows: { row: number; reason: string }[] = [];
   for (const row of rows) {
-    const [id, name, , drawingNo, partNo] = row.cells;
+    const [id, name, purpose, drawingNo, partNo] = row.cells;
     if (!id || !name) {
       skippedRows.push({ row: row.number, reason: "식별자 또는 디바이스명 누락" });
       continue;
@@ -155,10 +158,10 @@ devicesRouter.post("/projects/:projectId/devices/import", sheetUpload.single("fi
       continue;
     }
     if (owner) {
-      await pool.query(`UPDATE devices SET name = $1, drawing_no = $2, part_no = $3 WHERE id = $4 AND project_id = $5`, [name, drawingNo || null, partNo || null, id, req.params.projectId]);
+      await pool.query(`UPDATE devices SET name = $1, drawing_no = $2, part_no = $3, purpose = $4 WHERE id = $5 AND project_id = $6`, [name, drawingNo || null, partNo || null, purpose || null, id, req.params.projectId]);
     } else {
       const inserted = await pool
-        .query(`INSERT INTO devices (id, project_id, name, drawing_no, part_no) VALUES ($1,$2,$3,$4,$5)`, [id, req.params.projectId, name, drawingNo || null, partNo || null])
+        .query(`INSERT INTO devices (id, project_id, name, drawing_no, part_no, purpose) VALUES ($1,$2,$3,$4,$5,$6)`, [id, req.params.projectId, name, drawingNo || null, partNo || null, purpose || null])
         .then(() => true, (err) => (isUniqueViolation(err) ? false : Promise.reject(err)));
       if (!inserted) {
         skippedRows.push({ row: row.number, reason: "이미 사용 중인 식별자" });

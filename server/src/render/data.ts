@@ -32,7 +32,6 @@ export interface VersionSigner {
   dept: string | null;
   title: string | null;
   name: string;
-  signedDate: string | null;
 }
 
 export interface SnapshotRow {
@@ -47,7 +46,7 @@ export interface SectionRow {
 }
 
 /**
- * 그릴 대상: 확정 버전의 id, 또는 문서(`{ documentId }`)의 **작성 중인 현재 내용**(확정·검토·승인 없이 미리보기·내보내기).
+ * 그릴 대상: 확정 버전의 id, 또는 문서(`{ documentId }`)의 **작성 중인 현재 내용**(확정 없이 미리보기·내보내기).
  * 작성 중인 내용은 버전 번호를 "다음 확정 번호"로 표시하고 이력서 끝에 "작성 중(미확정)" 행을 붙인다.
  */
 export type DocRef = string | { documentId: string };
@@ -122,14 +121,12 @@ export async function loadVersionData(ref: DocRef): Promise<VersionData | null> 
   ).rows as VersionHistoryRow[];
   if (draft) history.push({ id: version.id, versionNo: version.versionNo, revisionDate: version.revisionDate, changeSummary: DRAFT_SUMMARY, relatedBasis: null });
 
-  // 서명자: 확정 버전은 그 버전의 것, 작성 중인 문서는 가장 최근 확정 버전의 것(없으면 비어 있다)
-  const signerVersionId = draft ? (await pool.query(`SELECT id FROM document_versions WHERE project_document_id = $1 ORDER BY created_at DESC LIMIT 1`, [version.projectDocumentId])).rows[0]?.id ?? null : version.id;
-  const signers = signerVersionId
-    ? (await pool.query(
-        `SELECT role, org, dept, title, name, signed_date AS "signedDate" FROM document_version_signers WHERE document_version_id = $1 ORDER BY role, order_index, created_at`,
-        [signerVersionId]
-      )).rows
-    : [];
+  // 작성자·검토자·승인자: 확정 버전은 확정할 때 고정한 명단, 작성 중인 문서는 문서의 지금 명단(routes/signers.ts)
+  const signers = (
+    draft
+      ? await pool.query(`SELECT role, org, dept, title, name FROM document_signers WHERE project_document_id = $1 ORDER BY role, order_index, created_at`, [version.projectDocumentId])
+      : await pool.query(`SELECT role, org, dept, title, name FROM document_version_signers WHERE document_version_id = $1 ORDER BY role, order_index, created_at`, [version.id])
+  ).rows;
 
   const conceptDiagram = await pool.query(
     `SELECT cbr.payload

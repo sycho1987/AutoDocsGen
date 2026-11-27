@@ -7,12 +7,12 @@ import { Modal } from "./Modal";
 // 이전 파일(zip)을 새 프로젝트로 가져오거나 같은 프로젝트에서 나온 사본에 합친다.
 // 먼저 [미리보기]로 무엇이 추가·변경되는지(저장하지 않음)를 확인한 뒤 [가져오기]/[합치기]를 누른다.
 const TABLE_LABELS: Record<string, string> = {
-  projects: "프로젝트 정보", devices: "CSCI/장비", software_units: "CSC/CSU", external_libraries: "외부 라이브러리", artifact_files: "산출 파일",
-  classification_identifiers: "분류식별자", software_catalog_items: "SW 목록 항목", project_documents: "문서", document_sections: "절",
+  projects: "프로젝트 정보", devices: "CSCI/장비", software_units: "CSC/CSU", external_libraries: "외부 라이브러리", external_library_devices: "외부 라이브러리 적용 디바이스", artifact_files: "산출 파일",
+  classification_identifiers: "분류식별자", project_documents: "문서", document_sections: "절",
   section_tailoring_records: "절 테일러링 기록", content_blocks: "블록", content_block_revisions: "블록 리비전", section_block_bindings: "절-블록 연결",
-  document_versions: "문서 버전", document_version_signers: "서명자", document_version_snapshots: "버전 스냅샷", baselines: "기준선",
-  baseline_document_versions: "기준선-버전", configuration_change_requests: "변경요청", change_detail_items: "변경 내역", change_impact_analyses: "영향 분석",
-  control_board_decisions: "통제위원회 결정", committee_opinions: "위원 의견", requirement_items: "요구사항", design_items: "설계 항목",
+  document_versions: "문서 버전", document_version_signers: "버전의 작성자 명단", document_signers: "작성자·검토자·승인자 명단", document_version_snapshots: "버전 스냅샷",
+ 
+  requirement_items: "요구사항", design_items: "설계 항목",
   test_cases: "시험 항목", traceability_links: "추적 연결", project_schedule_items: "일정", review_workflow_states: "검토 이력", project_members: "참여자", audit_logs: "감사 기록",
 };
 const tableLabel = (t: string) => TABLE_LABELS[t] ?? t;
@@ -22,9 +22,9 @@ const FIELD_LABELS: Record<string, string> = {
   name: "이름", model_no: "모델번호", manual_version: "매뉴얼 버전", managing_org: "작성관리기관", device_abbr: "장비약어", system_version: "체계 버전",
   status: "상태", title: "제목", title_override: "제목(바꾼 것)", order_index: "순서", tailoring_note: "테일러링 사유", tailoring_substitute: "대체 문서",
   description: "설명", category: "분류", type: "종류", kind: "구분", group_name: "그룹", start_date: "시작일", end_date: "종료일", sort_order: "순서",
-  priority: "우선순위", control_class: "통제 등급", purpose: "목적", reason: "사유", request_date: "요청일", approved_date: "승인일", design_identifier: "설계 식별자",
+  design_identifier: "설계 식별자",
   drawing_no: "도면번호", part_no: "부품번호", version: "버전", filename: "파일명", checksum: "체크섬", loc: "코드 줄 수", notes: "비고", library_type: "라이브러리 종류",
-  approving_body: "승인 기관", baseline_type: "기준선 종류", parent_device_id: "상위 장비", parent_unit_id: "상위 구성요소", parent_requirement_id: "상위 요구사항",
+  parent_device_id: "상위 장비", parent_unit_id: "상위 구성요소", parent_requirement_id: "상위 요구사항",
   design_id: "설계 연결", test_id: "시험 연결", content: "내용", 내용: "내용",
 };
 const fieldLabel = (f: string) => FIELD_LABELS[f] ?? f;

@@ -51,7 +51,7 @@ async function fingerprint(projectId: string) {
   }
   out.sections = secs;
   out.blocks = blocks;
-  out.versions = (await q(`SELECT pd.document_type_code AS t, dv.version_no AS v, dv.status AS s, dv.change_summary AS c,
+  out.versions = (await q(`SELECT pd.document_type_code AS t, dv.version_no AS v, dv.change_summary AS c,
       (SELECT COUNT(*) FROM document_version_snapshots sn WHERE sn.document_version_id = dv.id) AS snap,
       (SELECT COUNT(*) FROM document_version_signers sg WHERE sg.document_version_id = dv.id) AS signers
       FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE pd.project_id = $1 ORDER BY 1, 2`)).map((r) => JSON.stringify(r));
@@ -59,7 +59,7 @@ async function fingerprint(projectId: string) {
   out.devices = (await q(`SELECT name FROM devices WHERE project_id = $1 ORDER BY name`)).map((r) => String(r.name));
   out.trace = (await q(`SELECT tl.requirement_id AS r, tl.design_id AS d, tl.test_id AS t FROM traceability_links tl JOIN requirement_items ri ON ri.id = tl.requirement_id WHERE ri.project_id = $1 ORDER BY 1`)).map((r) => JSON.stringify(r));
   out.requirements = (await q(`SELECT id, category, description, parent_requirement_id FROM requirement_items WHERE project_id = $1 ORDER BY id`)).map((r) => JSON.stringify(r));
-  out.crs = (await q(`SELECT cr_no, title, status FROM configuration_change_requests WHERE project_id = $1 ORDER BY cr_no`)).map((r) => JSON.stringify(r));
+  out.signers = (await q(`SELECT pd.document_type_code AS t, s.role, s.name FROM document_signers s JOIN project_documents pd ON pd.id = s.project_document_id WHERE pd.project_id = $1 ORDER BY 1, 2, 3`)).map((r) => JSON.stringify(r));
   return out;
 }
 
@@ -73,7 +73,7 @@ interface Source {
   textSectionNo: string;
 }
 
-/** 이전할 프로젝트: SDD·SRS, 텍스트(리비전 2개)·이미지 블록, 확정 버전·서명자, 일정, 장비. withTrace면 요구사항·설계·시험·추적 연결·변경요청도. */
+/** 이전할 프로젝트: SDD·SRS, 텍스트(리비전 2개)·이미지 블록, 작성자 명단·확정 버전, 일정, 장비. withTrace면 요구사항·설계·시험·추적 연결도. */
 async function buildSource(opts: { withTrace?: boolean } = {}): Promise<Source> {
   const name = uniq("이전원본");
   const project = (await api.post("/projects", { name, modelNo: "M-1", managingOrg: "방위사업청 OOO팀", deviceAbbr: "SS1", systemVersion: "1.00" }).expect(201)).body as { id: string };
@@ -91,8 +91,9 @@ async function buildSource(opts: { withTrace?: boolean } = {}): Promise<Source> 
   await api.post(`/blocks/${textBlock.id}/revisions`, { payload: { markdown: "둘째 내용" } }).expect(201);
   const imageBlock = (await api.post(`/sections/${imageSec.id}/blocks`, { blockType: "IMAGE", scope: "LOCAL" }).expect(201)).body as { id: string };
   await request(testServer).post(`/api/v1/blocks/${imageBlock.id}/revisions/image`).set("Authorization", `Bearer ${api.token}`).attach("file", PNG_1X1, { filename: "x.png", contentType: "image/png" }).expect(201);
-  const version = (await api.post(`/documents/${sdd.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body as { id: string };
-  await api.post(`/document-versions/${version.id}/signers`, { role: "AUTHOR", org: "OO연구소", name: "홍길동" }).expect(201);
+  // 문서 명단을 넣고 확정하면 그 버전에도 고정된다(둘 다 옮겨져야 한다)
+  await api.post(`/documents/${sdd.id}/signers`, { role: "AUTHOR", org: "OO연구소", name: "홍길동" }).expect(201);
+  await api.post(`/documents/${sdd.id}/versions`, { changeSummary: "신규 제정" }).expect(201);
   await api.post(`/projects/${project.id}/schedule`, { kind: "TASK", groupName: "빌드1", name: "요구사항 분석", startDate: "2026-03-02", endDate: "2026-04-30" }).expect(201);
   await api.post(`/projects/${project.id}/schedule`, { kind: "MILESTONE", name: "설계검토회", startDate: "2026-04-15" }).expect(201);
   if (opts.withTrace) {
@@ -102,7 +103,6 @@ async function buildSource(opts: { withTrace?: boolean } = {}): Promise<Source> 
     await api.post(`/projects/${project.id}/design-items`, { id: d1, type: "STRUCTURE" }).expect(201);
     await api.post(`/projects/${project.id}/test-cases`, { id: t1, status: "PASS" }).expect(201);
     await api.post("/traceability-links", { requirementId: r1, designId: d1, testId: t1 }).expect(201);
-    await api.post(`/projects/${project.id}/change-requests`, { title: "변경 요청", controlClass: "CLASS2_TECHNICAL", priority: "NORMAL" }).expect(201);
   }
   return { id: project.id, name, sddId: sdd.id, srsId: srs.id, textBlockId: textBlock.id, imageBlockId: imageBlock.id, textSectionNo: textSec.chapterNo };
 }
@@ -218,12 +218,12 @@ describe("새 프로젝트로 가져오기", () => {
     expect(audit).toHaveLength(1);
   });
 
-  it("요구사항·설계·시험·추적 연결·변경요청도 옮겨진다(원본이 없는 서버에 가져오기). 같은 서버에서는 겹치는 식별자에 -2를 붙여 가져온다", async () => {
+  it("요구사항·설계·시험·추적 연결도 옮겨진다(원본이 없는 서버에 가져오기). 같은 서버에서는 겹치는 식별자에 -2를 붙여 가져온다", async () => {
     const src = await buildSource({ withTrace: true });
     const pkg = (await exportPkg(src.id).expect(200)).body as Buffer;
     const before = await fingerprint(src.id);
     expect((before.requirements as string[]).length).toBe(2);
-    expect((before.crs as string[]).length).toBe(1);
+    expect((before.signers as string[]).length).toBe(1);
     // 같은 서버에 식별자가 이미 있으면(원본이 남아 있음) 다른 프로젝트의 식별자는 건드리지 않고 사본에는 -2를 붙여 가져온다(경고)
     const dup = (await importReq("/project-imports", pkg, { mode: "new", newName: uniq("겹침사본") }).expect(201)).body.report as { project: { id: string }; warnings: string[] };
     expect(dup.warnings.join("\n")).toMatch(/겹쳐 뒤에 -2/);

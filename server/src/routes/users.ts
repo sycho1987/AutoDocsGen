@@ -6,13 +6,14 @@ import { pool } from "../db";
 import { requireAdmin } from "../auth";
 import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable, updateSet } from "../http";
 import { auditReq } from "../services/audit";
+import { USER_ROLES } from "../permissions";
 import { orNull, passwordSchema, profileFields } from "../schemas";
 
 // 사용자 관리는 관리자 전용이다(app.ts에서 requireAuth가 먼저 적용됨).
+// 역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(permissions.ts).
 export const usersRouter = Router({ caseSensitive: true });
 usersRouter.use(requireAdmin);
 
-const USER_ROLES = ["AUTHOR", "REVIEWER", "APPROVER", "COMMITTEE_MEMBER", "REQUESTER", "ADMIN"] as const;
 const USER_COLUMNS = `id, org_id AS "orgId", name, email, role, affiliation, department, job_title AS "jobTitle", active, must_change_password AS "mustChangePassword", locked_until AS "lockedUntil", created_at AS "createdAt"`;
 // 로그인 잠금 중인지(locked)는 잠금 시각이 아직 지나지 않았을 때만 true
 const toUser = (row: Record<string, unknown>) => ({

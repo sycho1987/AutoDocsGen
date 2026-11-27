@@ -356,7 +356,7 @@ th, td { text-align: left; vertical-align: middle; padding: var(--krds-padding-5
 th { padding-top: var(--krds-padding-3); padding-bottom: var(--krds-padding-3); font: var(--font-heading-xxsmall); color: var(--color-text-bolder); background: var(--color-surface-secondary); border-bottom-color: var(--color-border-secondary-light); }
 tbody th { font: var(--font-label-medium); color: var(--color-text-muted); background: var(--color-bg-surface-subtle); border-bottom-color: var(--color-divider); }
 td > .input, td > .select { width: 100%; }
-td > .select { min-width: 15rem; } /* "위원회 위원" 같은 긴 항목이 잘리지 않게 */
+td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 
 /* ---------- Image preview ---------- */
 

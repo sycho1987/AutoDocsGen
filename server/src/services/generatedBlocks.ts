@@ -32,7 +32,7 @@ export interface GeneratorDef {
   blockType: GeneratedBlockType;
   caption: string;
   /** 무엇이 바뀌면 다시 만드는가: structure=장비/CSC/CSU 구성, table=원천 표의 저장, schedule=프로젝트 일정 변경 */
-  trigger: "structure" | "table" | "schedule" | "idrules" | "requirements";
+  trigger: "structure" | "table" | "schedule" | "idrules" | "requirements" | "software";
   /** trigger가 table일 때 원천 표가 있는 절(같은 문서) */
   sourceChapterNo?: string;
   /** 만들 payload(캡션 제외 가능)와 generator 표시에 남길 추가 정보. 만들 것이 없으면 null → 기존 내용을 그대로 둔다. */

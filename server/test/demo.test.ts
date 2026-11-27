@@ -49,10 +49,10 @@ describe.skipIf(!CHROME_PATH)("시연용 샘플 프로젝트(검토회의 흐름
     expect(Object.fromEntries(counts.map((r: { level: string; n: string }) => [r.level, Number(r.n)]))).toEqual({ CSC: 5, CSU: 12 });
   });
 
-  it("산출물은 테일러링한 범위다: 회의에서 확정한 문서는 승인, SDD·STD·SCS는 작성 중, SPS·SIP·SIG는 계획, DBDD는 SDD에 포함", async () => {
+  it("산출물은 테일러링한 범위다: 회의에서 확정한 문서와 SDD·STD·SCS는 작성 중, SPS·SIP·SIG는 계획, DBDD는 SDD에 포함", async () => {
     const status = Object.fromEntries(docs.map((d) => [d.documentTypeCode, d.status]));
     expect(status).toEqual({
-      SSRS: "APPROVED", SDP: "APPROVED", SSDD: "APPROVED", SRS: "APPROVED", IDD: "APPROVED",
+      SSRS: "DRAFTING", SDP: "DRAFTING", SSDD: "DRAFTING", SRS: "DRAFTING", IDD: "DRAFTING",
       SDD: "DRAFTING", STD: "DRAFTING", SCS: "DRAFTING", SPS: "PLANNED", SIP: "PLANNED", SIG: "PLANNED",
       DBDD: "TAILORED_OUT", SVD: "TAILORED_OUT",
     });
@@ -60,13 +60,16 @@ describe.skipIf(!CHROME_PATH)("시연용 샘플 프로젝트(검토회의 흐름
     for (const code of ["SDP", "SSRS", "SSDD", "SRS", "SDD", "IDD"]) {
       const versions = (await api.get(`/documents/${docs.find((d) => d.documentTypeCode === code)!.id}/versions`).expect(200)).body as { id: string; versionNo: string }[];
       expect(versions.map((v) => v.versionNo), code).toEqual(["Ver 1.0"]);
-      const signers = (await api.get(`/document-versions/${versions[0].id}/signers`).expect(200)).body as { signedDate: string | null; name: string; org: string; role: string }[];
-      expect(signers).toHaveLength(4);
-      expect(signers.every((s) => s.signedDate)).toBe(true);
+      // 확정할 때 문서 명단이 고정된다. 체계 문서와 SW 문서는 검토자가 다르다(문서마다 명단).
+      const signers = (await api.get(`/document-versions/${versions[0].id}/signers`).expect(200)).body as { name: string; org: string; role: string }[];
+      const reviewers = signers.filter((s) => s.role === "REVIEWER").map((s) => s.name).sort();
+      expect(reviewers, code).toEqual(code === "SDP" ? ["서검토", "오검토"] : code === "SSRS" || code === "SSDD" ? ["오검토"] : ["서검토"]);
       expect(signers.find((s) => s.role === "APPROVER")).toMatchObject({ name: "강승인", org: "방위사업청" });
+      expect(signers.find((s) => s.role === "AUTHOR")).toMatchObject({ name: "윤작성" });
     }
-    const std = (await api.get(`/documents/${docs.find((d) => d.documentTypeCode === "STD")!.id}/versions`).expect(200)).body;
-    expect(std).toEqual([]);
+    const std = docs.find((d) => d.documentTypeCode === "STD")!;
+    expect((await api.get(`/documents/${std.id}/versions`).expect(200)).body).toEqual([]);
+    expect(((await api.get(`/documents/${std.id}/signers`).expect(200)).body as unknown[]).length).toBe(3); // 확정 전에도 명단은 있다
   });
 
   it("검토회의 준비도가 회의마다 다르다: SRR·PDR 준비됨, SFR·SSR·CDR 경고, TRR 미비", async () => {
@@ -132,14 +135,14 @@ describe.skipIf(!CHROME_PATH)("시연용 샘플 프로젝트(검토회의 흐름
     expect(html).toContain("작성 중(미확정)");
   });
 
-  it("역할별 데모 사용자가 참여자로 등록되고, 해당 역할의 권한대로 동작한다", async () => {
+  it("데모 사용자가 참여자로 등록되고, 작성·보기 역할의 권한대로 동작한다", async () => {
     expect(result.members).toBe(DEMO_USERS.length + 1); // 데모 사용자 + 실행한 관리자
     const members = (await api.get(`/projects/${result.projectId}/members`).expect(200)).body as { email: string; defaultRole: string; isOwner: boolean; affiliation: string | null }[];
     for (const u of DEMO_USERS) expect(members.find((m) => m.email === u.email), u.email).toMatchObject({ defaultRole: u.role, affiliation: u.affiliation, isOwner: false });
     const login = async (email: string) => (await request(testServer).post("/api/v1/auth/login").send({ email, password: DEMO_USER_PASSWORD }).expect(200)).body.accessToken as string;
     const get = (token: string, path: string) => request(testServer).get(`/api/v1${path}`).set("Authorization", `Bearer ${token}`);
-    const requester = await login("css.requester@example.com");
-    await get(requester, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toEqual(["READ", "CR_CREATE"]));
+    const viewer = await login("css.approver@example.com"); // 문서 명단의 승인자여도 계정 역할은 보기
+    await get(viewer, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toEqual(["READ"]));
     const author = await login("css.author@example.com");
     await get(author, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toContain("EDIT"));
   });

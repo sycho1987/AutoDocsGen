@@ -42,32 +42,26 @@ describe("SQLite 스키마 보강", () => {
     }
   });
 
-  it("기준선 표(종류마다 하나였던 예전 정의)는 다시 만들어 차수로 여러 개를 둘 수 있고, 기존 기록과 연결은 그대로다", async () => {
+  it("문서별 작성자 명단 표가 없던 파일은 표를 더하면서 최신 확정 버전의 명단을 옮기고, 승인 상태·예전 역할을 바꾼다", async () => {
     const file = oldFile();
     const db = new Database(file);
     db.function("gen_random_uuid", () => crypto.randomUUID());
     db.function("now", () => new Date().toISOString());
-    db.function("current_date", () => new Date().toISOString().slice(0, 10));
-    db.exec(`DROP INDEX uq_baselines_seq`);
-    db.exec(`DROP TABLE baselines`);
-    db.exec(`CREATE TABLE baselines (
-      id TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      baseline_type TEXT NOT NULL CHECK (baseline_type IN ('FUNCTIONAL','DEVELOPMENT','PRODUCT')),
-      approved_date DATE, approving_body TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT (now()),
-      UNIQUE (project_id, baseline_type))`);
-    db.prepare(`INSERT INTO baselines (id, project_id, baseline_type, approving_body) VALUES ('b1', 'p1', 'DEVELOPMENT', '예전 위원회')`).run();
+    db.exec(`DROP TABLE document_signers`);
+    db.exec(`INSERT INTO organizations (id, name, org_type) VALUES ('o1', '기관', 'OTHER')`);
+    db.exec(`INSERT INTO users (id, org_id, name, email, password_hash, role) VALUES ('u1', 'o1', '승인자', 'a@example.com', 'x', 'APPROVER')`);
+    db.exec(`INSERT INTO document_type_templates (code, name_kr, name_en, default_target, standardization_required, display_order) VALUES ('SDD', 'SDD', 'SDD', 1, 1, 1)`);
+    db.exec(`INSERT INTO project_documents (id, project_id, document_type_code, status) VALUES ('d1', 'p1', 'SDD', 'APPROVED')`);
+    db.exec(`INSERT INTO document_versions (id, project_document_id, version_no, created_at) VALUES ('v1', 'd1', 'Ver 1.0', '2026-01-01T00:00:00Z'), ('v2', 'd1', 'Ver 1.1', '2026-02-01T00:00:00Z')`);
+    db.exec(`INSERT INTO document_version_signers (document_version_id, role, name) VALUES ('v1', 'AUTHOR', '옛 작성자'), ('v2', 'AUTHOR', '새 작성자'), ('v2', 'APPROVER', '승인자')`);
     db.close();
 
     const pool = new SqlitePool(file);
     try {
-      const row = pool.db.prepare(`SELECT id, baseline_type, approving_body, seq FROM baselines`).get();
-      expect(row).toEqual({ id: "b1", baseline_type: "DEVELOPMENT", approving_body: "예전 위원회", seq: 1 });
-      pool.db.prepare(`INSERT INTO baselines (project_id, baseline_type, seq) VALUES ('p1', 'DEVELOPMENT', 2)`).run();
-      expect(() => pool.db.prepare(`INSERT INTO baselines (project_id, baseline_type, seq) VALUES ('p1', 'DEVELOPMENT', 2)`).run()).toThrow(/UNIQUE/);
-      expect(pool.db.pragma("foreign_keys", { simple: true })).toBe(1);
-      expect(pool.db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'baselines__rebuild'`).get()).toBeUndefined();
+      const signers = pool.db.prepare(`SELECT role, name FROM document_signers WHERE project_document_id = 'd1' ORDER BY role`).all();
+      expect(signers).toEqual([{ role: "APPROVER", name: "승인자" }, { role: "AUTHOR", name: "새 작성자" }]);
+      expect(pool.db.prepare(`SELECT status FROM project_documents WHERE id = 'd1'`).get()).toEqual({ status: "DRAFTING" });
+      expect(pool.db.prepare(`SELECT role FROM users WHERE id = 'u1'`).get()).toEqual({ role: "REVIEWER" });
       expect(upgradeSqliteSchema(pool.db)).toEqual([]);
     } finally {
       await pool.end();

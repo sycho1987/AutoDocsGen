@@ -17,7 +17,7 @@ import { methodLabels } from "./verification";
 
 type Row = Record<string, any>;
 const q = async (sql: string, params: unknown[]) => (await pool.query(sql, params)).rows as Row[];
-const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중", REVIEW: "검토중", APPROVED: "승인", BASELINED: "기준선" };
+const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중" };
 const TEST_STATUS: Record<string, string> = { NOT_STARTED: "시험 전", PASS: "양호", FAIL: "불량", BLOCKED: "보류" };
 const READY_LABEL = { ready: "준비됨", warnings: "확인 필요", blocked: "미비 있음" } as const;
 

@@ -6,8 +6,8 @@ import type { ControlLevel, ProgramTypeInfo } from "../api/types";
 
 export const LEVEL_LABEL: Record<ControlLevel, string> = { STRICT: "엄격", FLEXIBLE: "유연" };
 export const LEVEL_HINT: Record<ControlLevel, string> = {
-  STRICT: "매뉴얼 절차를 그대로 적용합니다(필수 규격화 대상 작성, 점검 오류가 있으면 승인 불가).",
-  FLEXIBLE: "SRS·SDD·STD만 필수이고, 점검 오류는 확인 후 승인할 수 있으며, 검토회의 준비도의 미비는 경고로 표시됩니다.",
+  STRICT: "매뉴얼 테일러링 규칙을 그대로 적용합니다(필수 규격화 대상은 작성, 기본 작성 대상을 빼려면 사유).",
+  FLEXIBLE: "SRS·SDD·STD만 필수이고 나머지 문서는 사유 없이 고르며, 검토회의 준비도의 미비는 경고로 표시됩니다.",
 };
 
 export interface ProgramTypeCatalog {

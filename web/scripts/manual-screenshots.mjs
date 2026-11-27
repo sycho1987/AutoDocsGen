@@ -208,7 +208,7 @@ await shot("22-help-panel");
 await page.getByRole("button", { name: /접어두기/ }).click();
 
 await open(docOf("SDD"), "1.2");
-await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
+await page.getByRole("button", { name: "제개정 관리" }).click();
 await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();
 await shot("12-version-panel");
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
@@ -224,7 +224,7 @@ await shot("15-preview");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
-// 확정하지 않은 문서(STD, TRR 준비 중): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
+// 확정하지 않은 문서(STD, TRR 준비 중): 확정 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
 await open(docOf("STD"), "4.2");
 await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
 await page.getByLabel("내보낼 내용").waitFor();
@@ -274,6 +274,14 @@ await readinessCard.getByRole("button", { name: "발표자료(PPTX) 내려받기
 await page.waitForTimeout(300);
 await readinessCard.screenshot({ path: path.join(outDir, "42-review-readiness.png") });
 console.log("shot 42-review-readiness");
+
+// 구성·요구사항 탭의 탑재 SW 목록: 디바이스 정보와 외부 라이브러리(데모는 CDR 준비 중이라 산출 파일은 아직 없다).
+await page.goto(`${BASE}/projects/${P}?tab=config`);
+const swCard = page.locator("section", { has: page.getByRole("heading", { name: "탑재 SW 목록" }) });
+await swCard.getByRole("row", { name: /실시간 운영체제/ }).waitFor();
+await page.waitForTimeout(300);
+await swCard.screenshot({ path: path.join(outDir, "43-installed-software.png") });
+console.log("shot 43-installed-software");
 
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());

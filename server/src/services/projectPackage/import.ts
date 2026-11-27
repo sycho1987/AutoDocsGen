@@ -116,8 +116,6 @@ class Importer {
     await backfillParents(this.db, this.projectId); // 예전 형식의 파일은 상위 요구사항이 열에만 있다
     await this.fixRenamedDesignIdentifiers();
     await this.importSnapshots();
-    await this.importBaselineVersions();
-    await this.importWorkflow();
     await this.importMembers();
     await this.importAudit();
     this.checkAssets();
@@ -274,9 +272,10 @@ class Importer {
           const local = this.resolve(rt, String(v));
           if (local == null && rt !== "user" && rt !== "org") skip = `${c}가 가리키는 행(${String(v)})을 찾을 수 없음`;
           vals[c] = local;
-        } else vals[c] = c === "cr_no" && v != null ? this.resolve("cr", String(v)) : v;
+        } else vals[c] = v;
       }
-      if (spec.table === "committee_opinions" && vals.member_id == null) skip = "위원 계정을 이 서버에서 찾을 수 없음";
+      // 예전 파일의 승인·검토·기준선 상태는 작성 중으로 들인다(문서 상태는 제외·계획·작성 중뿐이다).
+      if (spec.table === "project_documents" && !["TAILORED_OUT", "PLANNED", "DRAFTING"].includes(String(vals.status))) vals.status = "DRAFTING";
       // 파일의 시험 명세·세부 구분은 믿지 않는다: 정해진 모양으로 맞추고, 모르는 세부 구분은 비운다(기본 절로 간다).
       if (spec.table === "test_cases") {
         const ts = vals.test_spec == null ? null : normalizeSpec(vals.test_spec);
@@ -566,50 +565,9 @@ class Importer {
     for (const v of this.rows("document_versions")) {
       const local = this.resolve("version", String(v.id));
       if (local && !this.inserted.has(`document_versions:${local}`)) {
-        const cur = (await this.q(`SELECT status, change_summary FROM document_versions WHERE id = $1`, [local]))[0];
-        if (cur && (cur.status !== v.status || (cur.change_summary ?? null) !== (v.change_summary ?? null))) this.warn(`버전 ${String(v.version_no)}(${this.docType.get(String(v.project_document_id)) ?? ""})은 양쪽에 있어 이 서버의 것을 유지했습니다.`);
+        const cur = (await this.q(`SELECT change_summary FROM document_versions WHERE id = $1`, [local]))[0];
+        if (cur && (cur.change_summary ?? null) !== (v.change_summary ?? null)) this.warn(`버전 ${String(v.version_no)}(${this.docType.get(String(v.project_document_id)) ?? ""})은 양쪽에 있어 이 서버의 것을 유지했습니다.`);
       }
-    }
-  }
-
-  private async importBaselineVersions() {
-    const count = this.count("baseline_document_versions");
-    for (const r of this.rows("baseline_document_versions")) {
-      const baseline = this.resolve("baseline", String(r.baseline_id));
-      const version = this.resolve("version", String(r.document_version_id));
-      if (!baseline || !version) {
-        count.skipped++;
-        continue;
-      }
-      const exists = (await this.q(`SELECT 1 AS x FROM baseline_document_versions WHERE baseline_id = $1 AND document_version_id = $2`, [baseline, version]))[0];
-      if (exists) count.unchanged++;
-      else {
-        await this.db.query(`INSERT INTO baseline_document_versions (baseline_id, document_version_id) VALUES ($1,$2)`, [baseline, version]);
-        count.added++;
-      }
-    }
-  }
-
-  private async importWorkflow() {
-    const count = this.count("review_workflow_states");
-    for (const r of this.rows("review_workflow_states")) {
-      const gid = String(r.id ?? "");
-      // 변경요청(CR)의 예전 결재 흐름 기록은 들이지 않는다(상태 이력은 change_request_events).
-      const entity = r.entity_type === "DOCUMENT_VERSION" ? this.resolve("version", String(r.entity_id)) : null;
-      if (!gid || !entity) {
-        count.skipped++;
-        continue;
-      }
-      if (this.byOrigin("review_workflow_states", gid) || (await this.q(`SELECT 1 AS x FROM review_workflow_states WHERE id = $1`, [gid]))[0]) {
-        count.unchanged++;
-        continue;
-      }
-      const id = crypto.randomUUID();
-      await this.db.query(`INSERT INTO review_workflow_states (id, entity_type, entity_id, state, transitioned_by, transitioned_at, comment) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
-        id, r.entity_type, entity, r.state, r.transitioned_by ? this.userMap.get(String(r.transitioned_by)) ?? null : null, r.transitioned_at ?? new Date().toISOString(), r.comment ?? null,
-      ]);
-      await this.register("review_workflow_states", gid, id, true);
-      count.added++;
     }
   }
 
@@ -630,7 +588,9 @@ class Importer {
         continue;
       }
       // 프로젝트 안의 역할로 전체 관리자(ADMIN)는 줄 수 없다(routes/members.ts와 같은 규칙).
-      const role = typeof m.role === "string" && m.role !== "ADMIN" && (USER_ROLES as readonly string[]).includes(m.role) ? m.role : null;
+      // 예전 파일의 승인자·위원·요청자 역할은 보기(REVIEWER)로 들인다(역할은 작성·보기뿐, permissions.ts).
+      const legacy = ["APPROVER", "COMMITTEE_MEMBER", "REQUESTER"].includes(String(m.role)) ? "REVIEWER" : m.role;
+      const role = typeof legacy === "string" && legacy !== "ADMIN" && (USER_ROLES as readonly string[]).includes(legacy) ? legacy : null;
       await this.db.query(`INSERT INTO project_members (project_id, user_id, role, is_owner) VALUES ($1,$2,$3,$4)`, [this.projectId, user, role, false]);
       count.added++;
     }

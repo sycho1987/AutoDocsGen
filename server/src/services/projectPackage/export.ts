@@ -60,7 +60,7 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
           if (v != null && refType === "org") orgIds.add(String(v));
           out[c] = v == null ? null : refType === "user" || refType === "org" ? String(v) : refType === "project" ? gid("projects", v) : gid(REF_TABLE[refType], v);
         } else {
-          out[c] = c === "cr_no" ? gid("configuration_change_requests", v) : normOut(c, v);
+          out[c] = normOut(c, v);
         }
       }
       if (spec.extra) out.template_chapter_no = r.template_chapter_no ?? null;
@@ -82,27 +82,9 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
     document_version_id: gid("document_versions", r.document_version_id), section_id: gid("document_sections", r.section_id), block_id: gid("content_blocks", r.block_id),
     block_revision_id: gid("content_block_revisions", r.block_revision_id), order_index: Number(r.order_index),
   }));
-  tables.baseline_document_versions = (
-    await q(`SELECT baseline_id, document_version_id FROM baseline_document_versions WHERE baseline_id IN (SELECT id FROM baselines WHERE project_id = $1)`, [projectId])
-  ).map((r) => ({ baseline_id: gid("baselines", r.baseline_id), document_version_id: gid("document_versions", r.document_version_id) }));
-  tables.review_workflow_states = (
-    await q(
-      `SELECT id, entity_type, entity_id, state, transitioned_by, transitioned_at, comment FROM review_workflow_states
-       WHERE entity_type = 'DOCUMENT_VERSION' AND entity_id IN (${versionIdText})
-       ORDER BY transitioned_at, id`,
-      [projectId]
-    )
-  ).map((r) => {
-    if (r.transitioned_by) userIds.add(String(r.transitioned_by));
-    return {
-      id: gid("review_workflow_states", r.id), entity_type: r.entity_type,
-      entity_id: gid("document_versions", r.entity_id),
-      state: r.state, transitioned_by: r.transitioned_by ? String(r.transitioned_by) : null, transitioned_at: normOut("transitioned_at", r.transitioned_at), comment: r.comment ?? null,
-    };
-  });
   tables.project_members = (await q(`SELECT user_id, role, is_owner, added_at FROM project_members WHERE project_id = $1 ORDER BY added_at`, [projectId])).map((r) => {
     userIds.add(String(r.user_id));
-    return { user_id: String(r.user_id), role: r.role ?? null, is_owner: normOut("signed", r.is_owner), added_at: normOut("added_at", r.added_at) };
+    return { user_id: String(r.user_id), role: r.role ?? null, is_owner: normOut("is_owner", r.is_owner), added_at: normOut("added_at", r.added_at) };
   });
   tables.audit_logs = (await q(`SELECT id, at, actor_name, actor_role, action, target_type, target_id, detail, ip FROM audit_logs WHERE project_id = $1 ORDER BY at, id`, [projectId])).map((r) => ({
     id: String(r.id), at: normOut("at", r.at), actor_name: r.actor_name ?? null, actor_role: r.actor_role ?? null, action: r.action, target_type: r.target_type ?? null,

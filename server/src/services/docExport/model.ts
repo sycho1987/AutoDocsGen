@@ -179,7 +179,7 @@ async function svgImage(svg: string): Promise<ExportImage | null> {
 function signerText(label: string, s: VersionSigner | null): string {
   if (!s) return `${label} : (미지정)`;
   const name = `${s.org ? s.org + " " : ""}${s.title ?? ""} ${s.name}`.trim();
-  return `${label} : ${name}    일 자 : ${s.signedDate ? fmtDate(s.signedDate) : "(미서명)"}`;
+  return `${label} : ${name}    일 자 :`;
 }
 
 const ROLE_LABEL: Record<VersionSigner["role"], string> = { AUTHOR: "작성자", REVIEWER: "검토자", APPROVER: "승인자" };
@@ -194,10 +194,9 @@ function signerLines(signers: VersionSigner[]): string[] {
   return lines;
 }
 
-/** 표지 발행일은 승인자 서명일 중 가장 늦은 날, 없으면 개정일(render/frontMatter.ts와 같은 규칙). */
+/** 표지 발행일은 그 버전의 개정일(render/frontMatter.ts와 같은 규칙). */
 function publishDate(data: VersionData): string {
-  const approved = data.signers.filter((s) => s.role === "APPROVER" && s.signedDate).map((s) => s.signedDate as string);
-  return fmtDate(approved.length ? approved.sort().slice(-1)[0] : data.version.revisionDate);
+  return fmtDate(data.version.revisionDate);
 }
 
 export async function buildExportDoc(data: VersionData, enabledCodes: string[] = []): Promise<ExportDoc> {

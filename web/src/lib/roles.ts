@@ -1,11 +1,9 @@
 import type { UserRole } from "../api/types";
 
+// 역할은 작성(편집 가능)·보기·관리자뿐이다(서버 permissions.ts). 승인·서명 절차가 없으므로 승인자·위원·요청자 역할은 없다.
 export const ROLE_LABELS: Record<UserRole, string> = {
-  AUTHOR: "작성자",
-  REVIEWER: "검토자",
-  APPROVER: "승인자",
-  COMMITTEE_MEMBER: "위원회 위원",
-  REQUESTER: "요청자",
+  AUTHOR: "작성",
+  REVIEWER: "보기",
   ADMIN: "관리자",
 };
 export const ROLES = Object.keys(ROLE_LABELS) as UserRole[];

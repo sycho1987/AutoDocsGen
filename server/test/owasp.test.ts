@@ -83,7 +83,7 @@ describe("A01 접근 통제 실패 · API1 객체 수준 권한: 다른 프로�
     ids.block = block.id;
     const version = (await admin.post(`/documents/${doc.id}/versions`, { changeSummary: "시험" }).expect(201)).body;
     ids.version = version.id;
-    ids.signer = (await admin.post(`/document-versions/${version.id}/signers`, { role: "AUTHOR", name: "서명자" }).expect(201)).body.id;
+    ids.signer = (await admin.post(`/documents/${ids.doc}/signers`, { role: "AUTHOR", name: "서명자" }).expect(201)).body.id;
     await admin.post(`/projects/${p.id}/devices`, { id: uniq("HDEV"), name: "장비" }).expect(201);
     const devices = (await admin.get(`/projects/${p.id}/devices`).expect(200)).body as { id: string }[];
     ids.device = devices[0].id;
@@ -119,12 +119,11 @@ describe("A01 접근 통제 실패 · API1 객체 수준 권한: 다른 프로�
     await denied("get", `/document-versions/${ids.version}/preview`);
     await denied("get", `/document-versions/${ids.version}/checks`);
     await denied("get", `/document-versions/${ids.version}/signers`);
-    await denied("post", `/document-versions/${ids.version}/signers`, { role: "AUTHOR", name: "x" });
-    await denied("post", `/document-versions/${ids.version}/workflow`, { toState: "APPROVED" });
+    await denied("get", `/documents/${ids.doc}/signers`);
+    await denied("post", `/documents/${ids.doc}/signers`, { role: "AUTHOR", name: "x" });
     await denied("post", `/documents/${ids.doc}/versions`, { changeSummary: "x" });
-    await denied("post", `/signers/${ids.signer}/sign`);
-    await denied("patch", `/signers/${ids.signer}`, { name: "바꿈" });
-    await denied("delete", `/signers/${ids.signer}`);
+    await denied("patch", `/document-signers/${ids.signer}`, { name: "바꿈" });
+    await denied("delete", `/document-signers/${ids.signer}`);
     await denied("patch", `/units/${ids.unit}`, { name: "바꿈" });
     await denied("delete", `/units/${ids.unit}`);
     await denied("put", `/devices/${ids.device}/classification`, {});
@@ -293,26 +292,6 @@ describe("API4 자원 소비 제한 · API7 SSRF · A02 보안 설정 오류", (
     const res = await request(testServer).get("/api/v1/does-not-exist").set("Authorization", `Bearer ${admin.token}`);
     expect([403, 404]).toContain(res.status); // 분류되지 않은 경로는 접근 통제가 먼저 거절한다(403)
     expect(JSON.stringify(res.body)).not.toMatch(/node_modules|\/Users\/|SELECT |at \w+\.<anonymous>/);
-  });
-});
-
-describe("API6 민감한 업무 흐름: 승인·서명 우회", () => {
-  let admin: Api;
-  beforeAll(async () => {
-    admin = await loginClient();
-  });
-
-  it("작성자는 승인 단계로 건너뛸 수 없고, 서명은 한 번만 되며, 이미 확정된 버전의 상태를 임의로 되돌릴 수 없다", async () => {
-    const { project, doc } = await createProjectWithDoc(admin, "SDD");
-    const author = await person(admin, "AUTHOR", { projectId: project.id });
-    const version = (await author.call("post", `/documents/${doc.id}/versions`, { changeSummary: "확정" }).expect(201)).body;
-    await author.call("post", `/document-versions/${version.id}/workflow`, { toState: "APPROVED" }).expect(403);
-    const signer = (await author.call("post", `/document-versions/${version.id}/signers`, { role: "AUTHOR", name: "작성자" }).expect(201)).body;
-    await author.call("post", `/signers/${signer.id}/sign`).expect(201);
-    const again = await author.call("post", `/signers/${signer.id}/sign`);
-    expect([409, 422]).toContain(again.status);
-    const skip = await admin.post(`/document-versions/${version.id}/workflow`, { toState: "BASELINED" });
-    expect(skip.status).toBeGreaterThanOrEqual(400); // 단계를 건너뛰는 전이는 거절
   });
 });
 

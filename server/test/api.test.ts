@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { pool } from "../src/db";
-import { addTextBlock, Api, PNG_1X1, OVERRIDE_APPROVAL, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
+import { addTextBlock, Api, PNG_1X1, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
 
 let api: Api;
 beforeAll(async () => {
@@ -124,7 +124,7 @@ describe("블록과 리비전", () => {
   });
 });
 
-describe("문서 버전과 검토 워크플로우", () => {
+describe("문서 버전과 작성자·검토자·승인자", () => {
   async function confirmedVersion() {
     const { project, doc } = await createProjectWithDoc(api);
     const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
@@ -144,57 +144,40 @@ describe("문서 버전과 검토 워크플로우", () => {
     await api.delete(base).expect(409);
   });
 
-  it("DRAFTING → APPROVED는 되고, 다시 전이하면 409이며 문서 상태도 함께 APPROVED가 된다", async () => {
-    const { project, doc, version } = await confirmedVersion();
-    expect((await api.get(`/document-versions/${version.id}/workflow`).expect(200)).body.state).toBe("DRAFTING");
-
-    await api.post(`/document-versions/${version.id}/workflow`, OVERRIDE_APPROVAL).expect(201);
-    const again = await api.post(`/document-versions/${version.id}/workflow`, OVERRIDE_APPROVAL).expect(409);
-    expect(again.body.detail).toMatch(/전이할 수 없습니다/);
-
-    expect((await api.get(`/document-versions/${version.id}`).expect(200)).body.status).toBe("APPROVED");
-    const docs = (await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; status: string }[];
-    expect(docs.find((d) => d.id === doc.id)?.status).toBe("APPROVED");
-  });
-
-  it("서명자를 추가·서명·삭제할 수 있고 이미 서명한 서명자는 다시 서명할 수 없다", async () => {
-    const { version } = await confirmedVersion();
-    const signer = (await api.post(`/document-versions/${version.id}/signers`, { role: "AUTHOR", org: "OO연구소", name: "홍길동" }).expect(201)).body;
-    await api.post(`/signers/${signer.id}/sign`).expect(201);
-    await api.post(`/signers/${signer.id}/sign`).expect(409);
-    const list = (await api.get(`/document-versions/${version.id}/signers`).expect(200)).body as { signedDate: string | null }[];
-    expect(list[0].signedDate).toBeTruthy();
-
-    await api.delete(`/signers/${signer.id}`).expect(204);
-    expect((await api.get(`/document-versions/${version.id}/signers`).expect(200)).body).toEqual([]);
+  it("문서마다 작성자·검토자·승인자 명단을 두고, 확정하면 그때 명단이 그 버전에 고정된다", async () => {
+    const { project, doc } = await createProjectWithDoc(api);
+    const author = (await api.post(`/documents/${doc.id}/signers`, { role: "AUTHOR", org: "OO연구소", title: "책임", name: "홍길동" }).expect(201)).body;
+    await api.post(`/documents/${doc.id}/signers`, { role: "REVIEWER", name: "검토1" }).expect(201);
+    expect((await api.post(`/documents/${doc.id}/signers`, { role: "REVIEWER", name: "검토2" }).expect(201)).body.orderIndex).toBe(1);
+    await api.post(`/documents/${doc.id}/signers`, { role: "OWNER", name: "x" }).expect(422);
+    const v1 = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
+    expect(v1).not.toHaveProperty("status"); // 승인 상태는 없다
+    // 확정 뒤 문서 명단을 바꿔도 Ver 1.0의 명단은 그대로다
+    await api.patch(`/document-signers/${author.id}`, { name: "김철수" }).expect(200);
+    const fixed = (await api.get(`/document-versions/${v1.id}/signers`).expect(200)).body as { role: string; name: string }[];
+    expect(fixed.map((x) => `${x.role}:${x.name}`)).toEqual(["AUTHOR:홍길동", "REVIEWER:검토1", "REVIEWER:검토2"]);
+    const v2 = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "개정" }).expect(201)).body;
+    expect(((await api.get(`/document-versions/${v2.id}/signers`).expect(200)).body as { name: string }[]).map((x) => x.name)).toContain("김철수");
+    // 다른 문서의 명단은 따로다
+    await api.put(`/projects/${project.id}/documents`, [{ documentTypeCode: "SRS", status: "PLANNED" }]).expect(200);
+    const srs = ((await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((d) => d.documentTypeCode === "SRS")!;
+    expect((await api.get(`/documents/${srs.id}/signers`).expect(200)).body).toEqual([]);
+    await api.delete(`/document-signers/${author.id}`).expect(204);
+    await api.delete(`/document-signers/${author.id}`).expect(404);
+    // 확정하면 문서는 작성 중(승인 상태 없음)
+    expect(((await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; status: string }[]).find((d) => d.id === doc.id)!.status).toBe("DRAFTING");
   });
 });
 
-describe("베이스라인", () => {
-  it("대상 문서에 승인된 버전이 없으면 409이고 아무것도 만들어지지 않는다(롤백), 대상 문서가 없어도 409", async () => {
-    const { project, doc } = await createProjectWithDoc(api);
+describe("날짜 칸", () => {
+  it("DATE 칸(개정 일자)은 서버 시간대와 무관하게 그 날짜 그대로 돌아온다", async () => {
+    // pg 기본값은 DATE를 서버 시간대의 자정 Date로 바꿔, 한국 시각에서는 JSON으로 하루 앞당겨졌다(db.ts에서 문자열로 받는다).
+    const { doc } = await createProjectWithDoc(api);
     await api.post(`/documents/${doc.id}/versions`, { changeSummary: "초안" }).expect(201);
-    const res = await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT" }).expect(409);
-    expect(res.body.detail).toMatch(/승인된 버전이 없는 문서.*SDD/);
-    await api.post(`/projects/${project.id}/baselines`, { baselineType: "FUNCTIONAL" }).expect(409); // SSRS·SSDD를 고르지 않음
-    expect((await api.get(`/projects/${project.id}/baselines`).expect(200)).body).toEqual([]);
-  });
-
-  it("종류만 고르면 최신 승인 버전으로 만들어지고, 다시 설정하면 다음 차수가 생기며 예전 기록은 남는다", async () => {
-    const { project, doc } = await createProjectWithDoc(api);
-    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "초안" }).expect(201)).body;
-    await api.post(`/document-versions/${version.id}/workflow`, OVERRIDE_APPROVAL).expect(201);
-
-    const first = (await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT", note: "CDR" }).expect(201)).body;
-    expect(first).toMatchObject({ seq: 1, milestone: "CDR", note: "CDR", documents: [{ documentTypeCode: "SDD", versionId: version.id, versionNo: "Ver 1.0" }] });
-    const docs = (await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; status: string }[];
-    expect(docs.find((d) => d.id === doc.id)!.status).toBe("BASELINED");
-
-    const second = (await api.post(`/projects/${project.id}/baselines`, { baselineType: "DEVELOPMENT" }).expect(201)).body;
-    expect(second.id).not.toBe(first.id);
-    expect(second.seq).toBe(2);
-    expect(((await api.get(`/projects/${project.id}/baselines`).expect(200)).body as { seq: number }[]).map((b) => b.seq).sort()).toEqual([1, 2]);
-    expect((await api.get(`/baselines/${first.id}`).expect(200)).body).toMatchObject({ seq: 1, documents: [{ versionId: version.id }] });
+    const [v] = (await api.get(`/documents/${doc.id}/versions`).expect(200)).body as { revisionDate: string }[];
+    const today = (await pool.query(`SELECT current_date AS d`)).rows[0].d;
+    expect(v.revisionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(v.revisionDate).toBe(String(today).slice(0, 10));
   });
 });
 

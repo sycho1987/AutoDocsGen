@@ -172,17 +172,18 @@ describe("앞부분 조립", () => {
     expect(buildCoverHtml(base({ conceptImageUrl: "http://evil.example/x.png" }))).not.toContain("evil.example"); // 우리가 발급한 형식이 아니면 넣지 않는다
   });
 
-  it("경고 쪽은 같은 역할이 여럿이면 번호를 붙이고, 미서명은 표시하며, 하단 안내 박스는 없다", () => {
+  it("경고 쪽은 같은 역할이 여럿이면 번호를 붙이고, 일자 칸은 비워 두며(서명 절차 없음), 하단 안내 박스는 없다", () => {
     const signers = [
-      { role: "REVIEWER" as const, org: "A", dept: null, title: "담당자", name: "김", signedDate: "2026-09-29" },
-      { role: "REVIEWER" as const, org: "B", dept: null, title: "담당자", name: "이", signedDate: null },
+      { role: "REVIEWER" as const, org: "A", dept: null, title: "담당자", name: "김" },
+      { role: "REVIEWER" as const, org: "B", dept: null, title: "담당자", name: "이" },
     ];
     const html = buildWarningHtml(signers);
     expect(html).toContain("검토자1");
     expect(html).toContain("검토자2");
     expect(html).toContain("작성자 :"); // 없으면 (미지정) 한 줄
     expect(html).toContain("(미지정)");
-    expect(html).toContain("(미서명)");
+    expect(html).toContain("일 자 :</span>");
+    expect(html).not.toContain("미서명");
     expect(html).not.toContain("sig-note");
     expect(html).not.toContain("여러명일 경우");
   });

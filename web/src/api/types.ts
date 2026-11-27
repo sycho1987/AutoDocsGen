@@ -23,10 +23,10 @@ export interface Project {
   skippedMilestones: string[];
   createdAt: string;
   updatedAt: string;
-  /** 프로젝트 목록에서만 내려오는 작성 진도(%)와 작성 대상·승인 문서 수 */
+  /** 프로젝트 목록에서만 내려오는 작성 진도(%)와 작성 대상·확정 문서 수 */
   progressPercent?: number;
   documentCount?: number;
-  approvedCount?: number;
+  confirmedCount?: number;
 }
 
 export interface DocumentTypeTemplate {
@@ -41,13 +41,8 @@ export interface DocumentTypeTemplate {
   displayOrder: number;
 }
 
-export type ProjectDocumentStatus =
-  | "TAILORED_OUT"
-  | "PLANNED"
-  | "DRAFTING"
-  | "REVIEW"
-  | "APPROVED"
-  | "BASELINED";
+/** 문서 상태: 제외·계획·작성 중(승인 절차 없음). 확정 여부는 버전으로 본다. */
+export type ProjectDocumentStatus = "TAILORED_OUT" | "PLANNED" | "DRAFTING";
 
 export interface ProjectDocument {
   id: string;
@@ -59,6 +54,8 @@ export interface ProjectDocument {
   tailoringNote: string | null;
   tailoringSubstitute: string | null;
   mergedIntoDocumentId: string | null;
+  /** 가장 최근에 확정한 버전 번호(확정한 적 없으면 null, 목록에서만) */
+  latestVersionNo?: string | null;
 }
 
 export interface Device {
@@ -67,6 +64,8 @@ export interface Device {
   name: string;
   drawingNo: string | null;
   partNo: string | null;
+  /** 용도(SPS 디바이스 목록) */
+  purpose: string | null;
   /** 식별자(요구사항·설계·시험)에 쓰는 CSCI 약어. 없으면 장비 식별자의 첫 마디(lib/identifiers.ts) */
   idCode: string | null;
   /** 하드웨어 패밀리 트리의 상위 장비 id. 최상위면 null */
@@ -167,7 +166,6 @@ export interface ProjectDocumentDetail extends ProjectDocument {
   removedSections: SectionTailoringRecord[];
 }
 
-export type DocumentVersionStatus = "DRAFT" | "IN_REVIEW" | "APPROVED" | "BASELINED";
 
 export interface DocumentVersion {
   id: string;
@@ -176,40 +174,22 @@ export interface DocumentVersion {
   revisionDate: string;
   changeSummary: string | null;
   relatedBasis: string | null;
-  status: DocumentVersionStatus;
 }
 
 export type SignerRole = "AUTHOR" | "REVIEWER" | "APPROVER";
 
+/** 작성자·검토자·승인자 명단의 한 사람(문서 명단 또는 확정 버전에 고정된 명단). 승인·서명 절차는 없다. */
 export interface DocumentVersionSigner {
   id: string;
-  documentVersionId: string;
   role: SignerRole;
   orderIndex: number;
   org: string | null;
   dept: string | null;
   title: string | null;
   name: string;
-  signedDate: string | null;
 }
 
-export type ReviewState =
-  | "DRAFTING"
-  | "REVIEW_REQUESTED"
-  | "AGENCY_REVIEW"
-  | "REVIEW_MEETING"
-  | "RESULT_REFLECTED"
-  | "APPROVED"
-  | "NOTIFIED";
 
-export interface ReviewWorkflowState {
-  id: string;
-  entityType: "DOCUMENT_VERSION" | "CR";
-  entityId: string;
-  state: ReviewState;
-  transitionedAt: string;
-  comment: string | null;
-}
 
 export interface ExportJob {
   id: string;
@@ -234,7 +214,8 @@ export interface User {
   mustChangePassword?: boolean;
 }
 
-export type UserRole = "AUTHOR" | "REVIEWER" | "APPROVER" | "COMMITTEE_MEMBER" | "REQUESTER" | "ADMIN";
+/** 작성(AUTHOR)·보기(REVIEWER)·관리자. 승인자·위원·요청자 역할은 없다. */
+export type UserRole = "AUTHOR" | "REVIEWER" | "ADMIN";
 
 /** 사용자 관리 화면의 한 행(관리자 전용 API) */
 export interface ManagedUser {
@@ -252,7 +233,7 @@ export interface ManagedUser {
   createdAt: string;
 }
 
-export type Capability = "READ" | "EDIT" | "CREATE_PROJECT" | "VERSION_CONFIRM" | "SIGNERS_MANAGE" | "SIGN" | "APPROVE" | "CR_CREATE" | "CR_DECIDE" | "CR_OPINION";
+export type Capability = "READ" | "EDIT" | "CREATE_PROJECT";
 
 /** 이 프로젝트에서 내 역할과 권한 */
 export interface ProjectAccess {
@@ -304,7 +285,7 @@ export interface CheckFinding {
   chapterNo?: string;
 }
 
-/** 작성 규칙 점검 결과 — ERROR는 승인을 막고(관리자 예외 가능), WARNING/INFO는 알려 주기만 한다. */
+/** 작성 규칙 점검 결과 — ERROR는 고쳐야 할 것, WARNING/INFO는 알려 주기만 한다(어느 것도 확정을 막지 않는다). */
 export interface CheckResult {
   mode: "VERSION" | "LIVE";
   findings: CheckFinding[];
@@ -375,7 +356,8 @@ export interface ProjectProgress {
   percent: number;
   documents: DocumentProgress[];
   documentCount: number;
-  approvedCount: number;
+  /** 버전을 한 번 이상 확정한 문서 수 */
+  confirmedCount: number;
 }
 
 /** 프로젝트 홈 개요: 문서별 작성 규칙 점검 건수 */
@@ -427,78 +409,4 @@ export interface HwpImportPlan {
   requirements: { id: string; name: string; category: string; deviceId: string | null; status: "new" | "exists" | "conflict" }[];
   warnings: string[];
   added?: { units: number; requirements: number };
-}
-
-// ---- 형상관리(서버 services/configBaselines.ts, services/changeRequests.ts) ----
-export type BaselineType = "FUNCTIONAL" | "DEVELOPMENT" | "PRODUCT";
-
-export interface BaselineDocument {
-  documentId: string;
-  documentTypeCode: string;
-  deviceName: string | null;
-  versionId: string;
-  versionNo: string;
-}
-
-export interface ConfigBaseline {
-  id: string;
-  baselineType: BaselineType;
-  seq: number;
-  milestone: string | null;
-  note: string | null;
-  approvedDate: string | null;
-  createdAt: string;
-  createdByName: string | null;
-  documents: BaselineDocument[];
-}
-
-export type CrStatus = "REQUESTED" | "UNDER_REVIEW" | "APPROVED" | "CONDITIONAL" | "REJECTED" | "REFLECTED";
-export type CrControlClass = "CLASS1_TECHNICAL" | "CLASS2_TECHNICAL" | "SPEC_RELAXATION" | "EXEMPTION";
-
-export interface ChangeRequest {
-  crNo: string;
-  category: string | null;
-  requestDate: string;
-  requesterName: string | null;
-  controlClass: CrControlClass;
-  priority: "URGENT" | "NORMAL";
-  title: string;
-  purpose: string | null;
-  reason: string | null;
-  status: CrStatus;
-}
-
-export interface ChangeDetailItem {
-  id: string;
-  targetDocumentId: string;
-  documentTypeCode: string;
-  deviceName: string | null;
-  sectionRef: string | null;
-  beforeContent: string | null;
-  afterContent: string | null;
-}
-
-export interface ChangeImpactAnalysis {
-  performanceImpact: string | null;
-  costImpact: string | null;
-  scheduleImpact: string | null;
-  logisticsImpact: string | null;
-  otherImpact: string | null;
-  overallOpinion: string | null;
-  conclusion: string | null;
-}
-
-export interface ChangeRequestDetail extends ChangeRequest {
-  events: { fromStatus: string | null; toStatus: CrStatus; comment: string | null; createdAt: string; actorName: string | null }[];
-  detailItems: ChangeDetailItem[];
-  impactAnalysis: ChangeImpactAnalysis | null;
-  decisions: { id: string; meetingDate: string | null; decision: string; decisionNote: string | null }[];
-  versions: { versionId: string; versionNo: string; documentId: string; documentTypeCode: string; deviceName: string | null }[];
-}
-
-export interface ChangeControl {
-  controlLevel: ControlLevel;
-  baselined: boolean;
-  required: boolean;
-  candidates: { crNo: string; title: string; status: CrStatus; targetsDocument: boolean }[];
 }

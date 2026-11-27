@@ -1,71 +1,51 @@
 import { useState } from "react";
 import { api } from "../../api/client";
-import type { DocumentVersion, DocumentVersionSigner, ExportJob, ReviewWorkflowState, SignerRole } from "../../api/types";
+import type { DocumentVersion, DocumentVersionSigner, ExportJob, SignerRole } from "../../api/types";
 import type { EditorDeps } from "./editorDeps";
 import type { SignerDraft } from "./SignerManagementPanel";
 
-// 문서 편집기의 버전 상태와 동작: 버전 확정·승인 단계·서명자·미리보기·PDF 내보내기.
+// 문서 편집기의 버전 상태와 동작: 버전 확정, 작성자·검토자·승인자 명단(문서마다, 확정하면 그 버전에 고정), 미리보기·PDF 내보내기.
+// 승인·서명 절차는 없다.
 export function useVersions(d: EditorDeps) {
   const [versions, setVersions] = useState<DocumentVersion[] | null>(null);
-  const [workflow, setWorkflow] = useState<ReviewWorkflowState | null>(null);
   const [signers, setSigners] = useState<DocumentVersionSigner[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [exportJob, setExportJob] = useState<ExportJob | null>(null);
-  const [overrideReason, setOverrideReason] = useState("");
   const latestVersion = versions?.[0] ?? null;
 
   async function reloadVersions() {
     if (!d.documentId) return;
-    const vs = await api.get<DocumentVersion[]>(`/documents/${d.documentId}/versions`);
+    const [vs, ss] = await Promise.all([
+      api.get<DocumentVersion[]>(`/documents/${d.documentId}/versions`),
+      api.get<DocumentVersionSigner[]>(`/documents/${d.documentId}/signers`),
+    ]);
     setVersions(vs);
-    const latest = vs[0];
-    if (latest) {
-      setWorkflow(await api.get<ReviewWorkflowState>(`/document-versions/${latest.id}/workflow`));
-      setSigners(await api.get<DocumentVersionSigner[]>(`/document-versions/${latest.id}/signers`));
-    } else {
-      setWorkflow(null);
-      setSigners([]);
-    }
+    setSigners(ss);
   }
 
   return {
     versions,
-    workflow,
     signers,
     latestVersion,
     previewHtml,
     setPreviewHtml,
     exportJob,
-    overrideReason,
-    setOverrideReason,
     reloadVersions,
 
-    confirmVersion(changeSummary: string, changeRequestNos: string[] = []) {
+    confirmVersion(changeSummary: string) {
       if (!d.documentId) return;
       return d.run(async () => {
-        await api.post(`/documents/${d.documentId}/versions`, { changeSummary, changeRequestNos: changeRequestNos.length ? changeRequestNos : undefined });
+        await api.post(`/documents/${d.documentId}/versions`, { changeSummary });
         await reloadVersions();
         await d.reloadDetail();
         d.setNotice("새 버전을 확정했습니다.");
       });
     },
 
-    // 점검 오류가 있으면 서버가 승인을 막는다. 엄격 프로젝트는 관리자가 overrideReason(예외 승인 사유)을 함께 보내 승인하고,
-    // 유연 프로젝트는 오류를 확인했다는 표시(acknowledgeChecks)를 보내면 승인 권한자가 승인한다.
-    advanceWorkflow(toState: string, reason?: string, acknowledgeChecks?: boolean) {
-      if (!latestVersion) return;
-      return d.run(async () => {
-        await api.post(`/document-versions/${latestVersion.id}/workflow`, { toState, overrideReason: reason, acknowledgeChecks });
-        setOverrideReason("");
-        await reloadVersions();
-        await d.reloadDetail();
-      });
-    },
-
     addSigner(role: SignerRole, draft: SignerDraft) {
-      if (!latestVersion) return;
+      if (!d.documentId) return;
       return d.run(async () => {
-        await api.post(`/document-versions/${latestVersion.id}/signers`, {
+        await api.post(`/documents/${d.documentId}/signers`, {
           role,
           org: draft.org || undefined,
           dept: draft.dept || undefined,
@@ -78,19 +58,12 @@ export function useVersions(d: EditorDeps) {
 
     deleteSigner(signerId: string) {
       return d.run(async () => {
-        await api.delete(`/signers/${signerId}`);
+        await api.delete(`/document-signers/${signerId}`);
         await reloadVersions();
       });
     },
 
-    signSigner(signerId: string) {
-      return d.run(async () => {
-        await api.post(`/signers/${signerId}/sign`);
-        await reloadVersions();
-      });
-    },
-
-    // base: 확정 버전이면 `/document-versions/:id`, 작성 중인 내용이면 `/documents/:id`(확정·검토·승인 없이 쓸 수 있다)
+    // base: 확정 버전이면 `/document-versions/:id`, 작성 중인 내용이면 `/documents/:id`(확정 없이 쓸 수 있다)
     openPreview(base: string) {
       return d.run(async () => {
         setPreviewHtml(await api.getText(`${base}/preview`));

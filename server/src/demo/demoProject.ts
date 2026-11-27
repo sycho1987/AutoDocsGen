@@ -2,12 +2,13 @@ import { closeDiagramRenderer, renderMermaid, svgToPng } from "../services/diagr
 
 // 시연용 샘플 프로젝트 "해안감시체계 시연"을 만든다.
 // 검토회의(마일스톤) 흐름대로 진행된 사업을 흉내 낸다: 착수 → SRR → SFR → SSR → PDR을 마쳤고 지금은 CDR을 준비하는 중이다.
-//  - 회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·SDD·IDD), 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
+//  - 회의마다 그때 확정하는 문서를 Ver 1.0으로 확정하고(SDP·SSRS·SSDD·SRS·SDD·IDD), 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
 //  - PDR 뒤의 변경(CSU 등록과 CSU 할당, 요구사항 1건 수정·1건 추가)은 기준선 비교와 "작성 중" 문서로 보인다.
 //  - 검토회의 준비도는 일부러 회의마다 다르게 둔다: SRR·PDR 준비됨, SFR·SSR 경고(하드웨어만 해당하는 체계 요구사항),
 //    CDR 경고(CSC에만 할당된 요구사항 2건), TRR 미비(시험이 없는 요구사항, 절차를 아직 적지 않은 시험).
 //  - 산출물은 실제로 고르는 범위로 테일러링한다(DBDD는 SDD에 포함, 운용 단계 문서는 제외). SPS·SIP·SIG는 작성 전이다.
-//  - 역할별 데모 사용자(작성자·검토자 2·승인자·위원·요청자)를 만들어 참여자로 등록하고, 서명자는 이들의 프로필로 채운다.
+//  - 데모 사용자 4명(작성 1, 보기 3)을 참여자로 등록하고, 문서마다 작성자·검토자·승인자 명단을 이들의 프로필로 채운다.
+//    체계 문서(SSRS·SSDD)와 SW 문서는 검토자를 다르게 둔다(문서마다 명단이 다를 수 있음을 보인다).
 //  - HTTP로 서버 API를 호출하므로 서버의 모든 규칙(식별자 자동 부여, 자동 생성 절·표·도식, 점검)을 그대로 거친다.
 //  - 다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다. 확정·기준선의 날짜는 실행한 날이다(일정표의 회의 날짜와 다르다).
 
@@ -48,20 +49,20 @@ export const DEMO_USER_PASSWORD = "demo-pass-1234";
 interface DemoUser {
   email: string;
   name: string;
-  role: "AUTHOR" | "REVIEWER" | "APPROVER" | "COMMITTEE_MEMBER" | "REQUESTER";
+  /** 작성(AUTHOR) 또는 보기(REVIEWER) — 역할별 권한은 이 둘뿐이다(permissions.ts) */
+  role: "AUTHOR" | "REVIEWER";
   affiliation: string;
   department: string;
   jobTitle: string;
-  /** 서명자로 등록할 역할(없으면 서명하지 않는다) */
+  /** 문서 명단에 넣을 역할(없으면 넣지 않는다). docs가 있으면 그 문서들에만 넣는다 */
   signs?: "AUTHOR" | "REVIEWER" | "APPROVER";
+  docs?: readonly string[];
 }
 export const DEMO_USERS: DemoUser[] = [
   { email: "css.author@example.com", name: "윤작성", role: "AUTHOR", affiliation: "(주)가상시스템", department: "체계SW팀", jobTitle: "책임연구원", signs: "AUTHOR" },
-  { email: "css.reviewer1@example.com", name: "서검토", role: "REVIEWER", affiliation: "(주)가상시스템", department: "품질경영팀", jobTitle: "선임연구원", signs: "REVIEWER" },
-  { email: "css.reviewer2@example.com", name: "오검토", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "사무관", signs: "REVIEWER" },
-  { email: "css.approver@example.com", name: "강승인", role: "APPROVER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "팀장", signs: "APPROVER" },
-  { email: "css.committee@example.com", name: "임위원", role: "COMMITTEE_MEMBER", affiliation: "국방기술품질원", department: "SW품질팀", jobTitle: "선임연구원" },
-  { email: "css.requester@example.com", name: "조요청", role: "REQUESTER", affiliation: "해군본부", department: "전력과", jobTitle: "소령" },
+  { email: "css.reviewer1@example.com", name: "서검토", role: "REVIEWER", affiliation: "(주)가상시스템", department: "품질경영팀", jobTitle: "선임연구원", signs: "REVIEWER", docs: ["SDP", "SRS", "SDD", "IDD", "STD", "SCS", "SPS", "SIP", "SIG"] },
+  { email: "css.reviewer2@example.com", name: "오검토", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "사무관", signs: "REVIEWER", docs: ["SSRS", "SSDD", "SDP"] },
+  { email: "css.approver@example.com", name: "강승인", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "팀장", signs: "APPROVER" },
 ];
 
 // ---------------- 가상 체계 ----------------
@@ -89,6 +90,17 @@ export const DEMO_CSCIS = [
       ["운용 통제 CSC", ["명령 입력 CSU", "권한 확인 CSU"]],
     ],
   },
+] as const;
+
+// 탑재 SW 목록(CDR 준비 중에 SCS 4장과 함께 적는다): 디바이스 정보와 외부 라이브러리. 산출 파일 목록은 제품 단계(SPS)라 아직 없다.
+const DEVICE_INFO: Record<string, { purpose: string; drawingNo: string; partNo: string }> = {
+  "CSS-SRV": { purpose: "센서 자료 융합·위협 판단·자료 관리", drawingNo: "CSS-D-1001", partNo: "CSS-P-1001" },
+  "CSS-CON": { purpose: "상황 표시·운용 통제", drawingNo: "CSS-D-2001", partNo: "CSS-P-2001" },
+};
+const EXTERNAL_LIBRARIES = [
+  { name: "실시간 운영체제", version: "7.1", libraryType: "COMMERCIAL", origin: "FOREIGN", swKind: "OS", manufacturer: "가상OS사", language: "C", supplier: "(주)가상유통", supplyForm: "바이너리", deviceIds: ["CSS-SRV", "CSS-CON"] },
+  { name: "자료 저장 DBMS", version: "15", libraryType: "OPEN_SOURCE", origin: "FOREIGN", swKind: "DBMS", language: "C", license: "PostgreSQL License", supplyForm: "소스", deviceIds: ["CSS-SRV"] },
+  { name: "전자지도 엔진", version: "3.2", libraryType: "GOVERNMENT_FURNISHED", origin: "DOMESTIC", swKind: "LIBRARY", language: "C++", supplier: "관급", supplyForm: "바이너리", deviceIds: ["CSS-CON"] },
 ] as const;
 
 type Method = "DEMO" | "TEST" | "ANALYSIS" | "INSPECTION";
@@ -348,14 +360,16 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
     if (!block) block = await api.post(`/sections/${sec.id}/blocks`, { blockType: "TABLE", scope: "LOCAL", orderIndex: 90 });
     await api.post(`/blocks/${block.id}/revisions`, { payload: { caption, columns, rows } });
   };
-  // 검토회의에서 문서를 확정한다: Ver 1.0 확정 → 서명(데모 사용자 프로필) → 승인
-  const confirm = async (code: string, changeSummary: string) => {
-    const version = await api.post(`/documents/${docOf(code).id}/versions`, { changeSummary });
-    for (const u of DEMO_USERS.filter((x) => x.signs)) {
-      const signer = await api.post(`/document-versions/${version.id}/signers`, { role: u.signs, org: u.affiliation, dept: u.department, title: u.jobTitle, name: u.name });
-      await api.post(`/signers/${signer.id}/sign`);
+  // 문서마다 작성자·검토자·승인자 명단(데모 사용자 프로필). 확정하면 그 버전에 고정된다.
+  const signersOf = async (code: string) => {
+    for (const u of DEMO_USERS.filter((x) => x.signs && (!x.docs || x.docs.includes(code)))) {
+      await api.post(`/documents/${docOf(code).id}/signers`, { role: u.signs, org: u.affiliation, dept: u.department, title: u.jobTitle, name: u.name });
     }
-    await api.post(`/document-versions/${version.id}/workflow`, { toState: "APPROVED", comment: changeSummary });
+  };
+  for (const d of docs.filter((x) => x.status !== "TAILORED_OUT")) await signersOf(d.documentTypeCode);
+  // 검토회의에서 문서를 확정한다(Ver 1.0)
+  const confirm = async (code: string, changeSummary: string) => {
+    await api.post(`/documents/${docOf(code).id}/versions`, { changeSummary });
   };
 
   // 1) 착수: SDP 확정
@@ -461,6 +475,8 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
   await api.patch(`/projects/${P}/requirements/${encodeURIComponent(reqId.get(ADDED_AFTER_PDR.key)!)}`, {
     designOverview: ADDED_AFTER_PDR.overview, designDecisions: ADDED_AFTER_PDR.decisions!.join("\n"), allocatedUnitIds: ADDED_AFTER_PDR.csus!.map((n) => csuId.get(n)!),
   });
+  for (const [id, info] of Object.entries(DEVICE_INFO)) await api.patch(`/projects/${P}/devices/${id}`, info);
+  for (const lib of EXTERNAL_LIBRARIES) await api.post(`/projects/${P}/external-libraries`, lib);
   await fillDoc("SCS");
   log(`CDR 준비: CSU ${csuId.size}, CSU 할당, 요구사항 수정 1·추가 1`);
 

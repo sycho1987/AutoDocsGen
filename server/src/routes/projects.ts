@@ -56,7 +56,7 @@ projectsRouter.get("/", asyncHandler(async (req, res) => {
   const withProgress = await Promise.all(
     rows.map(async (p: { id: string }) => {
       const pr = await loadProjectProgress(p.id);
-      return { ...toProject(p as { id: string; skippedMilestones?: string | null }), progressPercent: pr.percent, documentCount: pr.documentCount, approvedCount: pr.approvedCount };
+      return { ...toProject(p as { id: string; skippedMilestones?: string | null }), progressPercent: pr.percent, documentCount: pr.documentCount, confirmedCount: pr.confirmedCount };
     })
   );
   res.json(withProgress);

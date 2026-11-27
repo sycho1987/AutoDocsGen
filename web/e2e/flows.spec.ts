@@ -224,7 +224,7 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toBeVisible();
 });
 
-test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 필수이며, 열지 않는 회의를 빼고, 점검 오류는 확인 후 승인한다", async () => {
+test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 필수이며, 열지 않는 회의를 뺀다", async () => {
   const home = page.url();
   await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
   await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
@@ -251,18 +251,6 @@ test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD�
   await page.getByRole("group", { name: "열지 않는 검토회의" }).getByLabel(/^SRR/).check();
   await expect(readiness.getByRole("button", { name: /^SRR/ })).toHaveCount(0);
   await expect(readiness.getByRole("button", { name: /^SSR/ })).toBeVisible();
-
-  // 점검 오류가 있어도 확인한 뒤 승인한다(관리자 예외 승인 사유 없이).
-  await openTab(page, "문서");
-  await page.getByRole("row", { name: /SDD/ }).getByRole("link", { name: "편집기 열기" }).click();
-  await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
-  await page.locator(".modal-panel input.input").first().fill("E2E 유연 제정");
-  await page.getByRole("button", { name: "버전 확정", exact: true }).click();
-  await expect(page.getByText(/점검 오류 \d+건이 있습니다. 유연 프로젝트이므로/)).toBeVisible();
-  await expect(page.getByPlaceholder("예외 승인 사유 (필수)")).toHaveCount(0);
-  await page.getByRole("button", { name: "오류 확인 후 승인" }).click();
-  await expect(page.locator(".step.current")).toHaveText("APPROVED");
-  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
   await page.goto(home);
   await openTab(page, "문서");
@@ -576,7 +564,7 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   await page.goto(backTo);
 });
 
-test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF·한글로 내보낼 수 있다", async () => {
+test("확정 전에도 작성 중인 문서를 미리보기·PDF·한글로 내보낼 수 있다", async () => {
   await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
   const dialog = page.getByRole("dialog", { name: "미리보기 · 내보내기" });
   // 확정한 버전이 없어도 막히지 않고, 기본 대상은 "지금 작성 중인 내용"이다.
@@ -595,35 +583,25 @@ test("확정·검토·승인 전에도 작성 중인 문서를 미리보기·PDF
   await dialog.getByRole("button", { name: "닫기" }).click();
 });
 
-test("버전을 확정하면 점검 결과가 나오고, 점검 오류가 있으면 관리자만 사유를 남겨 예외 승인할 수 있다", async () => {
-  await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
-  await page.locator(".modal-panel input.input").first().fill("E2E 신규 제정");
-  await page.getByRole("button", { name: "버전 확정", exact: true }).click();
-  await expect(page.getByText("새 버전을 확정했습니다.")).toBeVisible();
-  await expect(page.locator(".modal-panel").getByText("Ver 1.0")).toBeVisible();
-
-  // 확정 버전 점검: 서명자·기관명 등 오류가 있어 일반 승인 버튼은 나오지 않는다.
-  await expect(page.locator(".modal-panel").getByText("확정 버전 점검")).toBeVisible();
-  await expect(page.locator(".modal-panel").getByText(/작성관리기관명이 비어 있습니다/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
-  await expect(page.getByText(/점검 오류 \d+건이 있어 승인할 수 없습니다/)).toBeVisible();
-
-  const override = page.getByRole("button", { name: "예외 승인" });
-  await expect(override).toBeDisabled();
-  await page.getByPlaceholder("예외 승인 사유 (필수)").fill("E2E: 협의 후 보완 예정");
-  await override.click();
-  await expect(page.locator(".step.current")).toHaveText("APPROVED");
-  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
-});
-
-test("서명자를 등록하고 서명할 수 있다", async () => {
+test("작성자·검토자·승인자는 문서마다 적고, 버전을 확정하면 그 버전에 고정된다(승인·서명 절차 없음)", async () => {
+  // 명단은 확정 전에도 적는다. 서명 버튼은 없다.
   await page.getByRole("button", { name: "작성자 · 검토자 · 승인자 관리" }).click();
   const authorColumn = page.locator(".signer-column", { hasText: "작성자" });
   await authorColumn.getByPlaceholder("성명").fill("홍길동");
   await authorColumn.getByRole("button", { name: "+ 추가" }).click();
   await expect(authorColumn.getByText("홍길동")).toBeVisible();
-  await authorColumn.getByRole("button", { name: "서명" }).click();
-  await expect(authorColumn.getByText(/서명완료/)).toBeVisible();
+  await expect(page.locator(".modal-panel").getByRole("button", { name: "서명" })).toHaveCount(0);
+  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
+
+  // 점검 오류가 있어도 확정할 수 있고, 승인 단계는 없다.
+  await page.getByRole("button", { name: "제개정 관리" }).click();
+  await expect(page.locator(".modal-panel").getByText("작성 중인 내용 점검")).toBeVisible();
+  await expect(page.locator(".modal-panel").getByText(/작성관리기관명이 비어 있습니다/)).toBeVisible();
+  await page.locator(".modal-panel input.input").first().fill("E2E 신규 제정");
+  await page.getByRole("button", { name: "버전 확정", exact: true }).click();
+  await expect(page.getByText("새 버전을 확정했습니다.")).toBeVisible();
+  await expect(page.locator(".modal-panel").getByText("Ver 1.0")).toBeVisible();
+  await expect(page.locator(".modal-panel").getByRole("button", { name: /승인/ })).toHaveCount(0);
   await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 });
 
@@ -939,6 +917,9 @@ test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리�
   await expect(block.locator(".diagram-view svg")).toContainText("HW 하위");
 });
 
+// 구성·요구사항 탭의 CSCI/장비 목록 카드(같은 탭의 탑재 SW 목록에도 디바이스 행이 있다)
+const devCard = (p: Page) => p.locator(".card", { has: p.getByRole("heading", { name: "CSCI/장비 목록" }) }).last();
+
 test("잘못 등록한 CSCI/장비를 삭제할 수 있다(딸린 데이터가 있으면 확인을 거친다)", async () => {
   const projectId = page.url().match(/projects\/([^/]+)\//)![1];
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
@@ -948,7 +929,7 @@ test("잘못 등록한 CSCI/장비를 삭제할 수 있다(딸린 데이터가 �
 
   await page.goto(`/projects/${projectId}?tab=config`);
   await page.getByRole("button", { name: "CSCI/장비 목록 편집" }).click();
-  const row = page.getByRole("row", { name: /WRONG-1/ });
+  const row = devCard(page).getByRole("row", { name: /WRONG-1/ });
   await expect(row).toBeVisible();
   const dialogs: string[] = [];
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.accept(); });
@@ -971,10 +952,10 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
   await page.getByRole("button", { name: "TYPO-1 수정" }).click();
   await page.getByLabel("TYPO-1 식별자 수정").fill("HDEV-FIX");
   await page.getByLabel("TYPO-1 이름 수정").fill("바로잡은 장비");
-  await page.getByRole("row", { name: /TYPO-1/ }).getByRole("button", { name: "저장", exact: true }).click();
-  const row = page.getByRole("row", { name: /HDEV-FIX/ });
+  await devCard(page).getByRole("row", { name: /TYPO-1/ }).getByRole("button", { name: "저장", exact: true }).click();
+  const row = devCard(page).getByRole("row", { name: /HDEV-FIX/ });
   await expect(row).toContainText("바로잡은 장비");
-  await expect(page.getByRole("row", { name: /TYPO-1/ })).toHaveCount(0);
+  await expect(devCard(page).getByRole("row", { name: /TYPO-1/ })).toHaveCount(0);
 
   // CSC/CSU 등록 → 수정 → 삭제
   await row.getByRole("button", { name: "CSC/CSU 구성" }).click();
@@ -1188,59 +1169,67 @@ test("접근 통제: 참여자만 프로젝트를 보고, 검토자는 읽기 �
   await expect(page.getByRole("row", { name: /참여자 추가/ }).first()).toBeVisible();
 });
 
-test("형상관리: 기준선을 설정하고, 변경요청을 승인하면 기준선 문서의 새 버전에 근거로 골라 확정하며, 변경요청은 반영된다", async () => {
-  // 준비(API): SDD만 고른 엄격 프로젝트, SDD Ver 1.0 승인
+test("탑재 SW 목록: 디바이스 정보와 외부 라이브러리·산출 파일을 화면에서 적으면 SPS 표가 만들어지고, 별첨1-17 엑셀을 받는다", async () => {
+  // 준비(API): SPS를 고르고 디바이스 둘
   await page.goto("/");
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
   const headers = { authorization: `Bearer ${token}` };
   const call = async (method: "post" | "put", path: string, data: unknown) => (await page.request[method](`/api/v1${path}`, { headers, data })).json();
-  const project = (await call("post", "/projects", { name: "E2E 형상 사업" })) as { id: string };
-  await call("put", `/projects/${project.id}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }]);
+  const project = (await call("post", "/projects", { name: "E2E 탑재SW 사업" })) as { id: string };
+  await call("put", `/projects/${project.id}/documents`, [{ documentTypeCode: "SPS", status: "PLANNED" }]);
+  const devA = `E2E-SRV-${Date.now()}`;
+  const devB = `E2E-CON-${Date.now()}`;
+  await call("post", `/projects/${project.id}/devices`, { id: devA, name: "E2E 운용 서버" });
+  await call("post", `/projects/${project.id}/devices`, { id: devB, name: "E2E 운용 콘솔" });
+
+  await page.goto(`/projects/${project.id}?tab=config`);
+  const card = page.locator("section", { has: page.getByRole("heading", { name: "탑재 SW 목록" }) });
+  await expect(card).toBeVisible();
+
+  // 디바이스 정보(용도·도면번호·부품번호)
+  await card.getByLabel("E2E 운용 서버 용도").fill("표적 처리");
+  await card.getByLabel("E2E 운용 서버 도면번호").fill("D-100");
+  await card.getByRole("button", { name: "디바이스 정보 저장" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "디바이스 1개의 정보를 저장했습니다." })).toBeVisible();
+
+  // 외부 라이브러리 하나를 두 디바이스에 적용
+  await card.getByRole("button", { name: "+ 외부 라이브러리" }).click();
+  const libDialog = page.getByRole("dialog", { name: "외부 라이브러리 추가" });
+  await libDialog.getByLabel("소프트웨어명 (필수)").fill("E2E RTOS");
+  await libDialog.getByLabel("버전", { exact: true }).fill("7.1");
+  await libDialog.getByLabel("외산구분").selectOption("FOREIGN");
+  await libDialog.getByRole("checkbox", { name: /E2E 운용 서버/ }).check();
+  await libDialog.getByRole("checkbox", { name: /E2E 운용 콘솔/ }).check();
+  await libDialog.getByRole("button", { name: "저장" }).click();
+  const libRow = card.getByRole("row", { name: /E2E RTOS/ });
+  await expect(libRow).toContainText("lib-001");
+  await expect(libRow).toContainText(devA);
+  await expect(libRow).toContainText(devB);
+
+  // 산출 파일 한 줄(실행 파일)
+  await card.getByLabel("디바이스", { exact: true }).selectOption(devA);
+  await card.getByRole("button", { name: "+ 파일" }).click();
+  const fileDialog = page.getByRole("dialog", { name: "파일 추가" });
+  await fileDialog.getByLabel("파일명 (필수)").fill("e2e_app.exe");
+  await fileDialog.getByLabel("크기(Byte)").fill("12x");
+  await expect(fileDialog.getByRole("button", { name: "저장" })).toBeDisabled();
+  await fileDialog.getByLabel("크기(Byte)").fill("2048");
+  await fileDialog.getByRole("button", { name: "저장" }).click();
+  await expect(card.getByRole("row", { name: /e2e_app\.exe/ })).toContainText("2,048");
+  // 파일 저장(그 뒤 표 갱신)이 끝난 뒤 문서로 간다: 목록이 다시 읽혀 행이 보이면 끝난 것이다.
+
+  // 별첨1-17 엑셀
+  const [xlsx] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: /체계 탑재 SW 목록\(별첨1-17\) 엑셀/ }).click()]);
+  expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+
+  // SPS 2장·2.1에 자동 생성 표
   const docs = (await (await page.request.get(`/api/v1/projects/${project.id}/documents`, { headers })).json()) as { id: string; documentTypeCode: string }[];
-  const sdd = docs.find((d) => d.documentTypeCode === "SDD")!.id;
-  const v1 = (await call("post", `/documents/${sdd}/versions`, { changeSummary: "신규 제정" })) as { id: string };
-  await call("post", `/document-versions/${v1.id}/workflow`, { toState: "APPROVED", overrideReason: "E2E" });
-
-  // 형상 탭: 개발 기준선 설정
-  await page.goto(`/projects/${project.id}?tab=cm`);
-  await expect(page.getByRole("heading", { name: "형상 기준선" })).toBeVisible();
-  await page.getByLabel("종류").selectOption("DEVELOPMENT");
-  await page.getByRole("button", { name: "기준선 설정" }).click();
-  await expect(page.getByRole("cell", { name: "개발 기준선 1차" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "SDD Ver 1.0" })).toBeVisible();
-
-  // 변경요청 등록 → 세부내역(SDD) → 사전검토 → 승인
-  await page.getByRole("button", { name: "+ 변경요청" }).click();
-  await page.getByLabel("제목 (필수)").fill("E2E 표적 갱신 주기 변경");
-  await page.getByRole("button", { name: "등록", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: /변경요청 CR-/ });
-  await expect(dialog.getByText("E2E 표적 갱신 주기 변경")).toBeVisible();
-  await dialog.getByLabel("대상 문서").selectOption({ label: "SDD" });
-  await dialog.getByLabel("장·절").fill("4.1");
-  await dialog.getByRole("button", { name: "세부내역 추가" }).click();
-  await expect(dialog.getByRole("cell", { name: "4.1", exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "사전검토 시작" }).click();
-  await dialog.getByLabel("심의 결과").selectOption("APPROVED");
-  await dialog.getByRole("button", { name: "결정 등록" }).click();
-  await expect(dialog.getByRole("button", { name: "결정 등록" })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "닫기" }).click();
-
-  // 편집기: 기준선 문서라 근거 변경요청을 골라야 확정된다
-  await page.goto(`/projects/${project.id}/documents/${sdd}`);
-  await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
-  await page.locator(".modal-panel input.input").first().fill("E2E 개정");
-  await expect(page.getByText(/형상 기준선에 든 문서입니다. 이 문서를 변경사항 세부내역에 넣은/)).toBeVisible();
-  const confirm = page.getByRole("button", { name: "버전 확정", exact: true });
-  await expect(confirm).toBeDisabled();
-  await page.getByRole("checkbox", { name: /E2E 표적 갱신 주기 변경/ }).check();
-  await confirm.click();
-  await expect(page.getByText("새 버전을 확정했습니다.")).toBeVisible();
-  await expect(page.locator(".modal-panel").getByText(/근거: CR-/)).toBeVisible();
-  await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
-
-  // 대상 문서(SDD)가 확정되어 변경요청은 반영
-  await page.goto(`/projects/${project.id}?tab=cm`);
-  await expect(page.getByRole("row", { name: /E2E 표적 갱신 주기 변경/ }).getByText("반영")).toBeVisible();
+  await page.goto(`/projects/${project.id}/documents/${docs.find((d) => d.documentTypeCode === "SPS")!.id}`);
+  await page.locator(".section-tree-item", { hasText: /^2 / }).first().click();
+  await expect(page.getByRole("cell", { name: "표적 처리" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "E2E RTOS" })).toBeVisible();
+  await page.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
+  await expect(page.getByRole("cell", { name: "e2e_app.exe" })).toBeVisible();
 });
 
 test("로그아웃하면 로그인 화면으로 돌아가고, 보호된 화면은 접근할 수 없다", async () => {

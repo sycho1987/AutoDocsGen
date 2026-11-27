@@ -5,7 +5,7 @@ import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
 import { effectiveDocRule } from "../src/services/programType";
 
 // 사업 유형과 절차 적용 수준(엄격/유연): services/programType.ts.
-// 유연이면 SRS·SDD·STD만 필수 문서, 점검 오류는 확인 후 승인, 준비도 오류는 경고, 열지 않는 회의를 뺀다.
+// 유연이면 SRS·SDD·STD만 필수 문서, 준비도 오류는 경고, 열지 않는 회의를 뺀다.
 let api: Api;
 beforeAll(async () => {
   api = await loginClient();
@@ -89,6 +89,24 @@ describe("유연 프로젝트의 테일러링", () => {
     expect(summary.find((r) => r.code === "SPS")).toMatchObject({ category: "선택", applied: "제외" });
   });
 
+  it("테일러링 결과를 엑셀로 내려받는다(CDRL 반영용, SDP를 뺀 유연 프로젝트도)", async () => {
+    const p = await newProject({ programType: "CORE_TECH" });
+    await api.put(`/projects/${p.id}/documents`, [
+      { documentTypeCode: "SRS", status: "PLANNED" },
+      { documentTypeCode: "SDP", status: "TAILORED_OUT", tailoringNote: "연구개발계획서로 대체" },
+    ]).expect(200);
+    const res = await request(testServer).get(`/api/v1/projects/${p.id}/tailoring-summary?format=xlsx`).set("Authorization", `Bearer ${api.token}`)
+      .buffer(true).parse((r, cb) => { const c: Buffer[] = []; r.on("data", (x: Buffer) => c.push(x)); r.on("end", () => cb(null, Buffer.concat(c))); }).expect(200);
+    expect(res.headers["content-type"]).toMatch(/spreadsheetml/);
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.body as Buffer);
+    const rows = (wb.getWorksheet("테일러링 결과")!.getSheetValues() as unknown[][]).filter(Boolean).map((r) => r.slice(1));
+    expect(rows[0]).toEqual(["산출물", "약어", "구분", "적용", "사유 / 대체 산출물"]);
+    expect(rows.find((r) => r[1] === "SDP")).toEqual(["소프트웨어개발계획서", "SDP", "선택", "제외", "연구개발계획서로 대체"]);
+    expect(rows.find((r) => r[1] === "SRS")!.slice(2, 4)).toEqual(["필수", "작성"]);
+  });
+
   it("엄격 프로젝트는 지금 규칙 그대로다(필수 규격화 대상은 뺄 수 없고 기본 작성 대상은 사유가 필요하다)", async () => {
     const p = await newProject();
     await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SPS", status: "TAILORED_OUT" }]).expect(409);
@@ -103,35 +121,7 @@ describe("유연 프로젝트의 테일러링", () => {
   });
 });
 
-describe("유연 프로젝트의 승인과 준비도", () => {
-  async function approverClient(projectId: string) {
-    const email = `${uniq("flex-approver")}@example.com`;
-    const user = (await api.post("/users", { name: "승인자", email, role: "APPROVER", password: "pw12345678" }).expect(201)).body;
-    await api.post(`/projects/${projectId}/members`, { userId: user.id }).expect(201);
-    const login = await request(testServer).post("/api/v1/auth/login").send({ email, password: "pw12345678" }).expect(200);
-    return (versionId: string, body: object) =>
-      request(testServer).post(`/api/v1/document-versions/${versionId}/workflow`).set("Authorization", `Bearer ${login.body.accessToken}`).send(body);
-  }
-
-  it("점검 오류가 있으면 확인을 요구하고, 확인하면 관리자가 아니어도 승인된다", async () => {
-    const { project, doc } = await createProjectWithDoc(api, "SDD", { programType: "CORE_TECH" });
-    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
-    const approve = await approverClient(project.id);
-    const blocked = await approve(version.id, { toState: "APPROVED" }).expect(409);
-    expect(blocked.body.detail).toMatch(/확인한 뒤 승인/);
-    expect(blocked.body.errors.length).toBeGreaterThan(0);
-    const ok = await approve(version.id, { toState: "APPROVED", acknowledgeChecks: true }).expect(201);
-    expect(ok.body.state).toBe("APPROVED");
-    expect(ok.body.comment).toMatch(/확인 후 승인\(유연 프로젝트\)/);
-  });
-
-  it("엄격 프로젝트는 확인 표시만으로 승인되지 않는다", async () => {
-    const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
-    const approve = await approverClient(project.id);
-    await approve(version.id, { toState: "APPROVED", acknowledgeChecks: true }).expect(409);
-  });
-
+describe("유연 프로젝트의 준비도", () => {
   it("준비도: 유연이면 오류를 경고로 낮추고, 열지 않는 회의는 빠지며 그 회의의 발표자료도 없다", async () => {
     const strict = await newProject();
     const strictReady = (await api.get(`/projects/${strict.id}/milestone-readiness`).expect(200)).body;

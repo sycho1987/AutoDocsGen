@@ -30,7 +30,7 @@
 ## rules — 규칙 · 분석 (양식 기준)
 | 문서 | 내용 |
 |---|---|
-| [rules/tailoring-rules.md](rules/tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검과 승인 게이트, 확인이 필요한 판단 |
+| [rules/tailoring-rules.md](rules/tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검, 확인이 필요한 판단 |
 | [rules/section-classification.md](rules/section-classification.md) · [.csv](rules/section-classification.csv) | 전 절 분류(필수·조건부·선택·구분용·자동)와 절별 내용 제한 |
 | [rules/standard-toc-review.md](rules/standard-toc-review.md) | 별첨1-2 기술문서 목록 22종과 표준 목차 대조 결과(스크립트가 만든다) |
 | [rules/identifier-rules.md](rules/identifier-rules.md) | 요구사항·설계·시험 식별자 규칙(형식, 백·십·일자리 번호 체계, 구성 연결, 일괄 재부여) |

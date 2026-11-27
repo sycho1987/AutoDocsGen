@@ -3,7 +3,6 @@ import { artifactsRouter } from "./artifacts";
 import { assetsRouter } from "./assets";
 import { auditRouter } from "./audit";
 import { blocksRouter } from "./blocks";
-import { configManagementRouter } from "./configManagement";
 import { devicesRouter } from "./devices";
 import { diagramExportRouter } from "./diagramExport";
 import { documentSectionsRouter } from "./documentSections";
@@ -19,7 +18,7 @@ import { milestonesRouter } from "./milestones";
 import { requirementBaselinesRouter } from "./requirementBaselines";
 import { projectPackagesRouter } from "./projectPackages";
 import { projectsRouter } from "./projects";
-import { reviewRouter } from "./review";
+import { signersRouter } from "./signers";
 import { scheduleRouter } from "./schedule";
 import { requirementExcelRouter } from "./requirementExcel";
 import { requirementHarvestRouter } from "./requirementHarvest";
@@ -41,7 +40,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: documentSectionsRouter },
   { prefix: "", router: documentVersionsRouter },
   { prefix: "", router: blocksRouter },
-  { prefix: "", router: reviewRouter },
+  { prefix: "", router: signersRouter },
   { prefix: "", router: traceabilityItemsRouter },
   { prefix: "", router: identifiersRouter },
   { prefix: "", router: hwpImportRouter },
@@ -53,7 +52,6 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: milestonesRouter },
   { prefix: "", router: requirementBaselinesRouter },
   { prefix: "", router: scheduleRouter },
-  { prefix: "", router: configManagementRouter },
   { prefix: "", router: devicesRouter },
   { prefix: "", router: artifactsRouter },
   { prefix: "", router: exportRouter },

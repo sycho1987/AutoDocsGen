@@ -16,10 +16,10 @@ const SIGNER_ROLE_LABELS: Record<VersionSigner["role"], string> = {
 function signerLine(label: string, signer: VersionSigner | null): string {
   const org = signer?.org ?? "";
   const name = signer ? `${org ? org + " " : ""}${signer.title ?? ""} ${signer.name}`.trim() : "(미지정)";
-  const signedDate = signer?.signedDate ?? null;
+  // 서명 절차가 없으므로 일자 칸은 비워 둔다(인쇄본에 직접 적는다).
   return `<div class="sig-line"><span class="sig-role">${escapeHtml(label)} :</span><span class="sig-name">${escapeHtml(
     name
-  )}</span><span class="sig-date">일 자 : ${signedDate ? escapeHtml(fmtDate(signedDate)) : "(미서명)"}</span></div>`;
+  )}</span><span class="sig-date">일 자 :</span></div>`;
 }
 
 // 역할별 인원수가 고정되지 않으므로, 같은 역할이 여럿이면 "검토자1"/"검토자2"처럼 번호를 붙이고
@@ -41,11 +41,9 @@ function buildSigBlockHtml(signers: VersionSigner[]): string {
   return lines.join("\n      ");
 }
 
-// 표지의 발행일자는 문서가 최종 승인난 날짜(승인자 서명일)이다. 아직 승인 전(초안/검토중) 상태로 미리보기·내보내기할 때는
-// 실제 발행일이 존재하지 않으므로 개정일자로 대체 표기한다.
-function publishDateOf({ version, signers }: VersionData): unknown {
-  const approved = signers.filter((s) => s.role === "APPROVER" && s.signedDate).map((s) => s.signedDate as string);
-  return approved.length > 0 ? approved.sort().slice(-1)[0] : version.revisionDate;
+// 표지의 발행일자는 그 버전의 개정일자다(승인 절차가 없으므로 확정한 날).
+function publishDateOf({ version }: VersionData): unknown {
+  return version.revisionDate;
 }
 
 export function buildCoverHtml(data: VersionData): string {

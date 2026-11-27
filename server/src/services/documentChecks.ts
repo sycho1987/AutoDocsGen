@@ -5,7 +5,7 @@ import { loadProjectControl } from "./programType";
 import { loadDocTypeRules } from "./tailoring";
 
 // 문서(또는 확정 버전)가 작성 규칙을 지키는지 점검한다.
-//  - ERROR   : 엄격하게 적용되는 규칙 위반. 승인(APPROVED)을 막는다(관리자는 사유를 남기고 예외 승인 가능).
+//  - ERROR   : 엄격하게 적용되는 규칙 위반(고쳐야 할 것). 승인 절차가 없으므로 막지는 않고 알려 준다.
 //  - WARNING : 유연하게 적용되는 항목. 알려 주기만 한다.
 //  - INFO    : 참고(제외한 절, 필수 절의 '해당없음' 표시 등).
 export type CheckSeverity = "ERROR" | "WARNING" | "INFO";
@@ -277,13 +277,16 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
     }
   }
 
-  // ---- 서명자 (확정 버전에서만) ----
-  if (versionId) {
+  // ---- 작성자·검토자·승인자: 확정 버전은 그 버전의 명단, 작성 중인 내용은 문서의 명단 ----
+  {
     const roles = new Set(
-      (await pool.query(`SELECT role FROM document_version_signers WHERE document_version_id = $1`, [versionId])).rows.map((r) => r.role)
+      (versionId
+        ? await pool.query(`SELECT role FROM document_version_signers WHERE document_version_id = $1`, [versionId])
+        : await pool.query(`SELECT role FROM document_signers WHERE project_document_id = $1`, [documentId])
+      ).rows.map((r) => r.role)
     );
-    if (!roles.has("AUTHOR")) add("ERROR", "SIGNER_AUTHOR_MISSING", "작성자가 등록되지 않았습니다(경고 쪽 서명란).");
-    if (!roles.has("APPROVER")) add("ERROR", "SIGNER_APPROVER_MISSING", "승인자가 등록되지 않았습니다(경고 쪽 서명란).");
+    if (!roles.has("AUTHOR")) add("ERROR", "SIGNER_AUTHOR_MISSING", "작성자가 등록되지 않았습니다(표지·경고 쪽 서명란).");
+    if (!roles.has("APPROVER")) add("ERROR", "SIGNER_APPROVER_MISSING", "승인자가 등록되지 않았습니다(표지·경고 쪽 서명란).");
     if (!roles.has("REVIEWER")) add("WARNING", "SIGNER_REVIEWER_MISSING", "검토자가 등록되지 않았습니다.");
   }
 
