@@ -1,10 +1,13 @@
 -- 탑재 SW 목록(외부 라이브러리·산출 파일, SPS·SCS·별첨1-17). 여러 번 실행해도 안전하다.
 --   psql -h localhost -U autodocsgen -d autodocsgen -f db/migrations/015_installed_software.postgres.sql
--- 그동안 화면 없이 API만 있던 표라 자료가 없다는 전제다(외부 라이브러리에 project_id가 비면 NOT NULL에서 멈춘다).
+-- 한 트랜잭션으로 실행한다(중간에 실패하면 아무것도 바뀌지 않는다).
+BEGIN;
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS purpose TEXT;
 
 ALTER TABLE external_libraries ADD COLUMN IF NOT EXISTS project_id UUID REFERENCES projects(id) ON DELETE CASCADE;
 UPDATE external_libraries el SET project_id = d.project_id FROM devices d WHERE el.project_id IS NULL AND d.id = el.device_id;
+-- 디바이스 없이 만들었거나 디바이스가 지워져 프로젝트를 알 수 없는 라이브러리는 어디서도 보이지 않으므로 지운다.
+DELETE FROM external_libraries WHERE project_id IS NULL;
 ALTER TABLE external_libraries ALTER COLUMN project_id SET NOT NULL;
 ALTER TABLE external_libraries ADD COLUMN IF NOT EXISTS code TEXT;
 ALTER TABLE external_libraries ADD COLUMN IF NOT EXISTS manufacturer TEXT;
@@ -40,3 +43,5 @@ CREATE INDEX IF NOT EXISTS idx_artifact_files_device ON artifact_files(device_id
 
 -- 외부 라이브러리와 겹치던 "SW 목록 항목"(화면 없이 API만 있었고 자료가 없다)은 지운다.
 DROP TABLE IF EXISTS software_catalog_items;
+
+COMMIT;

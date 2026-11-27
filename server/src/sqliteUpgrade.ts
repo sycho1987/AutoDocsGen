@@ -13,6 +13,9 @@ type MasterRow = { type: string; name: string; tbl_name: string; sql: string | n
 const BACKFILL: Record<string, string> = {
   "requirement_baselines.requirement_count": `UPDATE requirement_baselines SET requirement_count = json_array_length(COALESCE(json_extract(snapshot, '$.requirements'), '[]'))`,
   "requirement_baselines.test_count": `UPDATE requirement_baselines SET test_count = json_array_length(COALESCE(json_extract(snapshot, '$.tests'), '[]'))`,
+  // 탑재 SW 목록(2026-11-26, PostgreSQL은 마이그레이션 015): 라이브러리는 적용 디바이스의 프로젝트에 속한다. 디바이스가 없어 프로젝트를 알 수 없는 행은 어디서도 보이지 않으므로 지운다.
+  "external_libraries.project_id": `UPDATE external_libraries SET project_id = (SELECT d.project_id FROM devices d WHERE d.id = external_libraries.device_id) WHERE project_id IS NULL;
+    DELETE FROM external_libraries WHERE project_id IS NULL`,
 };
 
 /**
@@ -29,6 +32,10 @@ const TABLE_BACKFILL: Record<string, string[]> = {
     `UPDATE project_documents SET status = 'DRAFTING' WHERE status IN ('REVIEW','APPROVED','BASELINED')`,
     `UPDATE users SET role = 'REVIEWER' WHERE role IN ('APPROVER','COMMITTEE_MEMBER','REQUESTER')`,
     `UPDATE project_members SET role = 'REVIEWER' WHERE role IN ('APPROVER','COMMITTEE_MEMBER','REQUESTER')`,
+  ],
+  // 라이브러리 하나를 여러 디바이스에 적용(마이그레이션 015): 예전의 한 디바이스(device_id)를 첫 적용 디바이스로 옮긴다.
+  external_library_devices: [
+    `INSERT OR IGNORE INTO external_library_devices (library_id, device_id) SELECT id, device_id FROM external_libraries WHERE device_id IS NOT NULL`,
   ],
 };
 

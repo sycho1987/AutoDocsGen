@@ -57,6 +57,7 @@ export async function refreshStructureBlocks(projectId: string): Promise<void> {
       await runGenerators(pool, doc, { trigger: "structure" });
     }
     await refreshIdRuleBlocks(projectId); // CSCI 목록·약어가 식별자 형식 표에 들어간다
+    await refreshSoftwareBlocks(projectId); // 디바이스 이름·식별자와 삭제가 탑재 SW 표(SPS 2.x·SCS 4장)에 들어간다
   } catch (err) {
     console.warn("[generated] 구성 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
   }

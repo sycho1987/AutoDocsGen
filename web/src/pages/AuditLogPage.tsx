@@ -18,6 +18,8 @@ const ACTION_LABELS: Record<string, string> = {
   SECTION_REMOVED: "절 삭제", SECTION_RESTORED: "절 복원", SECTION_MARKED_NA: "절 해당없음", SECTION_NA_CLEARED: "해당없음 해제",
   VERSION_CONFIRMED: "버전 확정", SIGNER_ADDED: "작성자 명단 추가", SIGNER_REMOVED: "작성자 명단 삭제", SIGNER_UPDATED: "작성자 명단 수정",
   DEVICE_DELETED: "CSCI/장비 삭제", DEVICE_UPDATED: "CSCI/장비 수정", BLOCK_DELETED: "블록 삭제",
+  LIBRARY_ADDED: "외부 라이브러리 추가", LIBRARY_UPDATED: "외부 라이브러리 수정", LIBRARY_DELETED: "외부 라이브러리 삭제",
+  ARTIFACT_FILE_DELETED: "산출 파일 삭제", ARTIFACT_FILES_REPLACED: "산출 파일 목록 엑셀로 바꾸기",
   DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
   HWP_IMPORTED: "한글 문서 가져오기",
   REQUIREMENTS_EXCEL_IMPORTED: "요구사항 엑셀 올리기",

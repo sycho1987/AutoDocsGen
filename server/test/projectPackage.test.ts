@@ -264,6 +264,16 @@ describe("합치기", () => {
     return { src, pkg0, copy };
   }
 
+  it("외부 라이브러리 식별자는 설치마다 매기므로, 식별자만 같고 이름이 다르면 다른 라이브러리로 새 식별자를 받아 들어온다", async () => {
+    const { src, copy } = await pair();
+    await api.post(`/projects/${src.id}/external-libraries`, { name: "Qt", libraryType: "OPEN_SOURCE" }).expect(201);
+    await api.post(`/projects/${copy}/external-libraries`, { name: "Boost", libraryType: "OPEN_SOURCE" }).expect(201);
+    const pkg = (await exportPkg(src.id).expect(200)).body as Buffer;
+    await importReq("/project-imports", pkg, { mode: "merge", targetProjectId: copy, policy: "incoming" }).expect(200);
+    const libs = ((await api.get(`/projects/${copy}/external-libraries`).expect(200)).body as { code: string; name: string }[]).map((l) => [l.code, l.name]).sort();
+    expect(libs).toEqual([["lib-001", "Boost"], ["lib-002", "Qt"]]);
+  });
+
   it("바뀐 것이 없으면 아무것도 바뀌지 않는다", async () => {
     const { src, copy } = await pair();
     const pkg = (await exportPkg(src.id).expect(200)).body as Buffer;

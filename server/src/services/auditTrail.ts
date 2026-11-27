@@ -28,6 +28,11 @@ export const TRAIL: readonly TrailRule[] = [
   { method: "DELETE", re: new RegExp(`^/projects/${SEG}/devices/${SEG}$`), action: "DEVICE_DELETED", targetType: "device", detail: (req) => ({ confirmed: req.query.confirm === "true" }) },
   { method: "PATCH", re: new RegExp(`^/projects/${SEG}/devices/${SEG}$`), action: "DEVICE_UPDATED", targetType: "device", detail: (req) => ({ fields: req.body }) },
   { method: "DELETE", re: new RegExp(`^/sections/${SEG}/blocks/${SEG}$`), action: "BLOCK_DELETED", targetType: "block" },
+  { method: "POST", re: new RegExp(`^/projects/${SEG}/external-libraries$`), action: "LIBRARY_ADDED", targetType: "library", detail: (req, body) => ({ code: body?.code, name: req.body?.name }) },
+  { method: "PATCH", re: new RegExp(`^/external-libraries/${SEG}$`), action: "LIBRARY_UPDATED", targetType: "library", detail: (req) => ({ fields: req.body }) },
+  { method: "DELETE", re: new RegExp(`^/external-libraries/${SEG}$`), action: "LIBRARY_DELETED", targetType: "library" },
+  { method: "DELETE", re: new RegExp(`^/artifact-files/${SEG}$`), action: "ARTIFACT_FILE_DELETED", targetType: "file" },
+  { method: "POST", re: new RegExp(`^/projects/${SEG}/artifact-files/import$`), action: "ARTIFACT_FILES_REPLACED", targetType: "project", detail: (req, body) => ({ deviceId: req.body?.deviceId, kind: req.body?.kind, importedCount: body?.importedCount }) },
   { method: "POST", re: new RegExp(`^/blocks/${SEG}/diagram-generate$`), action: "DIAGRAM_AI_GENERATED", targetType: "block", detail: (req, body) => ({ diagramType: req.body?.diagramType, model: body?.model, attempts: body?.attempts }) },
 ];
 

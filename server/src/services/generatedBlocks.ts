@@ -35,8 +35,11 @@ export interface GeneratorDef {
   trigger: "structure" | "table" | "schedule" | "idrules" | "requirements" | "software";
   /** trigger가 table일 때 원천 표가 있는 절(같은 문서) */
   sourceChapterNo?: string;
-  /** 만들 payload(캡션 제외 가능)와 generator 표시에 남길 추가 정보. 만들 것이 없으면 null → 기존 내용을 그대로 둔다. */
-  build(db: Queryable, doc: GeneratedDoc): Promise<{ payload: Record<string, unknown>; info?: Record<string, unknown> } | null>;
+  /**
+   * 만들 payload(캡션 제외 가능)와 generator 표시에 남길 추가 정보. 만들 것이 없으면 null → 기존 내용을 그대로 둔다.
+   * emptyOnly: 원천 자료가 비어 "해당 사항 없음"만 적는 결과 — 이미 자동 생성해 둔 블록만 고친다(양식 예시는 그대로 둔다).
+   */
+  build(db: Queryable, doc: GeneratedDoc): Promise<{ payload: Record<string, unknown>; info?: Record<string, unknown>; emptyOnly?: boolean } | null>;
 }
 
 /** 키 순서와 무관한 비교용 문자열(PostgreSQL JSONB는 키 순서를 바꿔 돌려준다) */
@@ -86,7 +89,7 @@ export async function upsertGeneratedBlock(
   // 사용자가 직접 만든(또는 고친) 블록이 있으면 존중한다. 다른 종류의 자동 생성 블록만 있으면 그 뒤에 새로 만든다(한 절에 자동 표가 둘 이상인 경우).
   if (!target && blocks.some((b) => !b.payload?.generator)) return false;
   // onlyAuto: 이미 자동 생성해 둔 블록만 고친다(예시를 대체하거나 새로 만들지 않는다) — 원천 자료가 비었을 때 옛 내용을 지우는 데 쓴다.
-  if (opts.onlyAuto && !(target && isAuto(target))) return false;
+  if ((opts.onlyAuto || built.emptyOnly) && !(target && isAuto(target))) return false;
 
   let payload: Record<string, unknown> = {
     ...(def.blockType === "TEXT" ? {} : { caption: def.caption }),

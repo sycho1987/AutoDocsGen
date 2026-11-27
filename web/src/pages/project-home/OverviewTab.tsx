@@ -20,7 +20,7 @@ export interface OverviewProps {
   children?: ReactNode;
 }
 
-const STATUS_ORDER = ["PLANNED", "DRAFTING", "REVIEW", "APPROVED", "BASELINED"] as const;
+const STATUS_ORDER = ["PLANNED", "DRAFTING"] as const;
 
 // 프로젝트 홈 "개요": 시작 안내(처음일 때만), 현황(진도·점검·다음 검토회의), 프로젝트 개요(children).
 // 문서별 점검 오류·경고는 문서 탭에서 본다(여기서는 건수만).

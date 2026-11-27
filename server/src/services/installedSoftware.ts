@@ -161,16 +161,24 @@ export interface FileRow {
   notes: string | null;
 }
 
-const num = (s: string): number | null => {
+/** INT 칸(순번·라인수)의 상한. 파일 크기(BIGINT)는 API와 같은 1e12까지 받는다. */
+export const INT_MAX = 2147483647;
+const SIZE_MAX = 1e12;
+
+/** 0 이상의 정수(상한 이하)면 그 값, 비었으면 null, 아니면 NaN(그 행을 건너뛴다) */
+const num = (s: string, max: number): number | null => {
   const t = s.replace(/[,\s]|byte/gi, "");
   if (!t) return null;
   const n = Number(t);
-  return Number.isFinite(n) ? n : NaN;
+  return Number.isInteger(n) && n >= 0 && n <= max ? n : NaN;
 };
+
+/** 엑셀로 올리는 칸의 글자 수 상한(API 입력과 같다) */
+const TEXT_MAX: Record<string, number> = { filename: 500, version: 100, checksum: 200, fileDate: 50, swPartNo: 200, description: 2000, swCategory: 100, notes: 2000 };
 
 /**
  * 올린 엑셀(첫 시트, 1행 머리글)을 파일 목록으로 읽는다. 열은 머리글 이름으로 찾으므로 순서가 달라도 되고 없는 열은 비운다.
- * 파일명이 없는 행은 건너뛰고, 숫자 칸(순번·크기·라인수)에 숫자가 아니면 그 행을 건너뛴다(이유를 돌려준다).
+ * 파일명이 없는 행, 숫자 칸(순번·크기·라인수)이 0 이상의 정수가 아니거나 너무 큰 행, 글자 수가 상한을 넘는 행은 건너뛴다(이유를 돌려준다).
  */
 export function parseFileTable(kind: FileKind, table: { columns: string[]; rows: string[][] }): { rows: FileRow[]; skipped: { row: number; reason: string }[] } {
   const norm = (h: string) => h.replace(/\s+/g, "").toLowerCase();
@@ -190,11 +198,16 @@ export function parseFileTable(kind: FileKind, table: { columns: string[]; rows:
       if (cells.some((c) => String(c ?? "").trim())) skipped.push({ row: i + 2, reason: "파일명 없음" });
       return;
     }
-    const seq = num(get("seq"));
-    const sizeBytes = num(get("sizeBytes"));
-    const loc = num(get("loc"));
+    const seq = num(get("seq"), INT_MAX);
+    const sizeBytes = num(get("sizeBytes"), SIZE_MAX);
+    const loc = num(get("loc"), INT_MAX);
     if ([seq, sizeBytes, loc].some((n) => Number.isNaN(n))) {
-      skipped.push({ row: i + 2, reason: "순번·크기·라인수에 숫자가 아닌 값" });
+      skipped.push({ row: i + 2, reason: "순번·크기·라인수는 0 이상의 정수(너무 크지 않은 값)" });
+      return;
+    }
+    const long = Object.entries(TEXT_MAX).find(([field, max]) => get(field).length > max);
+    if (long) {
+      skipped.push({ row: i + 2, reason: `${fields.find(([, f]) => f === long[0])?.[0] ?? long[0]}이(가) ${long[1]}자를 넘음` });
       return;
     }
     const opt = (field: string) => get(field) || null;
@@ -264,13 +277,16 @@ async function devicesOf(db: Queryable, doc: GeneratedDoc) {
   return only ? all.filter((d) => d.id === only) : all;
 }
 
+/** 원천이 비었을 때: 이미 자동으로 만든 표만 "해당 사항 없음"으로 바꾼다(지운 행이 문서에 남지 않게, 양식 예시는 그대로) */
+const noneTable = (columns: string[]) => ({ payload: { columns, rows: [["해당 사항 없음", ...columns.slice(1).map(() => "")]] }, emptyOnly: true });
+
 const filesTable = (kind: FileKind, kindLabelColumn = false) => async (db: Queryable, doc: GeneratedDoc) => {
   const files = await listFiles(db, doc.projectId, { deviceId: scopeDevice(doc), kind });
-  if (files.length === 0) return null;
   const def = FILE_COLUMNS[kind];
-  const names = new Map((await devicesOf(db, doc)).map((d) => [d.id, d.name]));
   // 실행 파일 표의 첫 열 "구분"에는 디바이스 이름을 넣는다(디바이스별로 묶어 적는다).
   const columns = kindLabelColumn ? ["구분", ...def.columns.map(([h]) => h)] : def.columns.map(([h]) => h);
+  if (files.length === 0) return noneTable(columns);
+  const names = new Map((await devicesOf(db, doc)).map((d) => [d.id, d.name]));
   const rows = files.map((f) => [...(kindLabelColumn ? [names.get(f.deviceId) ?? f.deviceId] : []), ...def.columns.map(([, field]) => fileCell(f, field))]);
   return { payload: { columns, rows } };
 };
@@ -288,18 +304,20 @@ export const installedSoftwareGenerators: GeneratorDef[] = [
     kind: "sps-devices", docType: "SPS", chapterNo: "2", blockType: "TABLE", caption: "디바이스 목록", trigger: "structure",
     async build(db, doc) {
       const devices = await devicesOf(db, doc);
-      if (devices.length === 0) return null;
-      return { payload: { columns: ["식별자", "디바이스명", "용도", "도면번호", "SW탑재 부품번호"], rows: devices.map((d) => [d.id, d.name, text(d.purpose), text(d.drawingNo), text(d.partNo)]) } };
+      const columns = ["식별자", "디바이스명", "용도", "도면번호", "SW탑재 부품번호"];
+      if (devices.length === 0) return noneTable(columns);
+      return { payload: { columns, rows: devices.map((d) => [d.id, d.name, text(d.purpose), text(d.drawingNo), text(d.partNo)]) } };
     },
   },
   {
     kind: "sps-libraries", docType: "SPS", chapterNo: "2", blockType: "TABLE", caption: "외부 라이브러리 목록", trigger: "software",
     async build(db, doc) {
       const libs = await listLibraries(db, doc.projectId, scopeDevice(doc));
-      if (libs.length === 0) return null;
+      const columns = ["식별자", "구분", "소프트웨어명", "버전", "제조사", "외산구분", "적용 디바이스", "비고"];
+      if (libs.length === 0) return noneTable(columns);
       return {
         payload: {
-          columns: ["식별자", "구분", "소프트웨어명", "버전", "제조사", "외산구분", "적용 디바이스", "비고"],
+          columns,
           rows: libs.map((l) => [text(l.code), LIBRARY_TYPE_LABEL[l.libraryType], l.name, text(l.version), text(l.manufacturer), l.origin ? ORIGIN_SPS[l.origin] : "", l.deviceIds.join(", "), text(l.notes)]),
         },
       };
@@ -313,8 +331,8 @@ export const installedSoftwareGenerators: GeneratorDef[] = [
     kind: "scs-sw-summary", docType: "SCS", chapterNo: "4", blockType: "TABLE", caption: "장치/장비별 실행파일 요약", trigger: "software",
     async build(db, doc) {
       const libs = await listLibraries(db, doc.projectId);
-      if (libs.length === 0) return null;
       const devices = await devicesOf(db, { ...doc, deviceId: null });
+      if (libs.length === 0 || devices.length === 0) return noneTable(["SW탑재 장치", "총 탑재 SW수", "연구개발", "국내구매", "해외구매", "관급", "기타"]);
       const rows = devices.map((d) => {
         const c = { dev: 1, domestic: 0, foreign: 0, gov: 0, other: 0 };
         for (const l of libs.filter((x) => x.deviceIds.includes(d.id))) c[summaryBucket(l)] += 1;

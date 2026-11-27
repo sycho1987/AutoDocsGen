@@ -8,7 +8,7 @@ import { deviceInProject } from "../services/ownership";
 import { refreshSoftwareBlocks } from "../services/generators";
 import {
   buildFilesWorkbook, buildInstalledSoftwareWorkbook, FILE_COLUMNS_SQL, FILE_DB, FILE_KINDS, FileKind, LIBRARY_COLUMNS_SQL, LIBRARY_TYPES, listFiles, listLibraries,
-  nextLibraryCode, ORIGINS, parseFileTable, SW_KINDS,
+  INT_MAX, nextLibraryCode, ORIGINS, parseFileTable, SW_KINDS,
 } from "../services/installedSoftware";
 
 // 탑재 SW 목록: 외부 라이브러리(여러 디바이스에 적용)와 디바이스(CSCI)별 산출 파일 목록, 별첨1-17 체계 탑재 SW 목록 엑셀.
@@ -17,7 +17,8 @@ export const artifactsRouter = Router({ caseSensitive: true });
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const text = (max = 500) => z.string().trim().max(max).nullable().optional();
-const int = z.number().int().min(0).max(1e12).nullable().optional();
+const int = z.number().int().min(0).max(1e12).nullable().optional(); // BIGINT 칸(파일 크기)
+const int32 = z.number().int().min(0).max(INT_MAX).nullable().optional(); // INT 칸(순번·라인수)
 
 const projectOfLibrary = async (libraryId: string) => (await pool.query(`SELECT project_id AS p FROM external_libraries WHERE id = $1`, [libraryId])).rows[0]?.p as string | undefined;
 const projectOfFile = async (fileId: string) =>
@@ -39,7 +40,7 @@ const LibraryFields = {
   origin: z.enum(ORIGINS).nullable().optional(),
   swKind: z.enum(SW_KINDS).nullable().optional(),
   language: text(100),
-  loc: int,
+  loc: int32,
   supplier: text(),
   supplyForm: text(),
   license: text(),
@@ -90,7 +91,8 @@ artifactsRouter.patch("/external-libraries/:libraryId", asyncHandler(async (req,
   if (d.deviceIds) await assertDevices(projectId, d.deviceIds);
   await withTransaction(async (client) => {
     const u = updateSet({
-      code: d.code, name: d.name, version: d.version, library_type: d.libraryType, manufacturer: d.manufacturer, origin: d.origin, sw_kind: d.swKind,
+      code: d.code === "" ? null : d.code, // 빈 식별자는 "없음"(만들 때 빈 값은 자동 번호)
+      name: d.name, version: d.version, library_type: d.libraryType, manufacturer: d.manufacturer, origin: d.origin, sw_kind: d.swKind,
       language: d.language, loc: d.loc, supplier: d.supplier, supply_form: d.supplyForm, license: d.license, notes: d.notes,
     });
     if (!u.empty) await client.query(`UPDATE external_libraries SET ${u.sql} WHERE id = ${u.next()}`, [...u.values, req.params.libraryId]);
@@ -114,13 +116,13 @@ const FileQuery = z.object({ deviceId: z.string().min(1).max(100).optional(), ki
 const FileFields = {
   deviceId: z.string().min(1).max(100),
   kind: z.enum(FILE_KINDS),
-  seq: int,
+  seq: int32,
   filename: z.string().trim().min(1).max(500),
   version: text(100),
   sizeBytes: int,
   checksum: text(200),
   fileDate: text(50),
-  loc: int,
+  loc: int32,
   swPartNo: text(200),
   description: text(2000),
   swCategory: text(100),
@@ -184,10 +186,13 @@ artifactsRouter.get("/projects/:projectId/artifact-files/export", asyncHandler(a
 
 // 엑셀을 올리면 그 디바이스·종류의 파일 목록을 통째로 바꾼다(머리글 이름으로 열을 찾는다). 건너뛴 행과 이유를 돌려준다.
 artifactsRouter.post("/projects/:projectId/artifact-files/import", sheetUpload.single("file"), asyncHandler(async (req, res) => {
-  const { deviceId, kind } = parseBody(DeviceKind, req.body);
   const { projectId } = req.params;
-  await assertDevices(projectId, [deviceId]);
-  const table = await withSpreadsheet(req.file, readTable);
+  // 검사는 withSpreadsheet 안에서 한다(거절해도 올라온 임시 파일을 지우도록).
+  const { deviceId, kind, table } = await withSpreadsheet(req.file, async (filePath) => {
+    const dk = parseBody(DeviceKind, req.body);
+    await assertDevices(projectId, [dk.deviceId]);
+    return { ...dk, table: await readTable(filePath) };
+  });
   if (!table) throw unprocessable("시트가 없습니다.");
   let parsed: ReturnType<typeof parseFileTable>;
   try {

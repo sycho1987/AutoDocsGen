@@ -18,6 +18,7 @@ import { subcategoryProblem } from "../requirementSections";
 import { parseMethods, storeMethods } from "../verification";
 import { normalizeSnapshot } from "../requirementBaselines";
 import { MILESTONES } from "../milestoneReadiness";
+import { nextLibraryCode } from "../installedSoftware";
 import { backfillParents } from "../requirementParents";
 
 export type { EntityCount, ImportOptions, ImportReport, ParsedPackage, Policy } from "./types";
@@ -367,6 +368,11 @@ class Importer {
   }
 
   private async insertRow(spec: Spec, id: string, row: Row, vals: Row) {
+    // 다른 설치에서 같은 식별자를 다른 라이브러리에 매겼으면(자연키는 식별자+이름) 새 식별자를 준다.
+    if (spec.table === "external_libraries" && vals.code != null) {
+      const taken = (await this.q(`SELECT 1 FROM external_libraries WHERE project_id = $1 AND code = $2`, [this.projectId, vals.code]))[0];
+      if (taken) vals = { ...vals, code: await nextLibraryCode(this.db, this.projectId) };
+    }
     const cols: string[] = [spec.pk];
     const params: unknown[] = [id];
     if (spec.projectCol) {

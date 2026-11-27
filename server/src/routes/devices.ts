@@ -16,9 +16,9 @@ export const devicesRouter = Router({ caseSensitive: true });
 
 const DeviceCreate = z.object({
   id: idSchema,
-  name: z.string().min(1),
-  drawingNo: z.string().optional(),
-  partNo: z.string().optional(),
+  name: z.string().min(1).max(200),
+  drawingNo: z.string().max(200).optional(),
+  partNo: z.string().max(200).optional(),
   purpose: z.string().max(500).optional(), // 용도(SPS 디바이스 목록)
   // 식별자에 쓰는 CSCI 약어(예: SRV). 영문 대문자·숫자 1~10자. 없으면 장비 식별자의 첫 마디를 쓴다.
   idCode: z.string().regex(CODE_PATTERN, "영문 대문자·숫자 1~10자").optional(),
@@ -29,7 +29,7 @@ const DeviceCreate = z.object({
 const DeviceUpdate = z.object({
   // 식별자(id) 변경. 이 장비를 가리키는 모든 데이터(CSC/CSU, 전용 문서, 하위 장비, 추적 연결 등)가 새 식별자로 옮겨진다.
   id: idSchema.optional(),
-  name: z.string().min(1).optional(),
+  name: z.string().min(1).max(200).optional(),
   // 도면번호·SW탑재 부품번호·용도(SPS 디바이스 목록, 별첨1-17)
   drawingNo: z.string().max(200).nullable().optional(),
   partNo: z.string().max(200).nullable().optional(),
@@ -114,7 +114,7 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
   res.json(rows[0]);
 }));
 
-// CSCI/장비 삭제. 딸린 데이터가 있으면(CSC/CSU, 이 CSCI 전용 문서, 하위 장비) 먼저 영향을 알려 주고(409),
+// CSCI/장비 삭제. 딸린 데이터가 있으면(CSC/CSU, 이 CSCI 전용 문서, 하위 장비, 산출 파일 목록, 외부 라이브러리 적용) 먼저 영향을 알려 주고(409),
 // ?confirm=true로 다시 요청해야 지운다. 전용 문서(버전·서명 포함)와 CSC/CSU는 함께 삭제되고,
 // 하위 장비는 최상위로 올라오며, 추적 연결은 장비 지정만 풀린다.
 devicesRouter.delete("/projects/:projectId/devices/:deviceId", asyncHandler(async (req, res) => {
@@ -125,8 +125,16 @@ devicesRouter.delete("/projects/:projectId/devices/:deviceId", asyncHandler(asyn
   const units = await count(`SELECT COUNT(*) AS n FROM software_units WHERE device_id = $1`);
   const docs = await count(`SELECT COUNT(*) AS n FROM project_documents WHERE device_id = $1`);
   const children = await count(`SELECT COUNT(*) AS n FROM devices WHERE parent_device_id = $1`);
-  if ((units || docs || children) && req.query.confirm !== "true") {
-    const parts = [units && `CSC/CSU ${units}개`, docs && `이 CSCI 전용 문서 ${docs}개(작성 내용·버전 포함)`, children && `하위 장비 ${children}개(최상위로 이동)`].filter(Boolean);
+  const files = await count(`SELECT COUNT(*) AS n FROM artifact_files WHERE device_id = $1`);
+  const libraries = await count(`SELECT COUNT(*) AS n FROM external_library_devices WHERE device_id = $1`);
+  if ((units || docs || children || files || libraries) && req.query.confirm !== "true") {
+    const parts = [
+      units && `CSC/CSU ${units}개`,
+      docs && `이 CSCI 전용 문서 ${docs}개(작성 내용·버전 포함)`,
+      children && `하위 장비 ${children}개(최상위로 이동)`,
+      files && `산출 파일 목록 ${files}줄`,
+      libraries && `외부 라이브러리 적용 ${libraries}건(라이브러리는 남음)`,
+    ].filter(Boolean);
     throw conflict(`'${device.name}'을(를) 삭제하면 ${parts.join(", ")}가 함께 처리됩니다. 확인 후 다시 요청하세요(?confirm=true).`);
   }
   await withTransaction(async (client) => {
@@ -149,6 +157,11 @@ devicesRouter.post("/projects/:projectId/devices/import", sheetUpload.single("fi
     }
     if (!isSafeId(id)) {
       skippedRows.push({ row: row.number, reason: "식별자에 쓸 수 없는 글자(/ \\ ? # %)" });
+      continue;
+    }
+    // 화면·API 입력과 같은 글자 수 상한
+    if (id.length > 100 || name.length > 200 || (purpose ?? "").length > 500 || (drawingNo ?? "").length > 200 || (partNo ?? "").length > 200) {
+      skippedRows.push({ row: row.number, reason: "글자 수 초과(식별자 100·디바이스명 200·용도 500·도면번호·부품번호 200자)" });
       continue;
     }
     // 장비 식별자는 서버 전체에서 유일하다. 다른 프로젝트가 쓰는 식별자면 그 장비를 덮어쓰지 않고 건너뛴다.

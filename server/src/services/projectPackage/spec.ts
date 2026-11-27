@@ -57,10 +57,11 @@ export const SPECS: Spec[] = [
   { table: "software_units", ref: "unit", pk: "id", cols: ["device_id", "parent_unit_id", "level", "name", "design_identifier", "order_index", "created_at"],
     refs: { device_id: "device", parent_unit_id: "unit" }, scope: PROJ_DEVICES, natural: ["device_id", "parent_unit_id", "level", "name"], selfRef: "parent_unit_id",
     label: (r) => `${s(r.level)} ${s(r.name)}`, order: "t.level DESC, t.order_index, t.name" },
-  // 외부 라이브러리(프로젝트 소속, 적용 디바이스는 external_library_devices)
+  // 외부 라이브러리(프로젝트 소속, 적용 디바이스는 external_library_devices).
+  // 식별자(lib-001 …)는 설치마다 따로 매기므로 식별자와 이름이 모두 같아야 같은 라이브러리로 보고, 새로 넣을 때 식별자가 겹치면 새 번호를 준다(import.ts).
   { table: "external_libraries", ref: "library", pk: "id", projectCol: "project_id",
     cols: ["code", "name", "version", "library_type", "manufacturer", "origin", "sw_kind", "language", "loc", "supplier", "supply_form", "license", "notes", "created_at"],
-    refs: {}, scope: `t.project_id = $1`, natural: ["code"], label: (r) => `${s(r.code)} ${s(r.name)}`, order: "t.created_at, t.code" },
+    refs: {}, scope: `t.project_id = $1`, natural: ["code", "name"], label: (r) => `${s(r.code)} ${s(r.name)}`, order: "t.created_at, t.code" },
   { table: "external_library_devices", pk: "id", cols: ["library_id", "device_id"], refs: { library_id: "library", device_id: "device" },
     scope: `t.library_id IN (SELECT id FROM external_libraries WHERE project_id = $1)`, natural: ["library_id", "device_id"], keep: true,
     label: (r) => `적용 ${s(r.device_id)}`, order: "t.library_id, t.device_id" },

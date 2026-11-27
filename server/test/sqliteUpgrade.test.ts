@@ -68,6 +68,31 @@ describe("SQLite 스키마 보강", () => {
     }
   });
 
+  it("외부 라이브러리가 디바이스에만 붙어 있던 파일은 프로젝트와 적용 디바이스를 채우고, 프로젝트를 알 수 없는 행은 지운다", async () => {
+    const file = oldFile();
+    const db = new Database(file);
+    db.function("gen_random_uuid", () => crypto.randomUUID());
+    db.function("now", () => new Date().toISOString());
+    // 탑재 SW 목록 이전 모양: 라이브러리에 프로젝트 칸이 없고 디바이스 하나에만 붙는다
+    db.exec(`DROP TABLE external_library_devices`);
+    db.exec(`DROP TABLE external_libraries`);
+    db.exec(`CREATE TABLE external_libraries (
+      id TEXT PRIMARY KEY DEFAULT (gen_random_uuid()), device_id TEXT REFERENCES devices(id) ON DELETE SET NULL, name TEXT NOT NULL, version TEXT,
+      library_type TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT (now()))`);
+    db.exec(`INSERT INTO devices (id, project_id, name) VALUES ('DEV1', 'p1', '서버')`);
+    db.exec(`INSERT INTO external_libraries (id, device_id, name, library_type) VALUES ('l1', 'DEV1', 'Qt', 'COMMERCIAL'), ('l2', NULL, '주인 없음', 'OTHER')`);
+    db.close();
+
+    const pool = new SqlitePool(file);
+    try {
+      expect(pool.db.prepare(`SELECT id, project_id AS p FROM external_libraries ORDER BY id`).all()).toEqual([{ id: "l1", p: "p1" }]);
+      expect(pool.db.prepare(`SELECT library_id AS l, device_id AS d FROM external_library_devices`).all()).toEqual([{ l: "l1", d: "DEV1" }]);
+      expect(upgradeSqliteSchema(pool.db)).toEqual([]);
+    } finally {
+      await pool.end();
+    }
+  });
+
   it("빈 파일은 건드리지 않는다(init_sqlite.js가 만든다)", () => {
     const db = new Database(":memory:");
     expect(upgradeSqliteSchema(db)).toEqual([]);

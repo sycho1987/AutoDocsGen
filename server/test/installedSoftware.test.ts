@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { Api, loginClient, uniq } from "./helpers";
 import { parseFileTable, summaryBucket } from "../src/services/installedSoftware";
+import { cellToString } from "../src/services/excel";
 
 // 탑재 SW 목록(services/installedSoftware.ts, routes/artifacts.ts): 외부 라이브러리·산출 파일 → SPS 2·2.1~2.3, SCS 4장, 별첨1-17 엑셀.
 let api: Api;
@@ -58,6 +59,25 @@ describe("탑재 SW 목록 규칙", () => {
     expect(r.skipped.map((x) => x.row)).toEqual([3, 4]);
     expect(() => parseFileTable("OTHER", { columns: ["이름"], rows: [] })).toThrow(/파일명/);
   });
+
+  it("숫자 칸은 0 이상의 정수만(INT 칸 상한 이하), 글자 칸은 API와 같은 길이까지 받는다(넘으면 그 행을 건너뜀)", () => {
+    const r = parseFileTable("SOURCE", {
+      columns: ["파일명", "순번", "라인수", "기능설명"],
+      rows: [["ok.c", "1", "10", ""], ["half.c", "2", "12.5", ""], ["neg.c", "-1", "", ""], ["big.c", "3000000000", "", ""], ["long.c", "4", "", "가".repeat(2001)]],
+    });
+    expect(r.rows.map((x) => x.filename)).toEqual(["ok.c"]);
+    expect(r.skipped.map((x) => x.row)).toEqual([3, 4, 5, 6]);
+    expect(r.skipped[3].reason).toMatch(/기능 ?설명.*2000자/);
+  });
+
+  it("엑셀 셀: 수식은 결과, 하이퍼링크·서식 글자는 글자만, 날짜는 YYYY-MM-DD", () => {
+    expect(cellToString({ formula: "A1*2", result: 42 } as never)).toBe("42");
+    expect(cellToString({ text: "app.exe", hyperlink: "file:///app.exe" } as never)).toBe("app.exe");
+    expect(cellToString({ richText: [{ text: "ma" }, { text: "in.c" }] } as never)).toBe("main.c");
+    expect(cellToString(new Date(Date.UTC(2026, 10, 1)))).toBe("2026-11-01");
+    expect(cellToString({ error: "#N/A" } as never)).toBe("#N/A");
+    expect(cellToString(null)).toBe("");
+  });
 });
 
 describe("탑재 SW 목록 API와 자동 생성 표", () => {
@@ -110,7 +130,34 @@ describe("탑재 SW 목록 API와 자동 생성 표", () => {
     expect(down[0]).toEqual(["순번", "파일명", "버전", "크기(Byte)", "첵섬", "수정일", "SW부품번호", "기능설명", "SW구분"]);
     expect(down[1].slice(0, 4)).toEqual(["1", "app.exe", "1.1", "2000"]);
     await api.delete(`/artifact-files/${added.id}`).expect(204);
+    // 마지막 줄을 지우면 이미 만든 자동 표는 "해당 사항 없음"이 된다(지운 파일이 문서에 남지 않게)
+    expect((await table(pid, sps, "2.2", "sps-files-source"))!.rows).toEqual([["해당 사항 없음", "", "", "", "", "", "", "", ""]]);
+    // 디바이스·종류가 잘못된 올리기는 422(올라온 임시 파일도 지운다)
+    await up(await xlsx([["파일명"], ["x.exe"]]), "NOPE").expect(422);
     await getBuffer(`/projects/${pid}/artifact-files/export?deviceId=${encodeURIComponent(a)}&kind=NOPE`).expect(422);
+  });
+
+  it("디바이스 이름·식별자를 바꾸면 탑재 SW 표가 따라가고, 산출 파일이 있는 디바이스는 확인 후에 지운다", async () => {
+    const { pid, a, b, sps, scs } = await setup();
+    await api.post(`/projects/${pid}/external-libraries`, { name: "RTOS", libraryType: "COMMERCIAL", deviceIds: [b] }).expect(201);
+    await api.post(`/projects/${pid}/artifact-files`, { deviceId: b, kind: "EXECUTABLE", filename: "console.exe" }).expect(201);
+    await api.patch(`/projects/${pid}/devices/${encodeURIComponent(b)}`, { name: "상황 콘솔" }).expect(200);
+    expect((await table(pid, sps, "2.1", "sps-files-executable"))!.rows![0][0]).toBe("상황 콘솔");
+    expect((await table(pid, scs, "4", "scs-sw-summary"))!.rows!.map((r) => r[0])).toContain("상황 콘솔");
+
+    const guarded = await api.delete(`/projects/${pid}/devices/${encodeURIComponent(b)}`).expect(409);
+    expect(guarded.body.detail).toMatch(/산출 파일 목록 1줄.*외부 라이브러리 적용 1건/);
+    await api.delete(`/projects/${pid}/devices/${encodeURIComponent(b)}?confirm=true`).expect(204);
+    expect((await table(pid, sps, "2.1", "sps-files-executable"))!.rows).toEqual([["해당 사항 없음", "", "", "", "", "", "", "", "", ""]]);
+    expect((await table(pid, scs, "4", "scs-sw-summary"))!.rows!.map((r) => r[0])).toEqual(["운용 서버"]);
+  });
+
+  it("식별자를 빈 값으로 고치면 '식별자 없음'이 되어 여러 라이브러리가 함께 비워 둘 수 있다", async () => {
+    const { pid } = await setup();
+    const x = (await api.post(`/projects/${pid}/external-libraries`, { name: "X", libraryType: "OTHER" }).expect(201)).body;
+    const y = (await api.post(`/projects/${pid}/external-libraries`, { name: "Y", libraryType: "OTHER" }).expect(201)).body;
+    await api.patch(`/external-libraries/${x.id}`, { code: "" }).expect(200);
+    expect((await api.patch(`/external-libraries/${y.id}`, { code: "" }).expect(200)).body.code).toBeNull();
   });
 
   it("별첨1-17 체계 탑재 SW 목록 엑셀: 디바이스마다 개발 SW 한 줄과 적용한 외부 라이브러리 줄", async () => {
