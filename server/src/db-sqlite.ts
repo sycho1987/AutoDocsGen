@@ -106,23 +106,33 @@ export interface SqliteQueryable {
 }
 
 class SqliteClient implements SqliteQueryable {
-  constructor(private readonly runQueued: (text: string, params: unknown[]) => Promise<QueryResult>) {}
+  private released = false;
+  constructor(
+    private readonly runQueued: (text: string, params: unknown[]) => Promise<QueryResult>,
+    private readonly onRelease: () => void
+  ) {}
 
   async query(text: string, params: unknown[] = []): Promise<QueryResult> {
     return this.runQueued(text, params);
   }
 
   release(): void {
-    // 실제 커넥션 풀이 아니라 단일 파일 DB를 공유하므로 반환할 것이 없다.
+    // 단일 파일 DB를 공유하므로 반환할 커넥션은 없고, 잡고 있던 트랜잭션 차례만 넘긴다.
+    if (this.released) return;
+    this.released = true;
+    this.onRelease();
   }
 }
 
-// better-sqlite3는 동기 API라 실제 "동시 접속"이 없다. 다만 각 client.query()가 Promise를 리턴하는 async 함수라
-// BEGIN...COMMIT 사이에 다른 요청의 pool.query()가 이벤트루프 틈에 끼어들 수 있으므로, 모든 호출을 하나의
-// 큐로 직렬화해 트랜잭션이 항상 통째로 실행되도록 한다(포터블 데모는 단일 사용자 사용이 전제라 성능 영향은 없음).
+// better-sqlite3는 동기 API라 실제 "동시 접속"이 없다. 쿼리 하나하나는 큐로 직렬화하고,
+// 트랜잭션(connect → BEGIN … COMMIT → release)은 한 번에 하나만 열리도록 connect()가 앞 트랜잭션의 release를 기다린다.
+// 그러지 않으면 다른 요청의 BEGIN이 열린 트랜잭션 안에서 실패하고(중첩 트랜잭션), 그 요청의 ROLLBACK이 앞 요청의 작업까지 되돌린다.
+// 트랜잭션 밖의 pool.query()는 기다리지 않으므로 열린 트랜잭션 사이에 끼어들 수 있다(포터블 데모는 단일 사용자 전제).
 export class SqlitePool implements SqliteQueryable {
   readonly db: Database.Database;
   private queue: Promise<unknown> = Promise.resolve();
+  /** 마지막으로 차례를 잡은 트랜잭션이 끝나면 풀리는 약속 */
+  private txTail: Promise<void> = Promise.resolve();
 
   constructor(filePath: string) {
     this.db = new Database(filePath);
@@ -176,7 +186,11 @@ export class SqlitePool implements SqliteQueryable {
 
   // pg Pool과 동일한 모양: client.query(...)도 같은 큐/같은 DB 핸들을 공유한다.
   async connect(): Promise<SqliteClient> {
-    return new SqliteClient((text, params) => this.enqueue(() => this.runRaw(text, params)));
+    const previous = this.txTail;
+    let done!: () => void;
+    this.txTail = new Promise<void>((resolve) => (done = resolve));
+    await previous;
+    return new SqliteClient((text, params) => this.enqueue(() => this.runRaw(text, params)), done);
   }
 
   async end(): Promise<void> {
