@@ -74,7 +74,7 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_simplify_approval.postgres.sql`, `015_installed_software.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_simplify_approval.postgres.sql`, `015_installed_software.postgres.sql`, `016_remove_classification.postgres.sql`을 순서대로 먼저 적용한다.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).

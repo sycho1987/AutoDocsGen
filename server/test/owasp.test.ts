@@ -126,7 +126,6 @@ describe("A01 접근 통제 실패 · API1 객체 수준 권한: 다른 프로�
     await denied("delete", `/document-signers/${ids.signer}`);
     await denied("patch", `/units/${ids.unit}`, { name: "바꿈" });
     await denied("delete", `/units/${ids.unit}`);
-    await denied("put", `/devices/${ids.device}/classification`, {});
     await denied("patch", `/traceability-links/${ids.link}`, { designId: null });
     await denied("delete", `/traceability-links/${ids.link}`);
     await denied("post", "/traceability-links", { requirementId: ids.req });

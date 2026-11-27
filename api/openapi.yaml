@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.10.0"
+  version: "0.10.1"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -493,7 +493,6 @@ components:
         drawingNo: { type: string, nullable: true }
         partNo: { type: string, nullable: true }
         idCode: { type: string, nullable: true, description: "식별자에 쓰는 CSCI 약어(영문 대문자·숫자 1~10자, 프로젝트 안에서 유일). 없으면 장비 식별자의 첫 마디" }
-        classification: { $ref: "#/components/schemas/ClassificationIdentifier" }
 
     SoftwareUnit:
       type: object
@@ -506,16 +505,6 @@ components:
         name: { type: string }
         designIdentifier: { type: string, nullable: true }
         orderIndex: { type: integer }
-
-    ClassificationIdentifier:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        deviceId: { type: string }
-        region1: { type: string, nullable: true, description: "군식별-군급분류-체계명" }
-        region2: { type: string, nullable: true, description: "부품번호-CSCI/CSC명" }
-        region3: { type: string, nullable: true, description: "SW유형-일련번호-구분" }
-        region4: { type: string, nullable: true, description: "보안등급-버전-수정번호" }
 
     ExternalLibrary:
       type: object
@@ -1981,17 +1970,6 @@ paths:
         content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ImportResult" } } } }
-
-  /devices/{deviceId}/classification:
-    parameters: [{ $ref: "#/components/parameters/deviceId" }]
-    put:
-      tags: [Artifacts]
-      summary: "분류체계 식별자 작성/수정 (단계별로 영역1~4 점진 채움)"
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/ClassificationIdentifier" } } }
-      responses:
-        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ClassificationIdentifier" } } } }
 
   /projects/{projectId}/external-libraries:
     parameters: [{ $ref: "#/components/parameters/projectId" }]

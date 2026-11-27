@@ -227,15 +227,6 @@ CREATE TABLE artifact_files (
 );
 CREATE INDEX idx_artifact_files_device ON artifact_files(device_id, kind, seq);
 
-CREATE TABLE classification_identifiers (
-  id         TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  device_id  TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  region1    TEXT,
-  region2    TEXT,
-  region3    TEXT,
-  region4    TEXT
-);
-
 -- =========================================================
 -- C. 콘텐츠 · 버전 관리
 -- =========================================================

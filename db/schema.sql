@@ -268,15 +268,6 @@ CREATE TABLE artifact_files (
 );
 CREATE INDEX idx_artifact_files_device ON artifact_files(device_id, kind, seq);
 
-CREATE TABLE classification_identifiers (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id  TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  region1    TEXT, -- 군식별-군급분류-체계명
-  region2    TEXT, -- 부품번호-CSCI/CSC명
-  region3    TEXT, -- SW유형-일련번호-구분
-  region4    TEXT  -- 보안등급-버전-수정번호
-);
-
 -- =========================================================
 -- C. 콘텐츠 · 버전 관리
 -- =========================================================

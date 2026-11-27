@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-11-27, 버전 0.10.
+> 기준일 2026-11-27, 버전 0.10.1.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -112,7 +112,6 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`는 한 가지 일을 하는 파일이라 나누지 않는다.
-- 화면 없이 API만 있는 기능: 장비 분류(분류체계 식별자, 부록 8). 범위를 정해 제대로 만든다(사용자 결정).
 - 운영 의존성의 남은 취약점: `zod` 3.x는 4.x로 주 버전을 올려야 해소되고(검증 코드 전체에 영향), `pptxgenjs → image-size`·`exceljs → uuid`는 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
 
 ## 4. 알려진 한계
@@ -137,7 +136,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 - 개발용 계정(`dev@autodocsgen.local`/`dev1234`), 데모 사용자 비밀번호, `.env` DB 비밀번호는 개발·시연 전용이다.
   운영 전 교체·삭제한다.
 - HTTPS(리버스 프록시) 뒤에 두고 `NODE_ENV=production`, 32자 이상 `JWT_SECRET`, `TRUST_PROXY`를 설정한다(`security-review.md` 3장).
-- 기존 PostgreSQL DB에는 `db/migrations/001`~`015`를 순서대로 적용한다(목록은 `CLAUDE.md`).
+- 기존 PostgreSQL DB에는 `db/migrations/001`~`016`을 순서대로 적용한다(목록은 `CLAUDE.md`).
   SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
 - 저장소에는 `reference/format/`, `reference/guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
   `web/public`의 기관 로고와 KRDS 서체는 포함되어 있으므로 저장소를 공개로 바꾸기 전에 사용 조건을 확인한다.

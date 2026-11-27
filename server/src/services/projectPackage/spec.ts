@@ -68,8 +68,6 @@ export const SPECS: Spec[] = [
   { table: "artifact_files", ref: "file", pk: "id",
     cols: ["device_id", "kind", "seq", "filename", "version", "size_bytes", "checksum", "file_date", "loc", "sw_part_no", "description", "sw_category", "notes", "created_at"],
     refs: { device_id: "device" }, scope: PROJ_DEVICES, natural: ["device_id", "kind", "filename"], label: (r) => s(r.filename), order: "t.device_id, t.kind, t.seq, t.filename" },
-  { table: "classification_identifiers", pk: "id", cols: ["device_id", "region1", "region2", "region3", "region4"],
-    refs: { device_id: "device" }, scope: PROJ_DEVICES, natural: ["device_id"], label: (r) => `분류식별자 ${s(r.region1)}`, order: "t.device_id" },
   { table: "project_documents", ref: "document", pk: "id", projectCol: "project_id",
     cols: ["document_type_code", "device_id", "status", "tailoring_note", "tailoring_substitute", "merged_into_document_id", "created_at", "updated_at"],
     refs: { device_id: "device", merged_into_document_id: "document" }, scope: `t.project_id = $1`, natural: ["document_type_code", "device_id"], selfRef: "merged_into_document_id",

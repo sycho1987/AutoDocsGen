@@ -96,7 +96,6 @@ export const RULES: readonly Rule[] = [
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/units/${SEG}$`), need: "EDIT", from: "unit" },
-  { methods: ["PUT"], re: new RegExp(`^/devices/${SEG}/classification$`), need: "EDIT", from: "device" },
   // 탑재 SW 목록(외부 라이브러리·산출 파일, routes/artifacts.ts)
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/external-libraries/${SEG}$`), need: "EDIT", from: "library" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/artifact-files/${SEG}$`), need: "EDIT", from: "file" },

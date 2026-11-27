@@ -8,7 +8,7 @@ import { Modal } from "./Modal";
 // 먼저 [미리보기]로 무엇이 추가·변경되는지(저장하지 않음)를 확인한 뒤 [가져오기]/[합치기]를 누른다.
 const TABLE_LABELS: Record<string, string> = {
   projects: "프로젝트 정보", devices: "CSCI/장비", software_units: "CSC/CSU", external_libraries: "외부 라이브러리", external_library_devices: "외부 라이브러리 적용 디바이스", artifact_files: "산출 파일",
-  classification_identifiers: "분류식별자", project_documents: "문서", document_sections: "절",
+  project_documents: "문서", document_sections: "절",
   section_tailoring_records: "절 테일러링 기록", content_blocks: "블록", content_block_revisions: "블록 리비전", section_block_bindings: "절-블록 연결",
   document_versions: "문서 버전", document_version_signers: "버전의 작성자 명단", document_signers: "작성자·검토자·승인자 명단", document_version_snapshots: "버전 스냅샷",
  

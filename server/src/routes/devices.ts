@@ -79,7 +79,7 @@ devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res)
 }));
 
 // device_id로 장비를 가리키는 테이블들(식별자 변경 시 함께 옮긴다). 새 테이블이 장비를 참조하면 여기에 추가한다.
-const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "external_library_devices", "artifact_files", "classification_identifiers", "traceability_links", "requirement_items", "design_items", "test_cases"];
+const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "external_library_devices", "artifact_files", "traceability_links", "requirement_items", "design_items", "test_cases"];
 
 devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async (req, res) => {
   const { projectId, deviceId } = req.params;
@@ -276,36 +276,4 @@ devicesRouter.delete("/units/:unitId", asyncHandler(async (req, res) => {
   for (const id of designIds) await pool.query(`DELETE FROM design_items WHERE id = $1`, [id]);
   await refreshStructureBlocks(projectId);
   res.status(204).send();
-}));
-
-// ---------------- Classification identifiers ----------------
-
-const ClassificationUpsert = z.object({
-  region1: z.string().optional(),
-  region2: z.string().optional(),
-  region3: z.string().optional(),
-  region4: z.string().optional(),
-});
-
-devicesRouter.put("/devices/:deviceId/classification", asyncHandler(async (req, res) => {
-  const d = parseBody(ClassificationUpsert, req.body);
-  const existing = await pool.query(`SELECT id FROM classification_identifiers WHERE device_id = $1`, [
-    req.params.deviceId,
-  ]);
-  const columns = `id, device_id AS "deviceId", region1, region2, region3, region4`;
-  let result;
-  if (existing.rows[0]) {
-    result = await pool.query(
-      `UPDATE classification_identifiers SET region1=$1, region2=$2, region3=$3, region4=$4
-       WHERE device_id = $5 RETURNING ${columns}`,
-      [d.region1 ?? null, d.region2 ?? null, d.region3 ?? null, d.region4 ?? null, req.params.deviceId]
-    );
-  } else {
-    result = await pool.query(
-      `INSERT INTO classification_identifiers (device_id, region1, region2, region3, region4)
-       VALUES ($1,$2,$3,$4,$5) RETURNING ${columns}`,
-      [req.params.deviceId, d.region1 ?? null, d.region2 ?? null, d.region3 ?? null, d.region4 ?? null]
-    );
-  }
-  res.json(result.rows[0]);
 }));

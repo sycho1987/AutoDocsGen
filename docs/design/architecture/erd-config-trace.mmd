@@ -41,10 +41,6 @@ erDiagram
     string kind
     string filename
   }
-  classification_identifiers {
-    uuid id PK
-    string device_id FK
-  }
   requirement_items {
     string id PK
     uuid project_id FK
@@ -125,7 +121,6 @@ erDiagram
   external_libraries ||--o{ external_library_devices : "library_id"
   devices ||--o{ external_library_devices : "device_id"
   devices ||--o{ artifact_files : "device_id"
-  devices ||--o{ classification_identifiers : "device_id"
   projects ||--o{ requirement_items : "project_id"
   requirement_items ||--o{ requirement_items : "parent_requirement_id"
   requirement_items ||--o{ requirement_parents : "requirement_id"
