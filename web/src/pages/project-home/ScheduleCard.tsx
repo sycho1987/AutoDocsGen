@@ -5,6 +5,7 @@ import { EditCard, EditFooter } from "../../components/EditCard";
 import { dottedDate as dotted } from "../../lib/dates";
 import { ScheduleTimeline } from "./ScheduleTimeline";
 import { ScheduleDraftTable, type Draft } from "./ScheduleDraftTable";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 // 프로젝트 일정: 작업(기간)과 주요 마일스톤 회의(이름·날짜). 저장하면 SDP 6장의 간트·일정 표가 자동으로 갱신된다.
 
@@ -43,6 +44,7 @@ export function ScheduleCard({
   }, [projectId]);
 
   const sorted = useMemo(() => [...(items ?? [])].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.sortOrder - b.sortOrder), [items]);
+  useUnsavedChanges(editing && JSON.stringify(drafts) !== JSON.stringify(sorted.map(toDraft)));
 
   function start() {
     setDrafts(sorted.map(toDraft));

@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-11-27, 버전 0.10.1.
+> 기준일 2026-11-28, 버전 0.11.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -64,14 +64,16 @@
 | 사용자 매뉴얼(Markdown + PDF) | ✅ | 재생성은 매뉴얼 부록 B |
 | 데모 "해안감시체계 시연" | ✅ | `npm run seed:demo`, 매뉴얼 부록 C |
 | DB | ✅ | PostgreSQL(메인), SQLite(Windows 데모용, 같은 구조를 시험이 확인, 빠진 표·칸 자동 보강) |
+| 운영 | ✅ | 마이그레이션 적용 기록·`npm run migrate`(서버는 미적용이면 시작 안 함), 백업·복구(`npm run backup`·`restore`), 오류 처리기. `manual/operations.md` |
+| 저장하지 않은 입력 보호 | ✅ | 고친 채 화면·탭·절을 옮기거나 창을 닫으면 확인 |
 | Windows 포터블 데모 | ✅ | `windows` 브랜치. 다시 패키징은 3.1 |
 
 ## 2. 품질 현황
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | 481 × PostgreSQL·SQLite | `cd server && npm test` |
-| e2e(Playwright) | 30 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 488 · SQLite 482(DB 전용 시험 포함) | `cd server && npm test` |
+| e2e(Playwright) | 31 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
@@ -136,7 +138,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 - 개발용 계정(`dev@autodocsgen.local`/`dev1234`), 데모 사용자 비밀번호, `.env` DB 비밀번호는 개발·시연 전용이다.
   운영 전 교체·삭제한다.
 - HTTPS(리버스 프록시) 뒤에 두고 `NODE_ENV=production`, 32자 이상 `JWT_SECRET`, `TRUST_PROXY`를 설정한다(`security-review.md` 3장).
-- 기존 PostgreSQL DB에는 `db/migrations/001`~`016`을 순서대로 적용한다(목록은 `CLAUDE.md`).
-  SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
+- 설치·갱신은 `npm run migrate`(적용 전 백업), 정기 백업(`npm run backup`)과 서비스 자동 다시 시작을 설정한다(`manual/operations.md`).
+  적용 기록이 없는 기존 DB는 `--baseline`으로 기록을 만든다. SQLite 파일은 서버가 열 때 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
 - 저장소에는 `reference/format/`, `reference/guide/`, 기관 로고 원본, `.env`, 업로드 파일이 올라가지 않는다(`.gitignore`).
   `web/public`의 기관 로고와 KRDS 서체는 포함되어 있으므로 저장소를 공개로 바꾸기 전에 사용 조건을 확인한다.

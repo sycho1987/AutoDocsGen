@@ -19,6 +19,7 @@
 | 문서 | 내용 |
 |---|---|
 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) | 사용자 매뉴얼. 데모 프로젝트는 부록 C, 도식(Mermaid) 작성 가이드는 부록 D |
+| [manual/operations.md](manual/operations.md) | 운영 안내(관리자): 설치, 새 버전으로 올리기(마이그레이션), 백업·복구, 자동 다시 시작 |
 
 ## status — 현황 · 이력
 | 문서 | 내용 |

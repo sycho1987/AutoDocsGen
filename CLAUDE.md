@@ -23,7 +23,11 @@
 - PostgreSQL의 DATE 칸은 `'YYYY-MM-DD'` 문자열로 받는다(`db.ts`의 타입 변환, SQLite와 같다).
   Date로 받으면 한국 시각에서 JSON으로 하루 앞당겨진다.
 - **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 포터블 데모용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
-  스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/`)을 함께 고친다.
+  스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/NNN_이름.postgres.sql`)을 함께 고친다.
+- PostgreSQL 마이그레이션은 `cd server && npm run migrate`로 적용한다(적용 전 백업, 파일마다 한 트랜잭션, 기록은 `schema_migrations`, 구현 `src/migrations.ts`·`src/migrate.ts`).
+  마이그레이션 파일에 `BEGIN`/`COMMIT`을 쓰지 않는다(시험이 검사).
+  서버는 시작할 때 적용하지 않은 것이 있으면 시작하지 않는다. 빈 DB는 `npm run migrate`가 `db/schema.sql`을 넣고 모두 적용한 것으로 적는다(시험 임시 DB도 같은 길, `scripts/test_db.js`).
+  백업·복구는 `npm run backup`·`npm run restore`(`src/backup.ts`), 운영 절차는 `docs/manual/operations.md`.
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원).
   빌드 없이 바로 띄우려면 `./run-dev.sh`.
 
@@ -74,7 +78,7 @@
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`, `013_program_type.postgres.sql`, `014_simplify_approval.postgres.sql`, `015_installed_software.postgres.sql`, `016_remove_classification.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
@@ -190,7 +194,6 @@
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때).
   자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`).
   사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다.
-  기존 PostgreSQL DB는 `db/migrations/006_generated_sections.postgres.sql`을 먼저 적용한다.
 
 ## 작성 진도(%)
 - `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`.

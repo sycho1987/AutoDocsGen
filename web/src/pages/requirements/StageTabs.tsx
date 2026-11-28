@@ -3,6 +3,7 @@ import { type RequirementItem, type RequirementMeta, requirementName, type TestC
 import type { Device, SoftwareUnit } from "../../api/types";
 import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
 import { CheckList, InlineText, MethodChecks, SubcategorySelect } from "./InlineFields";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 // 요구사항 화면의 단계별 탭 본문. 짧은 칸은 표에서 바로 고치고, 긴 글(본문·설계 결정사항·시험 명세)은 명세 창에서 쓴다.
 //   체계 요구사항(SRR·SFR) → SW 요구사항(SSR) → 설계(PDR·CDR) → 시험(TRR)
@@ -65,6 +66,7 @@ export function DeviceFilter({ devices, value, onChange }: { devices: Device[]; 
 
 export function SystemTab({ reqs, all, create, ...c }: Common & { reqs: RequirementItem[]; all: RequirementItem[]; create: (body: Patch) => void }) {
   const [draft, setDraft] = useState({ category: "SFR", title: "" });
+  useUnsavedChanges(!!draft.title.trim());
   const childrenOf = (id: string) => all.filter((r) => r.deviceId && (r.parentRequirementIds ?? []).includes(id)).map((r) => r.id);
   return (
     <div className="stack">
@@ -140,6 +142,7 @@ export function SystemTab({ reqs, all, create, ...c }: Common & { reqs: Requirem
 
 export function SoftwareTab({ reqs, system, devices, create, ...c }: Common & { reqs: RequirementItem[]; system: RequirementItem[]; devices: Device[]; create: (body: Patch) => void }) {
   const [draft, setDraft] = useState({ deviceId: devices[0]?.id ?? "", category: "SFR", title: "", parent: "" });
+  useUnsavedChanges(!!draft.title.trim());
   const deviceId = draft.deviceId || devices[0]?.id || "";
   return (
     <div className="stack">

@@ -1,10 +1,9 @@
 -- 승인 절차·형상관리 제거와 문서별 작성자·검토자·승인자(2026-11-26 사용자 결정: 문서 작성 도구의 단순성).
---   psql -h localhost -U autodocsgen -d autodocsgen -f db/migrations/014_simplify_approval.postgres.sql
+--   cd server && npm run migrate   (한 트랜잭션으로 적용하고 schema_migrations에 적는다, 적용 전에 백업)
 -- 지우는 것: 형상 기준선·변경요청·심의 표 전부, 문서 결재 흐름(review_workflow_states), 버전 승인 상태, 서명일.
 -- 바꾸는 것: 문서 상태(검토중·승인·기준선 → 작성 중), 역할(승인자·위원·요청자 → 검토자 = 보기 전용).
--- 여러 번 실행해도 안전하다. 지운 자료는 되돌릴 수 없으니 먼저 백업한다. 한 트랜잭션으로 실행한다.
+-- 여러 번 실행해도 안전하다. 지운 자료는 되돌릴 수 없다.
 -- 형상관리 표 일부를 관리자 계정이 만들었으면 관리자로 실행하고, 새 표의 소유자를 앱 계정으로 바꾼다(ALTER TABLE document_signers OWNER TO autodocsgen).
-BEGIN;
 
 -- 문서마다 작성자·검토자·승인자 명단(버전을 확정하면 그 버전에 복사해 고정한다)
 CREATE TABLE IF NOT EXISTS document_signers (
@@ -55,5 +54,3 @@ DROP TYPE IF EXISTS cr_priority;
 DROP TYPE IF EXISTS cr_control_class;
 DROP TYPE IF EXISTS baseline_type;
 DROP TYPE IF EXISTS document_version_status;
-
-COMMIT;

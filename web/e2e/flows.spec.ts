@@ -193,6 +193,7 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await card.getByRole("button", { name: "프로젝트 일정 편집" }).click();
   await card.getByRole("button", { name: "2번째 마일스톤 삭제" }).click();
   await card.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card.getByRole("button", { name: "프로젝트 일정 편집" })).toBeVisible(); // 저장이 끝나 편집이 닫혔다
   await expect(card.getByRole("row", { name: /설계검토회/ })).toHaveCount(0);
   await expect(card.locator(".gantt-milestone")).toHaveCount(0);
 });
@@ -283,6 +284,35 @@ test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도
   await expect(saved.locator("textarea")).toHaveValue("E2E로 입력한 본문입니다.");
   await saved.getByRole("button", { name: "편집 닫기" }).click();
   await expect(saved.locator("textarea")).toHaveCount(0);
+});
+
+test("저장하지 않은 입력: 고친 채 다른 화면으로 가려 하면 확인하고, 머무르면 입력이 그대로 남는다", async () => {
+  const block = page.locator(".block-card", { hasText: "E2E로 입력한 본문입니다." });
+  await block.getByRole("button", { name: "TEXT 블록 편집" }).click();
+  const box = page.locator(".block-card textarea");
+  await box.fill("저장하지 않은 고침");
+  const back = page.locator("a.back-link"); // "<프로젝트 이름> 홈"
+  const confirm = page.getByRole("dialog", { name: "저장하지 않은 내용이 있습니다" });
+  await back.click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "머무르기" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
+  await expect(box).toHaveValue("저장하지 않은 고침");
+  // 같은 화면 안에서 다른 절을 골라도 묻는다(취소하면 그 절에 머문다)
+  page.once("dialog", (d) => void d.dismiss());
+  await page.locator(".section-tree-item", { hasText: /^2\.5 / }).click();
+  await expect(box).toHaveValue("저장하지 않은 고침");
+
+  await back.click();
+  await confirm.getByRole("button", { name: "저장하지 않고 이동" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+(\?.*)?$/);
+  // 고친 것이 없으면 묻지 않는다(뒤로 가기로 편집기에 돌아온다), 저장하지 않은 고침은 남지 않는다
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
+  await page.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
+  await expect(page.locator(".block-card", { hasText: "E2E로 입력한 본문입니다." })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
 });
 
 test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없다", async () => {

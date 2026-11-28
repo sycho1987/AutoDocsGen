@@ -48,7 +48,7 @@ cd server && npm install && cd ../web && npm install && cd ..
 # 2) DB 준비 — PostgreSQL을 쓰는 경우
 psql postgres -f db/bootstrap.sql    # 로컬 개발용 역할/DB 생성(비밀번호는 운영에서 반드시 변경)
 cp server/.env.example server/.env   # DATABASE_URL의 비밀번호를 bootstrap.sql과 맞춤
-psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기존 DB는 db/migrations/*.sql을 순서대로 적용
+(cd server && npm run migrate)       # 빈 DB면 스키마를 만들고, 기존 DB면 남은 마이그레이션을 적용(먼저 백업)
 (cd server && npm run seed)          # 문서 양식·규칙 시드
 
 # 3) 빌드 후 실행 (웹을 서버가 함께 서빙, http://localhost:3001)

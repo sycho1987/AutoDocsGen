@@ -5,6 +5,7 @@ import { buildWbsMermaidSource } from "../../lib/wbs";
 import { EditFooter } from "../../components/EditCard";
 import { deviceCode } from "../../lib/identifiers";
 import { SoftwareUnitTree } from "./SoftwareUnitTree";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 export function DeviceManager({
   devices,
@@ -42,6 +43,14 @@ export function DeviceManager({
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
   const [idCode, setIdCode] = useState("");
+  const editedDevice = editing ? devices.find((d) => d.id === editing.id) : undefined;
+  useUnsavedChanges(
+    (!!editing && !!editedDevice && (editing.newId !== editedDevice.id || editing.name !== editedDevice.name || editing.idCode !== (editedDevice.idCode ?? ""))) ||
+      !!id.trim() ||
+      !!name.trim() ||
+      !!idCode.trim() ||
+      !!parentId
+  );
 
   function submit() {
     if (!id || !name) return;

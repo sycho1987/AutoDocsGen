@@ -3,6 +3,7 @@ import { api, downloadFile } from "../../api/client";
 import type { ContentBlock } from "../../api/types";
 import { EditFooter } from "../../components/EditCard";
 import { FileUploadButton } from "../../components/FileUploadButton";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 interface TablePayload {
   columns?: string[];
@@ -32,6 +33,7 @@ export function GlossaryEditor({
   const [columns, setColumns] = useState<string[]>(payload.columns ?? ["용어/약어", "설명"]);
   const [rows, setRows] = useState<string[][]>(payload.rows ?? []);
   const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(editing && dirty);
 
   useEffect(() => {
     setColumns(payload.columns ?? ["용어/약어", "설명"]);

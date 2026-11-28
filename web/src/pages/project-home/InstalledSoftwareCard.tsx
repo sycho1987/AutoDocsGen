@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ChangeEvent } from "react";
 import { api, downloadFile } from "../../api/client";
 import type { Device } from "../../api/types";
 import { Modal } from "../../components/Modal";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 // 구성·요구사항 탭 "탑재 SW 목록": 디바이스 정보(SPS 디바이스 목록), 외부 라이브러리(여러 디바이스에 적용), 디바이스별 산출 파일 목록,
 // 별첨1-17 체계 탑재 SW 목록 엑셀. 여기서 고치면 SPS 2·2.1~2.3장과 SCS 4장 표가 자동으로 맞춰진다(서버 services/installedSoftware.ts).
@@ -151,6 +152,7 @@ function DeviceInfo({ projectId, devices, canEdit, onError, onChanged }: { proje
   const draftOf = (d: Device) => drafts[d.id] ?? { drawingNo: d.drawingNo ?? "", partNo: d.partNo ?? "", purpose: d.purpose ?? "" };
   const set = (d: Device, patch: Partial<{ drawingNo: string; partNo: string; purpose: string }>) => setDrafts((x) => ({ ...x, [d.id]: { ...draftOf(d), ...patch } }));
   const changed = devices.filter((d) => drafts[d.id] && JSON.stringify(drafts[d.id]) !== JSON.stringify({ drawingNo: d.drawingNo ?? "", partNo: d.partNo ?? "", purpose: d.purpose ?? "" }));
+  useUnsavedChanges(changed.length > 0);
 
   async function save() {
     setBusy(true);

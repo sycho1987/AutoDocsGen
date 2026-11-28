@@ -3,6 +3,7 @@ import { AuthImage } from "../../../components/AuthImage";
 import type { ContentBlock } from "../../../api/types";
 import { FileUploadButton } from "../../../components/FileUploadButton";
 import { CaptionRow } from "./CaptionRow";
+import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
 export function ImageBlockBody({
   block,
@@ -17,6 +18,7 @@ export function ImageBlockBody({
 }) {
   const payload = (block.latestRevision?.payload ?? {}) as { assetUrl?: string; caption?: string };
   const [caption, setCaption] = useState(payload.caption ?? "");
+  useUnsavedChanges(caption !== (payload.caption ?? ""));
   return (
     <div className="stack mt-2">
       {payload.assetUrl && (

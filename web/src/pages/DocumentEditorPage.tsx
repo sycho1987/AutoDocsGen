@@ -24,6 +24,7 @@ import { SignerManagementPanel } from "./document-editor/SignerManagementPanel";
 import { useVersions } from "./document-editor/useVersions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
+import { useConfirmDiscard } from "../lib/unsavedChanges";
 
 const ADD_BLOCK_BUTTONS: { type: BlockType; label: string }[] = [
   { type: "TEXT", label: "+ 텍스트" },
@@ -39,6 +40,7 @@ export function DocumentEditorPage() {
   const { busy, notice, setNotice, showError, run } = usePageActions();
   const [detail, setDetail] = useState<ProjectDocumentDetail | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const confirmDiscard = useConfirmDiscard();
   const [managePanelOpen, setManagePanelOpen] = useState(false);
   const [signerPanelOpen, setSignerPanelOpen] = useState(false);
   const [exportPanelOpen, setExportPanelOpen] = useState(false);
@@ -179,7 +181,7 @@ export function DocumentEditorPage() {
               active={s.id === activeSectionId}
               busy={busy}
               readOnly={readOnly}
-              onSelect={() => setActiveSectionId(s.id)}
+              onSelect={() => s.id !== activeSectionId && confirmDiscard() && setActiveSectionId(s.id)}
               onRename={(chapterNo, title) => sections.renameSection(s, chapterNo, title)}
               onDelete={(reason) => sections.deleteSection(s, reason)}
               onMarkNotApplicable={(reason) => sections.markNotApplicable(s, reason)}

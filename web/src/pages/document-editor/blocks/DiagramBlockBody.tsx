@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AiDiagramDraft, AiDraftMeta, ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../../api/types";
 import { MermaidDiagram } from "../../../components/MermaidDiagram";
 import { sourceOf } from "./generatorSource";
+import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
 /** 입력이 멈춘 뒤에 값을 반영한다(코드를 칠 때마다 다이어그램을 다시 그리지 않도록). */
 function useDebounced<T>(value: T, ms: number): T {
@@ -40,6 +41,13 @@ export function DiagramBlockBody({
   const [ai, setAi] = useState<AiDraftMeta | undefined>(saved.ai);
   const [generating, setGenerating] = useState(false);
   const [aiNote, setAiNote] = useState("");
+  useUnsavedChanges(
+    source !== (saved.mermaidSource ?? "") ||
+      caption !== (saved.caption ?? "") ||
+      prompt !== (saved.prompt ?? "") ||
+      diagramType !== (saved.diagramType ?? "flowchart") ||
+      (ai?.reviewed ?? false) !== (saved.ai?.reviewed ?? false)
+  );
 
   const info = diagramTypes.find((t) => t.id === diagramType);
   const unchanged = !!saved.svg && source === saved.mermaidSource;

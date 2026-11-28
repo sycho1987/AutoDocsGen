@@ -1,7 +1,5 @@
 -- 탑재 SW 목록(외부 라이브러리·산출 파일, SPS·SCS·별첨1-17). 여러 번 실행해도 안전하다.
---   psql -h localhost -U autodocsgen -d autodocsgen -f db/migrations/015_installed_software.postgres.sql
--- 한 트랜잭션으로 실행한다(중간에 실패하면 아무것도 바뀌지 않는다).
-BEGIN;
+--   cd server && npm run migrate   (한 트랜잭션으로 적용하고 schema_migrations에 적는다, 적용 전에 백업)
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS purpose TEXT;
 
 ALTER TABLE external_libraries ADD COLUMN IF NOT EXISTS project_id UUID REFERENCES projects(id) ON DELETE CASCADE;
@@ -43,5 +41,3 @@ CREATE INDEX IF NOT EXISTS idx_artifact_files_device ON artifact_files(device_id
 
 -- 외부 라이브러리와 겹치던 "SW 목록 항목"(화면 없이 API만 있었고 자료가 없다)은 지운다.
 DROP TABLE IF EXISTS software_catalog_items;
-
-COMMIT;

@@ -1,6 +1,6 @@
 {
   "name": "autodocsgen-server",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -12,7 +12,10 @@
     "test:pg": "vitest run --mode pg",
     "test:sqlite": "vitest run --mode sqlite",
     "smoke": "python3 scripts/smoke_test.py",
-    "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts"
+    "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts",
+    "migrate": "ts-node --transpile-only src/migrate.ts",
+    "backup": "ts-node --transpile-only src/backupCli.ts backup",
+    "restore": "ts-node --transpile-only src/backupCli.ts restore"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
