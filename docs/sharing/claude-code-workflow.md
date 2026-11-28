@@ -24,7 +24,7 @@
 | 슬래시 명령 | `.claude/commands/*.md` | 자주 하는 절차를 `/이름`으로 실행 | 이번에 `docs-sync`, `ship` 추가 |
 | 스킬 | `.claude/skills/` 등 | 필요할 때 불러오는 전문 지침(코드 리뷰, 보안 점검 등) | `/code-review`, `/security-review` 사용 가능 |
 | 훅 | `.claude/settings.json` | 도구 사용 전후·종료 시 자동 실행(검사, 차단) | 아직 없음(7장 예시) |
-| 권한 설정 | `.claude/settings.json`(공유) / `settings.local.json`(개인) | 허용·거부할 명령 | 공유 설정 추가: 읽기·테스트·빌드 허용, 강제 푸시·`reset --hard`·`rm -rf` 거부 |
+| 권한 설정 | `.claude/settings.json`(공유) / `settings.local.json`(개인) | 허용·거부할 명령 | 공유 설정 추가: 읽기·테스트·빌드·`git push origin main` 허용, 강제 푸시·`reset --hard`·`rm -rf` 거부 |
 | 서브에이전트 | `.claude/agents/*.md`, 도구 기본 제공 | 넓은 조사·독립 검토를 본 대화와 분리 | 전용 3개 추가(5장 끝) |
 | 메모리 | 사용자 홈의 프로젝트 메모리 | 사용자 선호·피드백 등 세션을 넘는 기억 | 사용 중 |
 | 계획 모드 | 도구 기능 | 코드를 건드리지 않고 계획을 세우고 승인받기 | 큰 기능 전에 권장 |
