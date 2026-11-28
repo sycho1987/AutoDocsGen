@@ -8,7 +8,7 @@ import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 
 const ACTION_LABELS: Record<string, string> = {
-  LOGIN: "로그인", LOGIN_FAILED: "로그인 실패", LOGIN_LOCKED: "로그인 잠김", LOGIN_BLOCKED: "잠긴 계정 로그인 시도",
+  LOGIN: "로그인", LOGOUT: "로그아웃", LOGIN_FAILED: "로그인 실패", LOGIN_LOCKED: "로그인 잠김", LOGIN_BLOCKED: "잠긴 계정 로그인 시도",
   PASSWORD_CHANGED: "비밀번호 변경", PASSWORD_RESET: "비밀번호 초기화",
   USER_CREATED: "사용자 추가", USER_UPDATED: "사용자 수정", USER_ACTIVATED: "사용자 활성화", USER_DEACTIVATED: "사용자 비활성화", USER_UNLOCKED: "잠금 해제",
   PROJECT_CREATED: "프로젝트 생성", PROJECT_UPDATED: "프로젝트 수정", PROJECT_CLONED: "프로젝트 복제", PROJECT_DELETED: "프로젝트 삭제",

@@ -238,3 +238,38 @@ describe("문서별 규칙 검토 결과", () => {
     }
   });
 });
+
+describe("복제와 프로젝트 정보", () => {
+  it("복제하면 문서의 테일러링 사유와 절 삭제·해당없음 기록도 같은 규칙으로 옮겨진다", async () => {
+    const { project, doc } = await createProjectWithDoc(api, "SDD");
+    const d = await detailOf(project.id, doc.id);
+    await api.delete(`${sectionUrl(project.id, doc.id, sectionOf(d, "4.3").id)}?reason=${encodeURIComponent("DBDD를 별도로 작성한다")}`).expect(204);
+    const naTarget = sectionOf(d, "2.1"); // 필수 절은 사유를 적어 해당없음으로 표시한다
+    await api.post(`${sectionUrl(project.id, doc.id, naTarget.id)}/not-applicable`, { reason: "이 체계에는 없음" }).expect(204);
+    await pool.query(`UPDATE project_documents SET tailoring_note = $1 WHERE id = $2`, ["문서 사유", doc.id]);
+
+    const clone = (await api.post(`/projects/${project.id}/clone`, { name: uniq("CLONE") }).expect(201)).body as { id: string };
+    const cloneDoc = ((await api.get(`/projects/${clone.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string; tailoringNote?: string | null }[]).find((x) => x.documentTypeCode === "SDD")!;
+    const c = await detailOf(clone.id, cloneDoc.id);
+    expect(c.sections.some((x) => x.chapterNo === "4.3" || x.chapterNo.startsWith("4.3."))).toBe(false);
+    expect(c.removedSections).toEqual([expect.objectContaining({ chapterNo: "4.3", reason: "DBDD를 별도로 작성한다" })]);
+    expect(sectionOf(c, naTarget.chapterNo).notApplicable).toMatchObject({ reason: "이 체계에는 없음" });
+    expect((await pool.query(`SELECT tailoring_note AS n FROM project_documents WHERE id = $1`, [cloneDoc.id])).rows[0].n).toBe("문서 사유");
+  });
+
+  it("프로젝트 정보를 나중에 채우면 이미 만든 절의 자리표시자가 그 값으로 바뀐다(손대지 않은 예시는 '작성함'으로 세지 않는다)", async () => {
+    const project = await newProject(); // 모델번호 없이 만든다
+    await putDocs(project.id, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(200);
+    const doc = ((await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((x) => x.documentTypeCode === "SDD")!;
+    const texts = async () => JSON.stringify((await detailOf(project.id, doc.id)).sections.flatMap((x) => x.blocks.map((b) => b.latestRevision?.payload)));
+    const progress = async () => (await api.get(`/projects/${project.id}/documents/${doc.id}/progress`).expect(200)).body.percent as number;
+    expect(await texts()).toContain("[모델번호]");
+    const before = await progress();
+
+    await api.patch(`/projects/${project.id}`, { modelNo: "K-9" }).expect(200);
+    const after = await texts();
+    expect(after).not.toContain("[모델번호]");
+    expect(after).toContain("K-9");
+    expect(await progress()).toBe(before);
+  });
+});

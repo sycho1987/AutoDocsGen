@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.11.0"
+  version: "0.11.1"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -612,6 +612,14 @@ paths:
         "200": { description: OK }
         "422": { description: 수정할 필드가 없음 / 길이 초과 }
 
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: 로그아웃(토큰 버전을 올려 이 사용자의 토큰을 모두 무효로 한다 — 다른 기기의 로그인도 끝난다)
+      responses:
+        "204": { description: 로그아웃됨 }
+        "401": { description: 로그인하지 않음·만료된 토큰 }
+
   /auth/change-password:
     post:
       tags: [Auth]
@@ -859,7 +867,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     post:
       tags: [Projects]
-      summary: "프로젝트 복제 — 기본정보·산출물 선택(프로젝트 공통)·공유 블록(개념도·용어집)만 복제. 버전/CR/추적성/베이스라인/CSCI별 문서는 복제하지 않음"
+      summary: "프로젝트 복제 — 기본정보·산출물 선택(프로젝트 공통, 문서·절 테일러링 기록 포함)·공유 블록(개념도·용어집)만 복제. 버전/추적성/CSCI별 문서는 복제하지 않음. 응답의 sectionTailoring에 다시 적용한 절 기록 수와 적용하지 못한 것"
       requestBody:
         required: true
         content:

@@ -119,4 +119,15 @@ describe("진도 API", () => {
     const other = await createProjectWithDoc(api, "SDD", { name: "점검요약다른체계" });
     expect(summary.some((c) => c.documentId === other.doc.id)).toBe(false);
   });
+
+  it("점검 요약은 캐시하지만, 프로젝트를 고치면 바로 다시 계산한다(작성자·승인자를 적으면 그 오류 2건이 곧바로 빠진다)", async () => {
+    const fresh = await createProjectWithDoc(api, "SDD", { name: "점검캐시체계" });
+    const errorsOf = async () =>
+      ((await api.get(`/projects/${fresh.project.id}/checks-summary`).expect(200)).body as { documentId: string; errors: number }[]).find((c) => c.documentId === fresh.doc.id)!.errors;
+    const before = await errorsOf();
+    expect(await errorsOf()).toBe(before); // 바뀐 것이 없으면 같은 값(캐시)
+    await api.post(`/documents/${fresh.doc.id}/signers`, { role: "AUTHOR", name: "작성자" }).expect(201);
+    await api.post(`/documents/${fresh.doc.id}/signers`, { role: "APPROVER", name: "승인자" }).expect(201);
+    expect(await errorsOf()).toBe(before - 2);
+  });
 });

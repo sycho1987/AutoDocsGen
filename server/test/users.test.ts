@@ -106,6 +106,24 @@ describe("사용자 관리 (관리자 전용)", () => {
   });
 });
 
+describe("로그아웃", () => {
+  let admin: Api;
+  beforeAll(async () => {
+    admin = await loginClient();
+  });
+
+  it("로그아웃하면 그 사용자의 토큰이 서버에서 무효가 되어(다른 기기의 토큰도) 다시 쓸 수 없고, 감사 로그에 남는다", async () => {
+    const u = await userClient(admin);
+    const other = (await login(u.email).expect(200)).body.accessToken as string; // 다른 기기의 로그인
+    await u.call("get", "/auth/me").expect(200);
+    await u.call("post", "/auth/logout").expect(204);
+    await u.call("get", "/auth/me").expect(401);
+    await request(testServer).get("/api/v1/auth/me").set("Authorization", `Bearer ${other}`).expect(401);
+    await login(u.email).expect(200); // 다시 로그인하면 된다
+    await expect.poll(async () => Number((await pool.query(`SELECT count(*) AS n FROM audit_logs WHERE action = 'LOGOUT' AND target_id = $1`, [u.user.id])).rows[0].n)).toBe(1);
+  });
+});
+
 describe("내 비밀번호 변경", () => {
   let admin: Api;
   beforeAll(async () => {

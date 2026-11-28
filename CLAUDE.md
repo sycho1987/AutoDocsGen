@@ -152,7 +152,7 @@
 - 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
   문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.
   설정 탭에는 참여자·이전만 둔다.
-- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
+- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`(프로젝트에 속한 쓰기 요청이 오면 무효가 되는 캐시, `services/checksCache.ts`), 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
 
 ## 프로젝트 일정 (간트·마일스톤)
 - 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다.

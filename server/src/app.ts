@@ -7,6 +7,7 @@ import { requireAuth } from "./auth";
 import { securityHeaders } from "./securityHeaders";
 import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
+import { invalidateOnWrite } from "./services/checksCache";
 import { pool } from "./db";
 import { checkMigrations } from "./migrations";
 
@@ -51,6 +52,7 @@ app.use("/api/v1", requireAuth);
 // 프로젝트 접근 통제와 역할별 권한(access.ts). 아래의 모든 라우트가 이 검사를 거친다.
 app.use("/api/v1", authorize);
 app.use("/api/v1", auditTrail);
+app.use("/api/v1", invalidateOnWrite); // 개요 점검 요약 캐시(services/checksCache.ts)
 
 for (const { prefix, router } of API_ROUTERS) app.use(`/api/v1${prefix}`, router);
 

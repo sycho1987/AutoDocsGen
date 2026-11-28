@@ -25,7 +25,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.get<User>("/auth/me"));
   }
 
-  function logout() {
+  async function logout() {
+    // 서버가 이 사용자의 토큰을 무효로 한 뒤에 로그인 화면으로 간다(곧바로 다시 로그인한 토큰이 늦게 도착한 로그아웃에 끊기지 않게).
+    // 서버에 닿지 못해도 이 브라우저에서는 로그아웃한다.
+    await api.post("/auth/logout").catch(() => undefined);
     setToken(null);
     setUser(null);
   }
