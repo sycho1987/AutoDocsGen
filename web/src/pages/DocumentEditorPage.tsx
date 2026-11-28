@@ -25,6 +25,8 @@ import { useVersions } from "./document-editor/useVersions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
 import { useConfirmDiscard } from "../lib/unsavedChanges";
+import { ProjectSearch } from "../components/ProjectSearch";
+import { setFindTerm } from "../lib/findHighlight";
 
 const ADD_BLOCK_BUTTONS: { type: BlockType; label: string }[] = [
   { type: "TEXT", label: "+ 텍스트" },
@@ -173,6 +175,21 @@ export function DocumentEditorPage() {
 
       <div className="editor-layout">
         <nav className="card section-tree" aria-label="문서 목차">
+          {projectId && documentId && (
+            <div className="mb-3">
+              <ProjectSearch
+                projectId={projectId}
+                documentId={documentId}
+                label="이 문서에서 찾기"
+                onPick={(hit, q) => {
+                  if (hit.kind !== "document") return;
+                  if (hit.sectionId !== activeSectionId && !confirmDiscard()) return;
+                  setActiveSectionId(hit.sectionId);
+                  setFindTerm(q); // 찾은 글자를 칠한다(lib/findHighlight.ts)
+                }}
+              />
+            </div>
+          )}
           {detail.sections.map((s) => (
             <SectionTreeRow
               key={s.id}

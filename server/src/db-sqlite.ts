@@ -141,6 +141,8 @@ export class SqlitePool implements SqliteQueryable {
     this.db.function("gen_random_uuid", () => crypto.randomUUID());
     this.db.function("now", () => new Date().toISOString());
     this.db.function("chapter_sort_key", (chapterNo: unknown) => chapterSortKey(chapterNo));
+    // SQLite의 기본 LOWER는 ASCII만 바꾼다. PostgreSQL처럼 유니코드 글자도 소문자로 바꾼다(찾기의 대소문자 무시가 두 DB에서 같게).
+    this.db.function("lower", { deterministic: true }, (v: unknown) => (v == null ? null : String(v).toLowerCase()));
     const changes = upgradeSqliteSchema(this.db);
     if (changes.length) console.log(`SQLite 스키마 보강(${changes.length}): ${changes.join(", ")}`);
   }

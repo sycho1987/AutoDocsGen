@@ -410,3 +410,26 @@ export interface HwpImportPlan {
   warnings: string[];
   added?: { units: number; requirements: number };
 }
+
+/** 프로젝트 찾기 결과(GET /projects/:id/search) */
+export type SearchHit =
+  | {
+      kind: "document";
+      documentId: string;
+      documentTypeCode: string;
+      deviceName: string | null;
+      sectionId: string;
+      chapterNo: string;
+      sectionTitle: string;
+      blockId: string | null;
+      field: string;
+      snippet: string;
+      count: number;
+    }
+  | { kind: "requirement" | "design" | "test"; id: string; tab: string; field: string; snippet: string; count: number };
+
+export interface SearchResult {
+  q: string;
+  hits: SearchHit[];
+  truncated: boolean;
+}

@@ -627,3 +627,13 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 .app-menu-list a:hover { background: var(--color-action-hover); color: var(--color-text); }
 .app-menu-list a:active { background: var(--color-action-pressed); }
 .app-menu-list a.active { color: var(--color-text-secondary); font-weight: 700; background: var(--color-action-selected); }
+
+/* 찾기(components/ProjectSearch.tsx·SearchResults.tsx)와 찾은 글자 강조(lib/findHighlight.ts, CSS Custom Highlight) */
+.search-form { flex-wrap: nowrap; }
+.search-form .input { flex: 1; min-width: 0; }
+.search-group { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-body-medium); }
+.search-list { margin: 0; padding: 0; list-style: none; }
+.search-hit { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; padding: var(--space-2); text-align: left; white-space: normal; }
+.search-where { font-size: var(--fs-label-small); color: var(--color-text-muted); }
+.search-snippet { color: var(--color-text); }
+::highlight(find-hit) { background-color: var(--color-element-warning-lighter); color: var(--color-text); }

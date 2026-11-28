@@ -315,6 +315,33 @@ test("저장하지 않은 입력: 고친 채 다른 화면으로 가려 하면 �
   await expect(confirm).toHaveCount(0);
 });
 
+test("찾기: 프로젝트 홈에서 찾은 곳을 누르면 그 문서의 절로 가서 글자를 칠하고, 편집기에서는 그 문서 안에서 찾는다", async () => {
+  await page.locator("a.back-link").click();
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "프로젝트에서 찾기" });
+  await dialog.getByRole("searchbox", { name: /찾을 글자/ }).fill("E2E로 입력한");
+  await dialog.getByRole("button", { name: "찾기", exact: true }).click();
+  const hit = dialog.getByRole("button", { name: /2\.1 .*본문/ });
+  await expect(hit).toBeVisible();
+  await expect(dialog.getByText(/E2E로 입력한 본문입니다/)).toBeVisible();
+  await hit.click();
+
+  await expect(page).toHaveURL(/\/documents\/[^?]+\?section=[^&]+&find=/);
+  await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
+  await expect(page.locator(".block-card", { hasText: "E2E로 입력한 본문입니다." })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (CSS as unknown as { highlights: Map<string, { size: number }> }).highlights.get("find-hit")?.size ?? 0)).toBeGreaterThan(0);
+
+  // 편집기의 "이 문서에서 찾기": 다른 절에 있는 글자를 찾아 그 절로 간다
+  const nav = page.getByRole("navigation", { name: "문서 목차" });
+  const item25 = nav.locator("button:not(.search-hit)", { hasText: /^2\.5 / }).first(); // 목차 항목(찾기 결과 버튼 제외)
+  const title25 = (await item25.innerText()).replace(/^2\.5\s*/, "").split("\n")[0].replace(/[●◐○🔒🔄]/gu, "").trim(); // 진행·잠금 표시는 뺀다
+  const box = page.getByRole("searchbox", { name: "이 문서에서 찾기" });
+  await box.fill(title25);
+  await page.getByRole("search").getByRole("button", { name: "찾기", exact: true }).click();
+  await page.locator(".search-results").getByRole("button", { name: new RegExp(`^2\\.5 .*절 제목`) }).first().click();
+  await expect(item25).toHaveAttribute("aria-current", "true");
+});
+
 test("블록 삭제: 편집기에서 블록을 지우면 새로고침해도 없다", async () => {
   await page.locator(".section-tree-item", { hasText: /^2\.5 / }).click();
   const base = await page.locator(".block-card").count();

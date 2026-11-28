@@ -283,6 +283,18 @@ await page.waitForTimeout(300);
 await swCard.screenshot({ path: path.join(outDir, "43-installed-software.png") });
 console.log("shot 43-installed-software");
 
+// 프로젝트 찾기: 머리의 찾기 창에서 데모 자료에 많이 나오는 낱말을 찾은 결과.
+await page.goto(`${BASE}/projects/${P}`);
+await page.getByRole("button", { name: "찾기", exact: true }).click();
+const searchDialog = page.getByRole("dialog", { name: "프로젝트에서 찾기" });
+await searchDialog.getByRole("searchbox").fill("표적");
+await searchDialog.getByRole("button", { name: "찾기", exact: true }).click();
+await searchDialog.locator(".search-results").waitFor();
+await page.waitForTimeout(300);
+await searchDialog.screenshot({ path: path.join(outDir, "44-search.png") });
+console.log("shot 44-search");
+await page.keyboard.press("Escape");
+
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
 const retired = await post("/users", { name: "박퇴직", email: "retired@example.com", role: "AUTHOR", password: "sample-pass-3", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "연구원" });

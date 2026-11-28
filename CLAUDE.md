@@ -154,6 +154,13 @@
   설정 탭에는 참여자·이전만 둔다.
 - 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`(프로젝트에 속한 쓰기 요청이 오면 무효가 되는 캐시, `services/checksCache.ts`), 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
 
+## 찾기 (찾기만, 바꾸기 없음)
+- `GET /projects/:id/search?q=&documentId=`(`routes/search.ts`, 구현 `services/search.ts`): 작성 중인 최신 블록(텍스트·표·캡션)과 절 제목, 요구사항·설계·시험 자료에서 찾는다(확정 버전·도식 코드 제외, 최대 200건).
+  화면은 프로젝트 홈 머리의 찾기 창(`components/ProjectSearch.tsx`·`SearchResults.tsx`)과 편집기 목차 위의 "이 문서에서 찾기".
+- 찾은 글자 강조는 `lib/findHighlight.ts`(CSS Custom Highlight `::highlight(find-hit)`, DOM을 바꾸지 않는다).
+  주소의 `?find=`나 `setFindTerm`이 정하고 `AppShell`이 본문에 칠한다.
+  **요구사항·설계·시험에 새 글자 칸을 만들면 `services/search.ts`의 찾는 칸에도 넣는다.**
+
 ## 프로젝트 일정 (간트·마일스톤)
 - 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다.
   테이블 `project_schedule_items`(마이그레이션 007), 라우트 `routes/schedule.ts`(`/projects/:id/schedule`, 접근 통제는 기존 `/projects/:id/...` 규칙).

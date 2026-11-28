@@ -39,7 +39,11 @@ export function RequirementsPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") ?? params.get("stage") ?? "";
   const tab: TabId = (TAB_IDS as readonly string[]).includes(asked) ? (asked as TabId) : "overview";
-  const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
+  // 찾기 결과로 왔으면(?find=) 탭을 옮겨도 찾은 글자 강조를 유지한다.
+  const goTab = (id: string) => {
+    const find = params.get("find");
+    setParams({ ...(id === "overview" ? {} : { tab: id }), ...(find ? { find } : {}) }, { replace: true });
+  };
   const { busy, notice, setNotice, run: runAction } = usePageActions();
   const { can } = useProjectAccess(projectId);
   const canEdit = can("EDIT");

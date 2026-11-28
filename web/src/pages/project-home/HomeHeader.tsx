@@ -4,6 +4,8 @@ import { api } from "../../api/client";
 import type { Project, ProjectProgress } from "../../api/types";
 import { ProgramTypeFields } from "../../components/ProgramTypeFields";
 import { ProgressRing } from "../../components/ProgressRing";
+import { Modal } from "../../components/Modal";
+import { ProjectSearch } from "../../components/ProjectSearch";
 import { controlError, controlPayload, LEVEL_LABEL, programTypeName, useProgramTypes, type ProgramControl } from "../../lib/programType";
 
 // 프로젝트 홈 머리: 이름·사업 유형·작성 진도와 [복제]·[프로젝트 삭제]. 복제할 때 사업 유형·수준을 다시 고를 수 있다.
@@ -30,6 +32,7 @@ export function HomeHeader({
 }) {
   const navigate = useNavigate();
   const [cloning, setCloning] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [cloneName, setCloneName] = useState("");
   const catalog = useProgramTypes();
   const [cloneControl, setCloneControl] = useState<ProgramControl>({ programType: "SYSTEM_DEV", controlLevel: "STRICT", controlLevelReason: "" });
@@ -77,6 +80,9 @@ export function HomeHeader({
           </div>
         </div>
         <div className="row">
+          <button type="button" className="btn btn-tertiary" onClick={() => setSearching(true)}>
+            찾기
+          </button>
           <button
             className="btn btn-tertiary"
             disabled={!canClone}
@@ -94,6 +100,24 @@ export function HomeHeader({
           </button>
         </div>
       </div>
+
+      {searching && (
+        <Modal title="프로젝트에서 찾기" onClose={() => setSearching(false)} panelStyle={{ width: "min(48rem, 92vw)", maxHeight: "85vh", overflowY: "auto" }}>
+          <p className="hint mb-3">작성 중인 모든 문서의 본문·표·캡션과 절 제목, 요구사항·설계·시험 자료에서 찾습니다(확정 버전·도식 코드는 빼고). 결과를 누르면 그곳으로 가서 찾은 글자를 칠해 보여 줍니다.</p>
+          <ProjectSearch
+            projectId={projectId}
+            label="찾을 글자(두 글자 이상)"
+            onPick={(hit, q) => {
+              const find = `find=${encodeURIComponent(q)}`;
+              navigate(
+                hit.kind === "document"
+                  ? `/projects/${projectId}/documents/${hit.documentId}?section=${hit.sectionId}&${find}`
+                  : `/projects/${projectId}/requirements?tab=${hit.tab}&${find}`
+              );
+            }}
+          />
+        </Modal>
+      )}
 
       {cloning && (
         <div className="card row mb-5">

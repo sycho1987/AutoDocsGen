@@ -20,6 +20,7 @@ import { projectPackagesRouter } from "./projectPackages";
 import { projectsRouter } from "./projects";
 import { signersRouter } from "./signers";
 import { scheduleRouter } from "./schedule";
+import { searchRouter } from "./search";
 import { requirementExcelRouter } from "./requirementExcel";
 import { requirementHarvestRouter } from "./requirementHarvest";
 import { traceabilityRouter } from "./traceability";
@@ -52,6 +53,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: milestonesRouter },
   { prefix: "", router: requirementBaselinesRouter },
   { prefix: "", router: scheduleRouter },
+  { prefix: "", router: searchRouter },
   { prefix: "", router: devicesRouter },
   { prefix: "", router: artifactsRouter },
   { prefix: "", router: exportRouter },

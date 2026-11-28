@@ -6,6 +6,7 @@ import { HelpPanel } from "../help/HelpPanel";
 import { APP_NAME, pageTitle } from "../lib/appName";
 import { AdminMenu } from "./AdminMenu";
 import { ContrastToggle } from "./ContrastToggle";
+import { setFindTerm, useFindHighlight } from "../lib/findHighlight";
 
 // 화면(주소)별 문서 제목 — 스크린리더와 브라우저 탭에서 어디인지 알 수 있게 한다(KRDS: 페이지마다 고유한 제목).
 const TITLES: [RegExp, string][] = [
@@ -21,7 +22,7 @@ const TITLES: [RegExp, string][] = [
 export function AppShell() {
   const { user, loading, logout } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트 목록" 메뉴에 속한다.
   const inProjects = pathname === "/" || pathname.startsWith("/projects") || pathname === "/new";
   const displayName = user?.name?.trim() || user?.email || "";
@@ -39,6 +40,12 @@ export function AppShell() {
     mainRef.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  // 찾은 글자 강조(lib/findHighlight.ts): 주소의 ?find=가 정하고(찾기 결과로 온 경우), 화면을 옮기면 그 주소 기준으로 다시 정한다.
+  useEffect(() => {
+    setFindTerm(new URLSearchParams(search).get("find") ?? "");
+  }, [pathname, search]);
+  useFindHighlight(mainRef, !loading && !!user);
 
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;

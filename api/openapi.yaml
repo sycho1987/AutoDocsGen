@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.11.2"
+  version: "0.12.0"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -862,6 +862,21 @@ paths:
       responses:
         "204": { description: No Content }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /projects/{projectId}/search:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Projects]
+      summary: "프로젝트 찾기(찾기만) — 작성 중인 최신 블록(텍스트·표·캡션)과 절 제목, 요구사항·설계·시험 자료. 확정 버전·도식 코드는 찾지 않는다. 대소문자 무시, 최대 200건"
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: documentId, in: query, required: false, schema: { type: string, format: uuid }, description: "이 문서만(자료는 찾지 않는다)" }
+      responses:
+        "200":
+          description: "hits(kind=document: documentId·sectionId·chapterNo·sectionTitle·blockId·field·snippet·count / kind=requirement|design|test: id·tab·field·snippet·count), truncated"
+        "404": { description: 다른 프로젝트의 문서 }
+        "422": { description: 검색어가 두 글자 미만이거나 100자 초과 }
+        "429": { description: 같은 사용자의 앞 찾기가 아직 끝나지 않음 }
 
   /projects/{projectId}/clone:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
