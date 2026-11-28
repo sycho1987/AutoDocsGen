@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-11-28, 버전 0.11.1.
+> 기준일 2026-11-28, 버전 0.11.2.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -114,7 +114,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`는 한 가지 일을 하는 파일이라 나누지 않는다.
-- 운영 의존성의 남은 취약점: `zod` 3.x는 4.x로 주 버전을 올려야 해소되고(검증 코드 전체에 영향), `pptxgenjs → image-size`·`exceljs → uuid`는 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
+- 운영 의존성의 남은 취약점: `pptxgenjs → image-size`·`exceljs → uuid`는 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
 
 ## 4. 알려진 한계
 - 내부 인터페이스 구성도: 양식에 출발 CSC 열이 없어 모든 선이 CSCI 중심에서 나간다.

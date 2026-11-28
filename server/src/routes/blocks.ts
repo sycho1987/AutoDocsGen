@@ -47,7 +47,7 @@ blocksRouter.post("/sections/:sectionId/blocks", asyncHandler(async (req, res) =
 }));
 
 const CreateRevision = z.object({
-  payload: z.record(z.any()),
+  payload: z.record(z.string(), z.any()),
   authorId: z.string().uuid().optional(),
 });
 
