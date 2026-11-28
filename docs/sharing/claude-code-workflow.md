@@ -55,7 +55,7 @@
 ```
 
 ### 완료 정의(DoD) 체크리스트
-- [ ] 서버 `npm test`, 웹 `npm run test:e2e` 통과(실패를 숨기지 않고 보고)
+- [ ] `./verify.sh` 통과(타입 검사·lint·KRDS·서버 시험 두 DB·e2e, 실패를 숨기지 않고 보고)
 - [ ] 화면을 실제로 열어 확인했다(캡처 포함)
 - [ ] 새 라우트는 `access.ts` RULES에 분류, 5xx에 원문 오류 없음
 - [ ] DB 변경은 `db/schema*.sql`과 `db/migrations/` 양쪽에 반영, `CLAUDE.md` 마이그레이션 목록 갱신
