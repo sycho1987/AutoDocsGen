@@ -10,9 +10,9 @@ export function RolePermissionTable() {
   }, []);
   if (!table) return null;
   return (
-    <details>
-      <summary className="hint">역할별 권한 보기</summary>
-      <div className="table-wrap mt-2">
+    <details className="krds-disclosure">
+      <summary>역할별 권한 보기</summary>
+      <div className="expand-in table-wrap">
         <table>
           <thead>
             <tr>

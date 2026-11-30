@@ -305,10 +305,13 @@ await page.getByRole("row", { name: /author@example.com/ }).waitFor();
 await shot("19-users", { fullPage: true });
 await page.getByRole("button", { name: "관리", exact: true }).click();
 await page.getByRole("list", { name: "관리 메뉴" }).waitFor();
-await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 260 } });
+await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 320 } });
 console.log("shot 27-admin-menu");
 await page.keyboard.press("Escape");
-await page.locator("header").getByRole("button", { name: /내 정보 수정/ }).click();
+await page.locator("header").getByRole("button", { name: /내 정보 메뉴/ }).click();
+await page.screenshot({ path: path.join(outDir, "45-account-menu.png"), clip: { x: 760, y: 0, width: 600, height: 420 } });
+console.log("shot 45-account-menu");
+await page.locator("header").getByRole("button", { name: /^내 정보 수정/ }).click();
 await page.getByLabel(/^현재 비밀번호/).waitFor();
 await shot("20-account");
 

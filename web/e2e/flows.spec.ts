@@ -1108,11 +1108,18 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await expect(p2.getByRole("button", { name: "관리", exact: true })).toHaveCount(0);
   await p2.goto("/admin/users");
   await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible(); // 목록으로 돌려보냄
-  // 헤더에는 이메일이 아니라 사용자 이름이 보이고, 이메일은 마우스를 올리면(title) 나온다. 옆의 "내 정보 수정" 버튼으로 고친다.
+  // 헤더(KRDS 나의 메뉴)에는 이메일이 아니라 사용자 이름이 보이고, 이메일은 마우스를 올리면(title) 나온다.
+  // 비밀번호를 바꿔야 하면 버튼 이름에 알린다. 펼치면 이름·이메일, "내 정보 수정", "로그아웃".
   const header = p2.locator("header");
-  await expect(header.getByText("이름을 고침", { exact: true })).toHaveAttribute("title", email);
+  const myMenu = header.getByRole("button", { name: /내 정보 메뉴/ });
+  await expect(myMenu).toContainText("이름을 고침");
+  await expect(myMenu).toHaveAttribute("title", email);
+  await expect(myMenu).toHaveAccessibleName(/비밀번호 변경 필요/);
   await expect(header).not.toContainText(email);
-  await header.getByRole("button", { name: /내 정보 수정/ }).click();
+  await myMenu.click();
+  await expect(myMenu).toHaveAttribute("aria-expanded", "true");
+  await expect(header.getByText(email)).toBeVisible();
+  await header.getByRole("button", { name: /^내 정보 수정/ }).click();
   // 내 정보(프로필)를 본인이 고친다
   await expect(p2.getByLabel("소속")).toHaveValue("(주)이투이전자");
   await p2.getByLabel("직책/직급").fill("수석연구원");
@@ -1304,6 +1311,13 @@ test("탑재 SW 목록: 디바이스 정보와 외부 라이브러리·산출 �
 });
 
 test("로그아웃하면 로그인 화면으로 돌아가고, 보호된 화면은 접근할 수 없다", async () => {
+  // 로그아웃은 헤더의 나의 메뉴(KRDS my 드롭다운) 아래쪽에 있다. Esc로 닫힌다.
+  const myMenu = page.locator("header").getByRole("button", { name: /내 정보 메뉴/ });
+  await myMenu.click();
+  await page.keyboard.press("Escape");
+  await expect(myMenu).toHaveAttribute("aria-expanded", "false");
+  await expect(myMenu).toBeFocused();
+  await myMenu.click();
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/");

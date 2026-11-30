@@ -11,7 +11,7 @@
 | `web/src/styles/krds-semantic.css` | 공식 시맨틱 토큰에 앱 변수(`--color-*`)를 붙인 것. **자동 생성**(`python3 -I web/scripts/build-krds-semantic.py`). 라이트 + 공식 고대비. |
 | `web/src/styles/tokens.css` | 공식 크기·간격·글자·모서리 토큰으로 앱 변수 정의(`--space-*`, `--fs-*`, `--font-*`, `--control-*`). 모바일(767px 이하)은 공식 mobile 글자 크기로 바뀐다. |
 | `web/src/styles/base.css`, `krds.css` | 공식 컴포넌트 규격을 앱 클래스에 옮긴 것. 색·크기는 위 변수만 쓴다. |
-| `web/public/krds-icons/` | 공식 아이콘(`ico_error_fill`·`ico_information_fill`·`ico_success_fill`·`ico_warning_fill`·`ico_arrow_dropdown`·`ico_close`·`ico_angle`). `ico_arrow_dropdown_inverse`는 고대비용으로 같은 아이콘의 색만 흰색으로 바꾼 파생본. |
+| `web/public/krds-icons/` | 공식 아이콘(`ico_error_fill`·`ico_information_fill`·`ico_success_fill`·`ico_warning_fill`·`ico_arrow_dropdown`·`ico_close`·`ico_angle`·`ico_my`·`ico_logout`·`ico_view_mode`·`ico_expand`). `ico_arrow_dropdown_inverse`는 고대비용으로 같은 아이콘의 색만 흰색으로 바꾼 파생본. |
 | `web/scripts/check-krds.mjs` | `npm run check:krds` — 16진수·rgb() 색 직접 사용, 원시 팔레트 직접 사용, 글자 크기 숫자 직접 지정, 정의되지 않은 변수를 검사한다. |
 
 ## 2. 공식 규격대로 맞춘 것
@@ -20,20 +20,25 @@
 - **포커스**: 공식 `*:focus`와 같이 흰 2px 윤곽 + 기본색 4px 그림자.
   입력은 공식대로 테두리 2px(안쪽 여백을 줄여 글자가 흔들리지 않게 함).
 - **버튼**(medium): 높이 size-height-7, 좌우 padding-6, radius-medium2, 라벨 label-medium, **굵기 regular**.
-  위계 `btn-primary`/`btn-secondary`/`btn-tertiary`/링크형 `btn-ghost`.
+  위계 `btn-primary`/`btn-secondary`/`btn-tertiary`/텍스트형 `btn-text`(공식 text: 면 없이 text-basic, hover·pressed는 button-text 면)/링크형 `btn-ghost`(공식 link).
+  공식대로 누를 때와 포커스가 있을 때(`:active`, `:focus`) pressed 면을 쓴다.
   비활성은 공식 disabled 면·테두리·글자색.
-- **입력·선택·텍스트영역**: 테두리 input-border, 글자 text-subtle(입력 중 text-basic), 자리표시자 text-disabled, 오류는 테두리 2px danger, 비활성·읽기 전용은 공식 disabled 색.
-  선택 화살표는 공식 아이콘.
-- **체크박스**: 공식 medium(2rem, radius-small1, 테두리 element-gray-dark, 체크 시 element-primary).
+- **입력·선택·텍스트영역**: 테두리 input-border, 글자 text-subtle(입력 중 text-basic), 자리표시자 text-disabled, 오류는 테두리 2px danger, 비활성은 공식 disabled 색, 읽기 전용은 비활성과 면·테두리가 같고 글자는 text-subtle.
+  선택 화살표는 공식 아이콘, 오른쪽 여백은 padding-6 + gap-3 + 아이콘(medium).
+- **체크박스**: 공식 medium(2rem, radius-small1, 테두리 element-gray-dark, 체크 시 element-primary, 체크 표시 element-inverse-static).
 - **폼 레이아웃**: 레이블 label-small·text-subtle, 간격 gap-3, 힌트 label-xsmall, 오류 힌트는 공식 오류 아이콘 + danger 글자.
 - **표**: 머리글 padding 8/16px·heading-xxsmall·surface-secondary·border-secondary-light, 본문 padding 12/16px·label-medium·text-subtle·divider, 바깥 테두리·행 강조 없음(공식에 없음).
 - **배지**: 높이 2.4rem, 좌우 8px, radius-small2, label-small, bg-light 변형(element-X-lighter 면 + text-X).
-- **모달**: 딤 background-dim, radius-xlarge1, padding-10(모바일 padding-8), 제목 heading-medium, 테두리·그림자 공식, **오른쪽 위 X 아이콘 닫기 버튼**(이름 "닫기").
-- **주 메뉴(GNB)**: 높이 size-height-6, 좌우 padding-5, navigation-depth-medium 굵게, hover/pressed `action-secondary`, 선택은 아래 막대(`action-secondary-active`).
-  관리 하위 메뉴는 공식 main_menu 색.
+- **모달**: 딤 background-dim, 면 surface-white-subtler, radius-xlarge1, padding-10(모바일 padding-8), 제목 heading-medium, 테두리·그림자 공식, **오른쪽 위 X 아이콘 닫기 버튼**(이름 "닫기").
+- **헤더**(`_header.scss`, 공식 `html/code/header.html` 구성): 위 줄은 로고·서비스 이름과 동작 버튼(`header-actions`의 `btn-navi`: 아이콘 위·글자 아래, size-height-6, navigation-depth-medium 굵게), 아래 줄은 주 메뉴.
+  로그인한 사용자는 공식 **나의 메뉴**(`btn-navi my` + 드롭다운: 위 이름·이메일, 가운데 "내 정보 수정", 아래 텍스트 버튼 "로그아웃")이고, "선명한 화면"은 공식 아이콘 `ico_view_mode`의 `btn-navi`다.
+- **주 메뉴**(`_main_menu.scss`): 위·아래 구분선 divider-gray-light, 대메뉴 높이 size-height-8·좌우 padding-6·navigation-title-small 굵게·text-subtle, hover/pressed `action-secondary`, 현재 위치는 아래 0.4rem 막대(`action-secondary-active`), 하위 메뉴가 있으면 `ico_angle`(열리면 뒤집힘).
+- **드롭다운**(`common/_dropdown.scss`): 관리 메뉴와 나의 메뉴. 면 surface-white-subtler, 테두리 border-gray-light, radius-medium4, 그림자, 위쪽 꼭지, 항목 높이 size-height-7·navigation-depth-medium, 선택 항목은 굵게 text-secondary + action-secondary-selected.
+- **접기/펼치기**(`_disclosure.scss`, 브라우저 `details`): 버튼 body-medium text-bolder + `ico_expand`(펼치면 -90도), 펼친 내용은 surface-gray-subtle 면·radius-xlarge2·padding-card-small(역할별 권한 보기, 제외한 절).
 - **브레드크럼**: 화면 상단을 줄이려고 쓰지 않는다(요구사항 화면·편집기에는 "프로젝트 홈" 링크 `BackLink`).
   공식 규격에서 벗어난 의도적 생략이다.
-- **탭**: 화면 탭(프로젝트 홈·요구사항 화면)은 높이 size-height-6, 도움 패널 탭은 size-height-7, 글자 heading-xsmall, 선택은 text-secondary + 아래선 action-active.
+- **탭**(line 형): 높이 size-height-7, 최소 너비 6.4rem, 좌우 padding-2, 간격 gap-3, heading-xsmall 굵게 text-subtle, 선택은 text-secondary + 아래 0.4rem 막대(action-secondary-active). 도움 패널 탭은 full line 형(버튼마다 아래 2px border-gray).
+- **도움 패널**(`_help_panel.scss`): 너비 39rem(모바일 100vw - 3rem), 안쪽 padding-10(모바일 padding-6), 제목 heading-small, 면 surface-gray-subtler, 테두리 border-gray, 공식 그림자.
 - **건너뛰기 링크**: 면 background-inverse, 글자 text-basic-inverse, 높이 size-height-5.
 - **카드·알림**: 카드 padding-card-medium(PC 24/모바일 20)·radius-xlarge1, 알림은 surface-X-subtler 면 + border-X-light + 공식 상태 아이콘.
 - **링크**: 공식 reset(밑줄 없음), 색은 link-default/hover/pressed, 본문 속 링크는 밑줄 + 방문색.
@@ -47,7 +52,10 @@
 |---|---|
 | 파괴적 동작 버튼(`btn-danger`) | 공식에 없음. element-danger 면 + inverse 글자. |
 | 진도 막대·링, 간트 타임라인, 편집기 목차(side navigation 변형) | 공식 진행 표시·간트 없음. element 색·action-secondary 색 조합. |
-| 헤더 "선명한 화면" 토글, 도움 패널 | 공식 패턴 이름은 다르나(help panel은 있음) 색·크기는 공식 토큰만 사용. |
+| 헤더 "선명한 화면" 버튼 | 공식 헤더에 화면 모드 버튼은 없다. 공식 `btn-navi` 모양과 공식 아이콘 `ico_view_mode`를 쓰고, 켜짐은 action-secondary-selected 면으로 알린다. |
+| 모달 크기 | 공식은 small 40rem·medium 56rem·large 76rem이다. 표·미리보기가 큰 작업 창은 더 넓게 쓴다(기본 120rem, 창마다 `panelStyle`). |
+| 관리 메뉴의 하위 메뉴 | 공식 주 메뉴의 하위 메뉴는 전체 너비 패널이다. 항목이 둘뿐이라 공식 드롭다운(`krds-drop-wrap`)으로 연다. |
+| 비밀번호 변경 필요 표시 | 나의 메뉴 버튼 위의 점은 공식 배지 dot 크기(0.6rem)와 element-danger로 그린다. |
 
 ## 4. 대조하지 않은 것 · 알려진 차이
 

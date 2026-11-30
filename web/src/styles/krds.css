@@ -84,16 +84,11 @@
 
 /* ---------- 선명한 화면 모드(KRDS 고대비) ----------
    html[data-krds-mode="high-contrast"]: 공식 high-contrast 토큰(krds-semantic.css)으로 색이 바뀐다(어두운 면 + 밝은 글자).
-   헤더의 "선명한 화면" 버튼으로 켜고 끈다(브라우저에 저장). 토큰으로 안 바뀌는 것만 여기서 보정한다. */
+   헤더의 "선명한 화면" 버튼(btn-navi)으로 켜고 끈다(브라우저에 저장). 토큰으로 안 바뀌는 것만 여기서 보정한다. */
 [data-krds-mode="high-contrast"] .block-view a, [data-krds-mode="high-contrast"] .btn-ghost { text-decoration: underline; }
 [data-krds-mode="high-contrast"] .badge { border: 0.1rem solid currentColor; }
 [data-krds-mode="high-contrast"] .mermaid-diagram, [data-krds-mode="high-contrast"] .diagram-view, [data-krds-mode="high-contrast"] .image-frame { background: var(--krds-color-light-gray-0); } /* 서버가 그린 도식 SVG는 흰 바탕을 전제로 한다 */
 [data-krds-mode="high-contrast"] .krds-login-brand img, [data-krds-mode="high-contrast"] .app-header img { background: var(--krds-color-light-gray-0); border-radius: var(--krds-radius-small1); }
-/* 헤더의 "선명한 화면" 토글: 버튼 tertiary 규격(공식 medium은 아니지만 헤더 높이에 맞춰 size-height-6) */
-.krds-contrast-toggle { display: inline-flex; align-items: center; gap: var(--krds-gap-3); height: var(--krds-size-height-6); padding: 0 var(--krds-padding-5); border: 0.1rem solid var(--color-btn-tertiary-border); border-radius: var(--krds-radius-medium1); background: var(--color-btn-tertiary-fill); color: var(--color-text); font: inherit; font-size: var(--fs-label-small); cursor: pointer; }
-.krds-contrast-toggle:hover { background: var(--color-btn-tertiary-hover); }
-.krds-contrast-toggle[aria-pressed="true"] { background: var(--color-surface-inverse); color: var(--color-text-on-inverse); border-color: var(--color-surface-inverse); }
-
 /* ---------- KRDS 도움 패널(help panel) · 탭(_tab.scss: 높이 size-height-7, 글자 heading-xsmall, 선택은 text-secondary + 아래선 action-active) ---------- */
 .krds-help-open {
   position: fixed; right: 0; bottom: 8rem; z-index: 90; display: inline-flex; align-items: center; gap: var(--krds-gap-3);
@@ -103,21 +98,24 @@
 }
 .krds-help-open:hover { background: var(--color-btn-secondary-hover); }
 .krds-help-panel {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 95; width: 38rem; max-width: 100vw; display: flex; flex-direction: column;
-  background: var(--color-bg-surface); border-left: 0.1rem solid var(--color-border-strong); box-shadow: var(--shadow-3);
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 95; width: 39rem; max-width: 100vw; display: flex; flex-direction: column;
+  background: var(--color-bg-sunken); border-left: 0.1rem solid var(--color-border-strong); box-shadow: var(--shadow-2);
   font: var(--font-body-small); color: var(--color-text);
 }
-.krds-help-head { display: flex; align-items: center; justify-content: space-between; gap: var(--krds-gap-4); padding: var(--krds-padding-7) var(--krds-padding-7) var(--krds-padding-5); }
-.krds-help-title { margin: 0; font: var(--font-heading-medium); }
+.krds-help-head { display: flex; align-items: center; justify-content: space-between; gap: var(--krds-gap-4); padding: var(--krds-padding-10) var(--krds-padding-10) var(--krds-padding-5); }
+.krds-help-title { margin: 0; font: var(--font-heading-small); }
 .krds-help-title:focus { outline: none; box-shadow: none; }
 .krds-help-title:focus-visible { outline: 0.2rem solid var(--color-border-inverse); box-shadow: 0 0 0 0.4rem var(--color-border-primary); }
 .krds-help-fold { display: inline-flex; align-items: center; gap: var(--krds-gap-2); height: var(--krds-size-height-6); padding: 0 var(--krds-padding-5); border: 0.1rem solid var(--color-btn-tertiary-border); border-radius: var(--krds-radius-medium1); background: var(--color-btn-tertiary-fill); color: var(--color-text); font: inherit; font-size: var(--fs-label-small); cursor: pointer; white-space: nowrap; }
 .krds-help-fold:hover { background: var(--color-btn-tertiary-hover); }
-.krds-help-tabs { display: flex; padding: 0 var(--krds-padding-7); border-bottom: 0.1rem solid var(--color-border-strong); }
-.krds-help-tab { flex: 1; height: var(--krds-size-height-7); border: 0; border-bottom: 0.3rem solid transparent; background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; }
+.krds-help-tabs { display: flex; padding: 0 var(--krds-padding-10); }
+.krds-help-tab { position: relative; flex: 1; height: var(--krds-size-height-7); border: 0; border-bottom: 0.2rem solid var(--color-border-strong); background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; }
+.krds-help-tab::before { content: ""; position: absolute; bottom: -0.2rem; left: 50%; width: 0; height: 0.4rem; background: var(--color-action-active); transition: var(--krds-transition-base); }
 .krds-help-tab:hover { background: var(--color-action-hover); }
-.krds-help-tab.active { border-bottom-color: var(--color-action-active); color: var(--color-text-secondary); }
-.krds-help-body { flex: 1; overflow-y: auto; padding: var(--krds-padding-6) var(--krds-padding-7) var(--krds-padding-10); }
+.krds-help-tab:active { background: var(--color-action-pressed); }
+.krds-help-tab.active { color: var(--color-text-secondary); }
+.krds-help-tab.active::before { left: 0; width: 100%; }
+.krds-help-body { flex: 1; overflow-y: auto; padding: var(--krds-padding-6) var(--krds-padding-10) var(--krds-padding-10); }
 .krds-help-summary { margin-bottom: var(--krds-padding-7); line-height: 1.6; }
 .krds-help-context { margin-bottom: var(--krds-padding-7); padding: var(--krds-padding-6); border-radius: var(--krds-radius-medium3); background: var(--color-surface-primary); border: 0.1rem solid var(--color-border-primary-light); }
 .krds-help-topic { margin-top: var(--krds-padding-8); }
@@ -134,13 +132,18 @@
 
 /* 넓은 화면에서는 패널이 열려 있는 동안 본문이 비켜 준다 */
 @media (min-width: 1280px) {
-  body.help-open .app-shell { margin-right: 38rem; }
+  body.help-open .app-shell { margin-right: 39rem; }
 }
-@media (max-width: 767px) { .krds-help-panel { width: 100vw; } .krds-help-open { bottom: var(--krds-padding-7); } }
+@media (max-width: 767px) { .krds-help-panel { width: calc(100vw - 3rem); } .krds-help-head { padding: var(--krds-padding-6) var(--krds-padding-6) var(--krds-padding-5); } .krds-help-body { padding: var(--krds-padding-6); } .krds-help-tabs { padding: 0 var(--krds-padding-6); } .krds-help-open { bottom: var(--krds-padding-7); } }
 
-/* ---------- KRDS 탭(_tab.scss) — 페이지 본문용 ---------- */
-.krds-tabs { display: flex; gap: var(--krds-gap-2); margin-bottom: var(--space-5); border-bottom: 0.1rem solid var(--color-border-strong); overflow-x: auto; }
-.krds-tab { display: inline-flex; align-items: center; justify-content: center; gap: var(--krds-gap-3); flex: 0 0 auto; height: var(--krds-size-height-6); padding: 0 var(--krds-padding-6); border: 0; border-bottom: 0.3rem solid transparent; background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; white-space: nowrap; }
+/* ---------- KRDS 탭(_tab.scss, line 형) — 페이지 본문용 ----------
+   버튼 높이 size-height-7, 최소 너비 6.4rem, 좌우 padding-2, 간격 gap-3, 글자 heading-xsmall 굵게 text-subtle,
+   hover/pressed action-secondary, 선택은 text-secondary + 아래 0.4rem 막대(action-secondary-active). */
+.krds-tabs { display: flex; align-items: center; gap: var(--krds-gap-3); margin-bottom: var(--space-5); overflow-x: auto; }
+.krds-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--krds-gap-3); flex: 0 0 auto; min-width: 6.4rem; height: var(--krds-size-height-7); padding: 0 var(--krds-padding-2); border: 0; background: transparent; font: var(--font-heading-xsmall); color: var(--color-text-muted); cursor: pointer; white-space: nowrap; transition: var(--krds-transition-base); }
+.krds-tab::before { content: ""; position: absolute; bottom: 0; left: 50%; width: 0; height: 0.4rem; background: var(--color-action-active); transition: var(--krds-transition-base); }
 .krds-tab:hover { background: var(--color-action-hover); }
-.krds-tab.active { border-bottom-color: var(--color-action-active); color: var(--color-text-secondary); }
+.krds-tab:active { background: var(--color-action-pressed); }
+.krds-tab.active { color: var(--color-text-secondary); }
+.krds-tab.active::before { left: 0; width: 100%; }
 .krds-tab-badge { font: var(--font-body-small); font-weight: 400; color: var(--color-text-muted); }

@@ -61,44 +61,82 @@ button, input, select, textarea { font: inherit; color: inherit; }
   flex-direction: column;
 }
 
-/* KRDS header: 흰 면, 하단 구분선(divider gray-light), 안쪽 간격 padding-5/6 */
-.app-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--krds-padding-5) var(--space-6) var(--krds-padding-6);
-  background: var(--color-bg-surface);
-  border-bottom: 0.1rem solid var(--color-divider);
-}
+/* ---------- KRDS 헤더(_header.scss) ----------
+   위 줄(header-container): 로고·서비스 이름 + 동작 버튼(header-actions, btn-navi). 안쪽 위 padding-5·아래 padding-6, 면 surface-white.
+   아래 줄(main-menu, _main_menu.scss): 위·아래 구분선 divider-gray-light. */
+.app-header { background: var(--color-bg-surface); }
+.header-container { display: flex; align-items: center; gap: var(--krds-gap-2); padding: var(--krds-padding-5) var(--space-8) var(--krds-padding-6); }
+.header-branding { display: flex; align-items: center; gap: var(--krds-gap-4); }
+.header-actions { display: inline-flex; gap: var(--krds-gap-3); margin-left: auto; }
 
-.app-header > :last-child {
-  margin-left: auto;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+/* 헤더 동작 버튼(btn-navi): 아이콘(medium) 위·글자 아래, 최소 높이 size-height-6, 안쪽 padding-2 padding-5 0, 모서리 radius-medium1,
+   글자 navigation-depth-medium 굵게(text-basic). hover/pressed는 action-secondary. 아이콘은 공식 svg를 글자색으로 칠한다(mask). */
+.btn-navi {
+  position: relative; display: inline-flex; flex-direction: column; justify-content: space-between; align-items: center;
+  gap: var(--krds-gap-2) var(--krds-gap-3); min-height: var(--krds-size-height-6); padding: var(--krds-padding-2) var(--krds-padding-5) 0;
+  border: 0; border-radius: var(--krds-radius-medium1); background: transparent; color: var(--color-text);
+  font-size: var(--krds-pc-font-size-navigation-depth-medium-bold); font-weight: 700; cursor: pointer; transition: var(--krds-transition-base);
 }
-.app-header > :last-child .btn-ghost { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; }
+.btn-navi::before { content: ""; display: inline-flex; width: var(--krds-icon--size-medium); height: var(--krds-icon--size-medium); background-color: var(--color-text); -webkit-mask: no-repeat center / contain; mask: no-repeat center / contain; }
+.btn-navi:hover { background: var(--color-action-hover); }
+.btn-navi:active, .btn-navi:focus { background: var(--color-action-pressed); }
+.btn-navi.my::before { -webkit-mask-image: url("/krds-icons/ico_my.svg"); mask-image: url("/krds-icons/ico_my.svg"); }
+.btn-navi.view-mode::before { -webkit-mask-image: url("/krds-icons/ico_view_mode.svg"); mask-image: url("/krds-icons/ico_view_mode.svg"); }
+/* 선명한 화면이 켜져 있음(공식 선택 면 action-secondary-selected + 선택 글자 text-secondary) */
+.btn-navi[aria-pressed="true"] { background: var(--color-action-selected); color: var(--color-text-secondary); }
+.btn-navi[aria-pressed="true"]::before { background-color: var(--color-text-secondary); }
+.btn-navi-label { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 비밀번호를 바꿔야 할 때의 표시(배지 dot: 공식 badge dot 크기 0.6rem, element-danger) */
+.navi-dot { position: absolute; top: var(--krds-padding-2); right: var(--krds-padding-4); width: 0.6rem; height: 0.6rem; border-radius: var(--radius-max); background: var(--color-element-danger); }
 
-/* KRDS GNB(주 메뉴): 높이 size-height-6, 좌우 padding-5, 글자 navigation-depth-medium(굵게), hover/pressed는 action-secondary, 선택은 아래 막대 */
-.app-nav { display: flex; align-items: center; gap: var(--krds-gap-3); }
-
-.app-nav-link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--krds-gap-2);
-  min-height: var(--krds-size-height-6);
-  padding: 0 var(--krds-padding-5);
-  border-radius: var(--krds-radius-medium1);
-  color: var(--color-text);
-  font-size: var(--fs-nav-depth-medium);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
+/* 주 메뉴(_main_menu.scss): 대메뉴 높이 size-height-8, 좌우 padding-6, 글자 navigation-title-small 굵게, 색 text-subtle(누르면 text-basic),
+   hover/pressed action-secondary, 선택은 아래 0.4rem 막대(action-secondary-active). 하위 메뉴가 있으면 오른쪽에 ico_angle(열리면 뒤집힘). */
+.main-menu { border-top: 0.1rem solid var(--color-divider); border-bottom: 0.1rem solid var(--color-divider); background: var(--color-bg-surface); padding: 0 var(--space-8); }
+.gnb-menu { display: flex; justify-content: flex-start; gap: var(--krds-gap-5); margin: 0; padding: 0; list-style: none; }
+.gnb-main-trigger {
+  position: relative; display: flex; align-items: center; gap: var(--krds-gap-3); height: var(--krds-size-height-8); padding: 0 var(--krds-padding-6);
+  border: 0; background: transparent; color: var(--color-text-muted); font-size: var(--fs-nav-title-small); font-weight: 700; text-decoration: none; white-space: nowrap;
+  cursor: pointer; transition: var(--krds-transition-base);
 }
-.app-nav-link:hover { background: var(--color-action-hover); color: var(--color-text); }
-.app-nav-link:active { background: var(--color-action-pressed); }
-.app-nav-link.active::after { content: ""; position: absolute; left: var(--krds-padding-5); right: var(--krds-padding-5); bottom: 0; height: 0.3rem; background: var(--color-action-active); }
-.app-nav-link svg { flex: none; }
+.gnb-main-trigger::before { content: ""; position: absolute; bottom: 0; left: 50%; width: 0; height: 0.4rem; background: var(--color-action-active); transition: var(--krds-transition-base); }
+.gnb-main-trigger::after { content: ""; display: inline-flex; width: var(--krds-icon--size-medium); height: var(--krds-icon--size-medium); background-color: var(--color-text-muted); -webkit-mask: url("/krds-icons/ico_angle.svg") no-repeat center / contain; mask: url("/krds-icons/ico_angle.svg") no-repeat center / contain; transition: var(--krds-transition-base); }
+.gnb-main-trigger.is-link::after { display: none; }
+.gnb-main-trigger:hover { background: var(--color-action-hover); color: var(--color-text-muted); }
+.gnb-main-trigger:active { background: var(--color-action-pressed); color: var(--color-text); }
+.gnb-main-trigger.selected::before, .gnb-main-trigger.active::before { left: 0; width: 100%; }
+.gnb-main-trigger.active::after { transform: rotate(-180deg); }
+
+/* ---------- 드롭다운(공식 common/_dropdown.scss: krds-drop-wrap) ----------
+   메뉴: 모서리 radius-medium4, 안쪽 padding-3, 버튼과 간격 padding-6, 면 surface-white-subtler, 테두리 border-gray-light, 그림자 shadow1+2, 위쪽 꼭지.
+   항목: 높이 size-height-7, 좌우 padding-6, 모서리 radius-medium2, 글자 navigation-depth-medium, hover/pressed/선택 action-secondary(선택은 굵게 text-secondary). */
+.krds-drop-wrap { position: relative; display: inline-flex; }
+.krds-drop-wrap .drop-menu {
+  position: absolute; top: 100%; left: 50%; z-index: 60; min-width: 13rem; margin-top: var(--krds-padding-6); padding: var(--krds-padding-3);
+  border: 0.1rem solid var(--color-border); border-radius: var(--krds-radius-medium4); background: var(--color-bg-surface-subtler); box-shadow: var(--shadow-1); transform: translateX(-50%);
+}
+.krds-drop-wrap .drop-menu::before {
+  content: ""; position: absolute; bottom: 100%; left: 50%; display: block; width: 1.2rem; height: 1.2rem; margin-bottom: -0.5rem; margin-left: -0.6rem;
+  transform: rotate(-135deg); background: var(--color-bg-surface-subtler); border: 0.1rem solid var(--color-border); border-top-color: transparent; border-left-color: transparent;
+}
+.krds-drop-wrap.drop-left .drop-menu { left: 0; transform: none; }
+.krds-drop-wrap.drop-left .drop-menu::before { left: 2.4rem; margin-left: 0; }
+.krds-drop-wrap.drop-right .drop-menu { left: auto; right: 0; transform: none; }
+.krds-drop-wrap.drop-right .drop-menu::before { left: auto; right: 2.4rem; margin-left: 0; }
+.krds-drop-wrap .drop-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--krds-gap-3); }
+.krds-drop-wrap .drop-top { width: 100%; padding: var(--krds-padding-3) var(--krds-padding-6); border-bottom: 0.1rem solid var(--color-border); }
+.krds-drop-wrap .drop-bottom { display: flex; justify-content: center; width: 100%; padding: var(--krds-padding-3) 0; border-top: 0.1rem solid var(--color-border); }
+.krds-drop-wrap .drop-list { width: 100%; margin: 0; padding: 0; list-style: none; }
+.krds-drop-wrap .drop-list .item-link {
+  display: flex; justify-content: flex-start; align-items: center; gap: var(--krds-gap-3); width: 100%; height: var(--krds-size-height-7); padding: 0 var(--krds-padding-6);
+  border: 0; border-radius: var(--krds-radius-medium2); background: var(--color-bg-surface-subtler); color: var(--color-text); font-size: var(--fs-nav-depth-medium); text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.krds-drop-wrap .drop-list .item-link:hover { background: var(--color-action-hover); color: var(--color-text); }
+.krds-drop-wrap .drop-list .item-link:active { background: var(--color-action-pressed); }
+.krds-drop-wrap .drop-list .item-link.active { font-weight: 700; color: var(--color-text-secondary); background: var(--color-action-selected); }
+.krds-drop-wrap .drop-list .item-link .text-danger { font-size: var(--fs-label-xsmall); }
+.my-drop .drop-menu { min-width: 24rem; }
+.my-drop .my-name { font: var(--font-body-medium-bold); color: var(--color-text-bolder); }
+.my-drop .my-email { font: var(--font-body-xsmall); color: var(--color-text-muted); word-break: break-all; }
 
 .app-header .brand {
   font: var(--font-heading-xsmall);
@@ -209,15 +247,24 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .btn-primary { background: var(--color-btn-primary-fill); border-color: var(--color-btn-primary-fill); color: var(--color-text-inverse); }
 .btn-primary:hover:not(:disabled) { background: var(--color-btn-primary-hover); border-color: var(--color-btn-primary-hover); color: var(--color-text-inverse); }
-.btn-primary:active:not(:disabled) { background: var(--color-btn-primary-pressed); border-color: var(--color-btn-primary-pressed); }
+.btn-primary:active:not(:disabled), .btn-primary:focus:not(:disabled) { background: var(--color-btn-primary-pressed); border-color: var(--color-btn-primary-pressed); }
 
 .btn-secondary { background: var(--color-btn-secondary-fill); border-color: var(--color-btn-secondary-border); color: var(--color-text-primary); }
 .btn-secondary:hover:not(:disabled) { background: var(--color-btn-secondary-hover); color: var(--color-text-primary); }
-.btn-secondary:active:not(:disabled) { background: var(--color-btn-secondary-pressed); }
+.btn-secondary:active:not(:disabled), .btn-secondary:focus:not(:disabled) { background: var(--color-btn-secondary-pressed); }
 
 .btn-tertiary { background: var(--color-btn-tertiary-fill); border-color: var(--color-btn-tertiary-border); color: var(--color-text); }
 .btn-tertiary:hover:not(:disabled) { background: var(--color-btn-tertiary-hover); color: var(--color-text); }
-.btn-tertiary:active:not(:disabled) { background: var(--color-btn-tertiary-pressed); }
+.btn-tertiary:active:not(:disabled), .btn-tertiary:focus:not(:disabled) { background: var(--color-btn-tertiary-pressed); }
+
+/* KRDS 텍스트 버튼(공식 .krds-btn.text, medium): 면 없이 글자(text-basic), 높이 고정 없이 위아래 padding-2·좌우 padding-1, hover/pressed는 button-text 면 */
+.btn-text { display: inline-flex; height: auto; min-height: var(--krds-size-height-5); padding: var(--krds-padding-2) var(--krds-padding-1); background: transparent; border-color: transparent; color: var(--color-text); white-space: normal; text-align: left; }
+.btn-text:hover:not(:disabled) { background: var(--color-btn-text-hover); color: var(--color-text); }
+.btn-text:active:not(:disabled), .btn-text:focus:not(:disabled) { background: var(--color-btn-text-pressed); }
+.btn-text:disabled { background: transparent !important; border-color: transparent !important; color: var(--color-text-disabled) !important; }
+/* 버튼 안 아이콘(공식 .svg-icon): 글자색으로 칠한 공식 svg */
+.svg-icon { display: inline-block; flex: none; width: var(--krds-icon--size-medium); height: var(--krds-icon--size-medium); background-color: currentColor; -webkit-mask: no-repeat center / contain; mask: no-repeat center / contain; }
+.svg-icon.ico-logout { -webkit-mask-image: url("/krds-icons/ico_logout.svg"); mask-image: url("/krds-icons/ico_logout.svg"); }
 
 /* KRDS 확장: 파괴적 동작(삭제·초기화) 버튼. 공식에는 없어 danger 요소색(element-danger)과 글자 inverse를 조합한다. */
 .btn-danger { background: var(--color-element-danger); border-color: var(--color-element-danger); color: var(--color-text-inverse); }
@@ -265,7 +312,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: calc(var(--control-padding-x) * 2 + var(--krds-icon--size-medium, 2.4rem));
+  padding-right: calc(var(--control-padding-x) + var(--krds-gap-3) + var(--krds-icon--size-medium, 2.4rem)); /* 공식 form-select medium */
   background-image: var(--icon-arrow-dropdown);
   background-repeat: no-repeat;
   background-position: right var(--control-padding-x) center;
@@ -292,6 +339,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--color-text-disabled-on);
   cursor: default;
 }
+/* 읽기 전용은 비활성과 면·테두리는 같고 글자는 text-subtle(공식 input readonly) */
+.input[readonly], .textarea[readonly] { color: var(--color-text-muted); }
 
 /* 체크박스(_form_check, medium): 버튼 size-height-3(2rem), 모서리 radius-small1, 테두리 element-gray-dark, 체크 시 element-primary */
 input[type="checkbox"] {
@@ -302,7 +351,7 @@ input[type="checkbox"] {
   margin: 0;
   flex-shrink: 0;
   position: relative;
-  border: 0.1rem solid var(--color-icon);
+  border: 0.1rem solid var(--color-element-gray-dark);
   border-radius: var(--krds-radius-small1);
   background: var(--color-element-inverse);
   cursor: pointer;
@@ -318,7 +367,7 @@ input[type="checkbox"]:checked::after {
   top: 44%;
   width: 0.5rem;
   height: 0.9rem;
-  border: solid var(--color-text-inverse);
+  border: solid var(--color-element-inverse);
   border-width: 0 0.18rem 0.18rem 0;
   transform: translate(-50%, -50%) rotate(45deg);
 }
@@ -327,6 +376,17 @@ input[type="checkbox"]:disabled {
   background: var(--color-element-disabled-light);
   cursor: default;
 }
+
+/* ---------- 접기/펼치기(KRDS _disclosure.scss, 브라우저 details로 구현) ----------
+   버튼 높이 2.6rem, 글자 body-medium text-bolder, 앞에 ico_expand(펼치면 -90도). 펼친 내용은 surface-gray-subtle 면, radius-xlarge2, 안쪽 padding-card-small. */
+.krds-disclosure { width: 100%; }
+.krds-disclosure ~ .krds-disclosure { margin-top: 1.4rem; }
+.krds-disclosure > summary { display: flex; align-items: center; gap: var(--krds-gap-2); height: 2.6rem; font: var(--font-body-medium); color: var(--color-text-bolder); cursor: pointer; list-style: none; }
+.krds-disclosure > summary::-webkit-details-marker { display: none; }
+.krds-disclosure > summary::before { content: ""; display: inline-flex; flex: none; width: var(--krds-icon--size-medium); height: var(--krds-icon--size-medium); background-color: currentColor; -webkit-mask: url("/krds-icons/ico_expand.svg") no-repeat center / contain; mask: url("/krds-icons/ico_expand.svg") no-repeat center / contain; transition: var(--krds-transition-base); }
+.krds-disclosure[open] > summary::before { transform: rotate(-90deg); }
+.krds-disclosure > .expand-in { margin-top: var(--krds-gap-2); padding: var(--krds-pc-padding-card-small); border-radius: var(--krds-radius-xlarge2); background: var(--color-bg-gray); }
+@media (max-width: 767px) { .krds-disclosure > .expand-in { padding: var(--krds-mobile-padding-card-small); } }
 
 /* ---------- Badge (KRDS _badge.scss, bg-light 변형) ----------
    높이 size-height-4, 좌우 padding-3, 모서리 radius-small2, 글자 label-small. */
@@ -374,23 +434,6 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 
 .file-upload-row { display: flex; align-items: center; gap: var(--krds-gap-3); flex-wrap: wrap; }
 .file-upload-row .hint { flex: 1; }
-
-/* ---------- Stepper (검토·승인 워크플로우, KRDS step_indicator 색 규칙) ----------
-   완료: element-gray / 현재: element-primary / 예정: element-gray-light + 테두리 element-disabled-light */
-.stepper { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.step {
-  display: flex;
-  align-items: center;
-  gap: var(--krds-gap-2);
-  padding: var(--krds-padding-2) var(--krds-padding-5);
-  border-radius: var(--radius-max);
-  border: 0.1rem solid var(--color-element-disabled-light);
-  background: var(--color-element-gray-light);
-  font: var(--font-body-small);
-  color: var(--color-text-muted);
-}
-.step.done { background: var(--color-element-gray); border-color: var(--color-element-gray); color: var(--color-text-inverse); }
-.step.current { background: var(--color-element-primary); border-color: var(--color-element-primary); color: var(--color-text-inverse); font-weight: 700; }
 
 /* ---------- Section tree (문서 편집기) — 공식 side_navigation 색: 선택 action-secondary-selected + 왼쪽 막대 ---------- */
 
@@ -546,7 +589,7 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 .ai-draft { padding: var(--space-3) var(--space-4); border: 0.1rem solid var(--color-border-warning); border-radius: var(--radius-large); background: var(--color-surface-warning); font: var(--font-body-small); }
 
 /* ---------- Modal (KRDS _modal.scss) ----------
-   딤 background-dim, 모서리 radius-xlarge1, 안쪽 padding-10(PC)·padding-8(모바일), 테두리 border-gray, 그림자 shadow2+3, 제목 heading-medium */
+   딤 background-dim, 면 surface-white-subtler, 모서리 radius-xlarge1, 안쪽 padding-10(PC)·padding-8(모바일), 테두리 border-gray, 그림자 shadow2+3, 제목 heading-medium */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -558,7 +601,7 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
   padding: var(--space-6);
 }
 .modal-panel {
-  background: var(--color-bg-surface-subtle);
+  background: var(--color-bg-surface-subtler);
   border: 0.1rem solid var(--color-border-strong);
   border-radius: var(--radius-xlarge);
   padding: var(--krds-padding-10);
@@ -590,12 +633,13 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 
 /* ---------- 반응형(KRDS 모바일 기준: 767px 이하, 태블릿 1023px 이하) ---------- */
 @media (max-width: 1023px) {
-  .app-header { flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
-  .app-header > :last-child { margin-left: 0; }
+  .header-container { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
+  .main-menu { padding: 0 var(--space-4); }
+  .gnb-main-trigger { padding: 0 var(--krds-padding-3); }
   .app-main { padding: var(--space-5) var(--space-4); }
 }
 @media (max-width: 767px) {
-  .app-nav { flex-wrap: wrap; }
+  .btn-navi { font-size: var(--krds-mobile-font-size-navigation-depth-small-bold); }
   .modal-overlay { padding: var(--krds-gap-7); }
   .app-footer { padding: var(--krds-padding-8) var(--space-4); }
 }
@@ -616,17 +660,6 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 /* 프로젝트 안 화면의 "홈으로" 링크(브레드크럼 대체) */
 .back-link { display: inline-block; margin-bottom: var(--space-1); color: var(--color-text-muted); font: var(--font-label-small, var(--font-body-small)); text-decoration: none; }
 .back-link:hover { color: var(--color-text); text-decoration: underline; }
-
-/* 관리자 "관리" 하위 메뉴(주 메뉴) — 공식 main_menu 색: 면 surface-white, 구분선 divider, 항목 hover/pressed action-secondary, 선택 action-selected */
-.app-menu { position: relative; }
-.app-menu-button { background: transparent; border: 0; cursor: pointer; }
-.app-menu-button svg { transition: transform var(--krds-transition-base, .2s); }
-.app-menu-button svg.flip { transform: rotate(180deg); }
-.app-menu-list { position: absolute; top: 100%; left: 0; z-index: 50; min-width: 16rem; margin: 0; padding: var(--krds-padding-2); list-style: none; background: var(--color-bg-surface); border: 0.1rem solid var(--color-divider); border-radius: var(--radius-large); box-shadow: var(--shadow-1); }
-.app-menu-list a { display: block; padding: var(--krds-padding-3) var(--krds-padding-5); border-radius: var(--krds-radius-small1); color: var(--color-text); text-decoration: none; font-size: var(--fs-nav-depth-medium); white-space: nowrap; }
-.app-menu-list a:hover { background: var(--color-action-hover); color: var(--color-text); }
-.app-menu-list a:active { background: var(--color-action-pressed); }
-.app-menu-list a.active { color: var(--color-text-secondary); font-weight: 700; background: var(--color-action-selected); }
 
 /* 찾기(components/ProjectSearch.tsx·SearchResults.tsx)와 찾은 글자 강조(lib/findHighlight.ts, CSS Custom Highlight) */
 .search-form { flex-wrap: nowrap; }

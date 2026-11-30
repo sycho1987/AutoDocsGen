@@ -247,7 +247,8 @@
   서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다.
   **외부 CDN은 쓰지 않는다**(폐쇄망).
   공식 아이콘은 `web/public/krds-icons`.
-- 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
+- 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-text`(텍스트형)/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
+  머리는 공식 헤더 구성(로고·`btn-navi` 동작 버튼 / 주 메뉴, 로그인 사용자는 나의 메뉴 드롭다운 `AccountMenu`), 드롭다운은 `lib/useDropdown.ts` + `krds-drop-wrap`.
   고대비("선명한 화면", `lib/contrast.ts`)는 공식 high-contrast 토큰(어두운 면)으로 전환된다.
 - 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px), 선명한 화면 모드.
 
