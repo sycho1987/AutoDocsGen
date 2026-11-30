@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.12.0"
+  version: "0.12.1"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -688,7 +688,7 @@ paths:
     parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
     post:
       tags: [Users]
-      summary: 비밀번호 초기화(관리자 전용). 지정하지 않으면 임시 비밀번호를 만들어 한 번만 돌려준다.
+      summary: 비밀번호 초기화(관리자 전용). 지정하지 않으면 임시 비밀번호를 만들어 한 번만 돌려준다. 자기 계정은 초기화하지 않는다(내 정보 수정의 비밀번호 변경을 쓴다).
       requestBody:
         content:
           application/json:
@@ -697,6 +697,7 @@ paths:
         "200":
           description: OK
           content: { application/json: { schema: { type: object, properties: { temporaryPassword: { type: string } } } } }
+        "409": { description: 자기 계정(초기화하면 지금 로그인도 끊겨 임시 비밀번호를 받지 못한다) }
 
   # ================= 접근 통제 · 감사 로그 =================
   /permissions:

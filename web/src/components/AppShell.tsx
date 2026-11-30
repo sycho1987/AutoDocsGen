@@ -83,13 +83,14 @@ export function AppShell() {
         </nav>
         <div className="row">
           <ContrastToggle />
+          <span title={user.email}>{displayName}</span>
           <button
-            className="btn btn-ghost"
+            className="btn btn-tertiary"
             onClick={() => setAccountOpen(true)}
-            title={`${user.email} · ${user.mustChangePassword ? "비밀번호를 바꿔 주세요" : "내 계정"}`}
-            aria-label={`${displayName} 내 계정${user.mustChangePassword ? " (비밀번호 변경 필요)" : ""}`}
+            title={user.mustChangePassword ? "비밀번호를 바꿔 주세요" : "이름·소속·부서·직책과 비밀번호를 고칩니다"}
+            aria-label={`내 정보 수정${user.mustChangePassword ? " (비밀번호 변경 필요)" : ""}`}
           >
-            {displayName}
+            내 정보 수정
             {user.mustChangePassword && <span className="text-danger" aria-hidden="true"> ●</span>}
           </button>
           <button className="btn btn-tertiary" onClick={logout}>

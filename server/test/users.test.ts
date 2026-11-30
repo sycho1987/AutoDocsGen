@@ -104,6 +104,12 @@ describe("사용자 관리 (관리자 전용)", () => {
     await admin.post(`/users/${user.id}/reset-password`, { password: "내가정한비밀번호1" }).expect(200);
     await admin.post(`/users/00000000-0000-0000-0000-000000000000/reset-password`, {}).expect(404);
   });
+
+  it("자기 비밀번호는 초기화하지 않는다(로그인이 끊겨 임시 비밀번호를 잃는다): 409, 비밀번호·로그인은 그대로", async () => {
+    const me = (await admin.get("/auth/me").expect(200)).body as { id: string };
+    await admin.post(`/users/${me.id}/reset-password`, {}).expect(409);
+    await admin.get("/auth/me").expect(200);
+  });
 });
 
 describe("로그아웃", () => {

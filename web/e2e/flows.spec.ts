@@ -1053,6 +1053,15 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await page.getByRole("link", { name: "사용자 관리" }).click();
   await expect(page.getByRole("heading", { name: "사용자 관리" })).toBeVisible();
   await expect(adminMenu).toHaveAttribute("aria-current", "page");
+  // 자기 줄에는 비밀번호 초기화 대신 "내 정보 수정"(초기화하면 로그인이 끊겨 임시 비밀번호를 잃는다)
+  const selfRow = page.locator("main tbody tr", { has: page.getByRole("button", { name: "내 정보 수정" }) });
+  await expect(selfRow).toHaveCount(1);
+  await expect(selfRow.getByRole("button", { name: /비밀번호 초기화/ })).toHaveCount(0);
+  await selfRow.getByRole("button", { name: "내 정보 수정" }).click();
+  const selfDialog = page.getByRole("dialog", { name: "내 정보 수정" });
+  await expect(selfDialog.getByLabel("이름")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(selfDialog).toHaveCount(0);
 
   // 추가
   const email = `e2e-user-${Date.now()}@example.com`;
@@ -1075,8 +1084,14 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await page.getByLabel(`${email} 이름 수정`).fill("이름을 고침");
   await row.getByRole("button", { name: "저장", exact: true }).click();
   await expect(row).toContainText("이름을 고침");
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: `${email} 비밀번호 초기화` }).click();
+  const resetDialog = page.getByRole("dialog", { name: "비밀번호 초기화" });
+  await resetDialog.getByLabel("임시 비밀번호").fill("short");
+  await resetDialog.getByRole("button", { name: "초기화", exact: true }).click();
+  await expect(resetDialog.getByText("8자 이상 입력하거나 비워 두세요.")).toBeVisible();
+  await resetDialog.getByLabel("임시 비밀번호").fill(""); // 비우면 서버가 만든다
+  await resetDialog.getByRole("button", { name: "초기화", exact: true }).click();
+  await expect(resetDialog).toHaveCount(0);
   const notice = page.locator(".banner-info", { hasText: "임시 비밀번호:" });
   await expect(notice).toBeVisible();
   const temp = (await notice.innerText()).match(/임시 비밀번호:\s*(\S+)/)![1];
@@ -1093,12 +1108,11 @@ test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화�
   await expect(p2.getByRole("button", { name: "관리", exact: true })).toHaveCount(0);
   await p2.goto("/admin/users");
   await expect(p2.getByRole("heading", { name: "프로젝트", exact: true })).toBeVisible(); // 목록으로 돌려보냄
-  // 헤더에는 이메일이 아니라 사용자 이름이 보이고, 이메일은 마우스를 올리면(title) 나온다.
-  const me = p2.locator("header").getByRole("button", { name: /내 계정/ });
-  await expect(me).toContainText("이름을 고침");
-  await expect(me).not.toContainText(email);
-  await expect(me).toHaveAttribute("title", new RegExp(email));
-  await me.click();
+  // 헤더에는 이메일이 아니라 사용자 이름이 보이고, 이메일은 마우스를 올리면(title) 나온다. 옆의 "내 정보 수정" 버튼으로 고친다.
+  const header = p2.locator("header");
+  await expect(header.getByText("이름을 고침", { exact: true })).toHaveAttribute("title", email);
+  await expect(header).not.toContainText(email);
+  await header.getByRole("button", { name: /내 정보 수정/ }).click();
   // 내 정보(프로필)를 본인이 고친다
   await expect(p2.getByLabel("소속")).toHaveValue("(주)이투이전자");
   await p2.getByLabel("직책/직급").fill("수석연구원");
