@@ -1,6 +1,6 @@
 # 별첨1-2 표준 목차 대조 결과
 
-> `server/scripts/build_standard_toc.py`가 만든다(`reference/format/별첨1-2. 기술문서 작성서식.pdf`의 "6. 기술문서 표준서식" 기준). 직접 고치지 않는다.
+> `server/scripts/build_standard_toc.py`가 만든다(`reference/format/2024-6/별첨1-2. 기술문서 작성서식.pdf`의 "6. 기술문서 표준서식" 기준). 직접 고치지 않는다.
 
 ## 1. 기술문서 목록(별첨1-2 "5. 기술문서 목록") 대비
 

@@ -4,6 +4,7 @@ import { runGenerators } from "./generators";
 import { syncUnitSections } from "./unitSections";
 import { syncRequirementDocs } from "./requirementDocs";
 import { tailoringSummary } from "./tailoring";
+import { chapterIn, manualVersionOf } from "./manualVersions";
 
 // 문서를 만들거나 열 때, 구성·테일러링·추적성 데이터에서 자동으로 채우는 절(SDD 3.1, SCS 3, 추적표 장, SDP 3.2).
 // 절·블록 시드와 토큰 치환은 documentSeeding.ts.
@@ -78,7 +79,8 @@ export async function autoPopulateStructureSection(
   // 구성(장비/CSC/CSU)에서 만드는 표·도식과, 원천 표에서 만드는 도식 (services/generators.ts에 등록된 규칙 전부)
   await runGenerators(client, { id: documentId, projectId, documentTypeCode, deviceId });
   // 프로젝트 개념도가 이미 올라와 있으면 SDP 1.2의 예시 그림 자리에 넣는다.
-  if (documentTypeCode === "SDP") await syncConceptImage(client, projectId);
+  // (2022-6호는 모든 문서의 1.2 체계개요에 같은 그림 자리가 있다 — conceptImage.ts)
+  await syncConceptImage(client, projectId);
 }
 
 // 예전에는 SCS 3장에 장비 목록만 나열한 "체계구조도"를 자동 생성했다. 이제 양식대로 3.2에 CSCI→CSC→CSU 구조도를 만들므로,
@@ -113,6 +115,9 @@ export async function autoPopulateTraceabilitySections(
   // SRS·SDD·STD: 요구사항·시험 자료에서 해당 장절과 추적성 표를 만든다(services/requirementDocs.ts).
   await syncRequirementDocs(client, { id: documentId, projectId, documentTypeCode, deviceId });
   if (!deviceId) return;
+  // 장절번호는 2024-6호 서식 기준(IDD 4장, DBDD 5장)이고 프로젝트의 적용 규정에 맞게 바꾼다(2022-6호 DBDD는 6장).
+  const version = await manualVersionOf(client, projectId);
+  const at = (chapterNo: string) => chapterIn(version, documentTypeCode, documentTypeCode, chapterNo) ?? chapterNo;
 
   if (documentTypeCode === "IDD") {
     const rows = await client.query(
@@ -122,7 +127,7 @@ export async function autoPopulateTraceabilitySections(
       [deviceId]
     );
     if (rows.rowCount === 0) return;
-    await addGeneratedBlock(client, documentId, "4", "TABLE", {
+    await addGeneratedBlock(client, documentId, at("4"), "TABLE", {
       columns: ["인터페이스ID", "체계/소프트웨어 요구사항ID"],
       rows: rows.rows.map((r) => [r.designId, r.requirementId]),
       caption: "요구사항 추적 예시",
@@ -137,7 +142,7 @@ export async function autoPopulateTraceabilitySections(
       [deviceId]
     );
     if (rows.rowCount === 0) return;
-    await addGeneratedBlock(client, documentId, "5", "TABLE", {
+    await addGeneratedBlock(client, documentId, at("5"), "TABLE", {
       columns: ["요구사항ID", "데이터베이스/소프트웨어 단위"],
       rows: rows.rows.map((r) => [r.requirementId, r.unitName]),
       caption: "요구사항 추적표 예시",

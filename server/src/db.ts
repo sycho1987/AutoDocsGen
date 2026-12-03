@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { Pool } from "pg";
+import { Pool, types } from "pg";
 import { SqlitePool } from "./db-sqlite";
 
 dotenv.config();
@@ -19,6 +19,10 @@ export interface QueryablePool {
   connect(): Promise<QueryableClient>;
   end(): Promise<void>;
 }
+
+// DATE 칸은 'YYYY-MM-DD' 문자열 그대로 받는다(SQLite와 같다). pg 기본값은 서버 시간대의 자정 Date로 바꾸는데,
+// 한국 시각에서는 JSON(UTC)으로 내보낼 때 하루 앞당겨졌다(일정·개정 일자·요청일 등, 2026-11-25 발견).
+types.setTypeParser(types.builtins.DATE, (v: string) => v);
 
 // DB_DRIVER=sqlite(SQLITE_PATH가 가리키는 파일)면 포터블 데모용 SQLite를 쓰고, 그 외에는 평소대로 Postgres를 쓴다.
 // (server/src/db-sqlite.ts 참고 — pg Pool과 같은 모양의 query()/connect()/end()만 구현한 얇은 호환 계층)

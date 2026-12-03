@@ -33,14 +33,13 @@ const LOOKUPS: Record<string, string> = {
   block: `SELECT COALESCE(cb.owner_project_id, (SELECT pd.project_id FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id WHERE ds.id = cb.owner_section_id),
             (SELECT pd.project_id FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id JOIN project_documents pd ON pd.id = ds.project_document_id WHERE sbb.block_id = cb.id LIMIT 1)) AS p
           FROM content_blocks cb WHERE cb.id = $1`,
-  signer: `SELECT pd.project_id AS p FROM document_version_signers s JOIN document_versions dv ON dv.id = s.document_version_id JOIN project_documents pd ON pd.id = dv.project_document_id WHERE s.id = $1`,
+  signer: `SELECT pd.project_id AS p FROM document_signers s JOIN project_documents pd ON pd.id = s.project_document_id WHERE s.id = $1`,
   unit: `SELECT d.project_id AS p FROM software_units su JOIN devices d ON d.id = su.device_id WHERE su.id = $1`,
   device: `SELECT project_id AS p FROM devices WHERE id = $1`,
+  library: `SELECT project_id AS p FROM external_libraries WHERE id = $1`,
+  file: `SELECT d.project_id AS p FROM artifact_files af JOIN devices d ON d.id = af.device_id WHERE af.id = $1`,
   link: `SELECT r.project_id AS p FROM traceability_links tl JOIN requirement_items r ON r.id = tl.requirement_id WHERE tl.id = $1`,
   requirement: `SELECT project_id AS p FROM requirement_items WHERE id = $1`,
-  cr: `SELECT project_id AS p FROM configuration_change_requests WHERE cr_no = $1`,
-  decision: `SELECT cr.project_id AS p FROM control_board_decisions d JOIN configuration_change_requests cr ON cr.cr_no = d.cr_no WHERE d.id = $1`,
-  baseline: `SELECT project_id AS p FROM baselines WHERE id = $1`,
 };
 type LookupKind = keyof typeof LOOKUPS | "project" | "body-requirement";
 
@@ -61,7 +60,7 @@ const SEG = "([^/]+)";
 
 export const RULES: readonly Rule[] = [
   // ---- 프로젝트와 무관 ----
-  { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections)?$/, need: "NONE" },
+  { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections|\/program-types)?$/, need: "NONE" },
   { methods: ["GET"], re: /^\/(diagram-types|excel-template)$/, need: "NONE" },
   { methods: ["GET"], re: /^\/permissions$/, need: "NONE" }, // 역할별 권한표(화면 안내용)
   { methods: ["GET"], re: /^\/assets\/[^/]+$/, need: "NONE" }, // 이미지: 라우트가 참여 프로젝트를 확인한다
@@ -77,38 +76,32 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/(members|access)$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
-  { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/change-requests$`), need: "CR_CREATE", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "EDIT", from: "project" },
   // ---- 문서 · 버전 ----
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "READ", from: "document" },
-  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "VERSION_CONFIRM", from: "document" },
-  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|workflow|signers))?$`), need: "READ", from: "version" },
+  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "EDIT", from: "document" },
+  // 문서마다 작성자·검토자·승인자 명단(버전을 확정하면 그 버전에 고정된다)
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/signers$`), need: "READ", from: "document" },
+  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/signers$`), need: "EDIT", from: "document" },
+  { methods: ["PATCH", "DELETE"], re: new RegExp(`^/document-signers/${SEG}$`), need: "EDIT", from: "signer" },
+  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
-  // 작성 중인 문서의 미리보기·내보내기(확정·검토·승인 없이, 읽기 권한)
+  // 작성 중인 문서의 미리보기·내보내기(확정 없이, 읽기 권한)
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx)$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
-  { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/workflow$`), need: "APPROVE", from: "version" },
-  { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/signers$`), need: "SIGNERS_MANAGE", from: "version" },
-  { methods: ["PATCH", "DELETE"], re: new RegExp(`^/signers/${SEG}$`), need: "SIGNERS_MANAGE", from: "signer" },
-  { methods: ["POST"], re: new RegExp(`^/signers/${SEG}/sign$`), need: "SIGN", from: "signer" },
   // ---- 블록 · 절 · 구성 ----
   { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions|diagram-image)$`), need: "READ", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/units/${SEG}$`), need: "EDIT", from: "unit" },
-  { methods: ["PUT"], re: new RegExp(`^/devices/${SEG}/classification$`), need: "EDIT", from: "device" },
+  // 탑재 SW 목록(외부 라이브러리·산출 파일, routes/artifacts.ts)
+  { methods: ["PATCH", "DELETE"], re: new RegExp(`^/external-libraries/${SEG}$`), need: "EDIT", from: "library" },
+  { methods: ["PATCH", "DELETE"], re: new RegExp(`^/artifact-files/${SEG}$`), need: "EDIT", from: "file" },
   // ---- 추적성 ----
   { methods: ["POST"], re: /^\/traceability-links$/, need: "EDIT", from: "body-requirement" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/traceability-links/${SEG}$`), need: "EDIT", from: "link" },
-  // ---- 변경요청 · 기준선 ----
-  { methods: ["GET"], re: new RegExp(`^/change-requests/${SEG}(/(decisions|detail-items|workflow))?$`), need: "READ", from: "cr" },
-  { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/(decisions|workflow)$`), need: "CR_DECIDE", from: "cr" },
-  { methods: ["POST"], re: new RegExp(`^/change-requests/${SEG}/detail-items$`), need: "EDIT", from: "cr" },
-  { methods: ["PUT"], re: new RegExp(`^/change-requests/${SEG}/impact-analysis$`), need: "EDIT", from: "cr" },
-  { methods: ["POST"], re: new RegExp(`^/decisions/${SEG}/opinions$`), need: "CR_OPINION", from: "decision" },
-  { methods: ["GET"], re: new RegExp(`^/baselines/${SEG}$`), need: "READ", from: "baseline" },
 ];
 
 export function classify(method: string, path: string): { rule: Rule; id?: string } | null {

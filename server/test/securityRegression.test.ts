@@ -113,13 +113,22 @@ describe("다른 프로젝트의 장비에 쓰기", () => {
     await admin.post(`/projects/${victim.project.id}/devices`, { id: theirs, name: "남의 장비" }).expect(201);
     await attacker.call("post", `/projects/${mine.id}/devices`, { id: own, name: "내 장비" }).expect(201);
 
-    await attacker.call("post", `/projects/${mine.id}/external-libraries`, { deviceId: theirs, name: "lib", libraryType: "OTHER" }).expect(422);
-    await attacker.call("post", `/projects/${mine.id}/external-libraries`, { deviceId: own, name: "lib", libraryType: "OTHER" }).expect(201);
+    await attacker.call("post", `/projects/${mine.id}/external-libraries`, { deviceIds: [theirs], name: "lib", libraryType: "OTHER" }).expect(422);
+    const lib = (await attacker.call("post", `/projects/${mine.id}/external-libraries`, { deviceIds: [own], name: "lib", libraryType: "OTHER" }).expect(201)).body as { id: string; code: string };
+    expect(lib.code).toBe("lib-001");
+    await attacker.call("patch", `/external-libraries/${lib.id}`, { deviceIds: [own, theirs] }).expect(422);
     expect((await admin.get(`/projects/${victim.project.id}/external-libraries`).expect(200)).body).toEqual([]);
 
-    const res = await upload(`/projects/${mine.id}/artifact-files/import`, attacker.token, await xlsx([["device", "file", "ver", "sum", "loc"], [theirs, "evil.bin", "1", "", "1"], [own, "ok.bin", "1", "", "1"]])).expect(200);
+    // 파일 목록은 디바이스·종류마다 통째로 바꾼다. 남의 장비에는 올릴 수 없다.
+    const file = await xlsx([["순번", "파일명", "버전"], ["1", "evil.bin", "1"]]);
+    await upload(`/projects/${mine.id}/artifact-files/import`, attacker.token, file).field("deviceId", theirs).field("kind", "EXECUTABLE").expect(422);
+    const res = await request(testServer).post(`/api/v1/projects/${mine.id}/artifact-files/import`).set("Authorization", `Bearer ${attacker.token}`)
+      .field("deviceId", own).field("kind", "EXECUTABLE").attach("file", file, "data.xlsx").expect(200);
     expect(res.body.importedCount).toBe(1);
-    expect(res.body.skippedRows).toHaveLength(1);
+    const files = (await attacker.call("get", `/projects/${mine.id}/artifact-files`).expect(200)).body as { id: string }[];
+    await admin.post(`/projects/${victim.project.id}/devices`, { id: uniq("DEV2"), name: "x" }).expect(201);
+    const victimOutsider = await person(admin, "AUTHOR");
+    await victimOutsider.call("delete", `/artifact-files/${files[0].id}`).expect(404);
     expect((await admin.get(`/projects/${victim.project.id}/artifact-files`).expect(200)).body).toEqual([]);
   });
 });
@@ -219,44 +228,9 @@ describe("프로젝트 이전 파일의 payload", () => {
 });
 
 describe("명의 · 교차 프로젝트 참조 · payload 모양", () => {
-  it("위원 의견·변경요청·영향 분석은 로그인한 사용자로 기록되고, 남의 이름은 관리자만 지정할 수 있다", async () => {
-    const A = await createProjectWithDoc(admin, "SDD");
-    const other = await person(admin, "REVIEWER", { projectId: A.project.id });
-    const member = await person(admin, "COMMITTEE_MEMBER", { projectId: A.project.id });
-    const requester = await person(admin, "REQUESTER", { projectId: A.project.id });
-    const author = await person(admin, "AUTHOR", { projectId: A.project.id });
-    const crBody = { title: "변경", controlClass: "CLASS2_TECHNICAL", priority: "NORMAL" };
-
-    await requester.call("post", `/projects/${A.project.id}/change-requests`, { ...crBody, requesterId: other.id }).expect(403);
-    const cr = (await requester.call("post", `/projects/${A.project.id}/change-requests`, crBody).expect(201)).body as { crNo: string; requesterId: string };
-    expect(cr.requesterId).toBe(requester.id);
-
-    await author.call("put" as "post", `/change-requests/${cr.crNo}/impact-analysis`, { analystId: other.id, conclusion: "x" }).expect(403);
-    const analysis = (await request(testServer).put(`/api/v1/change-requests/${cr.crNo}/impact-analysis`).set("Authorization", `Bearer ${author.token}`).send({ conclusion: "x" }).expect(200)).body;
-    expect(analysis.analystId).toBe(author.id);
-
-    const dec = (await admin.post(`/change-requests/${cr.crNo}/decisions`, { decision: "APPROVED" }).expect(201)).body as { id: string };
-    await member.call("post", `/decisions/${dec.id}/opinions`, { memberId: other.id, opinion: "찬성", signed: true }).expect(403);
-    expect((await member.call("post", `/decisions/${dec.id}/opinions`, { opinion: "찬성", signed: true }).expect(201)).body.memberId).toBe(member.id);
-    expect((await admin.post(`/decisions/${dec.id}/opinions`, { memberId: other.id, opinion: "대리 등록" }).expect(201)).body.memberId).toBe(other.id);
-    await admin.post(`/decisions/${dec.id}/opinions`, { memberId: crypto.randomUUID(), opinion: "없는 사람" }).expect(422);
-
-    // 변경 내역의 대상 문서는 같은 프로젝트의 문서만
-    const B = await createProjectWithDoc(admin, "SDD");
-    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: B.doc.id }).expect(422);
-    await author.call("post", `/change-requests/${cr.crNo}/detail-items`, { targetDocumentId: A.doc.id }).expect(201);
-  });
-
-  it("다른 프로젝트의 버전·절·요구사항·CSC를 참조로 걸 수 없다", async () => {
+  it("다른 프로젝트의 절·요구사항·CSC를 참조로 걸 수 없다", async () => {
     const A = await createProjectWithDoc(admin, "SDD");
     const B = await createProjectWithDoc(admin, "SDD");
-    const vB = (await admin.post(`/documents/${B.doc.id}/versions`, { changeSummary: "v" }).expect(201)).body as { id: string };
-    await admin.post(`/document-versions/${vB.id}/workflow`, { toState: "APPROVED", overrideReason: "회귀 시험" }).expect(201);
-    const vA = (await admin.post(`/documents/${A.doc.id}/versions`, { changeSummary: "v" }).expect(201)).body as { id: string };
-    await admin.post(`/document-versions/${vA.id}/workflow`, { toState: "APPROVED", overrideReason: "회귀 시험" }).expect(201);
-    await admin.post(`/projects/${A.project.id}/baselines`, { baselineType: "FUNCTIONAL", documentVersionIds: [vB.id] }).expect(409);
-    await admin.post(`/projects/${A.project.id}/baselines`, { baselineType: "FUNCTIONAL", documentVersionIds: [vA.id] }).expect(201);
-
     const secB = (await getDocumentDetail(admin, B.project.id, B.doc.id)).sections[0];
     await admin.post(`/projects/${A.project.id}/documents/${A.doc.id}/sections`, { chapterNo: "98", title: "x", parentSectionId: secB.id }).expect(422);
 
@@ -344,10 +318,10 @@ describe("낮음 항목", () => {
   it("소유자는 자기 자신의 프로젝트 역할을 직접 바꿀 수 없다(다른 참여자의 역할은 바꿀 수 있다)", async () => {
     const owner = await person(admin, "AUTHOR");
     const mine = (await owner.call("post", "/projects", { name: uniq("OWN") }).expect(201)).body as { id: string };
-    await owner.call("patch", `/projects/${mine.id}/members/${owner.id}`, { role: "APPROVER" }).expect(403);
+    await owner.call("patch", `/projects/${mine.id}/members/${owner.id}`, { role: "REVIEWER" }).expect(403);
     const other = await person(admin, "REVIEWER");
     await owner.call("post", `/projects/${mine.id}/members`, { userId: other.id }).expect(201);
-    await owner.call("patch", `/projects/${mine.id}/members/${other.id}`, { role: "APPROVER" }).expect(204);
+    await owner.call("patch", `/projects/${mine.id}/members/${other.id}`, { role: "AUTHOR" }).expect(204);
   });
 });
 
@@ -368,14 +342,13 @@ describe("추가 점검(2026-11-15)", () => {
     await admin.post(`${base}/documents/${A.doc.id}/sections`, { chapterNo: "97.1", title: "x" }).expect(201);
   });
 
-  it("서명한 서명자의 이름·소속은 바꿀 수 없고, 서명자 수정은 감사 기록에 남는다", async () => {
+  it("작성자·검토자·승인자 명단의 추가·수정·삭제는 감사 기록에 남고, 다른 프로젝트의 명단은 고칠 수 없다", async () => {
     const A = await createProjectWithDoc(admin, "SDD");
-    const v = (await admin.post(`/documents/${A.doc.id}/versions`, { changeSummary: "v" }).expect(201)).body as { id: string };
-    const signer = (await admin.post(`/document-versions/${v.id}/signers`, { role: "APPROVER", name: "홍길동" }).expect(201)).body as { id: string };
-    await admin.patch(`/signers/${signer.id}`, { name: "홍길순" }).expect(200);
-    await admin.post(`/signers/${signer.id}/sign`).expect(201);
-    await admin.patch(`/signers/${signer.id}`, { name: "다른 사람" }).expect(409);
-    await admin.patch(`/signers/${signer.id}`, { orderIndex: 3 }).expect(200);
+    const signer = (await admin.post(`/documents/${A.doc.id}/signers`, { role: "APPROVER", name: "홍길동" }).expect(201)).body as { id: string };
+    await admin.patch(`/document-signers/${signer.id}`, { name: "홍길순" }).expect(200);
+    await admin.patch(`/document-signers/${signer.id}`, { orderIndex: 3 }).expect(200);
+    const outsider = await person(admin, "AUTHOR");
+    await outsider.call("patch", `/document-signers/${signer.id}`, { name: "다른 사람" }).expect(404);
     // 감사 기록은 응답을 보낸 뒤에 쓰이므로(auditTrail의 finish) 잠깐 기다린다.
     await expect.poll(async () => (await pool.query(`SELECT action FROM audit_logs WHERE target_id = $1 AND action = 'SIGNER_UPDATED'`, [signer.id])).rows.length).toBe(2);
   });

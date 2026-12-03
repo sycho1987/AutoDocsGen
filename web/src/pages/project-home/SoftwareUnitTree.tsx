@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SoftwareUnit, SoftwareUnitLevel } from "../../api/types";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 export function SoftwareUnitTree({
   deviceId,
@@ -24,6 +25,13 @@ export function SoftwareUnitTree({
   const [csuDrafts, setCsuDrafts] = useState<Record<string, { name: string; identifier: string }>>({});
 
   const cscs = units.filter((u) => u.level === "CSC");
+  const editedUnit = editing ? units.find((u) => u.id === editing.id) : undefined;
+  useUnsavedChanges(
+    (!!editing && !!editedUnit && (editing.name !== editedUnit.name || editing.identifier !== (editedUnit.designIdentifier ?? ""))) ||
+      !!cscName.trim() ||
+      !!cscIdentifier.trim() ||
+      Object.values(csuDrafts).some((d) => d.name.trim() || d.identifier.trim())
+  );
 
   function csuDraft(cscId: string) {
     return csuDrafts[cscId] ?? { name: "", identifier: "" };

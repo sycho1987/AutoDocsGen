@@ -1,3 +1,4 @@
+import { asManualVersion, docTypeMeta } from "../services/manualVersions";
 import { pool } from "../db";
 import { renderMermaid } from "../services/diagramRender";
 
@@ -12,6 +13,8 @@ export interface VersionMeta {
   documentTypeCode: string;
   nameKr: string;
   nameEn: string;
+  /** 프로젝트의 적용 규정(services/manualVersions.ts) */
+  manualVersion: string;
   projectName: string;
   modelNo: string | null;
   managingOrg: string | null;
@@ -32,7 +35,6 @@ export interface VersionSigner {
   dept: string | null;
   title: string | null;
   name: string;
-  signedDate: string | null;
 }
 
 export interface SnapshotRow {
@@ -47,7 +49,7 @@ export interface SectionRow {
 }
 
 /**
- * 그릴 대상: 확정 버전의 id, 또는 문서(`{ documentId }`)의 **작성 중인 현재 내용**(확정·검토·승인 없이 미리보기·내보내기).
+ * 그릴 대상: 확정 버전의 id, 또는 문서(`{ documentId }`)의 **작성 중인 현재 내용**(확정 없이 미리보기·내보내기).
  * 작성 중인 내용은 버전 번호를 "다음 확정 번호"로 표시하고 이력서 끝에 "작성 중(미확정)" 행을 붙인다.
  */
 export type DocRef = string | { documentId: string };
@@ -86,8 +88,14 @@ const META_FROM = `JOIN document_type_templates dtt ON dtt.code = pd.document_ty
      JOIN projects p ON p.id = pd.project_id
      LEFT JOIN devices d ON d.id = pd.device_id`;
 const META_COLS = `pd.id AS "projectDocumentId", pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode",
-            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn",
+            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn", p.manual_version AS "manualVersion",
             p.name AS "projectName", p.model_no AS "modelNo", p.managing_org AS "managingOrg", d.name AS "deviceName"`;
+
+/** 문서 이름은 프로젝트의 적용 규정을 따른다(2022-6호 STD는 소프트웨어통합시험절차서, services/manualVersions.ts). */
+function withManualNames<T extends { documentTypeCode: string; nameKr: string; nameEn: string; manualVersion?: string }>(row: T): T {
+  const m = docTypeMeta(asManualVersion(row.manualVersion), row.documentTypeCode);
+  return m ? { ...row, nameKr: m.nameKr, nameEn: m.nameEn } : row;
+}
 
 async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
   if (typeof ref === "string") {
@@ -98,12 +106,12 @@ async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
        WHERE dv.id = $1`,
       [ref]
     );
-    return (rows[0] as VersionMeta | undefined) ?? null;
+    return rows[0] ? withManualNames(rows[0] as VersionMeta) : null;
   }
   const { rows } = await pool.query(`SELECT ${META_COLS} FROM project_documents pd ${META_FROM} WHERE pd.id = $1`, [ref.documentId]);
   if (!rows[0]) return null;
   const n = (await pool.query(`SELECT count(*) AS n FROM document_versions WHERE project_document_id = $1`, [ref.documentId])).rows[0].n;
-  return { ...rows[0], id: ref.documentId, versionNo: `Ver 1.${Number(n)}`, changeSummary: DRAFT_SUMMARY, revisionDate: new Date().toISOString().slice(0, 10), relatedBasis: null } as VersionMeta;
+  return { ...withManualNames(rows[0] as VersionMeta), id: ref.documentId, versionNo: `Ver 1.${Number(n)}`, changeSummary: DRAFT_SUMMARY, revisionDate: new Date().toISOString().slice(0, 10), relatedBasis: null } as VersionMeta;
 }
 
 export const DRAFT_SUMMARY = "작성 중(미확정)";
@@ -122,14 +130,12 @@ export async function loadVersionData(ref: DocRef): Promise<VersionData | null> 
   ).rows as VersionHistoryRow[];
   if (draft) history.push({ id: version.id, versionNo: version.versionNo, revisionDate: version.revisionDate, changeSummary: DRAFT_SUMMARY, relatedBasis: null });
 
-  // 서명자: 확정 버전은 그 버전의 것, 작성 중인 문서는 가장 최근 확정 버전의 것(없으면 비어 있다)
-  const signerVersionId = draft ? (await pool.query(`SELECT id FROM document_versions WHERE project_document_id = $1 ORDER BY created_at DESC LIMIT 1`, [version.projectDocumentId])).rows[0]?.id ?? null : version.id;
-  const signers = signerVersionId
-    ? (await pool.query(
-        `SELECT role, org, dept, title, name, signed_date AS "signedDate" FROM document_version_signers WHERE document_version_id = $1 ORDER BY role, order_index, created_at`,
-        [signerVersionId]
-      )).rows
-    : [];
+  // 작성자·검토자·승인자: 확정 버전은 확정할 때 고정한 명단, 작성 중인 문서는 문서의 지금 명단(routes/signers.ts)
+  const signers = (
+    draft
+      ? await pool.query(`SELECT role, org, dept, title, name FROM document_signers WHERE project_document_id = $1 ORDER BY role, order_index, created_at`, [version.projectDocumentId])
+      : await pool.query(`SELECT role, org, dept, title, name FROM document_version_signers WHERE document_version_id = $1 ORDER BY role, order_index, created_at`, [version.id])
+  ).rows;
 
   const conceptDiagram = await pool.query(
     `SELECT cbr.payload

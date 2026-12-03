@@ -3,8 +3,8 @@ import { BOOL_COLS, DATE_COLS, RefType, Row, TEXT_KEY_TYPES } from "./spec";
 /** 참조 종류 → 그 행이 있는 테이블(출처 id를 기억하는 단위) */
 export const REF_TABLE: Record<RefType, string> = {
   project: "projects", device: "devices", unit: "software_units", library: "external_libraries", file: "artifact_files", document: "project_documents",
-  section: "document_sections", block: "content_blocks", revision: "content_block_revisions", version: "document_versions", baseline: "baselines",
-  cr: "configuration_change_requests", decision: "control_board_decisions", requirement: "requirement_items", design: "design_items", test: "test_cases", usecase: "use_cases",
+  section: "document_sections", block: "content_blocks", revision: "content_block_revisions", version: "document_versions",
+  requirement: "requirement_items", design: "design_items", test: "test_cases", usecase: "use_cases",
   user: "users", org: "organizations",
 };
 

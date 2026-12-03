@@ -7,6 +7,9 @@ import { requireAuth } from "./auth";
 import { securityHeaders } from "./securityHeaders";
 import { authorize } from "./access";
 import { auditTrail } from "./services/auditTrail";
+import { invalidateOnWrite } from "./services/checksCache";
+import { pool } from "./db";
+import { checkMigrations } from "./migrations";
 import { closeDiagramRenderer } from "./services/diagramRender";
 
 const app = express();
@@ -50,6 +53,7 @@ app.use("/api/v1", requireAuth);
 // 프로젝트 접근 통제와 역할별 권한(access.ts). 아래의 모든 라우트가 이 검사를 거친다.
 app.use("/api/v1", authorize);
 app.use("/api/v1", auditTrail);
+app.use("/api/v1", invalidateOnWrite); // 개요 점검 요약 캐시(services/checksCache.ts)
 
 for (const { prefix, router } of API_ROUTERS) app.use(`/api/v1${prefix}`, router);
 
@@ -105,12 +109,33 @@ export { app };
 
 // 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, ts-node-dev)만 포트를 연다.
 if (require.main === module) {
+  // 처리하지 못한 Promise 거부는 기록하고 계속 동작한다(요청 하나의 실수로 서버 전체가 내려가지 않게).
+  // 잡히지 않은 예외는 프로세스 상태를 믿을 수 없으므로 기록하고 끝낸다 — 서비스 관리자가 다시 띄운다(docs/manual/operations.md).
+  process.on("unhandledRejection", (reason) => console.error(`[${new Date().toISOString()}] 처리되지 않은 Promise 거부:`, reason));
+  process.on("uncaughtException", (err) => {
+    console.error(`[${new Date().toISOString()}] 잡히지 않은 예외로 서버를 끝냅니다:`, err);
+    process.exit(1);
+  });
+
   const port = Number(process.env.PORT) || 3001;
   // HOST를 지정하면 그 주소에서만 받는다(예: 127.0.0.1 — 이 컴퓨터에서만). 지정하지 않으면 모든 네트워크 인터페이스.
   const host = process.env.HOST;
   const onReady = () => console.log(`AutoDocsGen API listening on ${host ?? ""}:${port}`);
-  if (host) app.listen(port, host, onReady);
-  else app.listen(port, onReady);
+  // PostgreSQL은 마이그레이션이 모두 적용됐는지 확인하고, 아니면 띄우지 않는다(적용은 npm run migrate, SQLite는 열 때 스스로 맞춘다).
+  const ready = process.env.DB_DRIVER === "sqlite" ? Promise.resolve(null) : checkMigrations(pool);
+  ready
+    .then((problem) => {
+      if (problem) {
+        console.error(`서버를 시작하지 않습니다: ${problem}`);
+        process.exit(1);
+      }
+      if (host) app.listen(port, host, onReady);
+      else app.listen(port, onReady);
+    })
+    .catch((err) => {
+      console.error("마이그레이션 상태를 확인하지 못해 서버를 시작하지 않습니다(DB 연결·schema_migrations 권한·db/migrations 폴더를 확인하세요):", err instanceof Error ? err.message : err);
+      process.exit(1);
+    });
   // 종료 신호(SIGTERM·SIGINT)를 받으면 렌더링용 Chrome을 닫고 끝낸다. puppeteer가 Chrome을 띄울 때 자기 SIGTERM 처리기를 달아
   // Node의 기본 종료가 막히므로 직접 처리한다(Windows 설치판 런처·서비스 중지). 5초 안에 못 닫으면 그냥 끝낸다.
   const shutdown = (signal: string) => {

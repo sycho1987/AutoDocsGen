@@ -13,9 +13,9 @@ export function RemovedSections({
 }) {
   if (removed.length === 0) return null;
   return (
-    <details className="mt-3">
-      <summary className="hint">제외한 절 ({removed.length})</summary>
-      <div className="stack gap-1 mt-2">
+    <details className="krds-disclosure mt-3">
+      <summary>제외한 절 ({removed.length})</summary>
+      <div className="expand-in stack gap-1">
         {removed.map((r) => (
           <div key={r.chapterNo} className="row between gap-1">
             <div className="flex-1">

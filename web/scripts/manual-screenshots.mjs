@@ -1,5 +1,5 @@
 // 사용자 매뉴얼(docs/manual)에 들어가는 화면 캡처를 만든다.
-//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("해안감시체계 시연", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
+//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트(server의 npm run seed:demo와 같은 데이터: "해안감시체계 시연(2024-6호)"·"(2022-6호)")를 만든 뒤 2024-6호 데모로 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
 //  - 사용: (server, web 빌드 후) node scripts/manual-screenshots.mjs
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,8 +48,9 @@ const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "script
   cwd: serverDir, env: { ...process.env, API_BASE: BASE }, encoding: "utf-8",
 });
 if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);
-const P = seed.stdout.match(/projects\/([0-9a-f-]{36})/)[1];
-const PROJECT_NAME = "해안감시체계 시연";
+// 캡처는 기본 규정(2024-6호) 데모로 한다.
+const PROJECT_NAME = "해안감시체계 시연(2024-6호)";
+const P = seed.stdout.match(new RegExp(`완료: ${PROJECT_NAME.replace(/[()]/g, "\\$&")} \\S*projects\\/([0-9a-f-]{36})`))[1];
 
 const token = (await (await fetch(`${BASE}/api/v1/auth/login`, {
   method: "POST", headers: { "content-type": "application/json" },
@@ -208,7 +209,7 @@ await shot("22-help-panel");
 await page.getByRole("button", { name: /접어두기/ }).click();
 
 await open(docOf("SDD"), "1.2");
-await page.getByRole("button", { name: "제개정 · 검토 관리" }).click();
+await page.getByRole("button", { name: "제개정 관리" }).click();
 await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();
 await shot("12-version-panel");
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
@@ -224,7 +225,7 @@ await shot("15-preview");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
-// 확정하지 않은 문서(STD, TRR 준비 중): 확정·검토·승인 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
+// 확정하지 않은 문서(STD, TRR 준비 중): 확정 없이도 미리보기·내보내기 창이 열리고 "지금 작성 중인 내용"이 기본이다.
 await open(docOf("STD"), "4.2");
 await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
 await page.getByLabel("내보낼 내용").waitFor();
@@ -275,6 +276,26 @@ await page.waitForTimeout(300);
 await readinessCard.screenshot({ path: path.join(outDir, "42-review-readiness.png") });
 console.log("shot 42-review-readiness");
 
+// 구성·요구사항 탭의 탑재 SW 목록: 디바이스 정보와 외부 라이브러리(데모는 CDR 준비 중이라 산출 파일은 아직 없다).
+await page.goto(`${BASE}/projects/${P}?tab=config`);
+const swCard = page.locator("section", { has: page.getByRole("heading", { name: "탑재 SW 목록" }) });
+await swCard.getByRole("row", { name: /실시간 운영체제/ }).waitFor();
+await page.waitForTimeout(300);
+await swCard.screenshot({ path: path.join(outDir, "43-installed-software.png") });
+console.log("shot 43-installed-software");
+
+// 프로젝트 찾기: 머리의 찾기 창에서 데모 자료에 많이 나오는 낱말을 찾은 결과.
+await page.goto(`${BASE}/projects/${P}`);
+await page.getByRole("button", { name: "찾기", exact: true }).click();
+const searchDialog = page.getByRole("dialog", { name: "프로젝트에서 찾기" });
+await searchDialog.getByRole("searchbox").fill("표적");
+await searchDialog.getByRole("button", { name: "찾기", exact: true }).click();
+await searchDialog.locator(".search-results").waitFor();
+await page.waitForTimeout(300);
+await searchDialog.screenshot({ path: path.join(outDir, "44-search.png") });
+console.log("shot 44-search");
+await page.keyboard.press("Escape");
+
 // 사용자 관리: 예시 계정을 만들고 관리 화면과 비밀번호 변경 창을 찍는다.
 const post = (p, body) => fetch(`${BASE}/api/v1${p}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
 const retired = await post("/users", { name: "박퇴직", email: "retired@example.com", role: "AUTHOR", password: "sample-pass-3", affiliation: "(주)가상전자", department: "체계개발팀", jobTitle: "연구원" });
@@ -285,10 +306,13 @@ await page.getByRole("row", { name: /author@example.com/ }).waitFor();
 await shot("19-users", { fullPage: true });
 await page.getByRole("button", { name: "관리", exact: true }).click();
 await page.getByRole("list", { name: "관리 메뉴" }).waitFor();
-await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 260 } });
+await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 320 } });
 console.log("shot 27-admin-menu");
 await page.keyboard.press("Escape");
-await page.locator("header").getByRole("button", { name: /내 계정/ }).click();
+await page.locator("header").getByRole("button", { name: /내 정보 메뉴/ }).click();
+await page.screenshot({ path: path.join(outDir, "45-account-menu.png"), clip: { x: 760, y: 0, width: 600, height: 420 } });
+console.log("shot 45-account-menu");
+await page.locator("header").getByRole("button", { name: /^내 정보 수정/ }).click();
 await page.getByLabel(/^현재 비밀번호/).waitFor();
 await shot("20-account");
 

@@ -9,7 +9,7 @@ official = (here / "krds-tokens.css").read_text()
 # 앱 변수 → 공식 시맨틱 토큰 접미사(--krds-{mode}-color-<접미사>)
 MAP = {
   # 배경·면
-  "bg-page": "background-white", "bg-surface": "surface-white", "bg-surface-subtle": "surface-white-subtle",
+  "bg-page": "background-white", "bg-surface": "surface-white", "bg-surface-subtle": "surface-white-subtle", "bg-surface-subtler": "surface-white-subtler",
   "bg-sunken": "surface-gray-subtler", "bg-gray": "surface-gray-subtle", "bg-dim": "background-dim",
   "surface-disabled": "surface-disabled", "surface-inverse": "surface-inverse",
   "surface-primary": "surface-primary-subtler", "surface-secondary": "surface-secondary-subtler",
@@ -44,12 +44,12 @@ MAP = {
   "action-active": "action-secondary-active", "action-primary-selected": "action-primary-selected",
   # 요소(배지·아이콘·진행 막대)
   "element-primary": "element-primary", "element-primary-lighter": "element-primary-lighter", "element-gray": "element-gray",
-  "element-gray-light": "element-gray-light", "element-gray-lighter": "element-gray-lighter", "element-danger": "element-danger",
+  "element-gray-light": "element-gray-light", "element-gray-lighter": "element-gray-lighter", "element-gray-dark": "element-gray-dark", "element-danger": "element-danger",
   "element-danger-lighter": "element-danger-lighter", "element-warning": "element-warning", "element-warning-lighter": "element-warning-lighter",
   "element-success": "element-success", "element-success-lighter": "element-success-lighter", "element-info": "element-information",
   "element-info-lighter": "element-information-lighter", "element-secondary": "element-secondary", "element-secondary-lighter": "element-secondary-lighter",
   "element-disabled": "element-disabled-dark", "element-disabled-light": "element-disabled-light", "element-inverse": "element-inverse-static",
-  "icon": "icon-gray", "icon-primary": "icon-primary",
+  "icon": "icon-gray", "icon-primary": "icon-primary", "icon-disabled-on": "icon-disabled-on", "bg-inverse": "background-inverse",
   # 그림자
   "shadow1": "alpha-shadow1", "shadow2": "alpha-shadow2", "shadow3": "alpha-shadow3",
 }

@@ -84,14 +84,11 @@ async function main() {
   await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   if (cmd === "drop") return;
   await admin(`CREATE DATABASE ${name}`);
-  const c = new Client({ connectionString: dbUrl() });
-  await c.connect();
-  try {
-    await c.query(fs.readFileSync(path.join(serverDir, "..", "db", "schema.sql"), "utf-8"));
-  } finally {
-    await c.end();
-  }
   const env = { DB_DRIVER: "pg", DATABASE_URL: dbUrl() };
+  // 운영과 같은 길로 만든다: 빈 DB에 스키마를 넣고 마이그레이션을 모두 적용한 것으로 적는다(src/migrate.ts).
+  // MIGRATE_DATABASE_URL도 임시 DB로 덮어 .env의 값이 개발 DB를 가리켜도 건드리지 않는다.
+  const m = spawnSync("node", ["-r", "ts-node/register/transpile-only", "src/migrate.ts"], { cwd: serverDir, env: { ...process.env, ...env, MIGRATE_DATABASE_URL: dbUrl() }, encoding: "utf-8" });
+  if (m.status !== 0) throw new Error(`스키마 만들기 실패:\n${m.stdout}\n${m.stderr}`);
   seed(env);
   console.log(JSON.stringify(env));
 }

@@ -51,11 +51,10 @@ export function validateChoices(
     if (c.mode === "MERGE") {
       if (!t.mergeableInto) errors[t.code] = "다른 문서에 포함할 수 없는 문서입니다.";
       else if (choices[t.mergeableInto]?.mode !== "WRITE") errors[t.code] = `${t.mergeableInto}가 작성 대상이어야 포함할 수 있습니다.`;
-    } else if (t.standardizationRequired && !wasExcluded) {
-      errors[t.code] = "필수 규격화 대상은 제외할 수 없습니다.";
     }
+    // 필수 규격화 대상(유연이면 필수 문서)도 뺄 수 있다(작성 여부는 사용자가 정한다). 기본 작성 대상이므로 사유를 남긴다.
     if (!errors[t.code] && t.defaultTarget && !wasExcluded && !c.note.trim()) {
-      errors[t.code] = "기본 작성 대상을 제외·포함하려면 사유를 입력하세요.";
+      errors[t.code] = t.standardizationRequired ? "규정상 필수 문서를 제외·포함하려면 사유를 입력하세요." : "기본 작성 대상을 제외·포함하려면 사유를 입력하세요.";
     }
   }
   return errors;

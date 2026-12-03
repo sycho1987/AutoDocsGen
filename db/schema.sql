@@ -14,18 +14,10 @@ CREATE TYPE user_role AS ENUM ('AUTHOR','REVIEWER','APPROVER','COMMITTEE_MEMBER'
 CREATE TYPE project_document_status AS ENUM ('TAILORED_OUT','PLANNED','DRAFTING','REVIEW','APPROVED','BASELINED');
 CREATE TYPE block_scope AS ENUM ('SHARED','LOCAL');
 CREATE TYPE block_type AS ENUM ('TEXT','TABLE','IMAGE','DIAGRAM');
-CREATE TYPE document_version_status AS ENUM ('DRAFT','IN_REVIEW','APPROVED','BASELINED');
-CREATE TYPE baseline_type AS ENUM ('FUNCTIONAL','DEVELOPMENT','PRODUCT');
-CREATE TYPE cr_control_class AS ENUM ('CLASS1_TECHNICAL','CLASS2_TECHNICAL','SPEC_RELAXATION','EXEMPTION');
-CREATE TYPE cr_priority AS ENUM ('URGENT','NORMAL');
-CREATE TYPE cr_status AS ENUM ('REQUESTED','UNDER_REVIEW','DELIBERATED','APPROVED','CONDITIONAL','REJECTED','REFLECTED');
-CREATE TYPE board_decision AS ENUM ('APPROVED','CONDITIONAL','REJECTED');
 CREATE TYPE requirement_category AS ENUM ('SFR','IEIR','IDR','SSR','ECRR','SQR','ETR');
 CREATE TYPE design_item_type AS ENUM ('STRUCTURE','INTERFACE','DATABASE');
 CREATE TYPE test_case_status AS ENUM ('NOT_STARTED','PASS','FAIL','BLOCKED');
 CREATE TYPE library_type AS ENUM ('COMMERCIAL','OPEN_SOURCE','REUSE_SPEC','REUSE_ASSET','GOVERNMENT_FURNISHED','OTHER');
-CREATE TYPE review_entity_type AS ENUM ('DOCUMENT_VERSION','CR');
-CREATE TYPE review_state AS ENUM ('DRAFTING','REVIEW_REQUESTED','AGENCY_REVIEW','REVIEW_MEETING','RESULT_REFLECTED','APPROVED','NOTIFIED');
 CREATE TYPE signer_role AS ENUM ('AUTHOR','REVIEWER','APPROVER'); -- 역할별 인원수는 고정하지 않는다(작성자/검토자/승인자 모두 자유롭게 추가·삭제)
 
 -- 공용 updated_at 트리거
@@ -78,6 +70,7 @@ CREATE TABLE document_type_templates (
 
 CREATE TABLE section_templates (
   id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  manual_version            TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(매뉴얼 판, services/manualVersions.ts). 같은 문서·장절번호라도 규정마다 다른 절이다
   document_type_code        TEXT NOT NULL REFERENCES document_type_templates(code) ON DELETE CASCADE,
   parent_section_id         UUID REFERENCES section_templates(id) ON DELETE CASCADE,
   chapter_no                TEXT NOT NULL, -- '1.1', '4.2.2.3' 등
@@ -94,10 +87,10 @@ CREATE TABLE section_templates (
   content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
                                     -- NONE=자유, NO_CONTENT=하위 절만 묶는 구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록의 첨삭만 허용(추가·삭제 금지)
   rule_note                 TEXT, -- 조건부 삭제/생략 조건 등 규칙 설명(사용자에게 그대로 보여줌)
-  sample_content            JSONB, -- 절 생성 시 기본으로 채워지는 예시 블록 배열(있을 때만). 각 항목은 {type:'text'|'table'|'diagram', ...페이로드} 형태이며,
+  sample_content            JSONB  -- 절 생성 시 기본으로 채워지는 예시 블록 배열(있을 때만). 각 항목은 {type:'text'|'table'|'diagram', ...페이로드} 형태이며
                                     -- 문자열 값 안의 {{PROJECT}} 토큰은 프로젝트명으로 치환됨
-  UNIQUE (document_type_code, chapter_no)
 );
+CREATE UNIQUE INDEX section_templates_version_chapter_uq ON section_templates (manual_version, document_type_code, chapter_no);
 
 -- =========================================================
 -- B. 프로젝트
@@ -108,13 +101,17 @@ CREATE TABLE projects (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name           TEXT NOT NULL, -- 사업명(=장비명, 적용범위식별 표의 장비명으로 그대로 사용)
   model_no       TEXT, -- 모델번호
-  manual_version TEXT NOT NULL DEFAULT '2024-12-26',
+  manual_version TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(services/manualVersions.ts: '2024-12-26' 2024-6호, '2022-12-02' 2022-6호), 만들 때만 정한다
   -- 표지 하단에는 기관명 한 줄만 있고, 그 밑의 "국방규격서 작성관리기관명"은 그 줄이 무엇인지 설명하는
   -- 고정 안내문구(박스)일 뿐 별도 입력값이 아니다(별첨1-2 서식 예시 확인). 발행기관/작성관리기관 두 필드로
   -- 나눴던 것은 서식 오독으로 인한 실수였다 — managing_org 하나로 합친다.
   managing_org   TEXT, -- 작성관리기관명 (표지 하단, 예: "방위사업청 OOO팀")
   device_abbr    TEXT, -- 장비약어 (모든 문서 1.1 적용범위식별 표에 공통 사용, 예: "SS1(Sample System 1)")
   system_version TEXT, -- 체계/장비 버전번호 (문서 자체의 버전(Ver x.y)과 별개, 예: "Version 1.00")
+  program_type   TEXT NOT NULL DEFAULT 'SYSTEM_DEV' CHECK (program_type IN ('SYSTEM_DEV','PERFORMANCE_UPGRADE','EXPLORATORY_DEV','CORE_TECH','CORE_SW','PARTS_LOCALIZATION','BASIC_RESEARCH','FUTURE_CHALLENGE')), -- 사업 유형(services/programType.ts), 만들 때만 정한다
+  control_level  TEXT NOT NULL DEFAULT 'STRICT' CHECK (control_level IN ('STRICT','FLEXIBLE')), -- 절차 적용 수준(엄격/유연)
+  control_level_reason TEXT, -- 유형의 기본 수준과 다르게 정한 사유
+  skipped_milestones TEXT, -- 유연 프로젝트에서 열지 않는 검토회의 'SFR,TRR'
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -190,6 +187,7 @@ CREATE TABLE devices (
   name        TEXT NOT NULL,
   drawing_no  TEXT,
   part_no     TEXT,
+  purpose     TEXT, -- 용도(SPS 디바이스 목록)
   id_code     TEXT, -- 식별자에 쓰는 CSCI 약어(예: SRV). NULL이면 장비 식별자에서 만든다
   parent_device_id TEXT REFERENCES devices(id) ON DELETE SET NULL, -- 하드웨어 패밀리 트리의 상위 장비(없으면 최상위)
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -221,42 +219,55 @@ CREATE TABLE software_units (
 ALTER TABLE document_sections ADD CONSTRAINT document_sections_generated_unit_id_fkey
   FOREIGN KEY (generated_unit_id) REFERENCES software_units(id) ON DELETE SET NULL;
 
+-- 외부 라이브러리(직접 개발하지 않은 SW: 상용·공개·기규격 재사용/재활용·관급·기타). 별첨1-15 외부 라이브러리 목록, 별첨1-17 체계 탑재 SW 목록.
+-- 적용 디바이스는 여러 개(external_library_devices). device_id는 쓰지 않는다(예전 정의). services/installedSoftware.ts
 CREATE TABLE external_libraries (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id    TEXT REFERENCES devices(id) ON DELETE SET NULL,
   name         TEXT NOT NULL,
   version      TEXT,
   library_type library_type NOT NULL,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  code         TEXT,            -- 식별자(파일 목록의 "SW 구분"에 쓴다), 프로젝트 안에서 유일
+  manufacturer TEXT,            -- SW 제조사
+  origin       TEXT CHECK (origin IS NULL OR origin IN ('DOMESTIC','FOREIGN')), -- 외산구분
+  sw_kind      TEXT CHECK (sw_kind IS NULL OR sw_kind IN ('OS','MIDDLEWARE','DBMS','LIBRARY','APPLICATION','OTHER')), -- SW종류
+  language     TEXT,            -- 개발언어
+  loc          INT,             -- 개발규모(LOC)
+  supplier     TEXT,            -- SW 공급업체
+  supply_form  TEXT,            -- SW 공급형태
+  license      TEXT,            -- 라이선스(공개 SW)
+  notes        TEXT
+);
+CREATE UNIQUE INDEX uq_external_libraries_code ON external_libraries(project_id, code);
+
+CREATE TABLE external_library_devices (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  library_id  UUID NOT NULL REFERENCES external_libraries(id) ON DELETE CASCADE,
+  device_id   TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  UNIQUE (library_id, device_id)
 );
 
+-- 산출 파일 목록(SPS 2.1 실행 파일, 2.2 프로젝트·원본 파일, 2.3 기타 파일). 디바이스(CSCI)마다.
 CREATE TABLE artifact_files (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id  TEXT REFERENCES devices(id) ON DELETE SET NULL,
-  filename   TEXT NOT NULL,
-  version    TEXT,
-  checksum   TEXT,
-  loc        INT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_id   TEXT REFERENCES devices(id) ON DELETE CASCADE,
+  filename    TEXT NOT NULL,
+  version     TEXT,
+  checksum    TEXT,
+  loc         INT,              -- 라인수
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  kind        TEXT NOT NULL DEFAULT 'EXECUTABLE' CHECK (kind IN ('EXECUTABLE','PROJECT','SOURCE','OTHER')),
+  seq         INT,              -- 순번
+  size_bytes  BIGINT,           -- 크기(Byte)
+  file_date   TEXT,             -- 수정일·생성일자(양식대로 적은 글자)
+  sw_part_no  TEXT,             -- SW 부품번호(실행 파일)
+  description TEXT,             -- 기능 설명
+  sw_category TEXT,             -- SW 구분: "개발" 또는 외부 라이브러리 식별자
+  notes       TEXT              -- 비고(기타 파일)
 );
-
-CREATE TABLE classification_identifiers (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id  TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  region1    TEXT, -- 군식별-군급분류-체계명
-  region2    TEXT, -- 부품번호-CSCI/CSC명
-  region3    TEXT, -- SW유형-일련번호-구분
-  region4    TEXT  -- 보안등급-버전-수정번호
-);
-
-CREATE TABLE software_catalog_items (
-  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id           UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  device_id            TEXT REFERENCES devices(id),
-  external_library_id  UUID REFERENCES external_libraries(id),
-  notes                TEXT,
-  created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+CREATE INDEX idx_artifact_files_device ON artifact_files(device_id, kind, seq);
 
 -- =========================================================
 -- C. 콘텐츠 · 버전 관리
@@ -298,8 +309,7 @@ CREATE TABLE document_versions (
   version_no            TEXT NOT NULL, -- 'Ver 1.0'
   revision_date         DATE NOT NULL DEFAULT current_date,
   change_summary        TEXT,
-  related_basis         TEXT, -- 관련 CR 등 근거
-  status                document_version_status NOT NULL DEFAULT 'DRAFT',
+  related_basis         TEXT, -- 관련 근거
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (project_document_id, version_no)
@@ -316,9 +326,9 @@ CREATE TABLE document_version_snapshots (
   PRIMARY KEY (document_version_id, section_id, block_id)
 );
 
--- 작성자/검토자/승인자 — 표지 서명란과 동일하게 소속·부서·직책·성명을 직접 기입하며, 역할별 인원수는
--- 고정하지 않는다(예: 검토자 3명, 승인자 2명도 가능). 서명 자체는 signed_date만 채우면 된다(누가 서명했는지는
--- 이 행 자체가 "누구"이므로 별도 사용자 계정과 무관 — 종이 서명란과 동일한 개념).
+-- 작성자/검토자/승인자 — 표지 서명란과 같은 소속·부서·직책·성명을 직접 적는다(계정과 무관, 역할별 인원수 자유).
+-- 문서마다 명단을 두고(document_signers), 버전을 확정하면 그때 명단을 그 버전에 복사해 고정한다(document_version_signers).
+-- 승인·서명 절차는 두지 않는다(2026-11-26 사용자 결정, 단순성).
 CREATE TABLE document_version_signers (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   document_version_id   UUID NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
@@ -328,91 +338,22 @@ CREATE TABLE document_version_signers (
   dept                  TEXT,
   title                 TEXT,
   name                  TEXT NOT NULL,
-  signed_date           DATE, -- NULL = 미서명
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_document_version_signers_version ON document_version_signers(document_version_id);
 
--- =========================================================
--- D. 형상관리 · 형상변경(CR)
--- =========================================================
-
-CREATE TABLE baselines (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  baseline_type   baseline_type NOT NULL,
-  approved_date   DATE,
-  approving_body  TEXT,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (project_id, baseline_type)
+CREATE TABLE document_signers (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_document_id   UUID NOT NULL REFERENCES project_documents(id) ON DELETE CASCADE,
+  role                  signer_role NOT NULL,
+  order_index           INT NOT NULL DEFAULT 0,
+  org                   TEXT,
+  dept                  TEXT,
+  title                 TEXT,
+  name                  TEXT NOT NULL,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
-CREATE TABLE baseline_document_versions (
-  baseline_id           UUID NOT NULL REFERENCES baselines(id) ON DELETE CASCADE,
-  document_version_id   UUID NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
-  PRIMARY KEY (baseline_id, document_version_id)
-);
-
-CREATE TABLE configuration_change_requests (
-  cr_no             TEXT PRIMARY KEY, -- 'CR-2026-0923-001'
-  project_id        UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  category          TEXT,
-  request_date      DATE NOT NULL DEFAULT current_date,
-  requesting_org_id UUID REFERENCES organizations(id),
-  requester_id      UUID REFERENCES users(id),
-  control_class     cr_control_class NOT NULL,
-  priority          cr_priority NOT NULL DEFAULT 'NORMAL',
-  title             TEXT NOT NULL,
-  purpose           TEXT,
-  reason            TEXT,
-  status            cr_status NOT NULL DEFAULT 'REQUESTED',
-  approver_id       UUID REFERENCES users(id),
-  approved_date     DATE,
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TRIGGER trg_cr_updated_at BEFORE UPDATE ON configuration_change_requests
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-
-CREATE TABLE change_detail_items (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  cr_no               TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  target_document_id  UUID NOT NULL REFERENCES project_documents(id) ON DELETE CASCADE,
-  section_ref         TEXT,
-  before_content      TEXT,
-  after_content       TEXT
-);
-
-CREATE TABLE change_impact_analyses (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  cr_no               TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  analyst_id          UUID REFERENCES users(id),
-  performance_impact  TEXT,
-  cost_impact         TEXT,
-  schedule_impact     TEXT,
-  logistics_impact    TEXT,
-  other_impact        TEXT,
-  overall_opinion     TEXT,
-  conclusion          TEXT,
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE control_board_decisions (
-  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  cr_no          TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  meeting_date   DATE,
-  decision       board_decision NOT NULL,
-  decision_note  TEXT,
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE committee_opinions (
-  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  decision_id  UUID NOT NULL REFERENCES control_board_decisions(id) ON DELETE CASCADE,
-  member_id    UUID NOT NULL REFERENCES users(id),
-  opinion      TEXT,
-  signed       BOOLEAN NOT NULL DEFAULT false
-);
+CREATE INDEX idx_document_signers_document ON document_signers(project_document_id);
 
 -- =========================================================
 -- E. 추적성 (요구사항 · 설계 · 시험)
@@ -521,23 +462,6 @@ CREATE TABLE traceability_links (
 );
 
 -- =========================================================
--- G. 검토 · 승인
--- =========================================================
-
--- entity_id는 다형 참조(document_versions.id 또는 configuration_change_requests.cr_no)라
--- 일반 FK를 걸 수 없다. 애플리케이션 레벨에서 entity_type에 따라 무결성을 보장한다.
-CREATE TABLE review_workflow_states (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity_type      review_entity_type NOT NULL,
-  entity_id        TEXT NOT NULL,
-  state            review_state NOT NULL,
-  transitioned_by  UUID REFERENCES users(id),
-  transitioned_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  comment          TEXT
-);
-CREATE INDEX idx_review_workflow_entity ON review_workflow_states(entity_type, entity_id);
-
--- =========================================================
 -- 조회 성능을 위한 인덱스
 -- =========================================================
 
@@ -547,7 +471,6 @@ CREATE INDEX idx_content_blocks_owner_project ON content_blocks(owner_project_id
 CREATE INDEX idx_content_blocks_owner_section ON content_blocks(owner_section_id);
 CREATE INDEX idx_content_block_revisions_block ON content_block_revisions(block_id);
 CREATE INDEX idx_document_versions_project_document ON document_versions(project_document_id);
-CREATE INDEX idx_configuration_change_requests_project ON configuration_change_requests(project_id);
 CREATE INDEX idx_requirement_items_project ON requirement_items(project_id);
 CREATE INDEX idx_design_items_project ON design_items(project_id);
 CREATE INDEX idx_test_cases_project ON test_cases(project_id);

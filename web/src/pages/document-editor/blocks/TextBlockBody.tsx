@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ContentBlock } from "../../../api/types";
+import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
 export function TextBlockBody({
   block,
@@ -10,7 +11,9 @@ export function TextBlockBody({
   busy: boolean;
   onSave: (markdown: string) => void;
 }) {
-  const [markdown, setMarkdown] = useState((block.latestRevision?.payload as { markdown?: string })?.markdown ?? "");
+  const saved = (block.latestRevision?.payload as { markdown?: string })?.markdown ?? "";
+  const [markdown, setMarkdown] = useState(saved);
+  useUnsavedChanges(markdown !== saved);
   return (
     <div className="stack mt-2">
       <textarea className="textarea" value={markdown} onChange={(e) => setMarkdown(e.target.value)} />

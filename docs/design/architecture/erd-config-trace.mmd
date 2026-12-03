@@ -26,22 +26,20 @@ erDiagram
   }
   external_libraries {
     uuid id PK
-    string device_id FK
+    uuid project_id FK
+    string code
     string name
+    library_type library_type
+  }
+  external_library_devices {
+    uuid library_id FK
+    string device_id FK
   }
   artifact_files {
     uuid id PK
     string device_id FK
-  }
-  classification_identifiers {
-    uuid id PK
-    string device_id FK
-  }
-  software_catalog_items {
-    uuid id PK
-    uuid project_id FK
-    string device_id FK
-    uuid external_library_id FK
+    string kind
+    string filename
   }
   requirement_items {
     string id PK
@@ -98,49 +96,6 @@ erDiagram
     uuid software_unit_id FK
     uuid source_file_id FK
   }
-  baselines {
-    uuid id PK
-    uuid project_id FK
-  }
-  baseline_document_versions {
-    uuid baseline_id FK
-    uuid document_version_id FK
-  }
-  document_versions {
-    uuid id PK
-    uuid project_document_id FK
-    string version_no
-    document_version_status status
-  }
-  configuration_change_requests {
-    string cr_no PK
-    uuid project_id FK
-    string category
-    uuid requesting_org_id FK
-    uuid requester_id FK
-    string title
-    cr_status status
-    uuid approver_id FK
-  }
-  change_detail_items {
-    uuid id PK
-    string cr_no FK
-    uuid target_document_id FK
-  }
-  change_impact_analyses {
-    uuid id PK
-    string cr_no FK
-    uuid analyst_id FK
-  }
-  control_board_decisions {
-    uuid id PK
-    string cr_no FK
-  }
-  committee_opinions {
-    uuid id PK
-    uuid decision_id FK
-    uuid member_id FK
-  }
   project_schedule_items {
     uuid id PK
     uuid project_id FK
@@ -162,12 +117,10 @@ erDiagram
   devices ||--o{ devices : "parent_device_id"
   devices ||--o{ software_units : "device_id"
   software_units ||--o{ software_units : "parent_unit_id"
-  devices ||--o{ external_libraries : "device_id"
+  projects ||--o{ external_libraries : "project_id"
+  external_libraries ||--o{ external_library_devices : "library_id"
+  devices ||--o{ external_library_devices : "device_id"
   devices ||--o{ artifact_files : "device_id"
-  devices ||--o{ classification_identifiers : "device_id"
-  projects ||--o{ software_catalog_items : "project_id"
-  devices ||--o{ software_catalog_items : "device_id"
-  external_libraries ||--o{ software_catalog_items : "external_library_id"
   projects ||--o{ requirement_items : "project_id"
   requirement_items ||--o{ requirement_items : "parent_requirement_id"
   requirement_items ||--o{ requirement_parents : "requirement_id"
@@ -185,11 +138,3 @@ erDiagram
   devices ||--o{ traceability_links : "device_id"
   software_units ||--o{ traceability_links : "software_unit_id"
   artifact_files ||--o{ traceability_links : "source_file_id"
-  projects ||--o{ baselines : "project_id"
-  baselines ||--o{ baseline_document_versions : "baseline_id"
-  document_versions ||--o{ baseline_document_versions : "document_version_id"
-  projects ||--o{ configuration_change_requests : "project_id"
-  configuration_change_requests ||--o{ change_detail_items : "cr_no"
-  configuration_change_requests ||--o{ change_impact_analyses : "cr_no"
-  configuration_change_requests ||--o{ control_board_decisions : "cr_no"
-  control_board_decisions ||--o{ committee_opinions : "decision_id"

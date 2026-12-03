@@ -1,3 +1,4 @@
+import { docTypesOf, manualVersionOf } from "../services/manualVersions";
 import { syncRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
@@ -7,19 +8,14 @@ import { syncConceptImage } from "../services/conceptImage";
 import { autoPopulateStructureSection, autoPopulateTailoringSection, autoPopulateTraceabilitySections } from "../services/documentAutoPopulate";
 import { getSubstitutionTokens, seedDocumentSections } from "../services/documentSeeding";
 import { tailoringSummary, validateTailoring } from "../services/tailoring";
-import { asyncHandler, conflictOnUnique, notFound, parseBody, withTransaction } from "../http";
+import ExcelJS from "exceljs";
+import { asyncHandler, attachment, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
 
 
 // 프로젝트의 산출문서: 목록·CSCI 전용 문서 추가/삭제·테일러링(PUT)·상세 조회. 절은 documentSections.ts, 버전·점검은 documentVersions.ts.
 export const documentsRouter = Router({ caseSensitive: true });
-const PROJECT_DOC_STATUS = [
-  "TAILORED_OUT",
-  "PLANNED",
-  "DRAFTING",
-  "REVIEW",
-  "APPROVED",
-  "BASELINED",
-] as const;
+// 문서 상태는 제외·계획·작성 중뿐이다(승인 절차 없음). 확정 여부는 버전(document_versions)으로 본다.
+const PROJECT_DOC_STATUS = ["TAILORED_OUT", "PLANNED", "DRAFTING"] as const;
 
 const TailoringItem = z.object({
   documentTypeCode: z.string(),
@@ -41,13 +37,18 @@ const DocumentInstanceCreate = z.object({
 
 documentsRouter.get("/projects/:projectId/documents", asyncHandler(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT ${PROJECT_DOC_COLUMNS}, d.name AS "deviceName" FROM project_documents pd
+    `SELECT ${PROJECT_DOC_COLUMNS}, d.name AS "deviceName",
+            (SELECT dv.version_no FROM document_versions dv WHERE dv.project_document_id = pd.id ORDER BY dv.created_at DESC LIMIT 1) AS "latestVersionNo"
+     FROM project_documents pd
      JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
      LEFT JOIN devices d ON d.id = pd.device_id
      WHERE pd.project_id = $1 ORDER BY dtt.display_order, pd.document_type_code, d.name NULLS FIRST`,
     [req.params.projectId]
   );
-  res.json(rows);
+  // 서식 번호 순서는 적용 규정마다 다르다(2022-6호: STP·STD·STR 순).
+  const types = docTypesOf(await manualVersionOf(pool, req.params.projectId));
+  const order = (code: string) => types.find((t) => t.code === code)?.displayOrder ?? 99;
+  res.json([...rows].sort((a, b) => order(a.documentTypeCode) - order(b.documentTypeCode)));
 }));
 
 // CSCI(device) 전용 문서 인스턴스 추가. 프로젝트 공통(device_id NULL) 행은 테일러링 PUT에서만 관리한다.
@@ -55,6 +56,9 @@ documentsRouter.post("/projects/:projectId/documents/instances", asyncHandler(as
   const body = parseBody(DocumentInstanceCreate, req.body);
   const { projectId } = req.params;
   const { documentTypeCode, deviceId } = body;
+  if (!docTypesOf(await manualVersionOf(pool, projectId)).some((t) => t.code === documentTypeCode)) {
+    throw unprocessable(`이 프로젝트의 적용 규정에 없는 문서 종류입니다: ${documentTypeCode}`);
+  }
   const result = await withTransaction(async (client) => {
     const device = await client.query(`SELECT name FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId]);
     if (device.rowCount === 0) {
@@ -147,9 +151,30 @@ documentsRouter.put("/projects/:projectId/documents", asyncHandler(async (req, r
   res.json(result);
 }));
 
-// 프로젝트 공통 산출물의 테일러링 결과 요약(SDP 3.2에 들어가는 표와 같은 내용).
+// 프로젝트 공통 산출물의 테일러링 결과 요약(SDP 3.2에 들어가는 표와 같은 내용). 문서 탭의 "테일러링 결과" 카드가 쓴다.
+// format=xlsx면 엑셀로 내려준다(계약자료요구목록(CDRL)에 반영할 때, SDP를 뺀 유연 프로젝트도 결과를 남길 수 있게).
 documentsRouter.get("/projects/:projectId/tailoring-summary", asyncHandler(async (req, res) => {
-  res.json(await tailoringSummary(pool, req.params.projectId));
+  const rows = await tailoringSummary(pool, req.params.projectId);
+  if (req.query.format !== "xlsx") {
+    res.json(rows);
+    return;
+  }
+  const project = (await pool.query(`SELECT name FROM projects WHERE id = $1`, [req.params.projectId])).rows[0];
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("테일러링 결과");
+  sheet.columns = [
+    { header: "산출물", key: "doc", width: 34 },
+    { header: "약어", key: "code", width: 8 },
+    { header: "구분", key: "category", width: 18 },
+    { header: "적용", key: "applied", width: 14 },
+    { header: "사유 / 대체 산출물", key: "reason", width: 60 },
+  ];
+  sheet.getRow(1).font = { bold: true };
+  for (const r of rows) sheet.addRow({ doc: r.nameKr, code: r.code, category: r.category, applied: r.applied, reason: r.reason });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", attachment(`${String(project?.name ?? "프로젝트")}_테일러링결과.xlsx`.replace(/[\\/:*?"<>|\r\n]+/g, "_")));
+  await workbook.xlsx.write(res);
+  res.end();
 }));
 
 
@@ -163,7 +188,7 @@ documentsRouter.get("/projects/:projectId/documents/:documentId", asyncHandler(a
   const doc = docResult.rows[0];
   if (!doc) throw notFound();
   // 개념도를 올리기 전에 만든 SDP도 열 때 예시 그림 자리가 개념도로 바뀌게 한다(이미 연결됐거나 직접 바꾼 경우는 그대로).
-  if (doc.documentTypeCode === "SDP") await syncConceptImage(pool, req.params.projectId).catch(() => 0);
+  await syncConceptImage(pool, req.params.projectId).catch(() => 0); // SDP 1.2(2022-6호는 모든 문서의 1.2)
   // 구성(CSC/CSU)을 등록하기 전에 만든 SDD도 열 때 목차(3.2.2.x·4.1.x)가 구성을 따라가게 한다.
   if (doc.documentTypeCode === "SDD") await syncUnitSections(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: "SDD", deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[unitSections]", err instanceof Error ? err.message : err));
 

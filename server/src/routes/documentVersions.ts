@@ -9,8 +9,7 @@ import { asyncHandler, notFound, parseBody } from "../http";
 
 // 문서 버전 확정·조회·미리보기·작성 규칙 점검.
 export const documentVersionsRouter = Router({ caseSensitive: true });
-// 작성자/검토자/승인자는 버전 확정과 별개로, 문서 편집기의 별도 팝업(서명자 관리)에서 관리한다
-// (server/src/routes/review.ts의 document_version_signers CRUD).
+// 작성자·검토자·승인자는 문서마다 관리하고(routes/signers.ts) 확정할 때 그 버전에 고정된다.
 const DocumentVersionCreate = z.object({
   changeSummary: z.string().min(1),
   relatedBasis: z.string().optional(),
@@ -29,12 +28,7 @@ documentVersionsRouter.post("/documents/:documentId/versions", asyncHandler(asyn
   const body = parseBody(DocumentVersionCreate, req.body);
   const { documentId } = req.params;
   const { changeSummary, relatedBasis } = body;
-  const result = await createDocumentVersion({
-    documentId,
-    changeSummary,
-    relatedBasis,
-    userId: req.user?.id ?? null,
-  });
+  const result = await createDocumentVersion({ documentId, changeSummary, relatedBasis, userId: req.user?.id ?? null });
   res.status(201).json(result);
 }));
 

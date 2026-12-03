@@ -8,7 +8,7 @@ import { requirementsHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
-import { useProjectName } from "../lib/useProjectName";
+import { useProjectSummary } from "../lib/useProjectName";
 import { BaselineCard } from "./requirements/BaselineCard";
 import { DesignTab, DeviceFilter, type Patch, SoftwareTab, SystemTab, TestTab } from "./requirements/StageTabs";
 import { ManageTab, SummaryCard, TraceTab } from "./requirements/TraceAndManage";
@@ -39,11 +39,15 @@ export function RequirementsPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") ?? params.get("stage") ?? "";
   const tab: TabId = (TAB_IDS as readonly string[]).includes(asked) ? (asked as TabId) : "overview";
-  const goTab = (id: string) => setParams(id === "overview" ? {} : { tab: id }, { replace: true });
+  // 찾기 결과로 왔으면(?find=) 탭을 옮겨도 찾은 글자 강조를 유지한다.
+  const goTab = (id: string) => {
+    const find = params.get("find");
+    setParams({ ...(id === "overview" ? {} : { tab: id }), ...(find ? { find } : {}) }, { replace: true });
+  };
   const { busy, notice, setNotice, run: runAction } = usePageActions();
   const { can } = useProjectAccess(projectId);
   const canEdit = can("EDIT");
-  const projectName = useProjectName(projectId);
+  const { name: projectName, manualVersion } = useProjectSummary(projectId);
   useHelp(requirementsHelp);
 
   const [stageDevice, setStageDevice] = useState("");
@@ -133,7 +137,7 @@ export function RequirementsPage() {
                 {tab === "system" && <SystemTab {...common} reqs={system} all={requirements} create={create} />}
                 {tab === "software" && <SoftwareTab key={devices.length} {...common} reqs={software} system={system} devices={devices} create={create} />}
                 {tab === "design" && <DesignTab {...common} reqs={software} units={data.units} />}
-                {tab === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} />}
+                {tab === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} manualVersion={manualVersion} />}
               </section>
             </>
           )}
@@ -152,6 +156,7 @@ export function RequirementsPage() {
               setGapOnly={setGapOnly}
               onSpec={canEdit ? setSpecId : undefined}
               onTestSpec={canEdit ? setTestSpecId : undefined}
+              manualVersion={manualVersion}
             />
           )}
 
@@ -176,7 +181,7 @@ export function RequirementsPage() {
       </Tabs>
 
       {specOf && <RequirementSpecDialog key={specOf.id} projectId={projectId} item={specOf} requirements={requirements} useCases={data.useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecId(null)} />}
-      {testSpecOf && <TestSpecDialog key={testSpecOf.id} projectId={projectId} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />}
+      {testSpecOf && <TestSpecDialog key={testSpecOf.id} projectId={projectId} manualVersion={manualVersion} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />}
     </div>
   );
 }

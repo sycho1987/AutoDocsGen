@@ -4,7 +4,7 @@
 ## 작업 방식 (Claude Code)
 - 기능 하나는 하나의 커밋(가능하면 브랜치)으로.
   커밋·푸시는 요청받았을 때만 한다.
-- 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 테스트(`server npm test`, `web npm run test:e2e`)와 화면 확인을 거친다.
+- 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 검사(`./verify.sh` — 타입 검사·lint·KRDS·서버 시험 두 DB·e2e를 한 번에, `--quick`은 e2e 제외)와 화면 확인을 거친다.
   실패는 숨기지 말고 그대로 보고한다.
 - 완료 정의: 테스트 통과 → 화면 확인 → 문서 동기화(`/docs-sync`) → 새 눈 검토(`/code-review`, `security-reviewer`) → 출시(`/ship`).
 - 버전은 `주.부.수`: 기능 묶음이 끝나면 부, 수정·정리·문서만 쌓이면 수를 올린다(1.0은 운영 전 할 일과 사용자 확인이 끝난 뒤).
@@ -20,8 +20,14 @@
   **지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다**("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
 
 ## 실행
+- PostgreSQL의 DATE 칸은 `'YYYY-MM-DD'` 문자열로 받는다(`db.ts`의 타입 변환, SQLite와 같다).
+  Date로 받으면 한국 시각에서 JSON으로 하루 앞당겨진다.
 - **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 설치판용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
-  스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/`)을 함께 고친다.
+  스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/NNN_이름.postgres.sql`)을 함께 고친다.
+- PostgreSQL 마이그레이션은 `cd server && npm run migrate`로 적용한다(적용 전 백업, 파일마다 한 트랜잭션, 기록은 `schema_migrations`, 구현 `src/migrations.ts`·`src/migrate.ts`).
+  마이그레이션 파일에 `BEGIN`/`COMMIT`을 쓰지 않는다(시험이 검사).
+  서버는 시작할 때 적용하지 않은 것이 있으면 시작하지 않는다. 빈 DB는 `npm run migrate`가 `db/schema.sql`을 넣고 모두 적용한 것으로 적는다(시험 임시 DB도 같은 길, `scripts/test_db.js`).
+  백업·복구는 `npm run backup`·`npm run restore`(`src/backup.ts`), 운영 절차는 `docs/manual/operations.md`.
 - 한 번에 실행: `./start.sh`(의존성·빌드는 필요할 때만, `DB=sqlite`·`PORT`·`--rebuild` 지원).
   빌드 없이 바로 띄우려면 `./run-dev.sh`.
   Windows(PowerShell) 개발 PC는 같은 역할의 `.\start.ps1`(`-Rebuild`) / `.\run-dev.ps1`(`$env:DB="sqlite"`, `$env:PORT`, `$env:HOST`)을 쓴다. 두 스크립트를 고치면 `.sh`와 같은 동작(무작위 JWT 비밀키, `HOST` 기본 127.0.0.1)을 유지한다.
@@ -31,8 +37,8 @@
 - 사용 매뉴얼·진행 현황·규칙·다이어그램 가이드는 `docs/README.md`에서 시작한다.
 
 ## 참고 자료 (`reference/`, 저장소 제외)
-- `reference/format/`: 국방 사업 SW 산출물 양식(별첨1-1~1-17, `.hwp`·`.hwpx`와 변환한 `.pdf`).
-- `reference/guide/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 개정안 본문·부록. 규칙의 근거는 여기서 찾는다.
+- `reference/format/2024-6/`·`2022-6/`: 국방 사업 SW 산출물 양식(매뉴얼 판별, `.hwp`·`.hwpx`와 변환한 `.pdf`).
+- `reference/guide/2024-6/`·`2022-6/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 본문·부록(2024-6호 개정안, 2022-6호 원안). 규칙의 근거는 여기서 찾는다.
 - `reference/ci/`: 기관 로고 원본(화면에 쓰는 로고는 `web/public`에 따로 있다), `reference/samples/`: 양식으로 작성해 본 문서.
 - 서버 실행에는 필요 없고, 서식 조각·표준 목차 재생성 스크립트와 일부 시험(없으면 건너뜀)만 쓴다.
   목록과 쓰는 곳은 `reference/README.md`(이 파일만 저장소에 올린다).
@@ -69,18 +75,51 @@
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
-- 현황(문서·절 단위 규칙, 작성 규칙 점검과 승인 게이트), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
+- 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
 - 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
-- 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
+- 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
-- 기존 PostgreSQL DB에는 `db/migrations/001_tailoring_rules.postgres.sql`, `002_device_hierarchy.postgres.sql`, `003_user_management.postgres.sql`, `004_access_control.postgres.sql`, `005_user_profile.postgres.sql`, `006_generated_sections.postgres.sql`, `007_project_schedule.postgres.sql`, `008_content_lock.postgres.sql`, `009_entity_origins.postgres.sql`, `010_identifier_rules.postgres.sql`, `011_requirement_links.postgres.sql`, `012_requirement_engineering.postgres.sql`을 순서대로 먼저 적용한다.
+- 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
+
+## 적용 규정 (매뉴얼 2024-6호 · 2022-6호)
+- 프로젝트는 만들 때 적용 규정(`projects.manual_version`: `2024-12-26` 기본, `2022-12-02`)을 정하고 바꿀 수 없다(복제해도 같다, 이전 파일의 합치기는 같은 규정끼리만).
+  차이와 처리는 `docs/rules/manual-versions.md`.
+- 규정별 문서 종류·이름·필수 규격화 대상·유연 필수 문서와 장절번호 변환은 `server/src/services/manualVersions.ts`.
+  2022-6호는 시험 문서가 STP·STD(절차서)·STR 3종이고 모든 문서에 1.2 체계개요·2장 관련문서가 있어 장 번호가 다르다.
+- 절 템플릿은 규정마다 있다(`section_templates.manual_version`, 마이그레이션 `017_manual_version`).
+  2022 서식(`seed-data/format-sections-2022.json`)과 변환 규칙(`manual-2022-map.json`)은 `python3 -I server/scripts/build_manual_2022.py`가 2024 서식에서 만든다 — 직접 고치지 말고 스크립트를 고친다(이어서 `npm run seed`).
+- **자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다.** `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
+  문서 종류를 SQL로 고를 때는 `allDocsFor`로 STP·STR까지 넓힌다.
+- 한글 서식 조각은 2022-6호가 `server/assets/hwpx/2022/<코드>/`.
+
+## 사업 유형 · 절차 적용 수준 (엄격/유연)
+- 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
+  유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
+  기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
+- **필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고 작성 여부는 사용자가 정한다**: 빼거나 포함할 때 사유만 받는다(`services/tailoring.ts`), 점검은 정보로만 알린다.
+- 유연이면: SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
+  **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
+  마이그레이션 `013_program_type`.
+
+## 승인 절차 없음 · 문서별 작성자 명단
+- 도구의 목적(산출문서를 쉽게 쓰기)을 위해 **승인·서명·형상관리(기준선·변경요청·심의회) 절차를 두지 않는다**(규정의 절차는 도구 밖에서 한다).
+  문서 상태는 제외·계획·작성중(`TAILORED_OUT`/`PLANNED`/`DRAFTING`)뿐이고, 확정 여부는 버전(`document_versions`)으로 본다.
+  작성 규칙 점검은 알려 주기만 하고 확정을 막지 않는다.
+- 작성자·검토자·승인자 명단은 **문서마다**(`document_signers`, `routes/signers.ts`: `/documents/:id/signers`, `/document-signers/:id`) 두고, 버전을 확정하면 `document_version_signers`로 복사해 그 버전에 고정한다(`services/documentVersions.ts`).
+  서명란의 일자 칸은 비운다. 작성 중인 내용을 내보내면 문서의 지금 명단을 쓴다(`render/data.ts`).
+- 마이그레이션 `014_simplify_approval`(명단 옮기기, 승인 상태·옛 역할을 바꾸고 형상관리 표를 지운다). SQLite는 `sqliteUpgrade.ts`의 `TABLE_BACKFILL`이 같은 일을 한다.
+
+## 탑재 SW 목록 (SPS · SCS · 별첨1-17)
+- 구성·요구사항 탭의 `pages/project-home/InstalledSoftwareCard.tsx`: 디바이스 정보(용도·도면번호·부품번호), 외부 라이브러리(`external_libraries`, 여러 디바이스 `external_library_devices`), 디바이스·종류별 산출 파일(`artifact_files`, 엑셀로 통째로 바꾸기·한 줄 편집).
+  라우트 `routes/artifacts.ts`, 규칙·표 생성·엑셀은 `services/installedSoftware.ts`(SPS 2·2.1~2.3, SCS 4장, trigger `software`의 `refreshSoftwareBlocks`).
+  마이그레이션 `015_installed_software`.
 
 ## 기술문서 목록 22종 (별첨1-2)
-- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).
+- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 같은 표준 목차를 쓴다.
   이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
-- 새 문서는 기본 선택·필수 규격화 대상이 아니다(`seed.ts`의 `DOC_TYPE_META`).
+- 새 문서는 기본 선택·필수 규격화 대상이 아니다(`services/manualVersions.ts`).
   한글(HWPX)은 문서별 조각이 없어 별첨1-2 "기술문서 작성서식 예"의 견본에서 뽑은 공통 조각(`server/assets/hwpx/COMMON`, `build_hwpx_templates.py`)에 문서 이름만 바꿔 쓴다(`hwpxTemplate.ts`).
   시험 `test/standardToc.test.ts`.
 
@@ -104,7 +143,7 @@
   대상이 구성 단위면 `generated_unit_id`, 요구사항·시험이면 `generated_key`에 기억한다.
 - 검증 방법(데모·시험·분석·검사, SSRS 4장)은 `services/verification.ts`, CSC/CSU 할당은 새 표 없이 추적 연결(요구사항 → CSC/CSU의 구조 설계 식별자)로 두고 `services/requirementAllocations.ts`(`setAllocations`)로만 바꾼다.
   요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
-- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines` — 문서 버전을 묶는 형상 기준선(`baselines`, `/projects/:id/baselines`)과 다르다.
+- 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines`.
   기준선은 기록이라 고치거나 지우지 않는다.
 - 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). **요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.**
 - 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
@@ -122,18 +161,26 @@
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
 ## 프로젝트 홈 (탭)
-- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 구성·요구사항 탭에 CSCI 구성·요구사항 바로 가기·한글 가져오기가 있다.
+- 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 문서 탭에 테일러링 결과, 구성·요구사항 탭에 CSCI 구성·탑재 SW 목록·요구사항 바로 가기·한글 가져오기가 있다.
   **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
 - 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
   문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.
-  설정 탭에는 참여자·이전만, 구성 탭에는 CSCI 구성과 한글 가져오기만 둔다.
-- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`, 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
+  설정 탭에는 참여자·이전만 둔다.
+- 개요 탭(`project-home/OverviewTab.tsx`)의 점검 오류·경고는 `GET /projects/:id/checks-summary`(프로젝트에 속한 쓰기 요청이 오면 무효가 되는 캐시, `services/checksCache.ts`), 문서 목록의 개발 단계 묶음은 `lib/docPhases.ts`(새 문서 종류를 만들면 여기에 넣는다).
+
+## 찾기 (찾기만, 바꾸기 없음)
+- `GET /projects/:id/search?q=&documentId=`(`routes/search.ts`, 구현 `services/search.ts`): 작성 중인 최신 블록(텍스트·표·캡션)과 절 제목, 요구사항·설계·시험 자료에서 찾는다(확정 버전·도식 코드 제외, 최대 200건).
+  화면은 프로젝트 홈 머리의 찾기 창(`components/ProjectSearch.tsx`·`SearchResults.tsx`)과 편집기 목차 위의 "이 문서에서 찾기".
+- 찾은 글자 강조는 `lib/findHighlight.ts`(CSS Custom Highlight `::highlight(find-hit)`, DOM을 바꾸지 않는다).
+  주소의 `?find=`나 `setFindTerm`이 정하고 `AppShell`이 본문에 칠한다.
+  **요구사항·설계·시험에 새 글자 칸을 만들면 `services/search.ts`의 찾는 칸에도 넣는다.**
 
 ## Windows 설치판
 - **브랜치 운영**: `main`은 기능 개발의 기준(맥북의 Claude Code에서 작업)이다. `windows` 브랜치 작업에서는 `main`을 고치거나 푸시하지 않고, `main`을 `windows`로 합쳐 온 뒤 Windows 실행 환경에 필요한 것만 `windows`에서 고친다(`windows`는 `main`에 합치지 않는다).
 - `packaging/windows/`의 `build.mjs`(빌드 → 데모 DB → 스테이징 → 번들 Node·rhwp SHA-256 확인 → Inno Setup), `AutoDocsGen.iss`, `launcher/launcher.js`(start·stop·reset-demo·status), `smoke.mjs`(설치 후 기능 확인).
   빌드는 GitHub Actions `.github/workflows/windows-installer.yml`(windows-latest)에서 하고, 설치 → smoke → 제거까지 확인한 뒤 설치 파일을 Artifacts로 올린다.
   패키징 파일이 바뀐 푸시에서만 자동으로 돌므로 앱 기능만 바뀌면 Actions에서 Run workflow로 다시 빌드한다.
+  배포판은 Run workflow에서 **release**를 켜서 빌드하면 GitHub Release(태그 `windows-v<설치 파일 버전>`)에 올라간다.
   상세는 `docs/design/windows-installer.md`, 사용자 안내는 `docs/manual/windows-install.md`(PDF는 `node server/scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf`).
 - 번들 Node 버전(`build.mjs`의 `NODE_VERSION`·SHA-256)과 워크플로의 `setup-node` 버전은 같아야 한다(better-sqlite3 네이티브 바이너리).
   rhwp(한글 문서 가져오기)는 `build.mjs`의 `RHWP_VERSION`(= `server/scripts/install_rhwp.sh` 기본값)을 릴리스에서 받아 `server/tools/rhwp-<버전>/rhwp/rhwp.exe`에 넣는다.
@@ -180,7 +227,6 @@
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때).
   자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`).
   사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다.
-  기존 PostgreSQL DB는 `db/migrations/006_generated_sections.postgres.sql`을 먼저 적용한다.
 
 ## 작성 진도(%)
 - `server/src/services/progress.ts`(순수 함수 `blockState`·`sectionState`·`percentOf` + `loadProjectProgress`), 라우트 `routes/progress.ts`.
@@ -189,17 +235,19 @@
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
-  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
+  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, 2022-6호는 `2022/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/<판>/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 `reference/format/`의 .hwpx를 갱신한 뒤 재생성한다.
 
-## 데모 프로젝트 "해안감시체계 시연"
-- 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
-  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
+## 데모 프로젝트 "해안감시체계 시연(2024-6호)"·"(2022-6호)"
+- 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 적용 규정마다 하나씩 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
+  두 데모는 같은 자료이고 서식과 시험 문서(2022는 STP·STD 작성 중, STR 작성 전, SVD는 SPS에 포함)만 판을 따른다. 장비 id·식별자가 서버 전체에서 유일해야 해서 2022 데모는 장비 id `CSS22-*`, 약어 `SRV22`·`CON22`를 쓴다(`demoCscis`).
+  회의마다 그때 확정하는 문서를 Ver 1.0으로 확정하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
   PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
-  다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
-- 역할별 데모 사용자 6명(`css.*@example.com`, 작성자·검토자 2·승인자·위원·요청자, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고 서명자는 이들의 프로필로 채운다(`DEMO_USERS`). 이미 있는 사용자는 재사용한다.
-- 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`TAILORING`), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)도 이 데모로 찍는다.
+  다시 실행하면 같은 이름 프로젝트(판을 나누기 전 이름 "해안감시체계 시연" 포함)를 지우고 새로 만든다.
+- 데모 사용자 4명(`css.*@example.com`, 작성 1·보기 3, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고, 문서마다 작성자·검토자·승인자 명단을 이들의 프로필로 채운다(`DEMO_USERS`의 `signs`·`docs`). 이미 있는 사용자는 재사용한다.
+- 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`tailoringOf`, 장절번호는 2024 서식 기준을 `chapterIn`으로 바꾼다), 테스트 `server/test/demo.test.ts`(두 판 모두, 전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 2024-6호 데모로 찍는다.
   양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
+  탑재 SW 자료(디바이스 정보·외부 라이브러리)는 같은 파일의 `DEVICE_INFO`·`EXTERNAL_LIBRARIES`.
   **서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.**
 
 ## 사용자 · 권한
@@ -210,7 +258,8 @@
 - 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다.
   **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사).
   새 라우터 파일은 `server/src/routes/index.ts`의 `API_ROUTERS`에 등록하고(앱과 시험이 같은 목록을 쓴다), `api/openapi.yaml`에도 경로를 추가한다(`test/owasp.test.ts`가 명세와 라우트의 불일치를 검사).
-  역할별 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+  역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(ADMIN), 능력은 READ·EDIT·CREATE_PROJECT뿐이다. 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
+  계정 역할과 문서의 작성자·검토자·승인자 명단은 별개다.
 - 프로젝트는 `project_members`에 있는 사람만(전체 관리자 제외) 보고, 참여자별로 프로젝트 안의 역할을 따로 줄 수 있다.
   중요한 동작은 `audit_logs`에 남는다(`services/audit.ts`, 자동 기록 목록은 `services/auditTrail.ts`의 TRAIL).
 - 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.
@@ -225,7 +274,8 @@
   서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다.
   **외부 CDN은 쓰지 않는다**(폐쇄망).
   공식 아이콘은 `web/public/krds-icons`.
-- 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
+- 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-text`(텍스트형)/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
+  머리는 공식 헤더 구성(로고·`btn-navi` 동작 버튼 / 주 메뉴, 로그인 사용자는 나의 메뉴 드롭다운 `AccountMenu`), 드롭다운은 `lib/useDropdown.ts` + `krds-drop-wrap`.
   고대비("선명한 화면", `lib/contrast.ts`)는 공식 high-contrast 토큰(어두운 면)으로 전환된다.
 - 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px), 선명한 화면 모드.
 

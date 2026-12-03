@@ -118,9 +118,9 @@ describe("한글 서식(샘플 기반) — 문서 11종", () => {
       { id: "v1", versionNo: "Ver 1.2", revisionDate: "2026-03-05", changeSummary: "개정", relatedBasis: "ROC" },
     ],
     signers: [
-      { role: "AUTHOR", org: "기관", dept: null, title: "연구원", name: "김작성", signedDate: "2026-03-01" },
-      { role: "REVIEWER", org: "기관", dept: null, title: "연구원", name: "이검토", signedDate: "2026-03-02" },
-      { role: "APPROVER", org: "기관", dept: null, title: "팀장", name: "박승인", signedDate: "2026-03-04" },
+      { role: "AUTHOR", org: "기관", dept: null, title: "연구원", name: "김작성" },
+      { role: "REVIEWER", org: "기관", dept: null, title: "연구원", name: "이검토" },
+      { role: "APPROVER", org: "기관", dept: null, title: "팀장", name: "박승인" },
     ],
     conceptImageUrl: undefined,
     snapshot: [{ chapterNo: "1.1", sectionTitle: "적용범위", payload: { markdown: "본문 문장입니다." } }],

@@ -1,9 +1,12 @@
 import { pool } from "../db";
 import { checkIdentifiers } from "./identifiers";
 import { notFound } from "../http";
+import { loadProjectControl } from "./programType";
+import { loadDocTypeRules } from "./tailoring";
+import { manualVersionOf } from "./manualVersions";
 
 // 문서(또는 확정 버전)가 작성 규칙을 지키는지 점검한다.
-//  - ERROR   : 엄격하게 적용되는 규칙 위반. 승인(APPROVED)을 막는다(관리자는 사유를 남기고 예외 승인 가능).
+//  - ERROR   : 엄격하게 적용되는 규칙 위반(고쳐야 할 것). 승인 절차가 없으므로 막지는 않고 알려 준다.
 //  - WARNING : 유연하게 적용되는 항목. 알려 주기만 한다.
 //  - INFO    : 참고(제외한 절, 필수 절의 '해당없음' 표시 등).
 export type CheckSeverity = "ERROR" | "WARNING" | "INFO";
@@ -23,7 +26,7 @@ export interface CheckResult {
 }
 
 // 추적성을 확인해야 하는 문서(요구사항 ↔ 설계 ↔ 시험이 문서에 반영되는 종류)
-const TRACEABILITY_DOCS = new Set(["SRS", "SDD", "IDD", "DBDD", "STD"]);
+const TRACEABILITY_DOCS = new Set(["SRS", "SDD", "IDD", "DBDD", "STP", "STD", "STR"]);
 export const PROJECT_PLACEHOLDER = /\[(체계명|모델번호|장비약어|버전번호)\]/;
 export const SAMPLE_PLACEHOLDER = /〔[^〕]{1,30}〕/g;
 
@@ -97,7 +100,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
     await pool.query(
       `SELECT ds.id, ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS title,
               ds.parent_section_id AS "parentSectionId", ds.template_section_id AS "templateSectionId", ds.generated_kind AS "generatedKind",
-              st.requirement_level AS level, (st.guidance IS NULL AND st.sample_content IS NULL) AS "templateEmpty"
+              st.requirement_level AS level, (st.guidance IS NULL AND st.sample_content IS NULL) AS "templateEmpty", st.content_lock AS "contentLock"
        FROM document_sections ds LEFT JOIN section_templates st ON st.id = ds.template_section_id
        WHERE ds.project_document_id = $1 ORDER BY chapter_sort_key(ds.chapter_no)`,
       [documentId]
@@ -145,7 +148,8 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
 
   for (const s of sections) {
     const payloads = payloadsBySection.get(s.id) ?? [];
-    const isDivider = (Boolean(s.templateEmpty) && Boolean(s.templateSectionId) && parentIds.has(s.id)) || generatedParents.has(s.id);
+    // 구분용 절: 하위 절만 묶는 절(안내·예시가 없거나 내용 제한이 구분용이라 내용을 넣을 수 없는 것), 자료에서 만든 하위 절이 내용을 대신하는 절
+    const isDivider = ((Boolean(s.templateEmpty) || s.contentLock === "NO_CONTENT") && Boolean(s.templateSectionId) && parentIds.has(s.id)) || generatedParents.has(s.id);
 
     if (s.level === "REQUIRED" && !isDivider && !naSet.has(s.chapterNo) && !payloads.some(hasContent)) {
       add("ERROR", "REQUIRED_SECTION_EMPTY", `필수 절 ${s.chapterNo} ${s.title}에 내용이 없습니다(작성하거나 사유를 남겨 '해당없음'으로 표시).`, s.chapterNo);
@@ -211,17 +215,19 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   }
 
   // ---- 프로젝트 수준 ----
+  // 유연 프로젝트는 SRS·SDD·통합시험 문서만 필수다(programType.ts). 필수 규격화 대상은 적용 규정마다 다르다(manualVersions.ts).
+  const { controlLevel } = await loadProjectControl(pool, doc.projectId);
+  const docRules = loadDocTypeRules(controlLevel, await manualVersionOf(pool, doc.projectId));
   const excluded = (
     await pool.query(
       `SELECT pd.document_type_code AS code FROM project_documents pd
-       JOIN document_type_templates dtt ON dtt.code = pd.document_type_code
-       WHERE pd.project_id = $1 AND pd.device_id IS NULL AND pd.status = 'TAILORED_OUT'
-         AND pd.merged_into_document_id IS NULL AND dtt.standardization_required`,
+       WHERE pd.project_id = $1 AND pd.device_id IS NULL AND pd.status = 'TAILORED_OUT' AND pd.merged_into_document_id IS NULL`,
       [doc.projectId]
     )
-  ).rows.map((r) => r.code);
+  ).rows.map((r) => r.code as string).filter((code) => docRules.get(code)?.standardizationRequired);
   if (excluded.length > 0) {
-    add("WARNING", "REQUIRED_DOC_EXCLUDED", `필수 규격화 대상 문서가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
+    const label = controlLevel === "FLEXIBLE" ? "필수 문서" : "필수 규격화 대상 문서";
+    add("INFO", "REQUIRED_DOC_EXCLUDED", `규정상 ${label}를 작성하지 않기로 했습니다: ${excluded.join(", ")} (사유는 테일러링 결과에 남습니다).`);
   }
   // ---- 요구사항 연계: 문서에 들어갈 자료가 비어 있는 항목 ----
   {
@@ -239,7 +245,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
         `SELECT id FROM requirement_items WHERE project_id = $1 AND ${scope} AND category IN ('SFR','IEIR','IDR','SSR','ECRR')
            AND (design_overview IS NULL OR design_overview = '') AND (design_decisions IS NULL OR design_decisions = '') ORDER BY id`
       );
-      if (noDecision.length > 0) add("WARNING", "DESIGN_DECISION_MISSING", `설계 결정사항을 적지 않은 요구사항이 ${sample(noDecision)} 있습니다(2.7 요구사항에 대한 결정사항에서 빠집니다). 요구사항 추적표의 "명세"에서 적으세요.`);
+      if (noDecision.length > 0) add("WARNING", "DESIGN_DECISION_MISSING", `설계 결정사항을 적지 않은 요구사항이 ${sample(noDecision)} 있습니다("요구사항에 대한 결정사항" 절에서 빠집니다). 요구사항 추적표의 "명세"에서 적으세요.`);
     }
     if (doc.code === "STD") {
       const testScope = doc.deviceId ? `t.device_id = $2` : `1 = 1`;
@@ -247,7 +253,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
       const noSteps = tests.filter((t) => t.category !== "SQR" && !(Array.isArray(t.test_spec?.steps) && t.test_spec.steps.length > 0)).map((t) => t.id as string);
       if (noSteps.length > 0) add("WARNING", "TEST_PROCEDURE_MISSING", `시험 절차를 적지 않은 시험이 ${sample(noSteps)} 있습니다. 요구사항 추적표의 시험 케이스 "명세"에서 적으세요.`);
       const unlinked = tests.filter((t) => !t.linked || t.linked === 0).map((t) => t.id as string);
-      if (unlinked.length > 0) add("WARNING", "TEST_UNLINKED", `요구사항과 연결되지 않은 시험이 ${sample(unlinked)} 있습니다(7장의 "요구사항" 단락과 9장 추적성 표가 "추후결정"이 됩니다).`);
+      if (unlinked.length > 0) add("WARNING", "TEST_UNLINKED", `요구사항과 연결되지 않은 시험이 ${sample(unlinked)} 있습니다(시험별 절의 "요구사항" 단락과 추적성 표가 "추후결정"이 됩니다).`);
     }
   }
   if (doc.code === "SSRS") {
@@ -273,13 +279,16 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
     }
   }
 
-  // ---- 서명자 (확정 버전에서만) ----
-  if (versionId) {
+  // ---- 작성자·검토자·승인자: 확정 버전은 그 버전의 명단, 작성 중인 내용은 문서의 명단 ----
+  {
     const roles = new Set(
-      (await pool.query(`SELECT role FROM document_version_signers WHERE document_version_id = $1`, [versionId])).rows.map((r) => r.role)
+      (versionId
+        ? await pool.query(`SELECT role FROM document_version_signers WHERE document_version_id = $1`, [versionId])
+        : await pool.query(`SELECT role FROM document_signers WHERE project_document_id = $1`, [documentId])
+      ).rows.map((r) => r.role)
     );
-    if (!roles.has("AUTHOR")) add("ERROR", "SIGNER_AUTHOR_MISSING", "작성자가 등록되지 않았습니다(경고 쪽 서명란).");
-    if (!roles.has("APPROVER")) add("ERROR", "SIGNER_APPROVER_MISSING", "승인자가 등록되지 않았습니다(경고 쪽 서명란).");
+    if (!roles.has("AUTHOR")) add("ERROR", "SIGNER_AUTHOR_MISSING", "작성자가 등록되지 않았습니다(표지·경고 쪽 서명란).");
+    if (!roles.has("APPROVER")) add("ERROR", "SIGNER_APPROVER_MISSING", "승인자가 등록되지 않았습니다(표지·경고 쪽 서명란).");
     if (!roles.has("REVIEWER")) add("WARNING", "SIGNER_REVIEWER_MISSING", "검토자가 등록되지 않았습니다.");
   }
 

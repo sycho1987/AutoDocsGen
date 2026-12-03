@@ -3,9 +3,10 @@ import fs from "fs";
 import path from "path";
 import { levelOf } from "../../render/format";
 import { ExportDoc } from "./model";
+import { MANUAL_2022 } from "../manualVersions";
 
 // 기술문서 샘플(별첨1-3~1-16 .hwpx)에서 떼어 둔 앞부분(표지·경고·이력서·목차)과 본문 첫 쪽 설정을 프로젝트 값으로 채운다.
-// 조각은 server/scripts/build_hwpx_templates.py 가 만들어 assets/hwpx/<문서코드>/ 에 둔다. 조각의 서식은 샘플 그대로이고,
+// 조각은 server/scripts/build_hwpx_templates.py 가 만들어 assets/hwpx/<문서코드>/(2024-6호), assets/hwpx/2022/<문서코드>/(2022-6호) 에 둔다. 조각의 서식은 샘플 그대로이고,
 // 바뀌는 것은 자리표시자(AAA체계, YYYY.MM.DD, AAASDP …)·서명란·이력서 행·목차 항목·표지 그림뿐이다.
 
 const ASSET_ROOT = path.join(__dirname, "..", "..", "..", "assets", "hwpx");
@@ -37,8 +38,8 @@ const cache = new Map<string, HwpxTemplate | null>();
  */
 const DONOR = { code: "COMMON", nameKr: "소프트웨어설계기술서" };
 
-function readTemplate(dirName: string): HwpxTemplate | null {
-  const dir = path.join(ASSET_ROOT, dirName.replace(/[^A-Za-z0-9]/g, ""));
+function readTemplate(...segments: string[]): HwpxTemplate | null {
+  const dir = path.join(ASSET_ROOT, ...segments.map((s) => s.replace(/[^A-Za-z0-9]/g, "")));
   try {
     const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
     const meta = JSON.parse(read("meta.json")) as { bins: { id: string; file: string; mime: string }[] };
@@ -58,17 +59,20 @@ function readTemplate(dirName: string): HwpxTemplate | null {
  * 문서 종류의 한글 서식 조각을 읽는다. 개별 서식 파일(.hwpx)이 없는 문서(별첨1-2 표준 목차만 있는 문서)는
  * 별첨1-2의 공통 조각(COMMON)에서 문서 이름만 바꿔 쓴다. 공통 조각도 없으면 null.
  */
-export function loadHwpxTemplate(code: string, names?: { nameKr: string }): HwpxTemplate | null {
-  if (cache.has(code)) return cache.get(code)!;
-  let tpl = readTemplate(code);
+export function loadHwpxTemplate(code: string, names?: { nameKr: string }, manualVersion?: string): HwpxTemplate | null {
+  // 2022-6호 서식은 assets/hwpx/2022/ 아래에 있다(같은 코드라도 STD는 2022 시험절차서, 2024 통합시험서).
+  const sub = manualVersion === MANUAL_2022 ? ["2022"] : [];
+  const key = [...sub, code].join("/");
+  if (cache.has(key)) return cache.get(key)!;
+  let tpl = readTemplate(...sub, code);
   if (!tpl && names) {
-    const donor = readTemplate(DONOR.code);
+    const donor = readTemplate(...sub, DONOR.code) ?? readTemplate(DONOR.code);
     if (donor) {
       const swap = (xml: string) => xml.split(DONOR.nameKr).join(names.nameKr);
       tpl = { ...donor, header: swap(donor.header), frontXml: swap(donor.frontXml), leadXml: swap(donor.leadXml), tocXml: swap(donor.tocXml) };
     }
   }
-  cache.set(code, tpl);
+  cache.set(key, tpl);
   return tpl;
 }
 
@@ -159,7 +163,8 @@ function fragment(doc: Document, xml: string, nsDecl: string): El[] {
 
 // ───────────────────────────── 채우기 ─────────────────────────────
 
-const CODES = "SDP|SRS|SDD|IDD|DBDD|STD|SIP|SIG|SVD|SPS|SCS";
+// 2022-6호 서식에는 STP·STR가 있고, SIG 견본의 문서번호는 FIG로 적혀 있다.
+const CODES = "SDP|SRS|SDD|IDD|DBDD|STP|STD|STR|SIP|SIG|FIG|SVD|SPS|SCS";
 
 function rootNs(xml: string): string {
   const m = /^<[^>]*?(xmlns:[^>]*?)\/?>/.exec(xml.replace(/^<\?xml[^>]*\?>\s*/, ""));

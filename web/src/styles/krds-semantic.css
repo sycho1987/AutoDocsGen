@@ -4,6 +4,7 @@
   --color-bg-page: var(--krds-light-color-background-white);
   --color-bg-surface: var(--krds-light-color-surface-white);
   --color-bg-surface-subtle: var(--krds-light-color-surface-white-subtle);
+  --color-bg-surface-subtler: var(--krds-light-color-surface-white-subtler);
   --color-bg-sunken: var(--krds-light-color-surface-gray-subtler);
   --color-bg-gray: var(--krds-light-color-surface-gray-subtle);
   --color-bg-dim: var(--krds-light-color-background-dim);
@@ -82,6 +83,7 @@
   --color-element-gray: var(--krds-light-color-element-gray);
   --color-element-gray-light: var(--krds-light-color-element-gray-light);
   --color-element-gray-lighter: var(--krds-light-color-element-gray-lighter);
+  --color-element-gray-dark: var(--krds-light-color-element-gray-dark);
   --color-element-danger: var(--krds-light-color-element-danger);
   --color-element-danger-lighter: var(--krds-light-color-element-danger-lighter);
   --color-element-warning: var(--krds-light-color-element-warning);
@@ -97,6 +99,8 @@
   --color-element-inverse: var(--krds-light-color-element-inverse-static);
   --color-icon: var(--krds-light-color-icon-gray);
   --color-icon-primary: var(--krds-light-color-icon-primary);
+  --color-icon-disabled-on: var(--krds-light-color-icon-disabled-on);
+  --color-bg-inverse: var(--krds-light-color-background-inverse);
   --color-shadow1: var(--krds-light-color-alpha-shadow1);
   --color-shadow2: var(--krds-light-color-alpha-shadow2);
   --color-shadow3: var(--krds-light-color-alpha-shadow3);
@@ -107,6 +111,7 @@
   --color-bg-page: var(--krds-high-contrast-color-background-white);
   --color-bg-surface: var(--krds-high-contrast-color-surface-white);
   --color-bg-surface-subtle: var(--krds-high-contrast-color-surface-white-subtle);
+  --color-bg-surface-subtler: var(--krds-high-contrast-color-surface-white-subtler);
   --color-bg-sunken: var(--krds-high-contrast-color-surface-gray-subtler);
   --color-bg-gray: var(--krds-high-contrast-color-surface-gray-subtle);
   --color-bg-dim: var(--krds-high-contrast-color-background-dim);
@@ -185,6 +190,7 @@
   --color-element-gray: var(--krds-high-contrast-color-element-gray);
   --color-element-gray-light: var(--krds-high-contrast-color-element-gray-light);
   --color-element-gray-lighter: var(--krds-high-contrast-color-element-gray-lighter);
+  --color-element-gray-dark: var(--krds-high-contrast-color-element-gray-dark);
   --color-element-danger: var(--krds-high-contrast-color-element-danger);
   --color-element-danger-lighter: var(--krds-high-contrast-color-element-danger-lighter);
   --color-element-warning: var(--krds-high-contrast-color-element-warning);
@@ -200,6 +206,8 @@
   --color-element-inverse: var(--krds-high-contrast-color-element-inverse-static);
   --color-icon: var(--krds-high-contrast-color-icon-gray);
   --color-icon-primary: var(--krds-high-contrast-color-icon-primary);
+  --color-icon-disabled-on: var(--krds-high-contrast-color-icon-disabled-on);
+  --color-bg-inverse: var(--krds-high-contrast-color-background-inverse);
   --color-shadow1: var(--krds-high-contrast-color-alpha-shadow1);
   --color-shadow2: var(--krds-high-contrast-color-alpha-shadow2);
   --color-shadow3: var(--krds-high-contrast-color-alpha-shadow3);

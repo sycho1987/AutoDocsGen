@@ -5,7 +5,7 @@ import { EditCard } from "../../components/EditCard";
 import { ProjectImportDialog } from "../../components/ProjectImportDialog";
 
 // 프로젝트 홈 "프로젝트 이전" 카드: 이 프로젝트를 파일(zip)로 내보내 다른 설치(기관·업체)로 옮기거나, 같은 프로젝트에서 나온 사본의 파일을 합친다.
-// 파일에는 문서 내용·이미지·버전·서명·추적성·참여자·감사 기록이 모두 들어간다. 소유자(또는 관리자)만 쓸 수 있다.
+// 파일에는 문서 내용·이미지·버전·작성자 명단·추적성·참여자·감사 기록이 모두 들어간다. 소유자(또는 관리자)만 쓸 수 있다.
 export function TransferCard({ projectId, projectName, isOwner, onMerged }: { projectId: string; projectName: string; isOwner: boolean; onMerged: (report: ImportReport) => void }) {
   const [exporting, setExporting] = useState(false);
   const [merging, setMerging] = useState(false);
@@ -41,7 +41,7 @@ export function TransferCard({ projectId, projectName, isOwner, onMerged }: { pr
         </button>
       </div>
       <ul className="hint">
-        <li>파일에는 문서 내용·이미지·버전·서명·추적 자료·참여자(이메일)·감사 기록이 모두 들어갑니다. 암호화되어 있지 않으므로 보안 규정에 따라 전달하세요.</li>
+        <li>파일에는 문서 내용·이미지·버전·작성자 명단·추적 자료·참여자(이메일)·감사 기록이 모두 들어갑니다. 암호화되어 있지 않으므로 보안 규정에 따라 전달하세요.</li>
         <li>받는 서버에 같은 이메일의 계정이 있으면 참여자·작성자로 연결되고, 없으면 연결되지 않습니다.</li>
         <li>합칠 때 삭제한 내용은 반영되지 않습니다. 양쪽에서 쓴 블록은 이력이 모두 남습니다.</li>
       </ul>

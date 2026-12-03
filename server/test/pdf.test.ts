@@ -40,16 +40,15 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기 서식", () => {
     await addTextBlock(api, detail.sections.find((s) => s.chapterNo === "2.1")!.id, "본 문서는 AAA체계의 설계 내용을 기술한다.\n○ 첫째\n○ 둘째");
     sections = detail.sections;
 
-    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
     for (const [role, org, title, name] of [
       ["AUTHOR", "OO연구소", "기술문서 작성자", "홍길동"],
       ["REVIEWER", "OO연구소", "사업관리 담당자", "김철수"],
       ["REVIEWER", "방위사업청", "사업관리 담당자", "이영희"],
       ["APPROVER", "방위사업청", "사업관리팀장", "박민수"],
     ]) {
-      const signer = (await api.post(`/document-versions/${version.id}/signers`, { role, org, title, name }).expect(201)).body;
-      await api.post(`/signers/${signer.id}/sign`).expect(201);
+      await api.post(`/documents/${doc.id}/signers`, { role, org, title, name }).expect(201);
     }
+    const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "신규 제정" }).expect(201)).body;
 
     const bytes = await renderVersionPdf(version.id);
     expect(bytes).toBeTruthy();

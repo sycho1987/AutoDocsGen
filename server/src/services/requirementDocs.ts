@@ -1,11 +1,12 @@
 import { pool } from "../db";
-import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
+import { defChapter, docChapter, GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock, versionOfDoc } from "./generatedBlocks";
+import { allDocsFor, canonicalDocOf, ManualVersion, MANUAL_2022 } from "./manualVersions";
 import { DesiredSection, keyOf, syncSections } from "./generatedSections";
 import { DECISION_SECTIONS, subcategoryOf, SUBCATEGORIES } from "./requirementSections";
 import { stubMermaidFor } from "./diagram";
 import { loadParents } from "./requirementParents";
 import { methodLabels } from "./verification";
-import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, stepNumbers, TestSpec } from "./testSpec";
+import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, stepNumbers, TestSpec } from "./testSpec";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
@@ -14,6 +15,9 @@ import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_R
 //   STD  4.2 시험 목록, 7.n 시험 케이스마다 절(요구사항·선행 조건·입력자료·예상 결과·평가 기준·절차·가정·결과·문제점), 9장 추적성 표
 //        신뢰성 시험(기능구분 SQR)은 구성이 달라 7장의 절을 만들지 않는다(목록과 추적성 표에는 들어간다).
 //   SDD  2.7.1~2.7.5 요구사항에 대한 결정사항(기능구분별 표, 결정사항을 적은 요구사항만), 5장 추적성 표
+// 장절번호는 2024-6호 서식 기준이고, 2022-6호 프로젝트는 services/manualVersions.ts의 규칙으로 그 서식의 번호에 넣는다
+// (SRS 3장·5장, SDD 3.7.x·6장, 시험은 STP 6.2·8장, STD 5.1·5.n·6장, STR 6.n·7장). 2022-6호에만 있는 표(SRS 4장 개발시험평가방법,
+// STR 7장 요구사항기반 시험 완료여부)와 자료에서 만든 절의 표는 그 문서의 번호(local)로 적는다.
 // 표는 자동 생성 블록의 공통 규칙을 따른다(services/generatedBlocks.ts): 사람이 표를 직접 고치면 그 표는 더 이상 덮어쓰지 않는다.
 // 절은 services/generatedSections.ts의 규칙을 따른다(확정본이 있으면 번호 고정, 사람이 쓴 절은 지우지 않음).
 
@@ -86,15 +90,26 @@ interface Planned {
   emptyOnly: boolean;
 }
 
-const textDef = (docType: string, chapterNo: string, kind: string, markdown: string): GeneratorDef => ({
-  kind, docType, chapterNo, blockType: "TEXT", caption: "", trigger: "requirements",
+const textDef = (docType: string, chapterNo: string, kind: string, markdown: string, local = false): GeneratorDef => ({
+  kind, docType, chapterNo, local, blockType: "TEXT", caption: "", trigger: "requirements",
   build: async () => ({ payload: { markdown } }),
 });
 
-const tableDef = (docType: string, chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][]): GeneratorDef => ({
-  kind, docType, chapterNo, blockType: "TABLE", caption, trigger: "requirements",
+const tableDef = (docType: string, chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], local = false): GeneratorDef => ({
+  kind, docType, chapterNo, local, blockType: "TABLE", caption, trigger: "requirements",
   build: async () => ({ payload: { columns, rows } }),
 });
+
+/** 2024 서식 기준 장절번호의 자동 절 목록을 이 문서의 번호로 바꾼다(2022-6호). 이 문서에 없는 절은 뺀다. */
+async function toDocChapters(db: Queryable, doc: GeneratedDoc, canonicalDoc: string, desired: DesiredSection[]): Promise<DesiredSection[]> {
+  const out: DesiredSection[] = [];
+  for (const d of desired) {
+    const chapterNo = await docChapter(db, doc, canonicalDoc, d.chapterNo);
+    const parentChapterNo = await docChapter(db, doc, canonicalDoc, d.parentChapterNo);
+    if (chapterNo && parentChapterNo) out.push({ ...d, chapterNo, parentChapterNo });
+  }
+  return out;
+}
 
 const SRS_SPEC_COLUMNS = ["식별자", "요구사항", "출처"];
 /** SRS 2장에서 절마다 표 하나로 적는 절(2.2는 요구사항마다 하위 절을 만든다) */
@@ -121,7 +136,7 @@ async function loadUseCases(db: Queryable, projectId: string): Promise<UseCases>
   return { list, ofRequirement, requirementsOf };
 }
 
-function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, parents: Map<string, string[]>, itemChapters: Map<string, string>, uc: UseCases, deviceId: string | null): Planned[] {
+function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, parents: Map<string, string[]>, itemChapters: Map<string, string>, uc: UseCases, deviceId: string | null, version: ManualVersion): Planned[] {
   // Use Case를 하나도 등록하지 않은 프로젝트는 "관련 Use Case" 칸을 두지 않는다.
   const withUc = uc.list.length > 0;
   const ucCell = (r: Req) => (withUc ? [uc.ofRequirement.get(r.id)?.join(", ") || "-"] : []);
@@ -137,7 +152,12 @@ function srsPlan(reqs: Req[], links: Awaited<ReturnType<typeof loadLinks>>, pare
   for (const r of reqs) {
     const chapterNo = itemChapters.get(r.id);
     if (!chapterNo) continue;
-    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", sourceText(r)], ...(withUc ? [["관련 Use Case", ucCell(r)[0]]] : [])]), emptyOnly: false });
+    plan.push({ def: tableDef("SRS", chapterNo, "req-item-spec", nameOf(r) || r.id, ["구분", "내용"], [["식별자", r.id], ["요구사항", specText(r)], ["출처", sourceText(r)], ...(withUc ? [["관련 Use Case", ucCell(r)[0]]] : [])], true), emptyOnly: false });
+  }
+  // 2022-6호 SRS 4장 개발시험평가방법: 요구사항별 자격부여방법(데모·시험·분석·검사). 정하지 않은 것은 "추후결정".
+  if (version === MANUAL_2022) {
+    const rows = reqs.map((r) => [r.id, methodLabels(r.verificationMethods) || TBD, nameOf(r)]);
+    plan.push({ def: tableDef("SRS", "4", "req-verify", "자격부여방법", ["요구사항 식별자", "자격부여방법", "내용"], rows.length ? rows : [[NONE, "", ""]], true), emptyOnly: rows.length === 0 });
   }
   const trace = reqs.map((r) => [r.id, parents.get(r.id)?.join(", ") || "-", links.design.get(r.id)?.join(", ") || TBD, links.test.get(r.id)?.join(", ") || TBD]);
   add("3", "req-trace", "요구사항 추적성", ["SW 요구사항 식별자", "체계 요구사항 식별자", "SW 설계 식별자", "SW 시험 식별자"], trace, [NONE, "", "", ""]);
@@ -250,19 +270,33 @@ const TEST_PARTS: [string, string, string][] = [
   ["test-result", "8", "시험결과"],
   ["test-problem", "9", "직면한 문제점"],
 ];
+/** 시험 케이스마다 만드는 절의 자리: 2024 STD 7.n(아홉 단락), 2022 STD 5.(n+1)(요구사항~가정 및 제약사항), 2022 STR 6.n(시험결과·직면한 문제점). STP는 없다. */
+interface TestLayout {
+  parent: string;
+  base: (i: number) => string;
+  parts: [string, string, string][];
+}
+const STR_PARTS: [string, string, string][] = [["test-case", "", ""], ["test-result", "1", "시험결과"], ["test-problem", "2", "직면한 문제점"]];
+function testLayout(version: ManualVersion, docCode: string): TestLayout | null {
+  if (version !== MANUAL_2022) return docCode === "STD" ? { parent: "7", base: (i) => `7.${i + 1}`, parts: TEST_PARTS } : null;
+  if (docCode === "STD") return { parent: "5", base: (i) => `5.${i + 2}`, parts: TEST_PARTS.filter(([kind]) => kind !== "test-result" && kind !== "test-problem") };
+  if (docCode === "STR") return { parent: "6", base: (i) => `6.${i + 1}`, parts: STR_PARTS };
+  return null;
+}
 const hasSections = (t: TestRow) => t.category !== "SQR";
 const testTitle = (t: TestRow) => `${t.id}(${(t.name ?? "").trim() || "시험명"})`;
 const RESULT_LABEL: Record<string, string> = { PASS: "양호", FAIL: "불량", "": "시험 전" };
 const orTbd = (v: string | null | undefined) => (v ?? "").trim() || TBD;
 const orNone = (v: string | null | undefined) => (v ?? "").trim() || NONE;
 
-function desiredTestSections(tests: TestRow[]): DesiredSection[] {
+function desiredTestSections(tests: TestRow[], layout: TestLayout | null): DesiredSection[] {
   const out: DesiredSection[] = [];
+  if (!layout) return out;
   tests.filter(hasSections).forEach((t, i) => {
-    const base = `7.${i + 1}`;
-    for (const [kind, rel, title] of TEST_PARTS) {
+    const base = layout.base(i);
+    for (const [kind, rel, title] of layout.parts) {
       const chapterNo = rel ? `${base}.${rel}` : base;
-      const parent = rel ? (rel.includes(".") ? `${base}.${rel.split(".")[0]}` : base) : "7";
+      const parent = rel ? (rel.includes(".") ? `${base}.${rel.split(".")[0]}` : base) : layout.parent;
       out.push({
         key: keyOf(kind, t.id), kind, unitId: null, itemKey: t.id, chapterNo, title: title || testTitle(t), parentChapterNo: parent,
         // 구성도는 사람이 그린다: 처음 만들 때 빈 도식을 하나 넣어 둔다.
@@ -273,18 +307,20 @@ function desiredTestSections(tests: TestRow[]): DesiredSection[] {
   return out;
 }
 
-function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<string, string[]>, links: Awaited<ReturnType<typeof loadLinks>>, chapters: Map<string, string>): Planned[] {
+function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<string, string[]>, links: Awaited<ReturnType<typeof loadLinks>>, chapters: Map<string, string>, version: ManualVersion, docCode: string): Planned[] {
   const plan: Planned[] = [];
-  const table = (chapterNo: string | undefined, kind: string, caption: string, columns: string[], rows: string[][], emptyRow?: string[]) => {
+  // 시험 케이스 절(at(...))은 이미 이 문서의 번호다(local). 나머지는 2024 서식 번호로 적고 규정에 맞게 바꾼다.
+  const table = (chapterNo: string | undefined, kind: string, caption: string, columns: string[], rows: string[][], emptyRow?: string[], local = true) => {
     if (!chapterNo) return;
-    plan.push({ def: tableDef("STD", chapterNo, kind, caption, columns, rows.length || !emptyRow ? rows : [emptyRow]), emptyOnly: rows.length === 0 && !!emptyRow });
+    plan.push({ def: tableDef("STD", chapterNo, kind, caption, columns, rows.length || !emptyRow ? rows : [emptyRow], local), emptyOnly: rows.length === 0 && !!emptyRow });
   };
-  const text = (chapterNo: string | undefined, kind: string, markdown: string) => {
-    if (chapterNo) plan.push({ def: textDef("STD", chapterNo, kind, markdown), emptyOnly: false });
+  const text = (chapterNo: string | undefined, kind: string, markdown: string, local = true) => {
+    if (chapterNo) plan.push({ def: textDef("STD", chapterNo, kind, markdown, local), emptyOnly: false });
   };
+  const canonicalTable = (chapterNo: string, kind: string, caption: string, columns: string[], rows: string[][], emptyRow: string[]) => table(chapterNo, kind, caption, columns, rows, emptyRow, false);
 
-  table("4.2", "test-list", "시험 목록", ["항목구분", "부체계명", "시험명", "시험 식별자"], tests.map((t) => [t.deviceName ?? "체계", t.unitName ?? "-", (t.name ?? "").trim() || TBD, t.id]), [NONE, "", "", ""]);
-  if (tests.some(hasSections)) text("7", "test-intro", "각 시험에 대한 세부 시험절차 및 결과는 다음과 같다.");
+  canonicalTable("4.2", "test-list", "시험 목록", ["항목구분", "부체계명", "시험명", "시험 식별자"], tests.map((t) => [t.deviceName ?? "체계", t.unitName ?? "-", (t.name ?? "").trim() || TBD, t.id]), [NONE, "", "", ""]);
+  if (tests.some(hasSections)) text("7", "test-intro", version === MANUAL_2022 && docCode === "STR" ? "각 시험에 대한 세부 시험결과는 다음과 같다." : version === MANUAL_2022 ? "각 시험에 대한 시험 내역(시험 절차)은 다음과 같다." : "각 시험에 대한 세부 시험절차 및 결과는 다음과 같다.", false);
 
   for (const t of tests.filter(hasSections)) {
     const at = (kind: string) => chapters.get(keyOf(kind, t.id));
@@ -317,15 +353,26 @@ function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<stri
     if (reqIds.length === 0) trace.push([t.id, TBD, TBD]);
     for (const r of reqIds) trace.push([t.id, r, links.design.get(r)?.join(", ") || TBD]);
   }
-  table("9", "req-trace", "요구사항 추적성", ["SW 시험 식별자", "SW 요구사항 식별자", "SW 설계 식별자"], trace, [NONE, "", ""]);
+  canonicalTable("9", "req-trace", "요구사항 추적성", ["SW 시험 식별자", "SW 요구사항 식별자", "SW 설계 식별자"], trace, [NONE, "", ""]);
+  // 2022-6호 STR 7장 요구사항기반 시험 완료여부: 요구사항마다 연결된 시험과 그 판정(시험 상태와 같은 규칙: 모든 단계 양호면 양호, 불량이 있으면 불량, 아니면 시험 전).
+  if (version === MANUAL_2022 && docCode === "STR") {
+    const verdict = (t: TestRow | undefined) => ({ PASS: "양호", FAIL: "불량" })[statusFromSteps(t?.spec.steps ?? []) as "PASS" | "FAIL"] ?? "시험 전";
+    const byId = new Map(tests.map((t) => [t.id, t]));
+    const rows: string[][] = [];
+    for (const [reqId, testIds] of [...links.test.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      for (const tid of testIds.filter((id) => byId.has(id))) rows.push([reqId, tid, verdict(byId.get(tid))]);
+    }
+    table("7", "req-test-done", "요구사항기반 시험 완료여부", ["요구사항 식별자", "시험 식별자", "판정"], rows, [NONE, "", ""]);
+  }
   return plan;
 }
 
 async function stdDocPlan(db: Queryable, doc: GeneratedDoc, sync: boolean): Promise<Planned[]> {
   const tests = await loadTests(db, doc);
+  const version = await versionOfDoc(db, doc);
   const chapters = new Map<string, string>();
   if (sync) {
-    const synced = await syncSections(db, doc.id, desiredTestSections(tests), (kind) => kind.startsWith(TEST_KIND_PREFIX));
+    const synced = await syncSections(db, doc.id, desiredTestSections(tests, testLayout(version, doc.documentTypeCode)), (kind) => kind.startsWith(TEST_KIND_PREFIX));
     for (const [key, placed] of synced.placed) chapters.set(key, placed.chapterNo);
   } else {
     const rows = (await db.query(`SELECT generated_kind AS kind, generated_key AS k, chapter_no AS c FROM document_sections WHERE project_document_id = $1 AND generated_key IS NOT NULL`, [doc.id])).rows as { kind: string; k: string; c: string }[];
@@ -338,11 +385,14 @@ async function stdDocPlan(db: Queryable, doc: GeneratedDoc, sync: boolean): Prom
   const testReqs = new Map<string, string[]>();
   for (const [reqId, testIds] of links.test) for (const t of testIds) (testReqs.get(t) ?? testReqs.set(t, []).get(t)!).push(reqId);
   for (const list of testReqs.values()) list.sort();
-  return stdPlan(tests, new Map(reqs.map((r) => [r.id, r])), testReqs, links, chapters);
+  return stdPlan(tests, new Map(reqs.map((r) => [r.id, r])), testReqs, links, chapters, version, doc.documentTypeCode);
 }
 
 /** 요구사항마다 절을 만드는 절(SRS 2.2)에 남아 있는, 손대지 않은 양식 예시 표는 지운다 — 하위 절이 그 내용을 대신한다. */
-async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: string) {
+async function removeUntouchedSample(db: Queryable, doc: GeneratedDoc, canonicalDoc: string, canonicalChapter: string) {
+  const chapterNo = await docChapter(db, doc, canonicalDoc, canonicalChapter);
+  if (!chapterNo) return;
+  const docId = doc.id;
   const rows = (
     await db.query(
       `SELECT cb.id FROM document_sections ds JOIN section_block_bindings sbb ON sbb.section_id = ds.id JOIN content_blocks cb ON cb.id = sbb.block_id
@@ -356,38 +406,40 @@ async function removeUntouchedSample(db: Queryable, docId: string, chapterNo: st
 }
 
 async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: boolean }): Promise<Planned[]> {
-  if (!DOC_TYPES.includes(doc.documentTypeCode)) return [];
-  if (doc.documentTypeCode === "STD") return stdDocPlan(db, doc, opts.syncSections);
+  const version = await versionOfDoc(db, doc);
+  const canonical = canonicalDocOf(version, doc.documentTypeCode);
+  if (!DOC_TYPES.includes(canonical)) return [];
+  if (canonical === "STD") return stdDocPlan(db, doc, opts.syncSections);
   const reqs = await loadRequirements(db, doc);
-  if (doc.documentTypeCode === "SSRS") {
+  if (canonical === "SSRS") {
     const children = new Map<string, string[]>();
     for (const [child, list] of await loadParents(db, doc.projectId)) for (const p of list) (children.get(p) ?? children.set(p, []).get(p)!).push(child);
     for (const list of children.values()) list.sort();
     return ssrsPlan(reqs, children);
   }
-  if (doc.documentTypeCode === "SDD") {
+  if (canonical === "SDD") {
     // 2.7 머리에 남은 양식 예시 표는 하위 절(2.7.x)의 표가 대신한다.
-    if (opts.syncSections && reqs.some(hasDecision)) await removeUntouchedSample(db, doc.id, "2.7");
+    if (opts.syncSections && reqs.some(hasDecision)) await removeUntouchedSample(db, doc, "SDD", "2.7");
     return sddPlan(reqs, await loadLinks(db, doc.projectId));
   }
   const items = reqs.filter((r) => srsChapterOf(r) === "2.2");
   const itemChapters = new Map<string, string>();
   if (opts.syncSections) {
-    const desired: DesiredSection[] = items.map((r, i) => ({
+    const desired = await toDocChapters(db, doc, "SRS", items.map((r, i) => ({
       key: keyOf(REQ_SECTION_KIND, r.id), kind: REQ_SECTION_KIND, unitId: null, itemKey: r.id,
       chapterNo: `2.2.${i + 1}`, title: `${nameOf(r) || "요구사항"}(${r.id})`, parentChapterNo: "2.2", blocks: [],
-    }));
+    })));
     const synced = await syncSections(db, doc.id, desired, (kind) => kind === REQ_SECTION_KIND);
     for (const r of items) {
       const placed = synced.placed.get(keyOf(REQ_SECTION_KIND, r.id));
       if (placed) itemChapters.set(r.id, placed.chapterNo);
     }
-    if (items.length > 0) await removeUntouchedSample(db, doc.id, "2.2");
+    if (items.length > 0) await removeUntouchedSample(db, doc, "SRS", "2.2");
   } else {
     const rows = (await db.query(`SELECT generated_key AS k, chapter_no AS c FROM document_sections WHERE project_document_id = $1 AND generated_kind = $2`, [doc.id, REQ_SECTION_KIND])).rows as { k: string; c: string }[];
     for (const r of rows) itemChapters.set(r.k, r.c);
   }
-  return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters, await loadUseCases(db, doc.projectId), doc.deviceId);
+  return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters, await loadUseCases(db, doc.projectId), doc.deviceId, version);
 }
 
 /** 문서 하나를 요구사항 자료에 맞춘다(절을 맞추고 표를 갱신한다). 쓴 표의 수를 돌려준다. */
@@ -409,8 +461,10 @@ export async function regenerateRequirementBlock(db: Queryable, doc: GeneratedDo
   const chapterNo = (
     await db.query(`SELECT ds.chapter_no AS c FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id WHERE sbb.block_id = $1 AND ds.project_document_id = $2`, [blockId, doc.id])
   ).rows[0]?.c as string | undefined;
-  const found = (await plan(db, doc, { syncSections: false })).find((p) => p.def.kind === kind && p.def.chapterNo === chapterNo);
-  return found ? upsertGeneratedBlock(db, doc, found.def, { force: true, blockId }) : false;
+  for (const p of await plan(db, doc, { syncSections: false })) {
+    if (p.def.kind === kind && (await defChapter(db, doc, p.def)) === chapterNo) return upsertGeneratedBlock(db, doc, p.def, { force: true, blockId });
+  }
+  return false;
 }
 
 /** 사람이 쓴 표를 그 절의 자동 생성 표로 바꾼다(손글을 자료로 읽어 들인 뒤). 그 절에 자동 생성 표가 하나로 정해질 때만 바꾼다. 이전 내용은 리비전으로 남는다. */
@@ -419,7 +473,8 @@ export async function convertToGenerated(db: Queryable, doc: GeneratedDoc, block
     await db.query(`SELECT ds.chapter_no AS c FROM section_block_bindings sbb JOIN document_sections ds ON ds.id = sbb.section_id WHERE sbb.block_id = $1 AND ds.project_document_id = $2`, [blockId, doc.id])
   ).rows[0]?.c as string | undefined;
   if (!chapterNo) return false;
-  const defs = (await plan(db, doc, { syncSections: false })).filter((p) => p.def.chapterNo === chapterNo && p.def.blockType === "TABLE");
+  const defs: Planned[] = [];
+  for (const p of await plan(db, doc, { syncSections: false })) if (p.def.blockType === "TABLE" && (await defChapter(db, doc, p.def)) === chapterNo) defs.push(p);
   if (defs.length !== 1) return false;
   return upsertGeneratedBlock(db, doc, defs[0].def, { force: true, blockId });
 }
@@ -430,8 +485,8 @@ export async function refreshRequirementDocs(projectId: string): Promise<void> {
     const docs = (
       await pool.query(
         `SELECT pd.id, pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode", pd.device_id AS "deviceId" FROM project_documents pd
-         WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN (${DOC_TYPES.map((_, i) => `$${i + 2}`).join(",")})`,
-        [projectId, ...DOC_TYPES]
+         WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN (${allDocsFor(DOC_TYPES).map((_, i) => `$${i + 2}`).join(",")})`,
+        [projectId, ...allDocsFor(DOC_TYPES)]
       )
     ).rows as GeneratedDoc[];
     for (const doc of docs) await syncRequirementDocs(pool, doc);

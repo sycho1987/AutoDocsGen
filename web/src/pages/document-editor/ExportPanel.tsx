@@ -2,7 +2,7 @@ import { useState } from "react";
 import { downloadFile } from "../../api/client";
 import type { DocumentVersion, ExportJob } from "../../api/types";
 
-// 미리보기·내보내기는 확정·검토·승인 없이도 쓸 수 있다. 기본 대상은 "지금 작성 중인 내용"이고,
+// 미리보기·내보내기는 확정 없이도 쓸 수 있다. 기본 대상은 "지금 작성 중인 내용"이고,
 // 확정한 버전이 있으면 그 버전(저장 당시 내용)을 고를 수 있다.
 const DRAFT = "draft";
 
@@ -39,7 +39,7 @@ export function ExportPanel({
           <option value={DRAFT}>지금 작성 중인 내용</option>
           {latestVersion && <option value={latestVersion.id}>{latestVersion.versionNo} (확정한 버전)</option>}
         </select>
-        {!useVersion && <span className="hint">확정·검토·승인 전에도 내보낼 수 있습니다. 버전은 확정하지 않은 상태로 표시되고, 이력서 끝에 "작성 중(미확정)" 행이 붙습니다. 서명란은 가장 최근 확정 버전의 것을 씁니다.</span>}
+        {!useVersion && <span className="hint">확정 전에도 내보낼 수 있습니다. 버전은 확정하지 않은 상태로 표시되고, 이력서 끝에 "작성 중(미확정)" 행이 붙습니다. 서명란에는 문서의 지금 작성자·검토자·승인자 명단이 들어갑니다.</span>}
       </div>
       <div className="row">
         <button className="btn btn-tertiary" disabled={busy} onClick={() => onPreview(base)}>

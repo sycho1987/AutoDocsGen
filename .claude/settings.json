@@ -8,7 +8,8 @@
       "Bash(npm test:*)",
       "Bash(npm run build:*)",
       "Bash(npx tsc --noEmit:*)",
-      "Bash(curl -s localhost:3001/health)"
+      "Bash(curl -s localhost:3001/health)",
+      "Bash(git push origin main)"
     ],
     "deny": [
       "Bash(git push --force:*)",

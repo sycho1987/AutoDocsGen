@@ -58,9 +58,18 @@ try {
     const log = fs.readFileSync(path.join(dataDir, "logs", "server.log"), "utf-8");
     assert(/listening on 127\.0\.0\.1:/.test(log), "HOST가 127.0.0.1이 아님");
   });
+  // 데모는 적용 규정마다 하나씩 들어 있다(server/src/demo/demoProject.ts의 demoProjectName). 아래 기능 확인은 2024-6호 데모로 한다.
   const projects = await json("/projects");
-  const demo = projects.find((p) => p.name === "해안감시체계 시연");
-  await check("데모 프로젝트(해안감시체계 시연)가 들어 있다", async () => assert(demo, `프로젝트 목록: ${projects.map((p) => p.name).join(", ")}`));
+  const demo = projects.find((p) => p.name === "해안감시체계 시연(2024-6호)");
+  await check("데모 프로젝트(해안감시체계 시연, 2024-6호·2022-6호)가 들어 있다", async () => {
+    const names = projects.map((p) => p.name);
+    for (const n of ["해안감시체계 시연(2024-6호)", "해안감시체계 시연(2022-6호)"]) assert(names.includes(n), `${n} 없음 — 프로젝트 목록: ${names.join(", ")}`);
+  });
+  // 설치판에는 관리자가 한 명뿐이라, 자기 비밀번호를 초기화해 임시 비밀번호를 잃으면 되살릴 길이 없다. 서버가 막는지 본다(409).
+  await check("관리자가 자기 비밀번호를 초기화하지 못하게 막는다", async () => {
+    const r = await fetch(`${base}/api/v1/users/${login.user.id}/reset-password`, { method: "POST", headers: { ...H, "content-type": "application/json" }, body: "{}" });
+    assert(r.status === 409, `${r.status}`);
+  });
   if (demo) {
     const docs = await json(`/projects/${demo.id}/documents`);
     const sdd = docs.find((d) => d.documentTypeCode === "SDD" && !d.deviceId);

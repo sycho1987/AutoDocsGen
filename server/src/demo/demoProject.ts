@@ -1,17 +1,25 @@
 import { closeDiagramRenderer, renderMermaid, svgToPng } from "../services/diagramRender";
+import { chapterIn, MANUAL_2022, MANUAL_2024, ManualVersion } from "../services/manualVersions";
 
-// 시연용 샘플 프로젝트 "해안감시체계 시연"을 만든다.
+// 시연용 샘플 프로젝트 "해안감시체계 시연"을 적용 규정(매뉴얼 판)마다 하나씩 만든다: "(2024-6호)"와 "(2022-6호)".
+// 두 프로젝트는 같은 사업 흐름·자료이고, 서식(장 번호)과 문서 구성만 판을 따른다(2022-6호는 시험 문서가 STP·STD·STR 3종).
+// 장비 id·식별자는 서버 전체에서 유일해야 하므로 2022 데모는 장비 id 앞에 CSS22-, 장비 약어 뒤에 22를 붙인다(R-SRV22-SFR-101).
 // 검토회의(마일스톤) 흐름대로 진행된 사업을 흉내 낸다: 착수 → SRR → SFR → SSR → PDR을 마쳤고 지금은 CDR을 준비하는 중이다.
-//  - 회의마다 그때 확정하는 문서를 Ver 1.0으로 확정·서명·승인하고(SDP·SSRS·SSDD·SRS·SDD·IDD), 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
+//  - 회의마다 그때 확정하는 문서를 Ver 1.0으로 확정하고(SDP·SSRS·SSDD·SRS·SDD·IDD), 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
 //  - PDR 뒤의 변경(CSU 등록과 CSU 할당, 요구사항 1건 수정·1건 추가)은 기준선 비교와 "작성 중" 문서로 보인다.
 //  - 검토회의 준비도는 일부러 회의마다 다르게 둔다: SRR·PDR 준비됨, SFR·SSR 경고(하드웨어만 해당하는 체계 요구사항),
 //    CDR 경고(CSC에만 할당된 요구사항 2건), TRR 미비(시험이 없는 요구사항, 절차를 아직 적지 않은 시험).
 //  - 산출물은 실제로 고르는 범위로 테일러링한다(DBDD는 SDD에 포함, 운용 단계 문서는 제외). SPS·SIP·SIG는 작성 전이다.
-//  - 역할별 데모 사용자(작성자·검토자 2·승인자·위원·요청자)를 만들어 참여자로 등록하고, 서명자는 이들의 프로필로 채운다.
+//  - 데모 사용자 4명(작성 1, 보기 3)을 참여자로 등록하고, 문서마다 작성자·검토자·승인자 명단을 이들의 프로필로 채운다.
+//    체계 문서(SSRS·SSDD)와 SW 문서는 검토자를 다르게 둔다(문서마다 명단이 다를 수 있음을 보인다).
 //  - HTTP로 서버 API를 호출하므로 서버의 모든 규칙(식별자 자동 부여, 자동 생성 절·표·도식, 점검)을 그대로 거친다.
 //  - 다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다. 확정·기준선의 날짜는 실행한 날이다(일정표의 회의 날짜와 다르다).
 
-export const DEMO_PROJECT_NAME = "해안감시체계 시연";
+export const DEMO_VERSIONS: ManualVersion[] = [MANUAL_2024, MANUAL_2022];
+/** 적용 규정별 데모 프로젝트 이름 */
+export const demoProjectName = (version: ManualVersion) => `해안감시체계 시연(${version === MANUAL_2022 ? "2022-6호" : "2024-6호"})`;
+/** 판을 나누기 전의 데모 이름(다시 만들 때 함께 지운다 — 장비 id가 2024 데모와 같다) */
+const LEGACY_DEMO_NAME = "해안감시체계 시연";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface DemoApi {
@@ -25,6 +33,8 @@ export interface DemoApi {
 
 export interface DemoOptions {
   log?: (message: string) => void;
+  /** 적용 규정(기본 2024-6호) */
+  manualVersion?: ManualVersion;
 }
 
 export interface DemoResult {
@@ -48,20 +58,20 @@ export const DEMO_USER_PASSWORD = "demo-pass-1234";
 interface DemoUser {
   email: string;
   name: string;
-  role: "AUTHOR" | "REVIEWER" | "APPROVER" | "COMMITTEE_MEMBER" | "REQUESTER";
+  /** 작성(AUTHOR) 또는 보기(REVIEWER) — 역할별 권한은 이 둘뿐이다(permissions.ts) */
+  role: "AUTHOR" | "REVIEWER";
   affiliation: string;
   department: string;
   jobTitle: string;
-  /** 서명자로 등록할 역할(없으면 서명하지 않는다) */
+  /** 문서 명단에 넣을 역할(없으면 넣지 않는다). docs가 있으면 그 문서들에만 넣는다 */
   signs?: "AUTHOR" | "REVIEWER" | "APPROVER";
+  docs?: readonly string[];
 }
 export const DEMO_USERS: DemoUser[] = [
   { email: "css.author@example.com", name: "윤작성", role: "AUTHOR", affiliation: "(주)가상시스템", department: "체계SW팀", jobTitle: "책임연구원", signs: "AUTHOR" },
-  { email: "css.reviewer1@example.com", name: "서검토", role: "REVIEWER", affiliation: "(주)가상시스템", department: "품질경영팀", jobTitle: "선임연구원", signs: "REVIEWER" },
-  { email: "css.reviewer2@example.com", name: "오검토", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "사무관", signs: "REVIEWER" },
-  { email: "css.approver@example.com", name: "강승인", role: "APPROVER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "팀장", signs: "APPROVER" },
-  { email: "css.committee@example.com", name: "임위원", role: "COMMITTEE_MEMBER", affiliation: "국방기술품질원", department: "SW품질팀", jobTitle: "선임연구원" },
-  { email: "css.requester@example.com", name: "조요청", role: "REQUESTER", affiliation: "해군본부", department: "전력과", jobTitle: "소령" },
+  { email: "css.reviewer1@example.com", name: "서검토", role: "REVIEWER", affiliation: "(주)가상시스템", department: "품질경영팀", jobTitle: "선임연구원", signs: "REVIEWER", docs: ["SDP", "SRS", "SDD", "IDD", "STP", "STD", "STR", "SCS", "SPS", "SIP", "SIG"] },
+  { email: "css.reviewer2@example.com", name: "오검토", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "사무관", signs: "REVIEWER", docs: ["SSRS", "SSDD", "SDP"] },
+  { email: "css.approver@example.com", name: "강승인", role: "REVIEWER", affiliation: "방위사업청", department: "감시정찰사업팀", jobTitle: "팀장", signs: "APPROVER" },
 ];
 
 // ---------------- 가상 체계 ----------------
@@ -89,6 +99,24 @@ export const DEMO_CSCIS = [
       ["운용 통제 CSC", ["명령 입력 CSU", "권한 확인 CSU"]],
     ],
   },
+] as const;
+
+/** 적용 규정의 CSCI(2022 데모는 장비 id·약어를 바꾼다) */
+export function demoCscis(version: ManualVersion) {
+  if (version !== MANUAL_2022) return DEMO_CSCIS;
+  return DEMO_CSCIS.map((c) => ({ ...c, id: deviceIdFor(version, c.id), code: `${c.code}22`, parent: c.parent ? deviceIdFor(version, c.parent) : null }));
+}
+const deviceIdFor = (version: ManualVersion, id: string) => (version === MANUAL_2022 ? id.replace(/^CSS-/, "CSS22-") : id);
+
+// 탑재 SW 목록(CDR 준비 중에 SCS 4장과 함께 적는다): 디바이스 정보와 외부 라이브러리. 산출 파일 목록은 제품 단계(SPS)라 아직 없다.
+const DEVICE_INFO: Record<string, { purpose: string; drawingNo: string; partNo: string }> = {
+  "CSS-SRV": { purpose: "센서 자료 융합·위협 판단·자료 관리", drawingNo: "CSS-D-1001", partNo: "CSS-P-1001" },
+  "CSS-CON": { purpose: "상황 표시·운용 통제", drawingNo: "CSS-D-2001", partNo: "CSS-P-2001" },
+};
+const EXTERNAL_LIBRARIES = [
+  { name: "실시간 운영체제", version: "7.1", libraryType: "COMMERCIAL", origin: "FOREIGN", swKind: "OS", manufacturer: "가상OS사", language: "C", supplier: "(주)가상유통", supplyForm: "바이너리", deviceIds: ["CSS-SRV", "CSS-CON"] },
+  { name: "자료 저장 DBMS", version: "15", libraryType: "OPEN_SOURCE", origin: "FOREIGN", swKind: "DBMS", language: "C", license: "PostgreSQL License", supplyForm: "소스", deviceIds: ["CSS-SRV"] },
+  { name: "전자지도 엔진", version: "3.2", libraryType: "GOVERNMENT_FURNISHED", origin: "DOMESTIC", swKind: "LIBRARY", language: "C++", supplier: "관급", supplyForm: "바이너리", deviceIds: ["CSS-CON"] },
 ] as const;
 
 type Method = "DEMO" | "TEST" | "ANALYSIS" | "INSPECTION";
@@ -194,11 +222,19 @@ const SCHEDULE: [kind: "TASK" | "MILESTONE", name: string, start: string, end: s
 ];
 
 // 산출물 선택(테일러링). 나머지 문서 종류는 고르지 않는다(목록에 없음).
-const TAILORING: { documentTypeCode: string; status: "PLANNED" | "TAILORED_OUT"; tailoringNote?: string; mergedIntoDocumentTypeCode?: string }[] = [
-  ...["SSRS", "SDP", "SSDD", "SRS", "SDD", "IDD", "STD", "SPS", "SIP", "SIG", "SCS"].map((documentTypeCode) => ({ documentTypeCode, status: "PLANNED" as const })),
-  { documentTypeCode: "DBDD", status: "TAILORED_OUT", tailoringNote: "저장 자료가 표적 이력 하나뿐이라 SDD에 포함한다", mergedIntoDocumentTypeCode: "SDD" },
-  { documentTypeCode: "SVD", status: "TAILORED_OUT", tailoringNote: "버전 정보는 SPS에 적는다" },
-];
+// 2022-6호는 시험 문서가 3종이고 SVD가 필수 규격화 대상이라 빼지 않고 SPS에 포함한다.
+type Tailoring = { documentTypeCode: string; status: "PLANNED" | "TAILORED_OUT"; tailoringNote?: string; mergedIntoDocumentTypeCode?: string };
+/** 통합시험 문서: 2024 STD, 2022 STP·STD·STR */
+const testDocs = (version: ManualVersion) => (version === MANUAL_2022 ? ["STP", "STD", "STR"] : ["STD"]);
+function tailoringOf(version: ManualVersion): Tailoring[] {
+  return [
+    ...["SSRS", "SDP", "SSDD", "SRS", "SDD", "IDD", ...testDocs(version), "SPS", "SIP", "SIG", "SCS"].map((documentTypeCode) => ({ documentTypeCode, status: "PLANNED" as const })),
+    { documentTypeCode: "DBDD", status: "TAILORED_OUT", tailoringNote: "저장 자료가 표적 이력 하나뿐이라 SDD에 포함한다", mergedIntoDocumentTypeCode: "SDD" },
+    version === MANUAL_2022
+      ? { documentTypeCode: "SVD", status: "TAILORED_OUT", tailoringNote: "버전 정보는 SPS에 적는다", mergedIntoDocumentTypeCode: "SPS" }
+      : { documentTypeCode: "SVD", status: "TAILORED_OUT", tailoringNote: "버전 정보는 SPS에 적는다" },
+  ];
+}
 
 // ---------------- 양식 예시의 자리표시자 채우기 ----------------
 const CSCI_ABBR = "SRV";
@@ -249,16 +285,24 @@ function fillDeep(value: unknown): unknown {
 // ---------------- 본 작업 ----------------
 export async function createDemoProject(api: DemoApi, options: DemoOptions = {}): Promise<DemoResult> {
   const log = options.log ?? (() => {});
+  const version = options.manualVersion ?? MANUAL_2024;
+  const name = demoProjectName(version);
+  const cscis = demoCscis(version);
+  const devId = (id: string) => deviceIdFor(version, id);
+  /** 2024 서식 기준 장절번호를 이 판의 문서(code) 번호로 */
+  const at = (code: string, canonicalDoc: string, chapterNo: string) => chapterIn(version, code, canonicalDoc, chapterNo) ?? chapterNo;
+  // 2024 STD의 계획 부분(참가조직·시험 일정)은 2022에서 STP에 쓴다.
+  const planDoc = version === MANUAL_2022 ? "STP" : "STD";
 
-  // 같은 이름이 있으면 지운다(장비 식별자는 전체에서 유일해야 하므로 먼저 지워야 다시 만들 수 있다).
+  // 같은 이름이 있으면 지운다(장비 식별자는 전체에서 유일해야 하므로 먼저 지워야 다시 만들 수 있다). 판을 나누기 전 이름의 데모도 지운다.
   for (const old of (await api.get("/projects")) as { id: string; name: string }[]) {
-    if (old.name === DEMO_PROJECT_NAME) {
+    if (old.name === name || (version === MANUAL_2024 && old.name === LEGACY_DEMO_NAME)) {
       await api.delete(`/projects/${old.id}`);
-      log(`기존 '${DEMO_PROJECT_NAME}' 프로젝트를 지웠습니다.`);
+      log(`기존 '${old.name}' 프로젝트를 지웠습니다.`);
     }
   }
 
-  const project = await api.post("/projects", { name: DEMO_PROJECT_NAME, ...SYSTEM });
+  const project = await api.post("/projects", { name, ...SYSTEM, manualVersion: version });
   const P = project.id as string;
   log(`프로젝트 생성: ${P}`);
 
@@ -279,7 +323,7 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
   for (const [kind, name, start, end, group] of SCHEDULE) {
     await api.post(`/projects/${P}/schedule`, kind === "TASK" ? { kind, name, startDate: start, endDate: end, groupName: group } : { kind, name, startDate: start });
   }
-  await api.put(`/projects/${P}/documents`, TAILORING);
+  await api.put(`/projects/${P}/documents`, tailoringOf(version));
   const docs = (await api.get(`/projects/${P}/documents`)) as { id: string; documentTypeCode: string; status: string }[];
   const docOf = (code: string) => docs.find((d) => d.documentTypeCode === code)!;
   const detailOf = async (docId: string) => (await api.get(`/projects/${P}/documents/${docId}`)) as { sections: any[] };
@@ -348,14 +392,16 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
     if (!block) block = await api.post(`/sections/${sec.id}/blocks`, { blockType: "TABLE", scope: "LOCAL", orderIndex: 90 });
     await api.post(`/blocks/${block.id}/revisions`, { payload: { caption, columns, rows } });
   };
-  // 검토회의에서 문서를 확정한다: Ver 1.0 확정 → 서명(데모 사용자 프로필) → 승인
-  const confirm = async (code: string, changeSummary: string) => {
-    const version = await api.post(`/documents/${docOf(code).id}/versions`, { changeSummary });
-    for (const u of DEMO_USERS.filter((x) => x.signs)) {
-      const signer = await api.post(`/document-versions/${version.id}/signers`, { role: u.signs, org: u.affiliation, dept: u.department, title: u.jobTitle, name: u.name });
-      await api.post(`/signers/${signer.id}/sign`);
+  // 문서마다 작성자·검토자·승인자 명단(데모 사용자 프로필). 확정하면 그 버전에 고정된다.
+  const signersOf = async (code: string) => {
+    for (const u of DEMO_USERS.filter((x) => x.signs && (!x.docs || x.docs.includes(code)))) {
+      await api.post(`/documents/${docOf(code).id}/signers`, { role: u.signs, org: u.affiliation, dept: u.department, title: u.jobTitle, name: u.name });
     }
-    await api.post(`/document-versions/${version.id}/workflow`, { toState: "APPROVED", comment: changeSummary });
+  };
+  for (const d of docs.filter((x) => x.status !== "TAILORED_OUT")) await signersOf(d.documentTypeCode);
+  // 검토회의에서 문서를 확정한다(Ver 1.0)
+  const confirm = async (code: string, changeSummary: string) => {
+    await api.post(`/documents/${docOf(code).id}/versions`, { changeSummary });
   };
 
   // 1) 착수: SDP 확정
@@ -378,10 +424,10 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
   const cscId = new Map<string, string>(); // CSC 이름 → id
   const cscDevice = new Map<string, string>();
   let unitCount = 0;
-  for (const csci of DEMO_CSCIS) {
+  for (const csci of cscis) {
     await api.post(`/projects/${P}/devices`, { id: csci.id, name: csci.name, idCode: csci.code, ...(csci.parent ? { parentDeviceId: csci.parent } : {}) });
   }
-  for (const csci of DEMO_CSCIS) {
+  for (const csci of cscis) {
     for (const [name] of csci.cscs) {
       const csc = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSC", name });
       cscId.set(name, csc.id);
@@ -391,7 +437,7 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
   }
   await fillDoc("SSDD");
   await confirm("SSDD", "SFR 결과 반영, 신규 제정");
-  log(`SFR: CSCI ${DEMO_CSCIS.length}, CSC ${cscId.size}, SSDD Ver 1.0`);
+  log(`SFR: CSCI ${cscis.length}, CSC ${cscId.size}, SSDD Ver 1.0`);
 
   // 4) SSR: Use Case, SW 요구사항(상위 체계 요구사항·검증 방법) → SRS 확정 → 기준선
   const useCaseOf = new Map<string, string[]>();
@@ -409,7 +455,7 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
     reqId.set(r.key, created.id);
   };
   for (const r of SW_REQUIREMENTS) await createSw(r);
-  await saveTable("SRS", "2.3.1", "외부 인터페이스 요구목록", ["식별자명(식별자)", "대상체계 체계명", "연동관련항목", "사용자", "버전", "참조문서"], [
+  await saveTable("SRS", at("SRS", "SRS", "2.3.1"), "외부 인터페이스 요구목록", ["식별자명(식별자)", "대상체계 체계명", "연동관련항목", "사용자", "버전", "참조문서"], [
     [`레이다 표적 정보 수신(${reqId.get("R1")})`, "해안 감시 레이다", "표적 위치·속도", "운용자", "1.0", "ICD-RDR-001"],
     [`상급 체계 보고(${reqId.get("R7")})`, "상급 지휘통제체계", "표적 정보", "운용자", "1.0", "ICD-C2-001"],
   ]);
@@ -425,12 +471,12 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
       allocatedUnitIds: [cscId.get(r.csc)!],
     });
   }
-  await saveTable("IDD", "3.1.1.1.2", "외부 인터페이스 목록", ["식별자", "연동기능", "연동대상", "통신방법", "상호운용성수준", "프로토콜", "데이터요소"], [
+  await saveTable("IDD", at("IDD", "IDD", "3.1.1.1.2"), "외부 인터페이스 목록", ["식별자", "연동기능", "연동대상", "통신방법", "상호운용성수준", "프로토콜", "데이터요소"], [
     ["CSS-IEIR-001", "표적정보 수신", "해안 감시 레이다", "TCP/IP", "Level 2", "TCP", "표적 위치·속도"],
     ["CSS-IEIR-002", "영상표적 수신", "열상 감시 장비", "TCP/IP", "Level 2", "UDP", "표적 영상·방위"],
     ["CSS-IEIR-003", "상황 보고", "상급 지휘통제체계", "전술데이터링크", "Level 3", "Link-K", "전술 메시지"],
   ]);
-  await saveTable("IDD", "3.1.1.2.2", "내부 인터페이스 목록", ["식별자", "연동기능", "연동대상", "통신방법", "프로토콜", "데이터요소"], [
+  await saveTable("IDD", at("IDD", "IDD", "3.1.1.2.2"), "내부 인터페이스 목록", ["식별자", "연동기능", "연동대상", "통신방법", "프로토콜", "데이터요소"], [
     ["CSS-IIR-001", "궤적 전달", "위협 판단 CSC", "프로세스 간 통신", "내부 API", "융합 궤적"],
     ["CSS-IIR-002", "상황·경보 전달", "상황 표시 CSC", "TCP/IP", "TCP", "표적·경보 정보"],
     ["CSS-IIR-003", "운용 명령 전달", "운용 통제 CSC", "TCP/IP", "TCP", "운용 명령"],
@@ -444,7 +490,7 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
 
   // 6) 지금 — CDR 준비: CSU 등록, CSU 할당(2건은 아직 CSC에만), 요구사항 1건 수정·1건 추가. SDD는 다시 작성 중이다.
   const csuId = new Map<string, string>();
-  for (const csci of DEMO_CSCIS) {
+  for (const csci of cscis) {
     for (const [cscName, csus] of csci.cscs) {
       for (const name of csus as readonly string[]) {
         const unit = await api.post(`/projects/${P}/devices/${csci.id}/units`, { level: "CSU", name, parentUnitId: cscId.get(cscName) });
@@ -461,10 +507,12 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
   await api.patch(`/projects/${P}/requirements/${encodeURIComponent(reqId.get(ADDED_AFTER_PDR.key)!)}`, {
     designOverview: ADDED_AFTER_PDR.overview, designDecisions: ADDED_AFTER_PDR.decisions!.join("\n"), allocatedUnitIds: ADDED_AFTER_PDR.csus!.map((n) => csuId.get(n)!),
   });
+  for (const [id, info] of Object.entries(DEVICE_INFO)) await api.patch(`/projects/${P}/devices/${devId(id)}`, info);
+  for (const lib of EXTERNAL_LIBRARIES) await api.post(`/projects/${P}/external-libraries`, { ...lib, deviceIds: lib.deviceIds.map(devId) });
   await fillDoc("SCS");
   log(`CDR 준비: CSU ${csuId.size}, CSU 할당, 요구사항 수정 1·추가 1`);
 
-  // 7) TRR 준비: 시험 케이스(시험 전)와 STD 작성 중
+  // 7) TRR 준비: 시험 케이스(시험 전)와 시험 문서 작성 중(2022는 계획서·절차서, 결과서는 작성 전)
   let testCount = 0;
   for (const r of SW_REQUIREMENTS.filter((x) => x.test)) {
     const withSteps = r.test !== TEST_WITHOUT_STEPS;
@@ -482,23 +530,24 @@ export async function createDemoProject(api: DemoApi, options: DemoOptions = {})
     await api.post("/traceability-links", { requirementId: reqId.get(r.key), testId: test.id, deviceId: cscDevice.get(r.csc) });
     testCount += 1;
   }
-  await saveTable("STD", "3.5.1", "참가조직", ["구분", "참가조직", "주요 역할 및 책임"], [
+  await saveTable(planDoc, at(planDoc, "STD", "3.5.1"), "참가조직", ["구분", "참가조직", "주요 역할 및 책임"], [
     ["시험준비", "체계SW팀", "시험환경 구축, 시험자료 준비"], ["시험실시", "SW시험팀", "시험 수행 및 결과 기록"],
     ["시험실시", "해군 운용요원", "운용자 관점 시험 참관"], ["결과확인", "품질경영팀", "결과 검토 및 확인"],
   ]);
-  await saveTable("STD", "5.2", "시험 세부일정 및 장소", ["구분", "일정", "시험장소", "시작날짜", "완료날짜"], [
+  await saveTable(planDoc, at(planDoc, "STD", "5.2"), "시험 세부일정 및 장소", ["구분", "일정", "시험장소", "시작날짜", "완료날짜"], [
     ["소프트웨어 통합시험", "시험환경 구축", "개발실", "2027.03.22", "2027.03.26"], ["소프트웨어 통합시험", "통합시험 수행", "개발실", "2027.03.29", "2027.04.30"],
     ["신뢰성/보안성 시험", "신뢰성 시험", "시험실", "2027.05.03", "2027.05.14"], ["신뢰성/보안성 시험", "보안성 시험", "시험실", "2027.05.17", "2027.05.28"],
   ]);
-  await fillDoc("STD");
-  // 확정한 뒤 다시 고치고 있는 SDD와 처음 쓰는 STD·SCS는 작성 중, SPS·SIP·SIG는 작성 전(계획)이다.
-  await api.put(`/projects/${P}/documents`, ["SDD", "STD", "SCS"].map((documentTypeCode) => ({ documentTypeCode, status: "DRAFTING" })));
-  log(`TRR 준비: 시험 ${testCount}(시험 전), STD 작성 중`);
+  const drafting = version === MANUAL_2022 ? ["STP", "STD"] : ["STD"];
+  for (const code of drafting) await fillDoc(code);
+  // 확정한 뒤 다시 고치고 있는 SDD와 처음 쓰는 시험 문서·SCS는 작성 중, SPS·SIP·SIG(2022는 STR도)는 작성 전(계획)이다.
+  await api.put(`/projects/${P}/documents`, ["SDD", ...drafting, "SCS"].map((documentTypeCode) => ({ documentTypeCode, status: "DRAFTING" })));
+  log(`TRR 준비: 시험 ${testCount}(시험 전), ${drafting.join("·")} 작성 중`);
 
   await closeDiagramRenderer();
   const members = ((await api.get(`/projects/${P}/members`)) as unknown[]).length;
   return {
-    projectId: P, documents: docs.length, devices: DEMO_CSCIS.length, units: unitCount,
+    projectId: P, documents: docs.length, devices: cscis.length, units: unitCount,
     requirements: SYSTEM_REQUIREMENTS.length + SW_REQUIREMENTS.length + 1, tests: testCount, filledBlocks: filled, members, createdUsers,
   };
 }

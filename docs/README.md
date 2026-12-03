@@ -1,6 +1,6 @@
 # AutoDocsGen 문서 안내
 
-빠른 시작: `./start.sh`(또는 `./run-dev.sh`) → 브라우저 `http://localhost:3001` → `dev@autodocsgen.local` / `dev1234` → 데모가 필요하면 `cd server && npm run seed:demo`("해안감시체계 시연" 프로젝트, 매뉴얼 부록 C).
+빠른 시작: `./start.sh`(또는 `./run-dev.sh`) → 브라우저 `http://localhost:3001` → `dev@autodocsgen.local` / `dev1234` → 데모가 필요하면 `cd server && npm run seed:demo`("해안감시체계 시연(2024-6호)"·"(2022-6호)" 프로젝트, 매뉴얼 부록 C).
 
 문서는 종류별 폴더에 둔다.
 **지난 일·바뀐 결정·해결한 이슈는 `status/history.md`(버전별 요약은 `status/release-notes.md`)에만 적고, 나머지 문서에는 지금 상태만 적는다.**
@@ -19,6 +19,7 @@
 |---|---|
 | [manual/manual.md](manual/manual.md) · [PDF](manual/AutoDocsGen-사용자매뉴얼.pdf) | 사용자 매뉴얼. 데모 프로젝트는 부록 C, 도식(Mermaid) 작성 가이드는 부록 D |
 | [manual/windows-install.md](manual/windows-install.md) · [PDF](manual/AutoDocsGen-Windows-설치사용안내.pdf) | Windows 설치판 설치·사용 안내(설치 파일과 함께 배포) |
+| [manual/operations.md](manual/operations.md) | 운영 안내(관리자): 설치, 새 버전으로 올리기(마이그레이션), 백업·복구, 자동 다시 시작 |
 
 ## status — 현황 · 이력
 | 문서 | 내용 |
@@ -30,8 +31,10 @@
 ## rules — 규칙 · 분석 (양식 기준)
 | 문서 | 내용 |
 |---|---|
-| [rules/tailoring-rules.md](rules/tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검과 승인 게이트, 확인이 필요한 판단 |
+| [rules/tailoring-rules.md](rules/tailoring-rules.md) | 문서·절 단위 테일러링 규칙, 작성 규칙 점검, 확인이 필요한 판단 |
 | [rules/section-classification.md](rules/section-classification.md) · [.csv](rules/section-classification.csv) | 전 절 분류(필수·조건부·선택·구분용·자동)와 절별 내용 제한 |
+| [rules/manual-versions.md](rules/manual-versions.md) | 적용 규정(매뉴얼 2024-6호·2022-6호)의 차이와 도구의 처리 |
+| [rules/manual-2022-review.md](rules/manual-2022-review.md) | 2022-6호 서식 절 템플릿과 원본 목차 대조(스크립트가 만든다) |
 | [rules/standard-toc-review.md](rules/standard-toc-review.md) | 별첨1-2 기술문서 목록 22종과 표준 목차 대조 결과(스크립트가 만든다) |
 | [rules/identifier-rules.md](rules/identifier-rules.md) | 요구사항·설계·시험 식별자 규칙(형식, 백·십·일자리 번호 체계, 구성 연결, 일괄 재부여) |
 | [rules/shared-items.md](rules/shared-items.md) | 산출문서 간 공유 절과 공유 블록 후보 |

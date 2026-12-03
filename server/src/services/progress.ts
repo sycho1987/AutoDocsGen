@@ -53,7 +53,7 @@ export interface DocumentProgress {
   documentId: string;
   documentTypeCode: string;
   deviceName: string | null;
-  /** 문서 상태(PLANNED·DRAFTING·REVIEW·APPROVED·BASELINED·TAILORED_OUT) */
+  /** 문서 상태(PLANNED·DRAFTING·TAILORED_OUT) */
   status: string;
   /** 작성 대상인지(제외되었거나 다른 문서에 포함된 문서는 진도에 넣지 않는다) */
   applicable: boolean;
@@ -65,12 +65,10 @@ export interface DocumentProgress {
 export interface ProjectProgress {
   percent: number;
   documents: DocumentProgress[];
-  /** 작성 대상 문서 수와 그중 승인(기준선 포함)된 문서 수 */
+  /** 작성 대상 문서 수와 그중 버전을 한 번 이상 확정한 문서 수 */
   documentCount: number;
-  approvedCount: number;
+  confirmedCount: number;
 }
-
-const APPROVED = new Set(["APPROVED", "BASELINED"]);
 
 export async function loadProjectProgress(projectId: string, opts: { documentId?: string; withSections?: boolean } = {}): Promise<ProjectProgress> {
   const docs = (
@@ -154,5 +152,8 @@ export async function loadProjectProgress(projectId: string, opts: { documentId?
   }
   const targets = documents.filter((d) => d.applicable);
   const percent = targets.length === 0 ? 0 : Math.round(targets.reduce((sum, d) => sum + (d.percent ?? 0), 0) / targets.length);
-  return { percent, documents, documentCount: targets.length, approvedCount: targets.filter((d) => APPROVED.has(d.status)).length };
+  const confirmed = new Set(
+    (await pool.query(`SELECT DISTINCT dv.project_document_id AS id FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE pd.project_id = $1`, [projectId])).rows.map((r) => String(r.id))
+  );
+  return { percent, documents, documentCount: targets.length, confirmedCount: targets.filter((d) => confirmed.has(d.documentId)).length };
 }

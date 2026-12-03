@@ -135,7 +135,26 @@ def main():
     assert "mermaidSource" in diagram
     print("blocks OK (TEXT, TABLE, IMAGE, DIAGRAM preview)")
 
-    section("Document version + snapshot")
+    section("Signers (per document, fixed into the version at confirm)")
+    author = call(
+        "POST",
+        f"/api/v1/documents/{document_id}/signers",
+        {"role": "AUTHOR", "org": "국방과학연구소", "dept": "SW개발팀", "title": "책임연구원", "name": "홍길동"},
+        expect=201,
+    )
+    reviewer1 = call("POST", f"/api/v1/documents/{document_id}/signers", {"role": "REVIEWER", "name": "검토자1"}, expect=201)
+    reviewer2 = call("POST", f"/api/v1/documents/{document_id}/signers", {"role": "REVIEWER", "name": "검토자2"}, expect=201)
+    call("POST", f"/api/v1/documents/{document_id}/signers", {"role": "APPROVER", "name": "승인자"}, expect=201)
+    signers = call("GET", f"/api/v1/documents/{document_id}/signers", expect=200)
+    reviewer_rows = [s for s in signers if s["role"] == "REVIEWER"]
+    assert len(reviewer_rows) == 2 and reviewer_rows[0]["orderIndex"] < reviewer_rows[1]["orderIndex"]
+    call("PATCH", f"/api/v1/document-signers/{reviewer2['id']}", {"name": "검토자2(수정)"}, expect=200)
+    call("DELETE", f"/api/v1/document-signers/{reviewer1['id']}", expect=204)
+    signers = call("GET", f"/api/v1/documents/{document_id}/signers", expect=200)
+    assert len([s for s in signers if s["role"] == "REVIEWER"]) == 1
+    print("document signers OK: 1 author + 1 reviewer + 1 approver")
+
+    section("Document version + snapshot (no approval step)")
     version = call(
         "POST",
         f"/api/v1/documents/{document_id}/versions",
@@ -151,41 +170,14 @@ def main():
     auto_filled_count = sum(len(s["blocks"]) for s in detail["sections"])
     assert len(version_detail["snapshot"]) == auto_filled_count + 3
     doc_after_version = call("GET", f"/api/v1/projects/{project_id}/documents/{document_id}", expect=200)
-    assert doc_after_version["status"] == "REVIEW"
-    print("version", version["versionNo"], "snapshot rows:", len(version_detail["snapshot"]))
-
-    section("Review workflow (prototype: DRAFTING -> APPROVED only)")
-    wf = call("GET", f"/api/v1/document-versions/{version_id}/workflow", expect=200)
-    assert wf["state"] == "DRAFTING"
-    call("POST", f"/api/v1/document-versions/{version_id}/workflow", {"toState": "DRAFTING"}, expect=409)
-    call("POST", f"/api/v1/document-versions/{version_id}/workflow", {"toState": "APPROVED", "overrideReason": "스모크 테스트: 점검 오류 예외 승인"}, expect=201)
-    doc_final = call("GET", f"/api/v1/projects/{project_id}/documents/{document_id}", expect=200)
-    assert doc_final["status"] == "APPROVED"
-    print("workflow reached APPROVED, project_documents.status synced")
-
-    section("Flexible signers")
-    author = call(
-        "POST",
-        f"/api/v1/document-versions/{version_id}/signers",
-        {"role": "AUTHOR", "org": "국방과학연구소", "dept": "SW개발팀", "title": "책임연구원", "name": "홍길동"},
-        expect=201,
-    )
-    reviewer1 = call("POST", f"/api/v1/document-versions/{version_id}/signers", {"role": "REVIEWER", "name": "검토자1"}, expect=201)
-    reviewer2 = call("POST", f"/api/v1/document-versions/{version_id}/signers", {"role": "REVIEWER", "name": "검토자2"}, expect=201)
-    call("POST", f"/api/v1/document-versions/{version_id}/signers", {"role": "APPROVER", "name": "승인자"}, expect=201)
-    signers = call("GET", f"/api/v1/document-versions/{version_id}/signers", expect=200)
-    reviewer_rows = [s for s in signers if s["role"] == "REVIEWER"]
-    assert len(reviewer_rows) == 2 and reviewer_rows[0]["orderIndex"] < reviewer_rows[1]["orderIndex"]
-    print("registered 1 author + 2 reviewers + 1 approver (flexible cardinality)")
-
-    call("PATCH", f"/api/v1/signers/{reviewer2['id']}", {"name": "검토자2(수정)"}, expect=200)
-    call("POST", f"/api/v1/signers/{author['id']}/sign", expect=201)
-    call("POST", f"/api/v1/signers/{author['id']}/sign", expect=409)
-    print("duplicate sign correctly rejected")
-    call("DELETE", f"/api/v1/signers/{reviewer1['id']}", expect=204)
-    signers_after_delete = call("GET", f"/api/v1/document-versions/{version_id}/signers", expect=200)
-    assert len([s for s in signers_after_delete if s["role"] == "REVIEWER"]) == 1
-    print("signer delete OK")
+    assert doc_after_version["status"] == "DRAFTING"
+    fixed = call("GET", f"/api/v1/document-versions/{version_id}/signers", expect=200)
+    assert sorted(s["name"] for s in fixed) == sorted(s["name"] for s in signers)
+    # 버전에 고정된 명단은 문서 명단을 고쳐도 바뀌지 않는다
+    call("PATCH", f"/api/v1/document-signers/{author['id']}", {"name": "홍길동(이후 수정)"}, expect=200)
+    fixed_after = call("GET", f"/api/v1/document-versions/{version_id}/signers", expect=200)
+    assert any(s["name"] == "홍길동" for s in fixed_after)
+    print("version", version["versionNo"], "snapshot rows:", len(version_detail["snapshot"]), "signers fixed:", len(fixed))
 
     section("Traceability")
     suffix = uuid.uuid4().hex[:6].upper()
@@ -202,23 +194,6 @@ def main():
     gap_only = call("GET", f"/api/v1/projects/{project_id}/traceability-matrix?coverage=gap", expect=200)
     assert len(gap_only) == 1
     print("coverage gap detection OK")
-
-    section("Baseline (gate: APPROVED versions only)")
-    call("POST", f"/api/v1/projects/{project_id}/baselines", {"baselineType": "DEVELOPMENT", "documentVersionIds": [version_id]}, expect=201)
-    draft_version = call("POST", f"/api/v1/documents/{document_id}/versions", {"changeSummary": "두 번째 초안"}, expect=201)
-    err = call("POST", f"/api/v1/projects/{project_id}/baselines", {"baselineType": "FUNCTIONAL", "documentVersionIds": [draft_version["id"]]}, expect=409)
-    print("baseline gate correctly rejects non-APPROVED version:", err["detail"])
-
-    section("Change Requests")
-    cr = call("POST", f"/api/v1/projects/{project_id}/change-requests", {"controlClass": "CLASS2_TECHNICAL", "priority": "NORMAL", "title": "일정 수정"}, expect=201)
-    cr_no = cr["crNo"]
-    call("POST", f"/api/v1/change-requests/{cr_no}/detail-items", {"targetDocumentId": document_id, "sectionRef": "1.1", "beforeContent": "구", "afterContent": "신"}, expect=201)
-    call("PUT", f"/api/v1/change-requests/{cr_no}/impact-analysis", {"scheduleImpact": "1개월 지연"}, expect=200)
-    decision = call("POST", f"/api/v1/change-requests/{cr_no}/decisions", {"decision": "APPROVED"}, expect=201)
-    call("POST", f"/api/v1/decisions/{decision['id']}/opinions", {"memberId": me["id"], "opinion": "동의", "signed": True}, expect=201)
-    cr_after = call("GET", f"/api/v1/change-requests/{cr_no}", expect=200)
-    assert cr_after["status"] == "APPROVED"
-    print("CR", cr_no, "flow OK, status:", cr_after["status"])
 
     section("Artifacts")
     device_id = f"HDEV-SMK-{uuid.uuid4().hex[:6]}"

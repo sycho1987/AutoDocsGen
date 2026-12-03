@@ -9,7 +9,7 @@ ERD는 `db/schema.sql`의 키와 주요 열만, 화면 흐름은 `web/src/App.ts
 
 - 모든 화면은 로그인 뒤에 열린다.
   사용자 관리·감사 로그는 관리자에게만 보이는 **관리** 메뉴 안에 있다.
-- 프로젝트 홈은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)이고, 카드와 창은 모두 읽기 → 편집 → 저장/취소다.
+- 프로젝트 홈은 탭 7개(개요 / 일정 / 문서 / 구성·요구사항 / 형상 / 도식 / 설정)이고, 카드와 창은 모두 읽기 → 편집 → 저장/취소다.
 - 다른 화면으로 가는 버튼은 이름 끝에 →가 붙는다.
   되돌아가는 길은 주 메뉴의 **프로젝트 목록**과 요구사항 화면·편집기 제목 위의 **"프로젝트 홈"** 링크다.
 
@@ -23,20 +23,21 @@ ERD는 `db/schema.sql`의 키와 주요 열만, 화면 흐름은 `web/src/App.ts
 
 ![문서·절·블록·버전 ERD](architecture/erd-documents.png)
 
-### 2.2 구성·요구사항·추적성·형상변경
+### 2.2 구성·요구사항·추적성·탑재 SW
 CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계·시험은 추적 연결(`traceability_links`)로 잇는다.
 상위 요구사항은 `requirement_parents`, Use Case는 `use_cases`·`requirement_use_cases`, 검토회의 시점 스냅숏은 `requirement_baselines`다.
 번호 규칙은 `projects.id_rules`, CSCI 약어는 `devices.id_code`에 있다(`rules/identifier-rules.md`).
-형상 기준선(`baselines`)과 변경요청(`configuration_change_requests`)은 문서 버전에 걸리고, 지금은 API만 있다.
+탑재 SW 목록은 외부 라이브러리(`external_libraries`, 적용 디바이스 `external_library_devices`)와 디바이스별 산출 파일(`artifact_files`)이고, SPS 2장·SCS 4장 표와 별첨1-17 엑셀의 원천이다.
 프로젝트 일정(`project_schedule_items`)은 SDP 6장 간트·일정 표의 원천이다.
 `entity_origins`는 다른 서버에서 가져온 행의 출처 id다(`project-transfer.md`).
 
-![구성·요구사항·추적성·형상변경 ERD](architecture/erd-config-trace.png)
+![구성·요구사항·추적성 ERD](architecture/erd-config-trace.png)
 
-### 2.3 사용자·권한·검토·감사
-프로젝트 참여자(`project_members`)가 접근 통제의 기준이고, 검토·승인 상태(`review_workflow_states`)와 감사 로그(`audit_logs`)가 문서 버전과 사용자에 연결된다.
+### 2.3 사용자·권한·감사
+프로젝트 참여자(`project_members`)가 접근 통제의 기준이고, 감사 로그(`audit_logs`)가 사용자에 연결된다.
+승인 절차는 없고, 문서의 작성자·검토자·승인자 명단(`document_signers`)은 버전을 확정할 때 `document_version_signers`로 고정된다.
 
-![사용자·권한·검토·감사 ERD](architecture/erd-users-audit.png)
+![사용자·권한·감사 ERD](architecture/erd-users-audit.png)
 
 ## 3. 코드 구조의 경계
 규칙이 한 곳에만 있도록 나눈 경계다.
@@ -53,6 +54,7 @@ CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계
 | 자동 생성 표·도식 | `services/generators.ts`(규칙 등록) + `structureDiagrams.ts`·`hardwareDiagrams.ts`·`tableDiagrams.ts`·`scheduleDiagrams.ts` | 보호 규칙은 `services/generatedBlocks.ts` |
 | 절 내용 제한 | `services/sectionGuards.ts` | 블록 편집 라우트가 409로 거부 |
 | 문서 내보내기 모델 | `services/docExport/model.ts` → `docx.ts`·`hwpx.ts` | `export-office.md` |
+| 적용 규정(매뉴얼 판) | `services/manualVersions.ts`(규정별 문서 종류·장절번호 변환) + `seed-data/format-sections-2022.json`·`manual-2022-map.json`(`scripts/build_manual_2022.py`가 만든다) | 자동 생성 규칙은 2024 서식 번호로 적고 2022 프로젝트에서 바꿔 넣는다(`rules/manual-versions.md`) |
 | 식별자 규칙 | `services/identifiers.ts`(규칙·번호·점검·재부여) + `services/idRuleTables.ts`(문서 표) | 요구사항·설계·시험 항목의 생성·식별자 변경은 이 서비스를 거친다(`identifier-rules.md`) |
 | 프로젝트 이전 | `services/projectPackage/`(`spec.ts` 표 목록 + `export.ts` + `import.ts`) | 프로젝트에 속한 새 테이블은 `SPECS`에 넣는다(`project-transfer.md`) |
 | 웹: 도움말 | `web/src/help/`(상태·훅·패널·내용 분리) | |

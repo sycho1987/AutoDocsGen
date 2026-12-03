@@ -1,8 +1,10 @@
 import { QueryableClient } from "../db";
 import { loadParents } from "./requirementParents";
 import { DECISION_SECTIONS } from "./requirementSections";
+import { loadProjectControl } from "./programType";
 import { normalizeSpec } from "./testSpec";
 import { parseMethods } from "./verification";
+import { MANUAL_2022, manualVersionOf } from "./manualVersions";
 
 // 마일스톤(검토회의)별 준비도 점검: 요구사항·설계·시험 자료가 그 회의에서 확인하는 것을 갖추었는가.
 // 회의와 항목은 「무기체계 소프트웨어 개발 및 관리 매뉴얼」(개정안) 2장의 단계별 "산출물 검토시 고려할 사항" 가운데
@@ -10,6 +12,9 @@ import { parseMethods } from "./verification";
 //   SRR 체계요구사항검토회의 → SSRS   SFR 체계기능검토회의 → SSDD   SSR 소프트웨어요구사항검토회의 → SRS
 //   PDR 기본설계검토회의 → (개략) SDD   CDR 상세설계검토회의 → (상세) SDD   TRR 시험준비검토회의 → STD
 // 회의 날짜는 프로젝트 일정의 마일스톤 가운데 이름에 회의 약어(SRR 등)가 들어 있는 것에서 읽는다.
+// 유연 프로젝트(services/programType.ts)는 오류를 경고로 낮추고, 열지 않는 회의(skipped_milestones)는 빼고 돌려준다.
+// 2022-6호 프로젝트(services/manualVersions.ts)도 항목 번호는 같다(원안 본문과 대조). TRR 문서는 시험계획서(STP)·시험절차서(STD)이고,
+// SSR 6)은 2022-6호에서 판단 방법(데모·시험·분석·검사) 식별까지 요구한다.
 
 type Db = Pick<QueryableClient, "query">;
 
@@ -84,6 +89,11 @@ const filled = (v: string | null | undefined) => Boolean(v && v.trim());
 
 /** 프로젝트의 마일스톤별 준비도. */
 export async function loadMilestoneReadiness(db: Db, projectId: string): Promise<MilestoneReadiness[]> {
+  const control = await loadProjectControl(db, projectId);
+  const flexible = control.controlLevel === "FLEXIBLE";
+  const v2022 = (await manualVersionOf(db, projectId)) === MANUAL_2022;
+  const docsOf = (m: (typeof MILESTONES)[number]): readonly string[] => (v2022 && m.code === "TRR" ? ["STP", "STD"] : m.docs);
+  const ssr6 = v2022 ? `${BASIS.SSR_6}과 개발시험평가 시 만족여부 판단 방법(데모·시험·분석·검사) 식별(2022-6호)` : BASIS.SSR_6;
   const reqs = (
     await db.query(
       `SELECT id, category, device_id AS "deviceId", title, description, source, source_ref AS "sourceRef", verification_methods AS "verificationMethods",
@@ -129,10 +139,11 @@ export async function loadMilestoneReadiness(db: Db, projectId: string): Promise
 
   const out: MilestoneReadiness[] = [];
   for (const m of MILESTONES) {
+    if (control.skippedMilestones.includes(m.code)) continue;
     const findings: ReadinessFinding[] = [];
     const push = (code: string, severity: Severity, message: string, basis: string, items: string[], always = false) => {
       if (items.length === 0 && !always) return;
-      findings.push({ code, severity, message, basis, items: items.slice(0, MAX_ITEMS), count: items.length });
+      findings.push({ code, severity: flexible ? "warning" : severity, message, basis, items: items.slice(0, MAX_ITEMS), count: items.length });
     };
     if (m.code === "SRR") {
       push("SYSTEM_REQUIREMENT_NONE", "error", "체계 요구사항(담당 CSCI 없는 요구사항)이 하나도 없습니다.", BASIS.SRR_DOC, system.length ? [] : ["-"]);
@@ -146,7 +157,7 @@ export async function loadMilestoneReadiness(db: Db, projectId: string): Promise
     if (m.code === "SSR") {
       push("CSCI_WITHOUT_REQUIREMENT", "error", "SW 요구사항이 없는 CSCI", BASIS.SSR_7, devices.filter((d) => !software.some((r) => r.deviceId === d.id)).map((d) => d.name));
       if (system.length) push("PARENT_MISSING", "error", "상위 체계 요구사항을 정하지 않은 SW 요구사항", BASIS.SSR_22, software.filter((r) => !parents.get(r.id)?.length).map((r) => r.id));
-      push("VERIFICATION_MISSING", "error", "검증 방법을 정하지 않은 SW 요구사항(시험 가능한 수준인지 판단할 수 없음)", BASIS.SSR_6, software.filter((r) => methods(r).length === 0).map((r) => r.id));
+      push("VERIFICATION_MISSING", "error", "검증 방법을 정하지 않은 SW 요구사항(시험 가능한 수준인지 판단할 수 없음)", ssr6, software.filter((r) => methods(r).length === 0).map((r) => r.id));
       push("TEXT_MISSING", "warning", "본문을 적지 않은 SW 요구사항", BASIS.SSR_7, software.filter((r) => !filled(r.description)).map((r) => r.id));
       push("SYSTEM_UNALLOCATED", "warning", "SW 요구사항으로 분석되지 않은 체계 요구사항(하드웨어만 해당하면 무시)", BASIS.SSR_3, system.filter((r) => !children.get(r.id)?.length).map((r) => r.id));
     }
@@ -174,7 +185,7 @@ export async function loadMilestoneReadiness(db: Db, projectId: string): Promise
     }
     const date = schedule.find((s) => new RegExp(`(^|[^A-Za-z])${m.code}([^A-Za-z]|$)`, "i").test(s.name))?.date ?? null;
     const status = findings.some((f) => f.severity === "error") ? "blocked" : findings.length ? "warnings" : "ready";
-    out.push({ code: m.code, name: m.name, docs: m.docs, date, status, findings });
+    out.push({ code: m.code, name: m.name, docs: docsOf(m), date, status, findings });
   }
   return out;
 }

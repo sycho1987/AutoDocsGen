@@ -11,25 +11,22 @@ const SIGNER_ROLE_LABELS: Record<SignerRole, string> = {
 export type SignerDraft = { org: string; dept: string; title: string; name: string };
 const EMPTY_SIGNER: SignerDraft = { org: "", dept: "", title: "", name: "" };
 
+// 문서의 작성자·검토자·승인자 명단(문서마다 다르다). 버전을 확정하면 그때 명단이 그 버전에 고정된다.
+// 승인·서명 절차는 없다: 표지·경고 쪽 서명란에 이름이 들어가고, 일자는 인쇄본에 직접 적는다.
 export function SignerManagementPanel({
   signers,
   busy,
   onAdd,
   onDelete,
-  onSign,
   canManage = true,
-  canSign = true,
   members = [],
 }: {
   signers: DocumentVersionSigner[];
   busy: boolean;
   onAdd: (role: SignerRole, draft: SignerDraft) => void;
   onDelete: (signerId: string) => void;
-  onSign: (signerId: string) => void;
-  /** 서명자 명단을 관리(추가·삭제)할 수 있는 역할인지 */
+  /** 명단을 관리(추가·삭제)할 수 있는 역할인지(작성 권한) */
   canManage?: boolean;
-  /** 서명할 수 있는 역할인지 */
-  canSign?: boolean;
   /** 프로젝트 참여자 — 고르면 이름·소속·부서·직책/직급이 입력 칸에 채워진다(서명자 명단과 계정을 연결하지는 않는다) */
   members?: ProjectMember[];
 }) {
@@ -63,14 +60,7 @@ export function SignerManagementPanel({
                     {signer.org ? ` (${signer.org}${signer.dept ? ` ${signer.dept}` : ""})` : ""}
                   </span>
                   <div className="row gap-1">
-                    {signer.signedDate ? (
-                      <span className="hint">서명완료 ({signer.signedDate.slice(0, 10)})</span>
-                    ) : (
-                      <button className="btn btn-primary" disabled={busy || !canSign} onClick={() => onSign(signer.id)}>
-                        서명
-                      </button>
-                    )}
-                    <button className="btn btn-ghost" disabled={busy || !canManage} onClick={() => onDelete(signer.id)}>
+                    <button className="btn btn-ghost" disabled={busy || !canManage} aria-label={`${signer.name} 삭제`} onClick={() => onDelete(signer.id)}>
                       삭제
                     </button>
                   </div>

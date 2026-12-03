@@ -141,6 +141,14 @@ authRouter.patch("/me", requireAuth, asyncHandler(async (req, res) => {
   res.json(rows[0]);
 }));
 
+// 로그아웃: 토큰 버전을 올려 이 사용자에게 발급된 토큰을 모두 무효로 한다(브라우저에서 지우기만 하면 탈취된 토큰이 최대 8시간 유효하다).
+// 토큰마다 폐기 목록을 두지 않으므로 같은 계정으로 로그인한 다른 기기·창도 함께 로그아웃된다.
+authRouter.post("/logout", requireAuth, asyncHandler(async (req, res) => {
+  await pool.query(`UPDATE users SET token_version = token_version + 1 WHERE id = $1`, [req.user!.id]);
+  await auditReq(req, "LOGOUT", { targetType: "user", targetId: req.user!.id });
+  res.status(204).end();
+}));
+
 const ChangePassword = z.object({ currentPassword: z.string().min(1), newPassword: passwordSchema });
 
 // 본인 비밀번호 변경. 현재 비밀번호를 다시 확인한다.

@@ -3,6 +3,7 @@ import { pool } from "../db";
 import { asyncHandler, attachment, notFound, unprocessable } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
 import { loadMilestoneReadiness, MILESTONES } from "../services/milestoneReadiness";
+import { loadProjectControl } from "../services/programType";
 import { renderReviewDeck } from "../services/reviewSlides";
 import { SLIDE_THEMES, SlideTheme } from "../services/slides";
 
@@ -10,7 +11,8 @@ import { SLIDE_THEMES, SlideTheme } from "../services/slides";
 export const milestonesRouter = Router({ caseSensitive: true });
 
 milestonesRouter.get("/projects/:projectId/milestone-readiness", asyncHandler(async (req, res) => {
-  res.json({ milestones: await loadMilestoneReadiness(pool, req.params.projectId), catalog: MILESTONES });
+  const control = await loadProjectControl(pool, req.params.projectId);
+  res.json({ milestones: await loadMilestoneReadiness(pool, req.params.projectId), catalog: MILESTONES, controlLevel: control.controlLevel, skipped: control.skippedMilestones });
 }));
 
 // 검토회의 발표자료 초안(.pptx). theme=midnight|light, documents=true면 검토 대상 문서의 내용 요약 슬라이드를 붙인다.

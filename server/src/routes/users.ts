@@ -6,13 +6,14 @@ import { pool } from "../db";
 import { requireAdmin } from "../auth";
 import { asyncHandler, conflict, conflictOnUnique, notFound, parseBody, unprocessable, updateSet } from "../http";
 import { auditReq } from "../services/audit";
+import { USER_ROLES } from "../permissions";
 import { orNull, passwordSchema, profileFields } from "../schemas";
 
 // 사용자 관리는 관리자 전용이다(app.ts에서 requireAuth가 먼저 적용됨).
+// 역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(permissions.ts).
 export const usersRouter = Router({ caseSensitive: true });
 usersRouter.use(requireAdmin);
 
-const USER_ROLES = ["AUTHOR", "REVIEWER", "APPROVER", "COMMITTEE_MEMBER", "REQUESTER", "ADMIN"] as const;
 const USER_COLUMNS = `id, org_id AS "orgId", name, email, role, affiliation, department, job_title AS "jobTitle", active, must_change_password AS "mustChangePassword", locked_until AS "lockedUntil", created_at AS "createdAt"`;
 // 로그인 잠금 중인지(locked)는 잠금 시각이 아직 지나지 않았을 때만 true
 const toUser = (row: Record<string, unknown>) => ({
@@ -115,6 +116,8 @@ const ResetPassword = z.object({ password: passwordSchema.optional() });
 
 // 비밀번호 초기화: 지정하지 않으면 임시 비밀번호를 만들어 한 번만 돌려준다. 사용자는 다음 로그인에서 변경하도록 안내된다.
 usersRouter.post("/:userId/reset-password", asyncHandler(async (req, res) => {
+  // 자기 계정을 초기화하면 지금 로그인도 끊겨 임시 비밀번호를 받기 전에 로그아웃된다(비밀번호를 잃는다). 자기 비밀번호는 내 정보 수정에서 바꾼다.
+  if (req.params.userId === req.user!.id) throw conflict("자기 비밀번호는 초기화할 수 없습니다. 오른쪽 위 내 정보 수정에서 비밀번호를 바꾸세요.");
   const { password } = parseBody(ResetPassword, req.body ?? {});
   const temporaryPassword = password ?? crypto.randomBytes(9).toString("base64url");
   // 토큰 버전을 올려 이전 로그인을 모두 끊고, 로그인 잠금도 푼다.

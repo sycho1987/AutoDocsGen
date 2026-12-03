@@ -48,7 +48,7 @@ cd server && npm install && cd ../web && npm install && cd ..
 # 2) DB 준비 — PostgreSQL을 쓰는 경우
 psql postgres -f db/bootstrap.sql    # 로컬 개발용 역할/DB 생성(비밀번호는 운영에서 반드시 변경)
 cp server/.env.example server/.env   # DATABASE_URL의 비밀번호를 bootstrap.sql과 맞춤
-psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기존 DB는 db/migrations/*.sql을 순서대로 적용
+(cd server && npm run migrate)       # 빈 DB면 스키마를 만들고, 기존 DB면 남은 마이그레이션을 적용(먼저 백업)
 (cd server && npm run seed)          # 문서 양식·규칙 시드
 
 # 3) 빌드 후 실행 (웹을 서버가 함께 서빙, http://localhost:3001)
@@ -62,9 +62,9 @@ psql "$(grep ^DATABASE_URL server/.env | cut -d= -f2-)" -f db/schema.sql   # 기
 
 ### 데모 프로젝트
 
-서버를 켠 상태에서 데모 프로젝트 "해안감시체계 시연"을 만들 수 있습니다.
+서버를 켠 상태에서 데모 프로젝트 "해안감시체계 시연(2024-6호)"과 "해안감시체계 시연(2022-6호)"을 만들 수 있습니다(적용 규정마다 하나씩, 2022-6호는 시험 문서가 STP·STD·STR 3종).
 검토회의 흐름대로 진행된 가상의 사업(SRR·SFR·SSR·PDR을 마치고 CDR 준비 중)으로, 회의마다 확정·승인한 문서와 요구사항 기준선, 작성 중인 문서, 회의마다 다른 준비도를 볼 수 있습니다.
-**역할별 데모 사용자 6명**(작성자·검토자·승인자·위원·요청자)이 참여자로 등록됩니다(비밀번호 `demo-pass-1234`, 목록은 명령 출력과 매뉴얼 부록 C).
+**데모 사용자 4명**(작성 1·보기 3, 문서 명단의 작성자·검토자·승인자)이 두 프로젝트의 참여자로 등록됩니다(비밀번호 `demo-pass-1234`, 목록은 명령 출력과 매뉴얼 부록 C).
 
 ```bash
 cd server && npm run seed:demo
@@ -73,6 +73,7 @@ cd server && npm run seed:demo
 ## 테스트
 
 ```bash
+./verify.sh                           # 아래 전부(타입 검사·lint·KRDS·서버 시험·e2e)를 한 번에 돌리고 결과 표를 보여 준다(--quick: e2e 제외)
 cd server && npm test                 # Vitest: 임시 PostgreSQL DB와 임시 SQLite에서 차례로(하나만: npm run test:pg / test:sqlite)
 cd web && npm run test:e2e            # Playwright: PostgreSQL·SQLite 서버에서 같은 화면 흐름(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
 python3 server/scripts/smoke_test.py  # 실행 중인 서버 대상 스모크 테스트

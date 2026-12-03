@@ -14,10 +14,14 @@ CREATE TABLE projects (
   id             TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
   name           TEXT NOT NULL,
   model_no       TEXT,
-  manual_version TEXT NOT NULL DEFAULT '2024-12-26',
+  manual_version TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(services/manualVersions.ts: '2024-12-26' 2024-6호, '2022-12-02' 2022-6호), 만들 때만 정한다
   managing_org   TEXT,
   device_abbr    TEXT,
   system_version TEXT,
+  program_type   TEXT NOT NULL DEFAULT 'SYSTEM_DEV' CHECK (program_type IN ('SYSTEM_DEV','PERFORMANCE_UPGRADE','EXPLORATORY_DEV','CORE_TECH','CORE_SW','PARTS_LOCALIZATION','BASIC_RESEARCH','FUTURE_CHALLENGE')),
+  control_level  TEXT NOT NULL DEFAULT 'STRICT' CHECK (control_level IN ('STRICT','FLEXIBLE')),
+  control_level_reason TEXT,
+  skipped_milestones TEXT,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT (now()),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
@@ -68,6 +72,7 @@ CREATE TABLE document_type_templates (
 
 CREATE TABLE section_templates (
   id                        TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  manual_version            TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(매뉴얼 판, services/manualVersions.ts). 같은 문서·장절번호라도 규정마다 다른 절이다
   document_type_code        TEXT NOT NULL REFERENCES document_type_templates(code) ON DELETE CASCADE,
   parent_section_id         TEXT REFERENCES section_templates(id) ON DELETE CASCADE,
   chapter_no                TEXT NOT NULL,
@@ -82,9 +87,9 @@ CREATE TABLE section_templates (
   content_flexible          BOOLEAN NOT NULL DEFAULT 0,
   content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
   rule_note                 TEXT,
-  sample_content            TEXT, -- JSONB 대응(JSON 텍스트로 저장 — db-sqlite.ts가 읽고 쓸 때 자동 직렬화/역직렬화)
-  UNIQUE (document_type_code, chapter_no)
+  sample_content            TEXT -- JSONB 대응(JSON 텍스트로 저장 — db-sqlite.ts가 읽고 쓸 때 자동 직렬화/역직렬화)
 );
+CREATE UNIQUE INDEX section_templates_version_chapter_uq ON section_templates (manual_version, document_type_code, chapter_no);
 
 -- =========================================================
 -- B. 프로젝트(계속) / 문서
@@ -152,6 +157,7 @@ CREATE TABLE devices (
   name        TEXT NOT NULL,
   drawing_no  TEXT,
   part_no     TEXT,
+  purpose     TEXT,
   id_code     TEXT, -- 식별자에 쓰는 CSCI 약어(예: SRV). NULL이면 장비 식별자에서 만든다
   parent_device_id TEXT REFERENCES devices(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT (now())
@@ -172,42 +178,55 @@ CREATE TABLE software_units (
   )
 );
 
+-- 외부 라이브러리(직접 개발하지 않은 SW: 상용·공개·기규격 재사용/재활용·관급·기타). 별첨1-15 외부 라이브러리 목록, 별첨1-17 체계 탑재 SW 목록.
+-- 적용 디바이스는 여러 개(external_library_devices). device_id는 쓰지 않는다(예전 정의). services/installedSoftware.ts
 CREATE TABLE external_libraries (
   id           TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
   device_id    TEXT REFERENCES devices(id) ON DELETE SET NULL,
   name         TEXT NOT NULL,
   version      TEXT,
   library_type TEXT NOT NULL CHECK (library_type IN ('COMMERCIAL','OPEN_SOURCE','REUSE_SPEC','REUSE_ASSET','GOVERNMENT_FURNISHED','OTHER')),
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT (now())
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT (now()),
+  project_id   TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  code         TEXT,            -- 식별자(파일 목록의 "SW 구분"에 쓴다), 프로젝트 안에서 유일
+  manufacturer TEXT,            -- SW 제조사
+  origin       TEXT CHECK (origin IS NULL OR origin IN ('DOMESTIC','FOREIGN')), -- 외산구분
+  sw_kind      TEXT CHECK (sw_kind IS NULL OR sw_kind IN ('OS','MIDDLEWARE','DBMS','LIBRARY','APPLICATION','OTHER')), -- SW종류
+  language     TEXT,            -- 개발언어
+  loc          INT,             -- 개발규모(LOC)
+  supplier     TEXT,            -- SW 공급업체
+  supply_form  TEXT,            -- SW 공급형태
+  license      TEXT,            -- 라이선스(공개 SW)
+  notes        TEXT
+);
+CREATE UNIQUE INDEX uq_external_libraries_code ON external_libraries(project_id, code);
+
+CREATE TABLE external_library_devices (
+  id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  library_id  TEXT NOT NULL REFERENCES external_libraries(id) ON DELETE CASCADE,
+  device_id   TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  UNIQUE (library_id, device_id)
 );
 
+-- 산출 파일 목록(SPS 2.1 실행 파일, 2.2 프로젝트·원본 파일, 2.3 기타 파일). 디바이스(CSCI)마다.
 CREATE TABLE artifact_files (
-  id         TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  device_id  TEXT REFERENCES devices(id) ON DELETE SET NULL,
-  filename   TEXT NOT NULL,
-  version    TEXT,
-  checksum   TEXT,
-  loc        INT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT (now())
+  id          TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  device_id   TEXT REFERENCES devices(id) ON DELETE CASCADE,
+  filename    TEXT NOT NULL,
+  version     TEXT,
+  checksum    TEXT,
+  loc         INT,              -- 라인수
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT (now()),
+  kind        TEXT NOT NULL DEFAULT 'EXECUTABLE' CHECK (kind IN ('EXECUTABLE','PROJECT','SOURCE','OTHER')),
+  seq         INT,              -- 순번
+  size_bytes  INTEGER,           -- 크기(Byte)
+  file_date   TEXT,             -- 수정일·생성일자(양식대로 적은 글자)
+  sw_part_no  TEXT,             -- SW 부품번호(실행 파일)
+  description TEXT,             -- 기능 설명
+  sw_category TEXT,             -- SW 구분: "개발" 또는 외부 라이브러리 식별자
+  notes       TEXT              -- 비고(기타 파일)
 );
-
-CREATE TABLE classification_identifiers (
-  id         TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  device_id  TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  region1    TEXT,
-  region2    TEXT,
-  region3    TEXT,
-  region4    TEXT
-);
-
-CREATE TABLE software_catalog_items (
-  id                   TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  project_id           TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  device_id            TEXT REFERENCES devices(id),
-  external_library_id  TEXT REFERENCES external_libraries(id),
-  notes                TEXT,
-  created_at           TIMESTAMPTZ NOT NULL DEFAULT (now())
-);
+CREATE INDEX idx_artifact_files_device ON artifact_files(device_id, kind, seq);
 
 -- =========================================================
 -- C. 콘텐츠 · 버전 관리
@@ -250,7 +269,6 @@ CREATE TABLE document_versions (
   revision_date         DATE NOT NULL DEFAULT (current_date),
   change_summary        TEXT,
   related_basis         TEXT,
-  status                TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','IN_REVIEW','APPROVED','BASELINED')),
   created_at            TIMESTAMPTZ NOT NULL DEFAULT (now()),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT (now()),
   UNIQUE (project_document_id, version_no)
@@ -278,93 +296,22 @@ CREATE TABLE document_version_signers (
   dept                  TEXT,
   title                 TEXT,
   name                  TEXT NOT NULL,
-  signed_date           DATE,
   created_at            TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
 CREATE INDEX idx_document_version_signers_version ON document_version_signers(document_version_id);
 
--- =========================================================
--- D. 형상관리 · 형상변경(CR)
--- =========================================================
-
-CREATE TABLE baselines (
-  id              TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  project_id      TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  baseline_type   TEXT NOT NULL CHECK (baseline_type IN ('FUNCTIONAL','DEVELOPMENT','PRODUCT')),
-  approved_date   DATE,
-  approving_body  TEXT,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT (now()),
-  UNIQUE (project_id, baseline_type)
+CREATE TABLE document_signers (
+  id                    TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  project_document_id   TEXT NOT NULL REFERENCES project_documents(id) ON DELETE CASCADE,
+  role                  TEXT NOT NULL CHECK (role IN ('AUTHOR','REVIEWER','APPROVER')),
+  order_index           INT NOT NULL DEFAULT 0,
+  org                   TEXT,
+  dept                  TEXT,
+  title                 TEXT,
+  name                  TEXT NOT NULL,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
-
-CREATE TABLE baseline_document_versions (
-  baseline_id           TEXT NOT NULL REFERENCES baselines(id) ON DELETE CASCADE,
-  document_version_id   TEXT NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
-  PRIMARY KEY (baseline_id, document_version_id)
-);
-
-CREATE TABLE configuration_change_requests (
-  cr_no             TEXT PRIMARY KEY,
-  project_id        TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  category          TEXT,
-  request_date      DATE NOT NULL DEFAULT (current_date),
-  requesting_org_id TEXT REFERENCES organizations(id),
-  requester_id      TEXT REFERENCES users(id),
-  control_class     TEXT NOT NULL CHECK (control_class IN ('CLASS1_TECHNICAL','CLASS2_TECHNICAL','SPEC_RELAXATION','EXEMPTION')),
-  priority          TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('URGENT','NORMAL')),
-  title             TEXT NOT NULL,
-  purpose           TEXT,
-  reason            TEXT,
-  status            TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED','UNDER_REVIEW','DELIBERATED','APPROVED','CONDITIONAL','REJECTED','REFLECTED')),
-  approver_id       TEXT REFERENCES users(id),
-  approved_date     DATE,
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT (now()),
-  updated_at        TIMESTAMPTZ NOT NULL DEFAULT (now())
-);
-CREATE TRIGGER trg_cr_updated_at AFTER UPDATE ON configuration_change_requests
-BEGIN
-  UPDATE configuration_change_requests SET updated_at = now() WHERE cr_no = NEW.cr_no;
-END;
-
-CREATE TABLE change_detail_items (
-  id                  TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  cr_no               TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  target_document_id  TEXT NOT NULL REFERENCES project_documents(id) ON DELETE CASCADE,
-  section_ref         TEXT,
-  before_content      TEXT,
-  after_content       TEXT
-);
-
-CREATE TABLE change_impact_analyses (
-  id                  TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  cr_no               TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  analyst_id          TEXT REFERENCES users(id),
-  performance_impact  TEXT,
-  cost_impact         TEXT,
-  schedule_impact     TEXT,
-  logistics_impact    TEXT,
-  other_impact        TEXT,
-  overall_opinion     TEXT,
-  conclusion          TEXT,
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT (now())
-);
-
-CREATE TABLE control_board_decisions (
-  id             TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  cr_no          TEXT NOT NULL REFERENCES configuration_change_requests(cr_no) ON DELETE CASCADE,
-  meeting_date   DATE,
-  decision       TEXT NOT NULL CHECK (decision IN ('APPROVED','CONDITIONAL','REJECTED')),
-  decision_note  TEXT,
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT (now())
-);
-
-CREATE TABLE committee_opinions (
-  id           TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  decision_id  TEXT NOT NULL REFERENCES control_board_decisions(id) ON DELETE CASCADE,
-  member_id    TEXT NOT NULL REFERENCES users(id),
-  opinion      TEXT,
-  signed       BOOLEAN NOT NULL DEFAULT 0
-);
+CREATE INDEX idx_document_signers_document ON document_signers(project_document_id);
 
 -- =========================================================
 -- E. 추적성 (요구사항 · 설계 · 시험)
@@ -472,21 +419,6 @@ CREATE TABLE traceability_links (
 );
 
 -- =========================================================
--- G. 검토 · 승인
--- =========================================================
-
-CREATE TABLE review_workflow_states (
-  id               TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
-  entity_type      TEXT NOT NULL CHECK (entity_type IN ('DOCUMENT_VERSION','CR')),
-  entity_id        TEXT NOT NULL,
-  state            TEXT NOT NULL CHECK (state IN ('DRAFTING','REVIEW_REQUESTED','AGENCY_REVIEW','REVIEW_MEETING','RESULT_REFLECTED','APPROVED','NOTIFIED')),
-  transitioned_by  TEXT REFERENCES users(id),
-  transitioned_at  TIMESTAMPTZ NOT NULL DEFAULT (now()),
-  comment          TEXT
-);
-CREATE INDEX idx_review_workflow_entity ON review_workflow_states(entity_type, entity_id);
-
--- =========================================================
 -- 조회 성능을 위한 인덱스
 -- =========================================================
 
@@ -496,7 +428,6 @@ CREATE INDEX idx_content_blocks_owner_project ON content_blocks(owner_project_id
 CREATE INDEX idx_content_blocks_owner_section ON content_blocks(owner_section_id);
 CREATE INDEX idx_content_block_revisions_block ON content_block_revisions(block_id);
 CREATE INDEX idx_document_versions_project_document ON document_versions(project_document_id);
-CREATE INDEX idx_configuration_change_requests_project ON configuration_change_requests(project_id);
 CREATE INDEX idx_requirement_items_project ON requirement_items(project_id);
 CREATE INDEX idx_design_items_project ON design_items(project_id);
 CREATE INDEX idx_test_cases_project ON test_cases(project_id);

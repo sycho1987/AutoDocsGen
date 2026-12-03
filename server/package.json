@@ -1,6 +1,6 @@
 {
   "name": "autodocsgen-server",
-  "version": "0.9.2",
+  "version": "0.13.1",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -12,7 +12,10 @@
     "test:pg": "vitest run --mode pg",
     "test:sqlite": "vitest run --mode sqlite",
     "smoke": "python3 scripts/smoke_test.py",
-    "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts"
+    "seed:demo": "ts-node --transpile-only scripts/seed_demo_project.ts",
+    "migrate": "ts-node --transpile-only src/migrate.ts",
+    "backup": "ts-node --transpile-only src/backupCli.ts backup",
+    "restore": "ts-node --transpile-only src/backupCli.ts restore"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
@@ -32,7 +35,7 @@
     "pg": "^8.12.0",
     "pptxgenjs": "4.0.1",
     "puppeteer-core": "^25.12.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

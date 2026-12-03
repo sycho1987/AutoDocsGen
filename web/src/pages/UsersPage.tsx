@@ -3,7 +3,9 @@ import { Navigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { ManagedUser, UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
-import { MIN_PASSWORD_LENGTH } from "../components/ChangePasswordModal";
+import { ChangePasswordModal, MIN_PASSWORD_LENGTH } from "../components/ChangePasswordModal";
+import { KrdsPasswordField } from "../components/KrdsField";
+import { Modal } from "../components/Modal";
 import { usersHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { RolePermissionTable } from "../components/RolePermissionTable";
@@ -12,13 +14,16 @@ import { usePageActions } from "../lib/usePageActions";
 
 
 // 사용자 관리(관리자 전용): 추가, 이름·이메일·역할 수정, 비활성화/활성화, 비밀번호 초기화.
-// 삭제 대신 비활성화를 쓴다 — 작성 이력과 서명 기록의 사용자를 지키기 위해서다.
+// 삭제 대신 비활성화를 쓴다 — 작성 이력과 감사 기록의 사용자를 지키기 위해서다.
 export function UsersPage() {
   const { user: me } = useAuth();
   useHelp(usersHelp);
   const { busy, notice, setNotice, run } = usePageActions();
   const [users, setUsers] = useState<ManagedUser[] | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string; email: string; affiliation: string; department: string; jobTitle: string } | null>(null);
+  const [selfEditing, setSelfEditing] = useState(false);
+  // 비밀번호 초기화 창: 관리자가 임시 비밀번호를 정하거나(8자 이상) 비워 두면 서버가 만든다.
+  const [resetting, setResetting] = useState<{ user: ManagedUser; password: string; touched: boolean } | null>(null);
   const [draft, setDraft] = useState({ name: "", email: "", role: "AUTHOR" as UserRole, password: "", affiliation: "", department: "", jobTitle: "" });
 
   async function reload() {
@@ -50,12 +55,22 @@ export function UsersPage() {
     });
   }
 
-  function resetPassword(u: ManagedUser) {
-    if (!window.confirm(`'${u.name}'의 비밀번호를 초기화할까요?\n임시 비밀번호가 만들어지고, 현재 비밀번호는 쓸 수 없게 됩니다.`)) return;
+  const resetTooShort = !!resetting && resetting.password.length > 0 && resetting.password.length < MIN_PASSWORD_LENGTH;
+
+  function resetPassword() {
+    if (!resetting) return;
+    if (resetTooShort) return setResetting({ ...resetting, touched: true });
+    const { user: u, password } = resetting;
     return run(async () => {
-      const { temporaryPassword } = await api.post<{ temporaryPassword: string }>(`/users/${u.id}/reset-password`, {});
-      await reload();
-      setNotice(`임시 비밀번호: ${temporaryPassword}  (지금 한 번만 보입니다. ${u.name}에게 전달하세요. 로그인 후 바꾸도록 안내됩니다.)`);
+      const { temporaryPassword } = await api.post<{ temporaryPassword: string }>(`/users/${u.id}/reset-password`, password ? { password } : {});
+      setResetting(null);
+      // 임시 비밀번호는 다시 볼 수 없으므로 목록 새로고침이 실패해도 보이게 둔다.
+      await reload().catch(() => undefined);
+      setNotice(
+        password
+          ? `${u.name}의 비밀번호를 정한 임시 비밀번호로 초기화했습니다. ${u.name}에게 전달하세요. 로그인 후 바꾸도록 안내됩니다.`
+          : `임시 비밀번호: ${temporaryPassword}  (지금 한 번만 보입니다. ${u.name}에게 전달하세요. 로그인 후 바꾸도록 안내됩니다.)`
+      );
     });
   }
 
@@ -174,9 +189,16 @@ export function UsersPage() {
                         잠금 해제
                       </button>
                     )}
-                    <button className="btn btn-ghost" disabled={busy} aria-label={`${u.email} 비밀번호 초기화`} onClick={() => resetPassword(u)}>
-                      비밀번호 초기화
-                    </button>
+                    {/* 자기 계정은 초기화하지 않는다(로그인이 끊겨 임시 비밀번호를 잃는다). 내 정보 수정 창에서 바꾼다. */}
+                    {u.id === me?.id ? (
+                      <button className="btn btn-secondary" disabled={busy} onClick={() => setSelfEditing(true)}>
+                        내 정보 수정
+                      </button>
+                    ) : (
+                      <button className="btn btn-ghost" disabled={busy} aria-label={`${u.email} 비밀번호 초기화`} onClick={() => setResetting({ user: u, password: "", touched: false })}>
+                        비밀번호 초기화
+                      </button>
+                    )}
                     <button className={`btn btn-ghost${u.active ? " text-danger" : ""}`} disabled={busy} aria-label={`${u.email} ${u.active ? "비활성화" : "활성화"}`} onClick={() => toggleActive(u)}>
                       {u.active ? "비활성화" : "활성화"}
                     </button>
@@ -217,13 +239,56 @@ export function UsersPage() {
           <input className="input flex-1" placeholder="부서 (예: 사업관리팀)" aria-label="새 사용자 부서" value={draft.department} onChange={(e) => setDraft({ ...draft, department: e.target.value })} />
           <input className="input flex-1" placeholder="직책/직급 (예: 책임연구원)" aria-label="새 사용자 직책/직급" value={draft.jobTitle} onChange={(e) => setDraft({ ...draft, jobTitle: e.target.value })} />
         </div>
-        <span className="hint">소속·부서·직책/직급은 문서 서명란(작성자·검토자·승인자)에 쓰입니다. 나중에 사용자 본인도 "내 계정"에서 고칠 수 있습니다.</span>
+        <span className="hint">소속·부서·직책/직급은 문서 서명란(작성자·검토자·승인자)에 쓰입니다. 나중에 사용자 본인도 오른쪽 위 "내 정보 수정"에서 고칠 수 있습니다.</span>
         {draftProblem && <span className="hint text-danger">{draftProblem}</span>}
         <span className="hint">
           연속 5회 로그인에 실패하면 15분간 잠깁니다(관리자가 바로 풀 수 있고, 비밀번호 초기화도 잠금을 풉니다). 비밀번호를 바꾸거나 초기화하면 기존 로그인이 모두 끊깁니다.
         </span>
         <RolePermissionTable />
       </div>
+
+      {selfEditing && (
+        <ChangePasswordModal
+          onClose={() => {
+            setSelfEditing(false);
+            void reload().catch(() => undefined); // 바꾼 이름·소속을 목록에 반영
+          }}
+        />
+      )}
+
+      {resetting && (
+        <Modal title="비밀번호 초기화" onClose={() => setResetting(null)} panelStyle={{ width: "min(48rem, 92vw)", height: "auto" }}>
+          <form
+            className="krds-scope stack"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void resetPassword();
+            }}
+          >
+            <p>
+              <strong>{resetting.user.name}</strong>({resetting.user.email})의 현재 비밀번호는 쓸 수 없게 되고, 기존 로그인은 모두 끊깁니다. 로그인 잠금도 함께 풀립니다.
+            </p>
+            <KrdsPasswordField
+              label="임시 비밀번호"
+              requiredMark={false}
+              autoComplete="new-password"
+              hint={`비워 두면 자동으로 만들어 한 번만 보여 줍니다. 직접 정하면 ${MIN_PASSWORD_LENGTH}자 이상.`}
+              value={resetting.password}
+              onChange={(e) => setResetting({ ...resetting, password: e.target.value })}
+              error={resetting.touched && resetTooShort ? `${MIN_PASSWORD_LENGTH}자 이상 입력하거나 비워 두세요.` : undefined}
+            />
+            <div className="row">
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                초기화
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setResetting(null)}>
+                취소
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

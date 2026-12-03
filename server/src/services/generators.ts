@@ -1,7 +1,9 @@
 import { pool } from "../db";
-import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock } from "./generatedBlocks";
+import { GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock, versionOfDoc } from "./generatedBlocks";
+import { allDocsFor, canonicalDocOf, chapterIn } from "./manualVersions";
 import { hardwareGenerators } from "./hardwareDiagrams";
 import { idRuleGenerators } from "./idRuleTables";
+import { installedSoftwareGenerators } from "./installedSoftware";
 import { scheduleGenerators } from "./scheduleDiagrams";
 import { structureGenerators } from "./structureDiagrams";
 import { tableGenerators } from "./tableDiagrams";
@@ -13,7 +15,7 @@ import { regenerateRequirementBlock } from "./requirementDocs";
 //  - 장비/CSC/CSU가 바뀔 때: trigger=structure 규칙
 //  - 원천 표를 저장할 때: 그 표를 근거로 하는 trigger=table 규칙
 //  - 사용자가 "다시 생성"을 누를 때: 그 블록의 kind 규칙(force)
-export const GENERATORS: GeneratorDef[] = [...structureGenerators, ...hardwareGenerators, ...tableGenerators, ...scheduleGenerators, ...idRuleGenerators];
+export const GENERATORS: GeneratorDef[] = [...structureGenerators, ...hardwareGenerators, ...tableGenerators, ...scheduleGenerators, ...idRuleGenerators, ...installedSoftwareGenerators];
 
 /** 문서에 규칙을 실행한다. 규칙 하나가 실패해도 다른 규칙과 호출한 요청은 계속한다(개별 실패는 로그만 남김). */
 export async function runGenerators(
@@ -22,11 +24,14 @@ export async function runGenerators(
   opts: { trigger?: GeneratorDef["trigger"]; kinds?: string[]; sourceChapterNo?: string; force?: boolean; blockId?: string } = {}
 ): Promise<number> {
   let written = 0;
+  const version = await versionOfDoc(db, doc);
+  const canonical = canonicalDocOf(version, doc.documentTypeCode);
   for (const def of GENERATORS) {
-    if (def.docType !== doc.documentTypeCode) continue;
+    if (def.docType !== canonical) continue;
     if (opts.trigger && def.trigger !== opts.trigger) continue;
     if (opts.kinds && !opts.kinds.includes(def.kind)) continue;
-    if (opts.sourceChapterNo && def.sourceChapterNo !== opts.sourceChapterNo) continue;
+    // 원천 표의 절은 이 문서의 번호로 비교한다(2022-6호 서식은 번호가 다르다).
+    if (opts.sourceChapterNo && (!def.sourceChapterNo || chapterIn(version, doc.documentTypeCode, def.docType, def.sourceChapterNo) !== opts.sourceChapterNo)) continue;
     try {
       if (await upsertGeneratedBlock(db, doc, def, { force: opts.force, blockId: opts.blockId })) written += 1;
     } catch (err) {
@@ -42,7 +47,7 @@ const DOC_COLUMNS = `pd.id, pd.project_id AS "projectId", pd.document_type_code 
 /** 장비/CSC/CSU 구성이 바뀌었을 때 프로젝트 문서의 구성 기반 자동 생성물을 갱신한다. 실패해도 호출한 요청은 막지 않는다. */
 export async function refreshStructureBlocks(projectId: string): Promise<void> {
   try {
-    const docTypes = [...new Set(GENERATORS.filter((g) => g.trigger === "structure").map((g) => g.docType))];
+    const docTypes = allDocsFor([...new Set(GENERATORS.filter((g) => g.trigger === "structure").map((g) => g.docType))]);
     const docs = (
       await pool.query(
         `SELECT ${DOC_COLUMNS} FROM project_documents pd
@@ -56,6 +61,7 @@ export async function refreshStructureBlocks(projectId: string): Promise<void> {
       await runGenerators(pool, doc, { trigger: "structure" });
     }
     await refreshIdRuleBlocks(projectId); // CSCI 목록·약어가 식별자 형식 표에 들어간다
+    await refreshSoftwareBlocks(projectId); // 디바이스 이름·식별자와 삭제가 탑재 SW 표(SPS 2.x·SCS 4장)에 들어간다
   } catch (err) {
     console.warn("[generated] 구성 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
   }
@@ -65,11 +71,23 @@ export async function refreshStructureBlocks(projectId: string): Promise<void> {
 export async function refreshIdRuleBlocks(projectId: string): Promise<void> {
   try {
     const docs = (
-      await pool.query(`SELECT ${DOC_COLUMNS} FROM project_documents pd WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD')`, [projectId])
+      await pool.query(`SELECT ${DOC_COLUMNS} FROM project_documents pd WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD','STP','STR')`, [projectId])
     ).rows as GeneratedDoc[];
     for (const doc of docs) await runGenerators(pool, doc, { trigger: "idrules" });
   } catch (err) {
     console.warn("[generated] 식별자 규칙 표 갱신 실패:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** 외부 라이브러리·파일 목록이 바뀌었을 때 SPS·SCS의 탑재 SW 표를 갱신한다. 실패해도 호출한 요청은 막지 않는다. */
+export async function refreshSoftwareBlocks(projectId: string): Promise<void> {
+  try {
+    const docs = (
+      await pool.query(`SELECT ${DOC_COLUMNS} FROM project_documents pd WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SPS','SCS')`, [projectId])
+    ).rows as GeneratedDoc[];
+    for (const doc of docs) await runGenerators(pool, doc, { trigger: "software" });
+  } catch (err) {
+    console.warn("[generated] 탑재 SW 표 갱신 실패:", err instanceof Error ? err.message : err);
   }
 }
 
@@ -98,7 +116,10 @@ export async function refreshFromTable(blockId: string): Promise<void> {
         [blockId]
       )
     ).rows[0] as (GeneratedDoc & { chapterNo: string }) | undefined;
-    if (!row || !GENERATORS.some((g) => g.docType === row.documentTypeCode && g.sourceChapterNo === row.chapterNo)) return;
+    if (!row) return;
+    const version = await versionOfDoc(pool, row);
+    const canonical = canonicalDocOf(version, row.documentTypeCode);
+    if (!GENERATORS.some((g) => g.docType === canonical && g.sourceChapterNo && chapterIn(version, row.documentTypeCode, g.docType, g.sourceChapterNo) === row.chapterNo)) return;
     await runGenerators(pool, row, { trigger: "table", sourceChapterNo: row.chapterNo });
   } catch (err) {
     console.warn("[generated] 표 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);

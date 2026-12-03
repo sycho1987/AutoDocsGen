@@ -1,4 +1,4 @@
-import { GeneratedDoc, GeneratorDef, Queryable, mermaidText } from "./generatedBlocks";
+import { docChapter, GeneratedDoc, GeneratorDef, Queryable, mermaidText } from "./generatedBlocks";
 
 // 문서 안의 표(사용자가 입력·업로드한 원천)를 읽어 도식을 자동으로 그린다(색 구분 없이 구조만).
 //  - IDD 3.1.1.1.1 외부 인터페이스 구성도 ← 3.1.1.1.2 외부 인터페이스 목록
@@ -192,7 +192,9 @@ const tableGen = (
   trigger: "table",
   sourceChapterNo,
   async build(db, doc) {
-    const diagram = make(await readTables(db, doc.id, sourceChapterNo), await rootLabelOf(db, doc));
+    const source = await docChapter(db, doc, docType, sourceChapterNo);
+    if (!source) return null;
+    const diagram = make(await readTables(db, doc.id, source), await rootLabelOf(db, doc));
     if (!diagram) return null;
     return { payload: { diagramType, mermaidSource: diagram.source }, info: { sourceChapterNo, nodeCount: diagram.nodeCount } };
   },

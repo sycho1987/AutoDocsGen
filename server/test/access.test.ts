@@ -102,43 +102,30 @@ describe("역할별 권한 + 프로젝트 접근", () => {
     expect(all).toContain(project.id);
   });
 
-  it("검토자는 보고 서명할 수 있지만 편집·확정·승인은 403, 작성자는 편집·확정이 되지만 승인은 403", async () => {
-    const reviewer = await person(admin, "REVIEWER", { projectId: project.id });
+  it("보기 역할(REVIEWER)은 보기·내보내기만 되고 편집·확정·명단 관리는 403, 작성 역할(AUTHOR)은 모두 된다", async () => {
+    const viewer = await person(admin, "REVIEWER", { projectId: project.id });
     const author = await person(admin, "AUTHOR", { projectId: project.id });
     const sec = await sectionOf("2.1");
 
-    await reviewer.call("get", `/projects/${project.id}/documents/${doc.id}`).expect(200);
-    const denied = await reviewer.call("post", `/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 90 }).expect(403);
-    expect(denied.body.detail).toMatch(/작성자.*관리자|관리자.*작성자/);
-    expect(denied.body.detail).toMatch(/현재 역할: 검토자/);
-    await reviewer.call("put", `/projects/${project.id}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(403);
-    await reviewer.call("post", `/documents/${doc.id}/versions`, { changeSummary: "x" }).expect(403);
+    await viewer.call("get", `/projects/${project.id}/documents/${doc.id}`).expect(200);
+    const denied = await viewer.call("post", `/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 90 }).expect(403);
+    expect(denied.body.detail).toMatch(/작성·관리자 역할만/);
+    expect(denied.body.detail).toMatch(/현재 역할: 보기/);
+    await viewer.call("put", `/projects/${project.id}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(403);
+    await viewer.call("post", `/documents/${doc.id}/versions`, { changeSummary: "x" }).expect(403);
+    await viewer.call("post", `/documents/${doc.id}/signers`, { role: "REVIEWER", name: "x" }).expect(403);
 
     const block = (await author.call("post", `/sections/${sec.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: 91 }).expect(201)).body;
     await author.call("post", `/blocks/${block.id}/revisions`, { payload: { markdown: "작성자가 씀" } }).expect(201);
-    await reviewer.call("post", `/blocks/${block.id}/revisions`, { payload: { markdown: "검토자가 씀" } }).expect(403);
+    await viewer.call("post", `/blocks/${block.id}/revisions`, { payload: { markdown: "보기 역할이 씀" } }).expect(403);
+    const signer = (await author.call("post", `/documents/${doc.id}/signers`, { role: "REVIEWER", name: "검토자" }).expect(201)).body;
+    await viewer.call("patch", `/document-signers/${signer.id}`, { name: "바꿈" }).expect(403);
+    await viewer.call("get", `/documents/${doc.id}/signers`).expect(200);
     const version = (await author.call("post", `/documents/${doc.id}/versions`, { changeSummary: "작성자 확정" }).expect(201)).body;
+    await viewer.call("get", `/document-versions/${version.id}/preview`).expect(200);
+    await viewer.call("get", `/document-versions/${version.id}/signers`).expect(200);
+    // 승인·서명 절차는 없다(경로 자체가 없다)
     await author.call("post", `/document-versions/${version.id}/workflow`, { toState: "APPROVED" }).expect(403);
-    await reviewer.call("get", `/document-versions/${version.id}/preview`).expect(200);
-
-    const signer = (await author.call("post", `/document-versions/${version.id}/signers`, { role: "REVIEWER", name: "검토 서명자" }).expect(201)).body;
-    await reviewer.call("post", `/document-versions/${version.id}/signers`, { role: "REVIEWER", name: "x" }).expect(403); // 명단 관리는 작성자
-    await reviewer.call("post", `/signers/${signer.id}/sign`).expect(201);
-  });
-
-  it("승인자는 승인 단계까지 갈 수 있다(점검 오류 게이트는 별도: 409), 요청자·위원은 읽기만", async () => {
-    const approver = await person(admin, "APPROVER", { projectId: project.id });
-    const requester = await person(admin, "REQUESTER", { projectId: project.id });
-    const member = await person(admin, "COMMITTEE_MEMBER", { projectId: project.id });
-    const version = (await admin.post(`/documents/${doc.id}/versions`, { changeSummary: "관리자 확정" }).expect(201)).body;
-    const res = await approver.call("post", `/document-versions/${version.id}/workflow`, { toState: "APPROVED" });
-    expect([201, 409]).toContain(res.status); // 권한은 통과, 점검 오류가 있으면 409
-    for (const p of [requester, member]) {
-      await p.call("get", `/projects/${project.id}/documents/${doc.id}`).expect(200);
-      await p.call("patch", `/projects/${project.id}`, { name: "바꾸기" }).expect(403);
-    }
-    await requester.call("post", `/projects/${project.id}/change-requests`, { crNo: uniq("CR"), controlClass: "CLASS_1", priority: "NORMAL", title: "요청" }).then((r) => expect(r.status).not.toBe(403));
-    await member.call("post", `/projects/${project.id}/change-requests`, { crNo: uniq("CR"), controlClass: "CLASS_1", priority: "NORMAL", title: "x" }).expect(403);
   });
 
   it("프로젝트 안에서 따로 준 역할이 기본 역할보다 우선한다(기본 검토자가 이 프로젝트에서는 작성자)", async () => {
@@ -173,13 +160,15 @@ describe("역할별 권한 + 프로젝트 접근", () => {
     await colleague.call("delete", `/projects/${created.id}`).expect(204);
   });
 
-  it("역할이 REQUESTER인 사람은 프로젝트를 만들 수 없고, 비활성 사용자는 참여자로 추가할 수 없다", async () => {
-    const requester = await person(admin, "REQUESTER");
-    await requester.call("post", "/projects", { name: uniq("거절") }).expect(403);
+  it("보기 역할은 프로젝트를 만들 수 없고, 비활성 사용자는 참여자로 추가할 수 없으며, 예전 역할 값은 받지 않는다", async () => {
+    const viewer = await person(admin, "REVIEWER");
+    await viewer.call("post", "/projects", { name: uniq("거절") }).expect(403);
     const retired = await person(admin, "AUTHOR");
     await admin.patch(`/users/${retired.id}`, { active: false }).expect(200);
     await admin.post(`/projects/${project.id}/members`, { userId: retired.id }).expect(422);
     await admin.post(`/projects/${project.id}/members`, { userId: (await person(admin, "AUTHOR")).id, role: "ADMIN" }).expect(422); // 프로젝트 역할로 관리자는 줄 수 없다
+    await admin.post(`/projects/${project.id}/members`, { userId: (await person(admin, "AUTHOR")).id, role: "APPROVER" }).expect(422); // 승인자 역할은 없다
+    await admin.post("/users", { name: "승인자", email: `${uniq("ap")}@example.com`, role: "APPROVER", password: "pw12345678" }).expect(422);
   });
 
   it("다른 프로젝트의 id를 끼워 넣을 수 없다: 경로의 문서 id, 연결할 기존 블록 id", async () => {
@@ -211,24 +200,23 @@ describe("감사 로그", () => {
     await request(testServer).get("/api/v1/audit-logs").expect(401);
   });
 
-  it("로그인·실패·잠금, 프로젝트·참여자·사용자·문서 확정·승인·서명이 기록되고 비밀번호는 남지 않는다", async () => {
+  it("로그인·실패·잠금, 프로젝트·참여자·사용자·문서 확정·작성자 명단이 기록되고 비밀번호는 남지 않는다", async () => {
     const author = await person(admin, "AUTHOR");
     await loginAs(author.email, "틀린비밀번호12").expect(401);
     for (let i = 0; i < 4; i++) await loginAs(author.email, "틀린비밀번호12").expect(401);
     const created = (await author.call("post", "/projects", { name: uniq("감사") }).expect(201)).body as { id: string };
     await author.call("put", `/projects/${created.id}/documents`, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(200);
     const doc = ((await author.call("get", `/projects/${created.id}/documents`).expect(200)).body as { id: string }[])[0];
-    const version = (await author.call("post", `/documents/${doc.id}/versions`, { changeSummary: "감사 시험 확정" }).expect(201)).body;
-    const signer = (await author.call("post", `/document-versions/${version.id}/signers`, { role: "AUTHOR", name: "홍길동" }).expect(201)).body;
-    await author.call("post", `/signers/${signer.id}/sign`).expect(201);
-    await admin.post(`/document-versions/${version.id}/workflow`, { toState: "APPROVED", overrideReason: "감사 시험" }).expect(201);
+    const signer = (await author.call("post", `/documents/${doc.id}/signers`, { role: "AUTHOR", name: "홍길동" }).expect(201)).body;
+    await author.call("patch", `/document-signers/${signer.id}`, { title: "책임" }).expect(200);
+    await author.call("post", `/documents/${doc.id}/versions`, { changeSummary: "감사 시험 확정" }).expect(201);
     await admin.patch(`/users/${author.id}`, { role: "REVIEWER" }).expect(200);
 
     const all = await logs();
     const forProject = await logs(`&projectId=${created.id}`);
     const actions = new Set(all.map((l) => l.action));
-    for (const a of ["LOGIN", "LOGIN_FAILED", "LOGIN_LOCKED", "PROJECT_CREATED", "DOCUMENTS_SELECTED", "VERSION_CONFIRMED", "SIGNER_ADDED", "SIGNED", "VERSION_WORKFLOW", "USER_CREATED", "USER_UPDATED"]) expect(actions, a).toContain(a);
-    expect(forProject.map((l) => l.action)).toEqual(expect.arrayContaining(["PROJECT_CREATED", "VERSION_CONFIRMED", "SIGNED", "VERSION_WORKFLOW"]));
+    for (const a of ["LOGIN", "LOGIN_FAILED", "LOGIN_LOCKED", "PROJECT_CREATED", "DOCUMENTS_SELECTED", "VERSION_CONFIRMED", "SIGNER_ADDED", "SIGNER_UPDATED", "USER_CREATED", "USER_UPDATED"]) expect(actions, a).toContain(a);
+    expect(forProject.map((l) => l.action)).toEqual(expect.arrayContaining(["PROJECT_CREATED", "VERSION_CONFIRMED", "SIGNER_ADDED", "SIGNER_UPDATED"]));
     expect(forProject.every((l) => l.projectId === created.id)).toBe(true);
     const confirmed = forProject.find((l) => l.action === "VERSION_CONFIRMED")!;
     expect(confirmed.actorId).toBe(author.id);
@@ -238,7 +226,7 @@ describe("감사 로그", () => {
     expect(JSON.stringify(all)).not.toMatch(/pw12345678|틀린비밀번호12|password_hash|\$2[aby]\$/);
 
     // 필터
-    expect((await logs("&action=SIGNED")).every((l) => l.action === "SIGNED")).toBe(true);
+    expect((await logs("&action=SIGNER_ADDED")).every((l) => l.action === "SIGNER_ADDED")).toBe(true);
     expect((await logs(`&actorId=${author.id}`)).every((l) => l.actorId === author.id)).toBe(true);
     const page = await admin.get("/audit-logs?limit=2&offset=0").expect(200);
     expect(page.body).toHaveLength(2);

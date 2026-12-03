@@ -10,6 +10,7 @@ import { audit, auditReq } from "../services/audit";
 import { buildProjectPackage } from "../services/projectPackage/export";
 import { parsePackage, relatedProjects, runImport } from "../services/projectPackage/import";
 import { LIMITS } from "../services/projectPackage/spec";
+import { bumpProject } from "../services/checksCache";
 
 // 프로젝트 이전(내보내기·가져오기·병합). 접근 규칙은 access.ts:
 //  - GET  /projects/:id/package        프로젝트 소유자(또는 전체 관리자) — 감사 기록·참여자 정보까지 담긴 전체 사본이라 읽기 권한만으로는 받을 수 없다
@@ -69,6 +70,7 @@ projectPackagesRouter.post("/project-imports/preview", limiter, upload.single("p
 projectPackagesRouter.post("/project-imports", limiter, upload.single("package"), asyncHandler(async (req, res) => {
   const { fields, pkg, user } = await prepare(req);
   const report = await exclusive(user.id, () => runImport(pkg, { ...fields, importer: { id: user.id } }, false));
+  if (report.project.id) bumpProject(report.project.id); // 합치기는 접근 통제 밖에서 대상을 확인하므로 개요 점검 캐시를 직접 무효로 한다
   await audit({ id: user.id, role: user.role }, fields.mode === "new" ? "PROJECT_IMPORTED" : "PROJECT_MERGED", {
     targetType: "project", targetId: report.project.id, projectId: report.project.id,
     detail: { source: report.package, policy: report.policy, conflicts: report.conflicts.length, counts: Object.fromEntries(Object.entries(report.counts).map(([k, v]) => [k, v.added + v.updated])) },

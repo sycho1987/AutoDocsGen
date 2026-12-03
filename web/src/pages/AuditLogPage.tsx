@@ -8,7 +8,7 @@ import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 
 const ACTION_LABELS: Record<string, string> = {
-  LOGIN: "로그인", LOGIN_FAILED: "로그인 실패", LOGIN_LOCKED: "로그인 잠김", LOGIN_BLOCKED: "잠긴 계정 로그인 시도",
+  LOGIN: "로그인", LOGOUT: "로그아웃", LOGIN_FAILED: "로그인 실패", LOGIN_LOCKED: "로그인 잠김", LOGIN_BLOCKED: "잠긴 계정 로그인 시도",
   PASSWORD_CHANGED: "비밀번호 변경", PASSWORD_RESET: "비밀번호 초기화",
   USER_CREATED: "사용자 추가", USER_UPDATED: "사용자 수정", USER_ACTIVATED: "사용자 활성화", USER_DEACTIVATED: "사용자 비활성화", USER_UNLOCKED: "잠금 해제",
   PROJECT_CREATED: "프로젝트 생성", PROJECT_UPDATED: "프로젝트 수정", PROJECT_CLONED: "프로젝트 복제", PROJECT_DELETED: "프로젝트 삭제",
@@ -16,14 +16,15 @@ const ACTION_LABELS: Record<string, string> = {
   MEMBER_ADDED: "참여자 추가", MEMBER_UPDATED: "참여자 변경", MEMBER_REMOVED: "참여자 제거",
   DOCUMENTS_SELECTED: "산출물 선택 변경", DOCUMENT_ADDED: "CSCI별 문서 추가", DOCUMENT_DELETED: "CSCI별 문서 삭제",
   SECTION_REMOVED: "절 삭제", SECTION_RESTORED: "절 복원", SECTION_MARKED_NA: "절 해당없음", SECTION_NA_CLEARED: "해당없음 해제",
-  VERSION_CONFIRMED: "버전 확정", VERSION_WORKFLOW: "검토·승인", SIGNER_ADDED: "서명자 추가", SIGNER_REMOVED: "서명자 삭제", SIGNER_UPDATED: "서명자 수정", SIGNED: "서명", BASELINE_SET: "기준선 지정",
+  VERSION_CONFIRMED: "버전 확정", SIGNER_ADDED: "작성자 명단 추가", SIGNER_REMOVED: "작성자 명단 삭제", SIGNER_UPDATED: "작성자 명단 수정",
   DEVICE_DELETED: "CSCI/장비 삭제", DEVICE_UPDATED: "CSCI/장비 수정", BLOCK_DELETED: "블록 삭제",
+  LIBRARY_ADDED: "외부 라이브러리 추가", LIBRARY_UPDATED: "외부 라이브러리 수정", LIBRARY_DELETED: "외부 라이브러리 삭제",
+  ARTIFACT_FILE_DELETED: "산출 파일 삭제", ARTIFACT_FILES_REPLACED: "산출 파일 목록 엑셀로 바꾸기",
   DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
   HWP_IMPORTED: "한글 문서 가져오기",
   REQUIREMENTS_EXCEL_IMPORTED: "요구사항 엑셀 올리기",
   REQUIREMENTS_HARVESTED: "문서의 표에서 요구사항 읽어 들이기",
   REQUIREMENT_BASELINE_CREATED: "요구사항 기준선 고정",
-  CR_CREATED: "변경요청 등록", CR_WORKFLOW: "변경요청 상태 변경", CR_DECIDED: "변경 결정", CR_OPINION_ADDED: "위원 의견 등록", CR_IMPACT_ANALYSIS: "영향 분석 저장", CR_DETAIL_ADDED: "변경 내역 추가",
 };
 const label = (action: string) => ACTION_LABELS[action] ?? action;
 const PAGE_SIZE = 50;
@@ -66,7 +67,7 @@ export function AuditLogPage() {
       <div className="page-header">
         <div>
           <h1>감사 로그</h1>
-          <p>로그인, 권한 변경, 버전 확정·승인·서명 같은 중요한 동작의 기록입니다. 수정하거나 지울 수 없습니다.</p>
+          <p>로그인, 권한 변경, 버전 확정 같은 중요한 동작의 기록입니다. 수정하거나 지울 수 없습니다.</p>
         </div>
       </div>
       {notice && <div role="alert" className="banner banner-danger mb-4">{notice}</div>}

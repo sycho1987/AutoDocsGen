@@ -27,6 +27,7 @@ import { HomeHeader } from "./project-home/HomeHeader";
 import { ProjectCommonSection } from "./project-home/ProjectCommonSection";
 import { ConfigTab } from "./project-home/ConfigTab";
 import { Tabs, type TabItem } from "../components/Tabs";
+import { TailoringSummaryCard } from "./project-home/TailoringSummaryCard";
 
 const HOME_TABS = ["overview", "schedule", "docs", "config", "diagrams", "settings"];
 
@@ -57,7 +58,7 @@ export function ProjectHomePage() {
   async function reload() {
     if (!projectId) return;
     const base = `/projects/${projectId}`;
-    const [p, docs, blocks, devices, prog, matrix, members, types] = await Promise.all([
+    const [p, docs, blocks, devices, prog, matrix, members] = await Promise.all([
       api.get<Project>(base),
       api.get<ProjectDocument[]>(`${base}/documents`),
       api.get<ContentBlock[]>(`${base}/blocks`),
@@ -65,8 +66,10 @@ export function ProjectHomePage() {
       api.get<ProjectProgress>(`${base}/progress`),
       api.get<{ hasCoverageGap: boolean }[]>(`${base}/traceability-matrix`).catch(() => []),
       api.get<ProjectMember[]>(`${base}/members`).catch(() => []),
-      docTypes.length === 0 ? api.get<DocumentTypeTemplate[]>(`/document-types`) : Promise.resolve(null),
     ]);
+    // 문서 종류·규칙은 프로젝트의 적용 규정과 절차 적용 수준에 맞춘 것을 읽는다(유연이면 SRS·SDD·통합시험 문서만 필수). 둘 다 바뀌지 않으므로 한 번만.
+    const types =
+      docTypes.length === 0 ? await api.get<DocumentTypeTemplate[]>(`/document-types?level=${p.controlLevel ?? "STRICT"}&manual=${encodeURIComponent(p.manualVersion)}`) : null;
     setProject(p);
     setDocuments(docs);
     setSharedBlocks(blocks);
@@ -175,6 +178,7 @@ export function ProjectHomePage() {
               initialIssuesOnly={issuesOnly}
               projectId={projectId ?? ""}
               docTypes={docTypes}
+              controlLevel={project?.controlLevel ?? "STRICT"}
               documents={documents}
               progress={progress}
               devices={dev.devices}
@@ -188,6 +192,15 @@ export function ProjectHomePage() {
               onDeleteCsciDocument={deleteCsciDocument}
             />
           </fieldset>
+        )}
+        {/* 테일러링 결과는 읽기 권한으로 보고 내려받는다(위 fieldset 밖). */}
+        {tab === "docs" && projectId && project && (
+          <TailoringSummaryCard
+            projectId={projectId}
+            controlLevel={project.controlLevel}
+            refreshKey={documents}
+            hasSdp={!!documents?.some((d) => d.documentTypeCode === "SDP" && !d.deviceId && d.status !== "TAILORED_OUT")}
+          />
         )}
 
         {tab === "config" && projectId && (
@@ -207,7 +220,7 @@ export function ProjectHomePage() {
         {tab === "schedule" && projectId && (
           <fieldset disabled={!canEdit} className="fieldset-plain">
             <ScheduleCard projectId={projectId} canEdit={canEdit} busy={busy} setBusy={setBusy} onChanged={reload} onError={showError} />
-            <ReviewReadinessCard projectId={projectId} refreshKey={documents} />
+            <ReviewReadinessCard projectId={projectId} refreshKey={documents} onError={showError} />
           </fieldset>
         )}
 

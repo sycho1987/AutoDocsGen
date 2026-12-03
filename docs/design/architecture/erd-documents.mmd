@@ -2,6 +2,7 @@ erDiagram
   projects {
     uuid id PK
     string name
+    string manual_version
   }
   document_type_templates {
     string code PK
@@ -9,6 +10,7 @@ erDiagram
   }
   section_templates {
     uuid id PK
+    string manual_version
     string document_type_code FK
     uuid parent_section_id FK
     string chapter_no
@@ -58,13 +60,18 @@ erDiagram
     uuid id PK
     uuid project_document_id FK
     string version_no
-    document_version_status status
   }
   document_version_snapshots {
     uuid document_version_id FK
     uuid section_id FK
     uuid block_id FK
     uuid block_revision_id FK
+  }
+  document_signers {
+    uuid id PK
+    uuid project_document_id FK
+    signer_role role
+    string name
   }
   document_version_signers {
     uuid id PK
@@ -102,5 +109,6 @@ erDiagram
   content_blocks ||--o{ document_version_snapshots : "block_id"
   content_block_revisions ||--o{ document_version_snapshots : "block_revision_id"
   document_versions ||--o{ document_version_signers : "document_version_id"
+  project_documents ||--o{ document_signers : "project_document_id"
   projects ||--o{ devices : "project_id"
   devices ||--o{ devices : "parent_device_id"

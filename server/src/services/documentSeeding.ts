@@ -55,10 +55,13 @@ export async function seedDocumentSections(
   ]);
   if (existingSections.rowCount !== 0) return;
 
+  // 프로젝트의 적용 규정(services/manualVersions.ts)의 서식으로 만든다.
   const templates = await client.query(
     `SELECT id, parent_section_id, order_index, chapter_no, title, sample_content FROM section_templates
-     WHERE document_type_code = $1 ORDER BY chapter_sort_key(chapter_no)`,
-    [documentTypeCode]
+     WHERE document_type_code = $1
+       AND manual_version = (SELECT p.manual_version FROM project_documents pd JOIN projects p ON p.id = pd.project_id WHERE pd.id = $2)
+     ORDER BY chapter_sort_key(chapter_no)`,
+    [documentTypeCode, documentId]
   );
   const templateIdToSectionId = new Map<string, string>();
   for (const t of templates.rows as SectionTemplateRow[]) {
@@ -180,4 +183,66 @@ export async function restoreSectionSamples(client: QueryableClient, projectId: 
     added += 1;
   }
   return added + refilled;
+}
+
+/**
+ * 프로젝트 정보를 나중에 채웠을 때, 이미 만든 절에 남은 [모델번호]·[장비약어]·[버전번호]·[체계명] 자리표시자를 그 값으로 바꾼다.
+ * 값이 생긴 항목만 바꾸고, 각 블록의 최신 내용만 본다.
+ *  - 손대지 않은 예시 블록(리비전 1개, 작성자 없음, 확정 버전에 들지 않음): 그 리비전을 그 자리에서 고친다
+ *    (처음부터 그 값으로 만든 것과 같다 — 작성 진도·자동 생성에서 "고친 블록"으로 보지 않게).
+ *  - 확정 버전에 든 손대지 않은 예시: 그대로 둔다(새 리비전을 쌓으면 "고친 블록"이 되고, 고치면 확정본이 바뀐다). 점검이 자리표시자를 알려 준다.
+ *  - 사람이 고친 블록: 바꾼 사람(authorId)으로 새 리비전을 더한다.
+ * 바꾼 블록 수를 돌려준다.
+ */
+export async function refreshProjectPlaceholders(client: QueryableClient, projectId: string, authorId: string | null): Promise<number> {
+  const tokens = await getSubstitutionTokens(client, projectId); // [체계명]은 시딩과 같은 "이름(모델번호)"
+  const replacements: [string, string][] = [];
+  for (const [key, label] of Object.entries(TOKEN_FALLBACK_LABEL)) {
+    const value = tokens[key];
+    if (value) replacements.push([`[${label}]`, value]);
+  }
+  if (!replacements.length) return 0;
+  // 도식의 그림(svg)·코드(mermaidSource)·렌더러 표시는 서버가 Mermaid로 그린 결과라 글자를 직접 바꾸지 않는다
+  // (이스케이프 없이 HTML이 들어가고 코드와 그림이 어긋난다). 캡션 등 나머지 글자만 바꾼다.
+  const RENDERED = new Set(["svg", "mermaidSource", "renderer"]);
+  const replaceIn = (v: unknown): unknown => {
+    if (typeof v === "string") return replacements.reduce((s, [from, to]) => s.split(from).join(to), v);
+    if (Array.isArray(v)) return v.map(replaceIn);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, RENDERED.has(k) ? x : replaceIn(x)]));
+    return v;
+  };
+  const like = replacements.map((_, i) => `CAST(r.payload AS TEXT) LIKE $${i + 2}`).join(" OR ");
+  const rows = (
+    await client.query(
+      `SELECT r.id, r.block_id AS "blockId", r.revision_no AS "revisionNo", r.author_id AS "authorId", r.payload,
+              EXISTS (SELECT 1 FROM document_version_snapshots s WHERE s.block_revision_id = r.id) AS "snapshotted"
+         FROM content_block_revisions r
+         JOIN content_blocks cb ON cb.id = r.block_id
+         LEFT JOIN document_sections ds ON ds.id = cb.owner_section_id
+         LEFT JOIN project_documents pd ON pd.id = ds.project_document_id
+        WHERE (pd.project_id = $1 OR cb.owner_project_id = $1)
+          AND r.revision_no = (SELECT MAX(x.revision_no) FROM content_block_revisions x WHERE x.block_id = r.block_id)
+          AND (${like})`,
+      [projectId, ...replacements.map(([from]) => `%${from}%`)]
+    )
+  ).rows as { id: string; blockId: string; revisionNo: number; authorId: string | null; payload: unknown; snapshotted: boolean | number }[];
+  let changed = 0;
+  for (const r of rows) {
+    const payload = typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
+    const next = replaceIn(payload);
+    if (JSON.stringify(next) === JSON.stringify(payload)) continue;
+    const untouched = Number(r.revisionNo) === 1 && !r.authorId;
+    if (untouched && r.snapshotted) continue;
+    if (untouched) {
+      await client.query(`UPDATE content_block_revisions SET payload = $1 WHERE id = $2`, [next, r.id]);
+    } else {
+      await client.query(
+        `INSERT INTO content_block_revisions (block_id, revision_no, payload, author_id)
+         VALUES ($1, (SELECT COALESCE(MAX(revision_no), 0) + 1 FROM content_block_revisions WHERE block_id = $1), $2, $3)`,
+        [r.blockId, next, authorId]
+      );
+    }
+    changed++;
+  }
+  return changed;
 }

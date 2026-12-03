@@ -33,7 +33,7 @@ describe("진도 API", () => {
   let api: Api;
   let projectId: string;
   let docId: string;
-  type Progress = { percent: number; documentCount: number; approvedCount: number; documents: { documentId: string; applicable: boolean; percent: number | null; counts: Record<string, number> }[] };
+  type Progress = { percent: number; documentCount: number; confirmedCount: number; documents: { documentId: string; applicable: boolean; percent: number | null; counts: Record<string, number> }[] };
   type DocProgress = { percent: number; counts: Record<string, number>; sections: { sectionId: string; chapterNo: string; state: string }[] };
   const project = async () => (await api.get(`/projects/${projectId}/progress`).expect(200)).body as Progress;
   const doc = async () => (await api.get(`/projects/${projectId}/documents/${docId}/progress`).expect(200)).body as DocProgress;
@@ -86,7 +86,7 @@ describe("진도 API", () => {
     expect(after.sections.find((s) => s.sectionId === section.id)!.state).toBe("EXCLUDED");
   });
 
-  it("제외한 문서와 다른 문서에 포함한 문서는 프로젝트 진도에서 빠지고, 승인 문서 수는 따로 센다", async () => {
+  it("제외한 문서와 다른 문서에 포함한 문서는 프로젝트 진도에서 빠지고, 확정한 문서 수는 따로 센다", async () => {
     await api.put(`/projects/${projectId}/documents`, [
       { documentTypeCode: "SDD", status: "PLANNED" },
       { documentTypeCode: "SRS", status: "PLANNED" },
@@ -95,7 +95,10 @@ describe("진도 API", () => {
     const p = await project();
     expect(p.documents.find((d) => !d.applicable)).toBeTruthy();
     expect(p.documentCount).toBe(2);
-    expect(p.approvedCount).toBe(0);
+    expect(p.confirmedCount).toBe(0);
+    const sdd = p.documents.find((d) => d.applicable && d.documentId)!;
+    await api.post(`/documents/${sdd.documentId}/versions`, { changeSummary: "확정" }).expect(201);
+    expect((await project()).confirmedCount).toBe(1);
     const targets = p.documents.filter((d) => d.applicable);
     expect(p.percent).toBe(Math.round(targets.reduce((s, d) => s + (d.percent ?? 0), 0) / targets.length)); // 문서 진도율의 평균
   });
@@ -115,5 +118,16 @@ describe("진도 API", () => {
     }
     const other = await createProjectWithDoc(api, "SDD", { name: "점검요약다른체계" });
     expect(summary.some((c) => c.documentId === other.doc.id)).toBe(false);
+  });
+
+  it("점검 요약은 캐시하지만, 프로젝트를 고치면 바로 다시 계산한다(작성자·승인자를 적으면 그 오류 2건이 곧바로 빠진다)", async () => {
+    const fresh = await createProjectWithDoc(api, "SDD", { name: "점검캐시체계" });
+    const errorsOf = async () =>
+      ((await api.get(`/projects/${fresh.project.id}/checks-summary`).expect(200)).body as { documentId: string; errors: number }[]).find((c) => c.documentId === fresh.doc.id)!.errors;
+    const before = await errorsOf();
+    expect(await errorsOf()).toBe(before); // 바뀐 것이 없으면 같은 값(캐시)
+    await api.post(`/documents/${fresh.doc.id}/signers`, { role: "AUTHOR", name: "작성자" }).expect(201);
+    await api.post(`/documents/${fresh.doc.id}/signers`, { role: "APPROVER", name: "승인자" }).expect(201);
+    expect(await errorsOf()).toBe(before - 2);
   });
 });

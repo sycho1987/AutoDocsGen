@@ -16,7 +16,7 @@
 | 설치 범위 | **현재 사용자만**(관리자 권한 불필요): `%LOCALAPPDATA%\Programs\AutoDocsGen` |
 | 빌드 위치 | **GitHub Actions**(`windows-latest`) — 누가 빌드해도 같은 결과, 개발 PC가 없어도 된다 |
 | 내보내기 | **모두 허용**(PDF·한글·Word·발표자료·도식 이미지). PDF·도식은 Windows에 기본으로 있는 Edge(또는 Chrome)를 쓴다 |
-| 데모 데이터 | 빌드할 때 **그 버전의 데모 프로젝트 "해안감시체계 시연"**(매뉴얼 부록 C)을 `seed_demo_project.ts`로 만들어 넣고, 처음 실행할 때 데이터 폴더로 복사한다. 이후 실행·업데이트에서는 데이터를 지우지 않으므로, 예전 설치에서 쓰던 데모를 새 데모로 바꾸려면 시작 메뉴 **데모 데이터로 되돌리기**를 쓴다 |
+| 데모 데이터 | 빌드할 때 **그 버전의 데모 프로젝트 "해안감시체계 시연"(2024-6호·2022-6호 두 개)**(매뉴얼 부록 C)을 `seed_demo_project.ts`로 만들어 넣고, 처음 실행할 때 데이터 폴더로 복사한다. 이후 실행·업데이트에서는 데이터를 지우지 않으므로, 예전 설치에서 쓰던 데모를 새 데모로 바꾸려면 시작 메뉴 **데모 데이터로 되돌리기**를 쓴다 |
 
 ## 2. 구성
 | 파일 | 역할 |
@@ -24,7 +24,7 @@
 | `packaging/windows/build.mjs` | 의존성 설치·빌드 → 서버 운영 의존성만 스테이징 → 데모 DB 생성(임시 서버에 `seed_demo_project.ts`) → 공식 Node(Windows x64) 내려받기·SHA-256 확인 → rhwp(Windows x64, 한글 문서 가져오기) 릴리스 내려받기·SHA256SUMS 확인 → Inno Setup 컴파일 |
 | `packaging/windows/AutoDocsGen.iss` | 설치 스크립트: 사용자 단위 설치, 시작 메뉴(시작·종료·데모로 되돌리기·데이터 폴더·제거), 바탕 화면 바로가기(선택), 업데이트 전에 실행 중인 서버 끄기 |
 | `packaging/windows/launcher/launcher.js` | 설치된 `node\node.exe`로 실행: `start`·`stop`·`reset-demo`·`status` |
-| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·도식 PNG/zip·종료·데모 되돌리기를 확인 |
+| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·도식 PNG/zip·관리자 자기 비밀번호 초기화 거부·종료·데모 되돌리기를 확인 |
 | `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → 설치 파일을 Artifacts로 올림(14일) |
 
 설치 폴더와 데이터 폴더는 나눈다.
@@ -40,12 +40,12 @@
 ## 3. 빌드와 설치
 - **빌드**: GitHub의 Actions → "Windows 설치 파일" → Run workflow(브랜치 `windows`)(또는 `v`로 시작하는 태그를 올림).
   끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup.zip`(안에 `AutoDocsGen-Setup-<버전>.exe`)을 받는다(GitHub에 로그인한 저장소 권한자만, 14일 보관).
-  오래 보관하거나 권한 없는 사람에게 주려면 GitHub Release에 올리거나 기관 배포 경로로 옮긴다.
+  오래 보관하거나 권한 없는 사람에게 주려면 아래 배포판(GitHub Release)으로 올리거나 기관 배포 경로로 옮긴다.
   버전은 `server/package.json`의 버전 + 실행 번호(예: `0.9.0.12`).
-- **릴리스**: 쓰는 사람에게 줄 설치 파일을 정하면 그 빌드의 `windows` 커밋에 `windows-r<순번>` 태그를 단다(예: `windows-r3`, 순번은 설치판 릴리스 차례).
-  태그는 표시만 하고 빌드를 돌리지 않으므로(워크플로는 `v`로 시작하는 태그에만 반응) 설치 파일은 그 커밋의 Run workflow 결과에서 받는다.
-  Artifacts는 14일 뒤 지워지므로, 릴리스한 설치 파일은 GitHub Release(태그에서 만들어 exe를 첨부)나 기관 배포 경로에 따로 보관한다.
   워크플로는 패키징 파일(`packaging/windows/**`)이나 워크플로 파일이 바뀐 푸시에서만 자동으로 돈다. 앱 기능만 바뀌면 **Run workflow**로 다시 빌드해야 새 기능이 설치 파일에 들어간다.
+- **배포판(GitHub Release)**: Actions → "Windows 설치 파일" → Run workflow에서 **release**를 켜고 돌리면, 설치·기능 확인을 통과한 설치 파일을 GitHub Release에 올린다.
+  태그와 릴리스 이름은 설치 파일 버전이다(태그 `windows-v<버전>`, 예: `windows-v0.13.1.11`, main의 `v<버전>` 태그와 겹치지 않게 `windows-`를 붙인다). 태그는 그 빌드의 `windows` 커밋에 달린다.
+  Release는 Artifacts(14일)와 달리 지워지지 않으므로, 쓰는 사람에게 주는 설치 파일은 Release의 것을 쓴다.
 - **설치**: 설치 파일 실행 → 다음 → 설치.
   코드 서명이 없어서 처음에 "Windows의 PC 보호"가 뜨면 "추가 정보 → 실행"을 누른다.
 - **처음 로그인**: `dev@autodocsgen.local` / `dev1234`(로그인 후 비밀번호를 바꾼다), 역할별 데모 사용자(`css.*@example.com`)는 비밀번호 `demo-pass-1234`(매뉴얼 부록 C).

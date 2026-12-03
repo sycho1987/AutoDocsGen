@@ -6,6 +6,8 @@ import { HelpPanel } from "../help/HelpPanel";
 import { APP_NAME, pageTitle } from "../lib/appName";
 import { AdminMenu } from "./AdminMenu";
 import { ContrastToggle } from "./ContrastToggle";
+import { AccountMenu } from "./AccountMenu";
+import { setFindTerm, useFindHighlight } from "../lib/findHighlight";
 
 // 화면(주소)별 문서 제목 — 스크린리더와 브라우저 탭에서 어디인지 알 수 있게 한다(KRDS: 페이지마다 고유한 제목).
 const TITLES: [RegExp, string][] = [
@@ -21,7 +23,7 @@ const TITLES: [RegExp, string][] = [
 export function AppShell() {
   const { user, loading, logout } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트 목록" 메뉴에 속한다.
   const inProjects = pathname === "/" || pathname.startsWith("/projects") || pathname === "/new";
   const displayName = user?.name?.trim() || user?.email || "";
@@ -40,6 +42,12 @@ export function AppShell() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  // 찾은 글자 강조(lib/findHighlight.ts): 주소의 ?find=가 정하고(찾기 결과로 온 경우), 화면을 옮기면 그 주소 기준으로 다시 정한다.
+  useEffect(() => {
+    setFindTerm(new URLSearchParams(search).get("find") ?? "");
+  }, [pathname, search]);
+  useFindHighlight(mainRef, !loading && !!user);
+
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
@@ -48,9 +56,10 @@ export function AppShell() {
       <a className="krds-skip-link" href="#main-content">
         본문 바로가기
       </a>
+      {/* KRDS 헤더(_header.scss): 위 줄은 로고·서비스 이름과 동작 버튼(btn-navi), 아래 줄은 주 메뉴(_main_menu.scss) */}
       <header className="app-header">
-        <div className="row gap-3">
-          <Link to="/" className="row no-underline gap-3">
+        <div className="header-container">
+          <Link to="/" className="header-branding no-underline">
             <img src="/dapa-logo-horizontal.png" alt="방위사업청" className="h-2-8rem" />
             <span className="brand-divider" />
             <img src="/add-logo-horizontal.png" alt="국방과학연구소" className="h-2-8rem" />
@@ -59,52 +68,25 @@ export function AppShell() {
               <small>무기체계 소프트웨어 개발 기술문서 자동생성/버전관리 시스템</small>
             </span>
           </Link>
+          <div className="header-actions">
+            <ContrastToggle />
+            <AccountMenu name={displayName} email={user.email} mustChangePassword={!!user.mustChangePassword} onEdit={() => setAccountOpen(true)} onLogout={logout} />
+          </div>
         </div>
-        <nav className="app-nav" aria-label="주 메뉴">
-          <Link to="/" className={`app-nav-link${inProjects ? " active" : ""}`} aria-current={inProjects ? "page" : undefined}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M3 10.5L12 3L21 10.5V19.5C21 20.3284 20.3284 21 19.5 21H14.25V16.5C14.25 15.6716 13.5784 15 12.75 15H11.25C10.4216 15 9.75 15.6716 9.75 16.5V21H4.5C3.67157 21 3 20.3284 3 19.5V10.5Z"
-                fill="currentColor"
-              />
-            </svg>
-            프로젝트 목록
-          </Link>
-          {user.role === "ADMIN" && <AdminMenu />}
+        <nav className="main-menu" aria-label="주 메뉴">
+          <ul className="gnb-menu">
+            <li>
+              <Link to="/" className={`gnb-main-trigger is-link${inProjects ? " selected" : ""}`} aria-current={inProjects ? "page" : undefined}>
+                프로젝트 목록
+              </Link>
+            </li>
+            {user.role === "ADMIN" && (
+              <li>
+                <AdminMenu />
+              </li>
+            )}
+          </ul>
         </nav>
-        <div className="row">
-          <ContrastToggle />
-          <button
-            className="btn btn-ghost"
-            onClick={() => setAccountOpen(true)}
-            title={`${user.email} · ${user.mustChangePassword ? "비밀번호를 바꿔 주세요" : "내 계정"}`}
-            aria-label={`${displayName} 내 계정${user.mustChangePassword ? " (비밀번호 변경 필요)" : ""}`}
-          >
-            {displayName}
-            {user.mustChangePassword && <span className="text-danger" aria-hidden="true"> ●</span>}
-          </button>
-          <button className="btn btn-tertiary" onClick={logout}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M6.5 2H3.8A1.3 1.3 0 0 0 2.5 3.3v9.4A1.3 1.3 0 0 0 3.8 14H6.5"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M9.8 11 13 8l-3.2-3M13 8H6"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            로그아웃
-          </button>
-        </div>
       </header>
       <main className="app-main" id="main-content" tabIndex={-1} ref={mainRef}>
         <Outlet />

@@ -3,7 +3,7 @@ import { api } from "../../api/client";
 import type { BaselineDiff, RequirementBaseline } from "../../api/traceability-types";
 
 // 요구사항 기준선: 검토회의 시점의 요구사항·시험·연결을 고정하고, 지금(또는 다른 기준선)과 비교한다.
-// 문서 버전을 묶는 형상 기준선과는 다르다. 고정한 기준선은 고치거나 지울 수 없다.
+// 고정한 기준선은 고치거나 지울 수 없다.
 const MILESTONES = ["SRR", "SFR", "SSR", "PDR", "CDR", "TRR"] as const;
 const KIND = { added: { label: "추가", badge: "badge-success" }, removed: { label: "삭제", badge: "badge-danger" }, changed: { label: "변경", badge: "badge-warning" } } as const;
 
@@ -37,7 +37,7 @@ export function BaselineCard({ projectId, baselines, defaultMilestone, canEdit, 
   return (
     <section className="card" aria-labelledby="baseline-title">
       <h2 id="baseline-title">요구사항 기준선</h2>
-      <p className="hint">검토회의를 마친 시점의 요구사항·시험·연결을 고정해 두고, 그 뒤에 바뀐 것을 비교합니다. 고정한 뒤에도 편집은 그대로 할 수 있고, 위 표에는 가장 최근 기준선 이후 바뀐 행이 표시됩니다. 고정한 기준선은 고치거나 지울 수 없습니다(문서 버전을 묶는 형상 기준선과는 별개입니다).</p>
+      <p className="hint">검토회의를 마친 시점의 요구사항·시험·연결을 고정해 두고, 그 뒤에 바뀐 것을 비교합니다. 고정한 뒤에도 편집은 그대로 할 수 있고, 위 표에는 가장 최근 기준선 이후 바뀐 행이 표시됩니다. 고정한 기준선은 고치거나 지울 수 없습니다.</p>
 
       {canEdit && (
         <form

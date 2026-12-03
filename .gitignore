@@ -11,6 +11,8 @@ dist-portable/
 
 # 런타임 데이터
 server/uploads/*
+server/uploads.before-restore-*/
+/backups/
 !server/uploads/.gitkeep
 *.sqlite3
 *.sqlite3-shm

@@ -92,7 +92,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="내 계정" onClose={onClose} panelStyle={{ width: "min(64rem, 100%)", height: "auto", maxHeight: "92vh", overflowY: "auto" }}>
+    <Modal title="내 정보 수정" onClose={onClose} panelStyle={{ width: "min(64rem, 100%)", height: "auto", maxHeight: "92vh", overflowY: "auto" }}>
       <div className="krds-scope" style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
         <p className="krds-hint">
           {user?.name ? `${user.name} · ` : ""}

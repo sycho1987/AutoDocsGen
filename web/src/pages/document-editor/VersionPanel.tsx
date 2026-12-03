@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DocumentVersion } from "../../api/types";
-import { StatusBadge } from "../../components/StatusBadge";
 
+// 개정이력과 버전 확정. 확정하면 지금 내용과 문서의 작성자·검토자·승인자 명단이 그 버전에 고정된다.
 export function VersionPanel({
   versions,
   onConfirm,
@@ -11,7 +11,7 @@ export function VersionPanel({
   versions: DocumentVersion[] | null;
   onConfirm: (changeSummary: string) => void;
   busy: boolean;
-  /** 버전 확정 권한(작성자·관리자) */
+  /** 버전 확정 권한(작성·관리자) */
   canConfirm?: boolean;
 }) {
   const [changeSummary, setChangeSummary] = useState("");
@@ -22,9 +22,10 @@ export function VersionPanel({
       <div className="stack mb-3">
         {versions?.length === 0 && <span className="hint">아직 확정된 버전이 없습니다.</span>}
         {versions?.map((v) => (
-          <div key={v.id} className="row between">
+          <div key={v.id} className="row justify-between">
             <strong>{v.versionNo}</strong>
-            <StatusBadge status={v.status} />
+            <span>{v.changeSummary ?? ""}</span>
+            <span className="hint">{v.revisionDate.slice(0, 10)}</span>
           </div>
         ))}
       </div>
@@ -37,12 +38,12 @@ export function VersionPanel({
       <button
         className="btn btn-primary mt-3"
         disabled={busy || !changeSummary || !canConfirm}
-        title={canConfirm ? undefined : "버전 확정은 작성자·관리자만 할 수 있습니다"}
+        title={canConfirm ? undefined : "버전 확정은 작성·관리자 역할만 할 수 있습니다"}
         onClick={() => {
           onConfirm(changeSummary);
           setChangeSummary("");
         }}
- >
+      >
         버전 확정
       </button>
     </div>

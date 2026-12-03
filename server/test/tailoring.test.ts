@@ -27,17 +27,22 @@ describe("문서 단위 규칙 (필수 규격화 대상 / 테일러링)", () => 
   it("문서 종류 목록에 필수 규격화 여부와 병합 대상이 들어 있다", async () => {
     const types = (await api.get("/document-types").expect(200)).body as { code: string; standardizationRequired: boolean; mergeableInto: string | null; defaultTarget: boolean }[];
     const by = Object.fromEntries(types.map((t) => [t.code, t]));
-    for (const code of ["SRS", "SDD", "IDD", "DBDD", "STD", "SPS", "SIP", "SIG"]) expect(by[code].standardizationRequired, code).toBe(true);
-    for (const code of ["SDP", "SVD", "SCS"]) expect(by[code].standardizationRequired, code).toBe(false);
+    // 2024-6호 개정안 본문 1장 산출물 표의 ○
+    for (const code of ["SRS", "SDD", "IDD", "DBDD", "STD", "SVD", "SPS", "SIG", "SCS"]) expect(by[code].standardizationRequired, code).toBe(true);
+    for (const code of ["SDP", "SIP"]) expect(by[code].standardizationRequired, code).toBe(false);
+    expect(by.SVD.mergeableInto).toBe("SPS");
     expect(by.IDD.mergeableInto).toBe("SDD");
     expect(by.SIG.mergeableInto).toBe("SPS");
     expect(by.SDP.defaultTarget).toBe(true);
   });
 
-  it("필수 규격화 대상은 제외할 수 없다", async () => {
-    const p = await newProject();
-    const res = await putDocs(p.id, [{ documentTypeCode: "SRS", status: "TAILORED_OUT", tailoringNote: "필요 없음" }]).expect(409);
+  it("필수 규격화 대상은 규정상 표시이고 뺄 수 있다(사유 필수), 점검은 알림만 한다", async () => {
+    const { project, doc } = await createProjectWithDoc(api, "SDD");
+    const res = await putDocs(project.id, [{ documentTypeCode: "SRS", status: "TAILORED_OUT" }]).expect(422);
     expect(res.body.detail).toMatch(/필수 규격화 대상/);
+    await putDocs(project.id, [{ documentTypeCode: "SRS", status: "TAILORED_OUT", tailoringNote: "체계 요구사항으로 대신" }]).expect(200);
+    const checks = (await api.get(`/projects/${project.id}/documents/${doc.id}/checks`).expect(200)).body as { findings: { code: string; severity: string }[] };
+    expect(checks.findings.find((f) => f.code === "REQUIRED_DOC_EXCLUDED")?.severity).toBe("INFO");
   });
 
   it("IDD는 SDD에 포함하는 경우에만, 사유와 함께 별도 작성을 생략할 수 있다", async () => {
@@ -61,11 +66,11 @@ describe("문서 단위 규칙 (필수 규격화 대상 / 테일러링)", () => 
     expect(back.find((d) => d.documentTypeCode === "IDD")!.mergedIntoDocumentId).toBeNull();
   });
 
-  it("기본 작성 대상(SDP)을 제외하려면 사유가 필요하고, 선택 문서(SVD)는 사유 없이 제외된다", async () => {
+  it("기본 작성 대상(SDP)을 제외하려면 사유가 필요하고, 선택 문서(SSRS)는 사유 없이 제외된다", async () => {
     const p = await newProject();
     await putDocs(p.id, [{ documentTypeCode: "SDP", status: "TAILORED_OUT" }]).expect(422);
     await putDocs(p.id, [{ documentTypeCode: "SDP", status: "TAILORED_OUT", tailoringNote: "체계개발실행계획서로 대체", tailoringSubstitute: "체계개발실행계획서" }]).expect(200);
-    await putDocs(p.id, [{ documentTypeCode: "SVD", status: "TAILORED_OUT" }]).expect(200);
+    await putDocs(p.id, [{ documentTypeCode: "SSRS", status: "TAILORED_OUT" }]).expect(200);
     const docs = (await api.get(`/projects/${p.id}/documents`).expect(200)).body as { documentTypeCode: string; tailoringNote: string | null; tailoringSubstitute: string | null }[];
     expect(docs.find((d) => d.documentTypeCode === "SDP")).toMatchObject({ tailoringNote: "체계개발실행계획서로 대체", tailoringSubstitute: "체계개발실행계획서" });
   });
@@ -74,7 +79,7 @@ describe("문서 단위 규칙 (필수 규격화 대상 / 테일러링)", () => 
     const p = await newProject();
     await putDocs(p.id, [{ documentTypeCode: "SRS", status: "PLANNED" }]).expect(200);
     await pool.query(`UPDATE project_documents SET status = 'TAILORED_OUT' WHERE project_id = $1 AND document_type_code = 'SRS'`, [p.id]);
-    await putDocs(p.id, [{ documentTypeCode: "SRS", status: "TAILORED_OUT" }, { documentTypeCode: "SVD", status: "TAILORED_OUT" }]).expect(200);
+    await putDocs(p.id, [{ documentTypeCode: "SRS", status: "TAILORED_OUT" }, { documentTypeCode: "SSRS", status: "TAILORED_OUT" }]).expect(200);
   });
 
   it("테일러링 결과가 SDP 3.2에 표로 자동 반영된다", async () => {
@@ -83,7 +88,7 @@ describe("문서 단위 규칙 (필수 규격화 대상 / 테일러링)", () => 
       { documentTypeCode: "SDP", status: "PLANNED" },
       { documentTypeCode: "SDD", status: "PLANNED" },
       { documentTypeCode: "IDD", status: "TAILORED_OUT", mergedIntoDocumentTypeCode: "SDD", tailoringNote: "SDD에 포함" },
-      { documentTypeCode: "SVD", status: "TAILORED_OUT" },
+      { documentTypeCode: "SVD", status: "TAILORED_OUT", tailoringNote: "버전 정보는 SPS에 적는다" },
     ]).expect(200);
     const sdp = ((await api.get(`/projects/${p.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((d) => d.documentTypeCode === "SDP")!;
     const detail = await detailOf(p.id, sdp.id);
@@ -236,5 +241,40 @@ describe("문서별 규칙 검토 결과", () => {
       await api.post(`${sectionUrl(project.id, doc.id, s.id)}/not-applicable`, {}).expect(204);
       expect(sectionOf(await detailOf(project.id, doc.id), no).notApplicable, `${code} ${no}`).toBeTruthy();
     }
+  });
+});
+
+describe("복제와 프로젝트 정보", () => {
+  it("복제하면 문서의 테일러링 사유와 절 삭제·해당없음 기록도 같은 규칙으로 옮겨진다", async () => {
+    const { project, doc } = await createProjectWithDoc(api, "SDD");
+    const d = await detailOf(project.id, doc.id);
+    await api.delete(`${sectionUrl(project.id, doc.id, sectionOf(d, "4.3").id)}?reason=${encodeURIComponent("DBDD를 별도로 작성한다")}`).expect(204);
+    const naTarget = sectionOf(d, "2.1"); // 필수 절은 사유를 적어 해당없음으로 표시한다
+    await api.post(`${sectionUrl(project.id, doc.id, naTarget.id)}/not-applicable`, { reason: "이 체계에는 없음" }).expect(204);
+    await pool.query(`UPDATE project_documents SET tailoring_note = $1 WHERE id = $2`, ["문서 사유", doc.id]);
+
+    const clone = (await api.post(`/projects/${project.id}/clone`, { name: uniq("CLONE") }).expect(201)).body as { id: string };
+    const cloneDoc = ((await api.get(`/projects/${clone.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string; tailoringNote?: string | null }[]).find((x) => x.documentTypeCode === "SDD")!;
+    const c = await detailOf(clone.id, cloneDoc.id);
+    expect(c.sections.some((x) => x.chapterNo === "4.3" || x.chapterNo.startsWith("4.3."))).toBe(false);
+    expect(c.removedSections).toEqual([expect.objectContaining({ chapterNo: "4.3", reason: "DBDD를 별도로 작성한다" })]);
+    expect(sectionOf(c, naTarget.chapterNo).notApplicable).toMatchObject({ reason: "이 체계에는 없음" });
+    expect((await pool.query(`SELECT tailoring_note AS n FROM project_documents WHERE id = $1`, [cloneDoc.id])).rows[0].n).toBe("문서 사유");
+  });
+
+  it("프로젝트 정보를 나중에 채우면 이미 만든 절의 자리표시자가 그 값으로 바뀐다(손대지 않은 예시는 '작성함'으로 세지 않는다)", async () => {
+    const project = await newProject(); // 모델번호 없이 만든다
+    await putDocs(project.id, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(200);
+    const doc = ((await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((x) => x.documentTypeCode === "SDD")!;
+    const texts = async () => JSON.stringify((await detailOf(project.id, doc.id)).sections.flatMap((x) => x.blocks.map((b) => b.latestRevision?.payload)));
+    const progress = async () => (await api.get(`/projects/${project.id}/documents/${doc.id}/progress`).expect(200)).body.percent as number;
+    expect(await texts()).toContain("[모델번호]");
+    const before = await progress();
+
+    await api.patch(`/projects/${project.id}`, { modelNo: "K-9" }).expect(200);
+    const after = await texts();
+    expect(after).not.toContain("[모델번호]");
+    expect(after).toContain("K-9");
+    expect(await progress()).toBe(before);
   });
 });

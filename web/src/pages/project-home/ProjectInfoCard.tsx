@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project } from "../../api/types";
 import { EditCard, EditFooter } from "../../components/EditCard";
+import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 export interface ProjectFields {
   name: string;
@@ -68,6 +69,9 @@ function ProjectForm({ project, busy, onSave, onCancel }: { project: Project; bu
   const [managingOrg, setManagingOrg] = useState(project.managingOrg ?? "");
   const [deviceAbbr, setDeviceAbbr] = useState(project.deviceAbbr ?? "");
   const [systemVersion, setSystemVersion] = useState(project.systemVersion ?? "");
+  useUnsavedChanges(
+    name !== project.name || modelNo !== (project.modelNo ?? "") || managingOrg !== (project.managingOrg ?? "") || deviceAbbr !== (project.deviceAbbr ?? "") || systemVersion !== (project.systemVersion ?? "")
+  );
 
   return (
     <div className="stack">

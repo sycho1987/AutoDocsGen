@@ -70,7 +70,7 @@ export function ProjectListPage() {
                   {p.modelNo && <div className="meta">모델번호 {p.modelNo}</div>}
                   {p.documentCount !== undefined && (
                     <div className="meta">
-                      작성 대상 문서 {p.documentCount}개 · 승인 {p.approvedCount ?? 0}개
+                      작성 대상 문서 {p.documentCount}개 · 확정 {p.confirmedCount ?? 0}개
                     </div>
                   )}
                 </div>

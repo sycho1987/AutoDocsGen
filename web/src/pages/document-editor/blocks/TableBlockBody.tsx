@@ -4,6 +4,7 @@ import type { ContentBlock } from "../../../api/types";
 import { FileUploadButton } from "../../../components/FileUploadButton";
 import { CaptionRow } from "./CaptionRow";
 import { sourceOf } from "./generatorSource";
+import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
 export function TableBlockBody({
   block,
@@ -30,6 +31,7 @@ export function TableBlockBody({
   const [tableColumns, setTableColumns] = useState<string[]>(payload.columns ?? []);
   const [tableRows, setTableRows] = useState<string[][]>(payload.rows ?? []);
   const [tableDirty, setTableDirty] = useState(false);
+  useUnsavedChanges(tableDirty || caption !== (payload.caption ?? ""));
 
   useEffect(() => {
     setTableColumns(payload.columns ?? []);

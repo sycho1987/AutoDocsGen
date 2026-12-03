@@ -51,9 +51,9 @@ describe("사용자 관리 (관리자 전용)", () => {
 
   it("수정: 이름·역할이 바뀌고, 역할 변경은 이미 발급된 토큰에도 바로 적용된다", async () => {
     const { user, call } = await userClient(admin);
-    const updated = (await admin.patch(`/users/${user.id}`, { name: "이름 변경", role: "APPROVER" }).expect(200)).body;
-    expect(updated).toMatchObject({ name: "이름 변경", role: "APPROVER" });
-    expect(((await call("get", "/auth/me").expect(200)).body as { role: string }).role).toBe("APPROVER");
+    const updated = (await admin.patch(`/users/${user.id}`, { name: "이름 변경", role: "REVIEWER" }).expect(200)).body;
+    expect(updated).toMatchObject({ name: "이름 변경", role: "REVIEWER" });
+    expect(((await call("get", "/auth/me").expect(200)).body as { role: string }).role).toBe("REVIEWER");
     await admin.patch(`/users/${user.id}`, {}).expect(422);
     await admin.patch(`/users/00000000-0000-0000-0000-000000000000`, { name: "없음" }).expect(404);
     const other = (await userClient(admin)).email;
@@ -103,6 +103,30 @@ describe("사용자 관리 (관리자 전용)", () => {
     await admin.post(`/users/${user.id}/reset-password`, { password: "abc" }).expect(422);
     await admin.post(`/users/${user.id}/reset-password`, { password: "내가정한비밀번호1" }).expect(200);
     await admin.post(`/users/00000000-0000-0000-0000-000000000000/reset-password`, {}).expect(404);
+  });
+
+  it("자기 비밀번호는 초기화하지 않는다(로그인이 끊겨 임시 비밀번호를 잃는다): 409, 비밀번호·로그인은 그대로", async () => {
+    const me = (await admin.get("/auth/me").expect(200)).body as { id: string };
+    await admin.post(`/users/${me.id}/reset-password`, {}).expect(409);
+    await admin.get("/auth/me").expect(200);
+  });
+});
+
+describe("로그아웃", () => {
+  let admin: Api;
+  beforeAll(async () => {
+    admin = await loginClient();
+  });
+
+  it("로그아웃하면 그 사용자의 토큰이 서버에서 무효가 되어(다른 기기의 토큰도) 다시 쓸 수 없고, 감사 로그에 남는다", async () => {
+    const u = await userClient(admin);
+    const other = (await login(u.email).expect(200)).body.accessToken as string; // 다른 기기의 로그인
+    await u.call("get", "/auth/me").expect(200);
+    await u.call("post", "/auth/logout").expect(204);
+    await u.call("get", "/auth/me").expect(401);
+    await request(testServer).get("/api/v1/auth/me").set("Authorization", `Bearer ${other}`).expect(401);
+    await login(u.email).expect(200); // 다시 로그인하면 된다
+    await expect.poll(async () => Number((await pool.query(`SELECT count(*) AS n FROM audit_logs WHERE action = 'LOGOUT' AND target_id = $1`, [u.user.id])).rows[0].n)).toBe(1);
   });
 });
 
