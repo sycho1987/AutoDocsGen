@@ -1,3 +1,4 @@
+import { testDocsLabel } from "../../lib/programType";
 import { useState } from "react";
 import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../../api/traceability-types";
 import type { Device } from "../../api/types";
@@ -18,7 +19,8 @@ import type { SummaryRow } from "./useRequirementsData";
 
 const NO_EDIT = "이 프로젝트에서 내 역할에는 수정 권한이 없습니다";
 
-export function TraceTab({ matrix, devices, meta, tests, requirements, links, deviceFilter, setDeviceFilter, gapOnly, setGapOnly, onSpec, onTestSpec }: {
+export function TraceTab({ matrix, devices, meta, tests, requirements, links, deviceFilter, setDeviceFilter, gapOnly, setGapOnly, onSpec, onTestSpec, manualVersion }: {
+  manualVersion?: string;
   matrix: TraceabilityMatrixRow[] | null;
   devices: Device[];
   meta: RequirementMeta | null;
@@ -60,7 +62,7 @@ export function TraceTab({ matrix, devices, meta, tests, requirements, links, de
       </section>
       <section className="card mb-0" aria-labelledby="trace-tests-title">
         <h2 id="trace-tests-title">시험 케이스</h2>
-        <p className="hint">시험마다 <strong>명세</strong>에서 선행 조건·입력자료·예상 결과·평가 기준·절차와 결과를 적으면 소프트웨어통합시험서(STD)의 시험 목록, 7장, 추적성 표에 들어갑니다.</p>
+        <p className="hint">시험마다 <strong>명세</strong>에서 선행 조건·입력자료·예상 결과·평가 기준·절차와 결과를 적으면 {testDocsLabel(manualVersion)}에 들어갑니다.</p>
         <TestCaseTable tests={tests} requirements={requirements} links={links} onSpec={onTestSpec ? (t) => onTestSpec(t.id) : undefined} />
       </section>
     </div>

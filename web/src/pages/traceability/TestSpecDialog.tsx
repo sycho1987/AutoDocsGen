@@ -1,3 +1,4 @@
+import { testDocsLabel } from "../../lib/programType";
 import { useState } from "react";
 import { api } from "../../api/client";
 import { type RequirementItem, type RequirementMeta, requirementName, type SpecStep, type StepResult, stepNumbers, type TestCase, type TraceLink } from "../../api/traceability-types";
@@ -8,7 +9,8 @@ import { Modal } from "../../components/Modal";
 const panelStyle = { width: "min(104rem, 100%)", height: "auto", maxHeight: "92vh", overflowY: "auto" } as const;
 const EMPTY_STEP: SpecStep = { branch: false, procedure: "", expected: "", result: "", note: "" };
 
-export function TestSpecDialog({ projectId, item, meta, requirements, links, busy, run, onClose }: {
+export function TestSpecDialog({ projectId, manualVersion, item, meta, requirements, links, busy, run, onClose }: {
+  manualVersion?: string;
   projectId: string;
   item: TestCase;
   meta: RequirementMeta | null;
@@ -124,7 +126,7 @@ export function TestSpecDialog({ projectId, item, meta, requirements, links, bus
         }}
       >
         <p className="hint">
-          저장하면 소프트웨어통합시험서(STD)의 4.2 시험 목록, 7장의 이 시험 절, 9장 추적성 표에 자동으로 반영됩니다. 비워 둔 칸은 문서에 "추후결정"으로 나옵니다.
+          저장하면 {testDocsLabel(manualVersion)}에 자동으로 반영됩니다. 비워 둔 칸은 문서에 "추후결정"으로 나옵니다.
           {reliability && " 신뢰성 시험(기능구분 SQR)은 양식의 구성이 달라 7장의 절은 만들지 않고 목록과 추적성 표에만 들어갑니다."}
         </p>
         <div className="field">

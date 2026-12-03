@@ -1,5 +1,6 @@
 // 사용: cd server && npm run seed:demo   (서버가 실행 중이어야 한다. 주소는 API_BASE, 기본 http://localhost:3001)
-import { createDemoProject, DEMO_PROJECT_NAME, DEMO_USER_PASSWORD, DEMO_USERS, DemoApi } from "../src/demo/demoProject";
+// 데모 "해안감시체계 시연"을 적용 규정마다 하나씩 만든다(2024-6호, 2022-6호).
+import { createDemoProject, demoProjectName, DEMO_USER_PASSWORD, DEMO_USERS, DEMO_VERSIONS, DemoApi } from "../src/demo/demoProject";
 
 const BASE = process.env.API_BASE ?? "http://localhost:3001";
 const EMAIL = process.env.DEMO_EMAIL ?? "dev@autodocsgen.local";
@@ -30,9 +31,13 @@ async function main() {
       return call("POST", p, undefined, { form });
     },
   };
-  const result = await createDemoProject(api, { log: (m) => console.log(m) });
-  console.log(`\n완료: ${DEMO_PROJECT_NAME} ${BASE}/projects/${result.projectId}`);
-  console.log(result);
+  // 적용 규정(매뉴얼 판)마다 하나씩: 2024-6호, 2022-6호
+  for (const manualVersion of DEMO_VERSIONS) {
+    console.log(`\n=== ${demoProjectName(manualVersion)} ===`);
+    const result = await createDemoProject(api, { log: (m) => console.log(m), manualVersion });
+    console.log(`완료: ${demoProjectName(manualVersion)} ${BASE}/projects/${result.projectId}`);
+    console.log(result);
+  }
   console.log(`\n데모 사용자(비밀번호 ${DEMO_USER_PASSWORD}, 첫 로그인 뒤 변경 안내):`);
   for (const u of DEMO_USERS) console.log(`  ${u.email}  ${u.name} · ${u.affiliation} ${u.department} ${u.jobTitle}  [${u.role}]`);
 }

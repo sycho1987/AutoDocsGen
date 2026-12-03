@@ -1,19 +1,35 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { ControlLevel, ProgramTypeInfo } from "../api/types";
+import type { ControlLevel, ManualVersionInfo, ProgramTypeInfo } from "../api/types";
 
 // 사업 유형과 절차 적용 수준(엄격/유연). 규칙은 서버 services/programType.ts가 정하고 화면은 목록을 읽어 쓴다.
 
 export const LEVEL_LABEL: Record<ControlLevel, string> = { STRICT: "엄격", FLEXIBLE: "유연" };
-export const LEVEL_HINT: Record<ControlLevel, string> = {
-  STRICT: "매뉴얼 테일러링 규칙을 그대로 적용합니다(필수 규격화 대상은 작성, 기본 작성 대상을 빼려면 사유).",
-  FLEXIBLE: "SRS·SDD·STD만 필수이고 나머지 문서는 사유 없이 고르며, 검토회의 준비도의 미비는 경고로 표시됩니다.",
-};
+/** 수준 안내. 유연 필수 문서는 적용 규정마다 다르다(2024: SRS·SDD·STD, 2022: SRS·SDD·STP·STD·STR). */
+export function levelHint(level: ControlLevel, flexibleDocs: string[] = ["SRS", "SDD", "STD"]): string {
+  return level === "STRICT"
+    ? "매뉴얼 테일러링 규칙을 그대로 적용합니다(필수 규격화 대상은 작성, 기본 작성 대상을 빼려면 사유)."
+    : `${flexibleDocs.join("·")}만 필수이고 나머지 문서는 사유 없이 고르며, 검토회의 준비도의 미비는 경고로 표시됩니다.`;
+}
 
 export interface ProgramTypeCatalog {
   programTypes: ProgramTypeInfo[];
   flexibleRequiredDocs: string[];
+  /** 적용 규정 목록과 기본값 */
+  manualVersions: ManualVersionInfo[];
+  defaultManualVersion: string;
 }
+
+export const MANUAL_2022 = "2022-12-02";
+/** 적용 규정 이름(예: "2024-6호(2024.12.26.)") */
+export const manualName = (catalog: ProgramTypeCatalog | null | undefined, code: string | undefined) => catalog?.manualVersions.find((m) => m.code === code)?.name ?? code ?? "";
+/** 적용 규정의 유연 필수 문서 */
+export const flexibleDocsOf = (catalog: ProgramTypeCatalog | null | undefined, code: string | undefined) => catalog?.manualVersions.find((m) => m.code === code)?.flexibleRequiredDocs ?? catalog?.flexibleRequiredDocs ?? ["SRS", "SDD", "STD"];
+/** 시험 자료가 들어가는 문서와 절(안내 문구용). 2022-6호는 계획서·절차서·결과서 3종이다. */
+export const testDocsLabel = (manualVersion: string | undefined) =>
+  manualVersion === MANUAL_2022
+    ? "소프트웨어통합시험계획서(STP) 6.2·8장, 시험절차서(STD) 5장·6장, 시험결과서(STR) 6장·7장"
+    : "소프트웨어통합시험서(STD) 4.2 시험 목록·7장·9장 추적성 표";
 
 let cache: Promise<ProgramTypeCatalog> | null = null;
 

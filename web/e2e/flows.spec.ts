@@ -257,6 +257,26 @@ test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD�
   await openTab(page, "문서");
 });
 
+test("적용 규정: 2022-6호를 고르면 시험 문서가 STP·STD·STR 3종이고 SDP도 뺄 수 없으며, 문서는 2022 서식으로 만들어진다", async () => {
+  const home = page.url();
+  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
+  await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
+  await page.getByLabel("사업명").fill("E2E 2022 사업");
+  await expect(page.getByLabel("적용 규정")).toHaveValue("2024-12-26");
+  await expect(page.getByLabel("STP 적용", { exact: true })).toHaveCount(0);
+  await page.getByLabel("적용 규정").selectOption("2022-12-02");
+  await expect(page.getByLabel("STP 적용", { exact: true })).toHaveValue("WRITE");
+  await expect(page.getByLabel("STR 적용", { exact: true })).toHaveValue("WRITE");
+  await expect(page.getByLabel("SDP 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
+  await page.getByRole("button", { name: "프로젝트 생성" }).click();
+  await expect(page.getByRole("heading", { name: "E2E 2022 사업" })).toBeVisible();
+  await expect(page.getByText(/2022-6호\(2022\.12\.2\.\) · 체계개발 · 절차 엄격/)).toBeVisible();
+  await openTab(page, "문서");
+  await expect(page.getByText("소프트웨어통합시험계획서", { exact: false }).first()).toBeVisible();
+  await page.goto(home);
+  await openTab(page, "문서");
+});
+
 test("문서 편집기에서 텍스트 블록을 저장하면 새로고침해도 남아 있다", async () => {
   await page.getByRole("row", { name: /SDD/ }).getByRole("link", { name: "편집기 열기" }).click();
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();

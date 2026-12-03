@@ -1,5 +1,5 @@
 // 사용자 매뉴얼(docs/manual)에 들어가는 화면 캡처를 만든다.
-//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트("해안감시체계 시연", server의 npm run seed:demo와 같은 데이터)를 만든 뒤 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
+//  - 임시 SQLite DB로 별도 서버(포트 3102)를 띄우고, 데모 프로젝트(server의 npm run seed:demo와 같은 데이터: "해안감시체계 시연(2024-6호)"·"(2022-6호)")를 만든 뒤 2024-6호 데모로 실제 화면을 캡처한다(개발 DB와 섞이지 않는다).
 //  - 사용: (server, web 빌드 후) node scripts/manual-screenshots.mjs
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,8 +48,9 @@ const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "script
   cwd: serverDir, env: { ...process.env, API_BASE: BASE }, encoding: "utf-8",
 });
 if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);
-const P = seed.stdout.match(/projects\/([0-9a-f-]{36})/)[1];
-const PROJECT_NAME = "해안감시체계 시연";
+// 캡처는 기본 규정(2024-6호) 데모로 한다.
+const PROJECT_NAME = "해안감시체계 시연(2024-6호)";
+const P = seed.stdout.match(new RegExp(`완료: ${PROJECT_NAME.replace(/[()]/g, "\\$&")} \\S*projects\\/([0-9a-f-]{36})`))[1];
 
 const token = (await (await fetch(`${BASE}/api/v1/auth/login`, {
   method: "POST", headers: { "content-type": "application/json" },

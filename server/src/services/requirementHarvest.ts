@@ -1,3 +1,4 @@
+import { canonicalChapterOf, canonicalDocOf, manualVersionOf } from "./manualVersions";
 import { QueryableClient } from "../db";
 import { isSafeId } from "../schemas";
 import { deviceToken, FUNCTION_CODE_LIST, loadRules, parseId } from "./identifiers";
@@ -27,10 +28,13 @@ export interface HarvestReport {
 interface Table {
   blockId: string;
   docId: string;
+  /** 2024 서식 기준 문서 종류·장절번호(읽는 규칙에 쓴다). 2022-6호 프로젝트는 services/manualVersions.ts로 바꾼 값 */
   docType: string;
   docLabel: string;
   deviceId: string | null;
   chapterNo: string;
+  /** 문서 목차의 실제 장절번호(보고에 쓴다) */
+  localChapterNo: string;
   caption: string;
   columns: string[];
   rows: string[][];
@@ -56,17 +60,22 @@ async function loadTables(db: Db, projectId: string): Promise<Table[]> {
      JOIN document_sections ds ON ds.project_document_id = pd.id
      JOIN section_block_bindings sbb ON sbb.section_id = ds.id
      JOIN content_blocks cb ON cb.id = sbb.block_id AND cb.block_type = 'TABLE'
-     WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD')
+     WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN ('SRS','SDD','STD','STP','STR')
      ORDER BY pd.document_type_code, pd.device_id NULLS FIRST, ds.chapter_no, sbb.order_index`,
     [projectId]
   );
   const out: Table[] = [];
+  const version = await manualVersionOf(db, projectId);
   for (const r of rows) {
     const p = r.payload as { columns?: unknown; rows?: unknown; caption?: unknown; generator?: unknown } | null;
     if (!p || p.generator || !Array.isArray(p.rows) || !Array.isArray(p.columns)) continue;
     if (Number(r.rev) <= 1 && Number(r.authored) === 0) continue; // 손대지 않은 양식 예시
+    // 읽는 규칙은 2024 서식 번호로 적혀 있다. 2022-6호 문서는 번호를 되돌리고, 대응하는 2024 절이 없으면 그 번호 그대로 둔다(규칙에 걸리지 않는다).
+    const localChapterNo = String(r.chapterNo);
+    const docType = canonicalDocOf(version, r.docType);
+    const chapterNo = canonicalChapterOf(version, r.docType, localChapterNo) ?? `~${localChapterNo}`;
     out.push({
-      blockId: r.blockId, docId: r.docId, docType: r.docType, deviceId: r.deviceId ?? null, chapterNo: String(r.chapterNo), caption: clean(p.caption),
+      blockId: r.blockId, docId: r.docId, docType, deviceId: r.deviceId ?? null, chapterNo, localChapterNo, caption: clean(p.caption),
       docLabel: `${r.docType}${r.deviceName ? `(${r.deviceName})` : ""}`,
       columns: p.columns.map(clean),
       rows: (p.rows as unknown[]).filter(Array.isArray).map((row) => (row as unknown[]).map(clean)),
@@ -216,8 +225,8 @@ export async function harvestRequirements(db: Db, projectId: string): Promise<Ha
   const report: HarvestReport = { requirements: { added: 0, filled: 0, unchanged: 0 }, tests: { added: 0, filled: 0, unchanged: 0 }, links: { added: 0 }, tables: [], skipped: [] };
   const tables = await loadTables(db, projectId);
   const { reqs, tests, links, used } = parseTables(tables);
-  const skip = (t: Pick<Table, "docLabel" | "chapterNo"> | null, reason: string) => {
-    if (report.skipped.length < 200) report.skipped.push({ document: t?.docLabel ?? "-", chapterNo: t?.chapterNo ?? "-", reason });
+  const skip = (t: Pick<Table, "docLabel" | "localChapterNo"> | null, reason: string) => {
+    if (report.skipped.length < 200) report.skipped.push({ document: t?.docLabel ?? "-", chapterNo: t?.localChapterNo ?? "-", reason });
   };
 
   const { rules } = await loadRules(db, projectId);
@@ -309,7 +318,7 @@ export async function harvestRequirements(db: Db, projectId: string): Promise<Ha
   for (const t of tables) {
     const rows = used.get(t.blockId);
     // SRS 2.2의 표는 요구사항마다 하위 절이 만들어지므로 자동 생성 표로 바꿀 자리가 없다.
-    if (rows) report.tables.push({ blockId: t.blockId, document: t.docLabel, chapterNo: t.chapterNo, caption: t.caption, rows, convertible: !(t.docType === "SRS" && t.chapterNo === "2.2") });
+    if (rows) report.tables.push({ blockId: t.blockId, document: t.docLabel, chapterNo: t.localChapterNo, caption: t.caption, rows, convertible: !(t.docType === "SRS" && t.chapterNo === "2.2") });
   }
   return report;
 }

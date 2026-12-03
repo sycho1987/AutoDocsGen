@@ -143,8 +143,9 @@ export async function restoreSection(input: { projectId: string; documentId: str
     const descendants = (
       await client.query(
         `SELECT id, parent_section_id, order_index, chapter_no, title, sample_content FROM section_templates
-         WHERE document_type_code = $1 AND chapter_no LIKE $2 ORDER BY chapter_sort_key(chapter_no)`,
-        [doc.code, `${root.chapter_no}.%`]
+         WHERE document_type_code = $1 AND chapter_no LIKE $2 AND manual_version = (SELECT manual_version FROM section_templates WHERE id = $3)
+         ORDER BY chapter_sort_key(chapter_no)`,
+        [doc.code, `${root.chapter_no}.%`, root.id]
       )
     ).rows as SectionTemplateRow[];
     for (const t of descendants) {

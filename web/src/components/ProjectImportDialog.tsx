@@ -19,7 +19,7 @@ const tableLabel = (t: string) => TABLE_LABELS[t] ?? t;
 
 // 서버가 알려 주는 다른 열 이름(DB 열)을 사람이 읽는 이름으로
 const FIELD_LABELS: Record<string, string> = {
-  name: "이름", model_no: "모델번호", manual_version: "매뉴얼 버전", managing_org: "작성관리기관", device_abbr: "장비약어", system_version: "체계 버전",
+  name: "이름", model_no: "모델번호", manual_version: "적용 규정", managing_org: "작성관리기관", device_abbr: "장비약어", system_version: "체계 버전",
   status: "상태", title: "제목", title_override: "제목(바꾼 것)", order_index: "순서", tailoring_note: "테일러링 사유", tailoring_substitute: "대체 문서",
   description: "설명", category: "분류", type: "종류", kind: "구분", group_name: "그룹", start_date: "시작일", end_date: "종료일", sort_order: "순서",
   design_identifier: "설계 식별자",

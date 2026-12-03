@@ -7,10 +7,19 @@ export interface ProgramTypeInfo {
   defaultLevel: ControlLevel;
 }
 
+/** 적용 규정: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」의 판(서버 services/manualVersions.ts) */
+export interface ManualVersionInfo {
+  code: string;
+  name: string;
+  description: string;
+  flexibleRequiredDocs: string[];
+}
+
 export interface Project {
   id: string;
   name: string;
   modelNo: string | null;
+  /** 적용 규정(만들 때만 정한다): "2024-12-26" 2024-6호, "2022-12-02" 2022-6호 */
   manualVersion: string;
   managingOrg: string | null;
   deviceAbbr: string | null;

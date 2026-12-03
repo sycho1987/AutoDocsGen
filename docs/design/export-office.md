@@ -11,7 +11,7 @@
 | `server/src/services/docExport/docx.ts` | Word 출력(`docx` 패키지). 일반 Word 서식이며 기관 서식 조각은 쓰지 않는다 |
 | `server/src/services/docExport/hwpx.ts` | 한글 출력(zip + XML 직접 생성). 본문 문단·표·그림·캡션·개요 수준 제목 |
 | `server/src/services/docExport/hwpxTemplate.ts` | 문서 종류별 샘플 서식 조각(개별 서식이 없는 문서는 별첨1-2 견본에서 뽑은 `assets/hwpx/COMMON`에 이름만 바꿔)을 프로젝트 값으로 채운다(자리표시자 치환, 서명란, 이력 행, 목차 필드) |
-| `server/assets/hwpx/<코드>/` | 샘플에서 뗀 조각: `header.xml`(스타일·글꼴·모양), `front.xml`(표지·경고·이력서·목차 자리), `lead.xml`(본문 첫 쪽의 쪽 설정·머리말·꼬리말·쪽번호), `toc.xml`(목차 항목 견본), `meta.json` |
+| `server/assets/hwpx/<코드>/`, `server/assets/hwpx/2022/<코드>/` | 적용 규정(2024-6호, 2022-6호 — STP·STD·STR 포함)의 샘플에서 뗀 조각: `header.xml`(스타일·글꼴·모양), `front.xml`(표지·경고·이력서·목차 자리), `lead.xml`(본문 첫 쪽의 쪽 설정·머리말·꼬리말·쪽번호), `toc.xml`(목차 항목 견본), `meta.json` |
 | `server/scripts/build_hwpx_templates.py` | `reference/format/*.hwpx`(별첨1-3~1-16)에서 위 조각을 다시 만든다 |
 | 라우트 | `routes/exportRoutes.ts`, 접근 규칙은 `access.ts`의 `document-versions/:id/(docx|hwpx)`(읽기 권한) |
 

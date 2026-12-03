@@ -1,3 +1,4 @@
+import { asManualVersion, docTypeMeta } from "../services/manualVersions";
 import { pool } from "../db";
 import { renderMermaid } from "../services/diagramRender";
 
@@ -12,6 +13,8 @@ export interface VersionMeta {
   documentTypeCode: string;
   nameKr: string;
   nameEn: string;
+  /** 프로젝트의 적용 규정(services/manualVersions.ts) */
+  manualVersion: string;
   projectName: string;
   modelNo: string | null;
   managingOrg: string | null;
@@ -85,8 +88,14 @@ const META_FROM = `JOIN document_type_templates dtt ON dtt.code = pd.document_ty
      JOIN projects p ON p.id = pd.project_id
      LEFT JOIN devices d ON d.id = pd.device_id`;
 const META_COLS = `pd.id AS "projectDocumentId", pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode",
-            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn",
+            dtt.name_kr AS "nameKr", dtt.name_en AS "nameEn", p.manual_version AS "manualVersion",
             p.name AS "projectName", p.model_no AS "modelNo", p.managing_org AS "managingOrg", d.name AS "deviceName"`;
+
+/** 문서 이름은 프로젝트의 적용 규정을 따른다(2022-6호 STD는 소프트웨어통합시험절차서, services/manualVersions.ts). */
+function withManualNames<T extends { documentTypeCode: string; nameKr: string; nameEn: string; manualVersion?: string }>(row: T): T {
+  const m = docTypeMeta(asManualVersion(row.manualVersion), row.documentTypeCode);
+  return m ? { ...row, nameKr: m.nameKr, nameEn: m.nameEn } : row;
+}
 
 async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
   if (typeof ref === "string") {
@@ -97,12 +106,12 @@ async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
        WHERE dv.id = $1`,
       [ref]
     );
-    return (rows[0] as VersionMeta | undefined) ?? null;
+    return rows[0] ? withManualNames(rows[0] as VersionMeta) : null;
   }
   const { rows } = await pool.query(`SELECT ${META_COLS} FROM project_documents pd ${META_FROM} WHERE pd.id = $1`, [ref.documentId]);
   if (!rows[0]) return null;
   const n = (await pool.query(`SELECT count(*) AS n FROM document_versions WHERE project_document_id = $1`, [ref.documentId])).rows[0].n;
-  return { ...rows[0], id: ref.documentId, versionNo: `Ver 1.${Number(n)}`, changeSummary: DRAFT_SUMMARY, revisionDate: new Date().toISOString().slice(0, 10), relatedBasis: null } as VersionMeta;
+  return { ...withManualNames(rows[0] as VersionMeta), id: ref.documentId, versionNo: `Ver 1.${Number(n)}`, changeSummary: DRAFT_SUMMARY, revisionDate: new Date().toISOString().slice(0, 10), relatedBasis: null } as VersionMeta;
 }
 
 export const DRAFT_SUMMARY = "작성 중(미확정)";

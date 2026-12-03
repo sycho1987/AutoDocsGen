@@ -70,6 +70,7 @@ CREATE TABLE document_type_templates (
 
 CREATE TABLE section_templates (
   id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  manual_version            TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(매뉴얼 판, services/manualVersions.ts). 같은 문서·장절번호라도 규정마다 다른 절이다
   document_type_code        TEXT NOT NULL REFERENCES document_type_templates(code) ON DELETE CASCADE,
   parent_section_id         UUID REFERENCES section_templates(id) ON DELETE CASCADE,
   chapter_no                TEXT NOT NULL, -- '1.1', '4.2.2.3' 등
@@ -86,10 +87,10 @@ CREATE TABLE section_templates (
   content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
                                     -- NONE=자유, NO_CONTENT=하위 절만 묶는 구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록의 첨삭만 허용(추가·삭제 금지)
   rule_note                 TEXT, -- 조건부 삭제/생략 조건 등 규칙 설명(사용자에게 그대로 보여줌)
-  sample_content            JSONB, -- 절 생성 시 기본으로 채워지는 예시 블록 배열(있을 때만). 각 항목은 {type:'text'|'table'|'diagram', ...페이로드} 형태이며,
+  sample_content            JSONB  -- 절 생성 시 기본으로 채워지는 예시 블록 배열(있을 때만). 각 항목은 {type:'text'|'table'|'diagram', ...페이로드} 형태이며
                                     -- 문자열 값 안의 {{PROJECT}} 토큰은 프로젝트명으로 치환됨
-  UNIQUE (document_type_code, chapter_no)
 );
+CREATE UNIQUE INDEX section_templates_version_chapter_uq ON section_templates (manual_version, document_type_code, chapter_no);
 
 -- =========================================================
 -- B. 프로젝트
@@ -100,7 +101,7 @@ CREATE TABLE projects (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name           TEXT NOT NULL, -- 사업명(=장비명, 적용범위식별 표의 장비명으로 그대로 사용)
   model_no       TEXT, -- 모델번호
-  manual_version TEXT NOT NULL DEFAULT '2024-12-26',
+  manual_version TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(services/manualVersions.ts: '2024-12-26' 2024-6호, '2022-12-02' 2022-6호), 만들 때만 정한다
   -- 표지 하단에는 기관명 한 줄만 있고, 그 밑의 "국방규격서 작성관리기관명"은 그 줄이 무엇인지 설명하는
   -- 고정 안내문구(박스)일 뿐 별도 입력값이 아니다(별첨1-2 서식 예시 확인). 발행기관/작성관리기관 두 필드로
   -- 나눴던 것은 서식 오독으로 인한 실수였다 — managing_org 하나로 합친다.

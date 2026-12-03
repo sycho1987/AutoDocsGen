@@ -9,6 +9,7 @@ import { auditReq } from "../services/audit";
 import { MILESTONES } from "../services/milestoneReadiness";
 import { CONTROL_LEVELS, defaultLevelOf, parseMilestoneList, PROGRAM_TYPE_CODES } from "../services/programType";
 import { forgetProject } from "../services/checksCache";
+import { DEFAULT_MANUAL_VERSION, MANUAL_VERSION_CODES } from "../services/manualVersions";
 
 export const projectsRouter = Router({ caseSensitive: true });
 
@@ -22,6 +23,8 @@ const ProjectCreate = z.object({
   programType: z.enum(PROGRAM_TYPE_CODES).optional(),
   controlLevel: z.enum(CONTROL_LEVELS).optional(),
   controlLevelReason: z.string().max(2000).optional(),
+  // 적용 규정(매뉴얼 판, services/manualVersions.ts). 만들 때만 정하고 바꿀 수 없다(복제해도 같다). 생략하면 2024-6호.
+  manualVersion: z.enum(MANUAL_VERSION_CODES).optional(),
 });
 
 /** 사업 유형·수준·사유를 정한다(만들기·복제 공통). */
@@ -73,13 +76,14 @@ projectsRouter.post("/", asyncHandler(async (req, res) => {
   const body = parseBody(ProjectCreate, req.body);
   const { name, modelNo, managingOrg, deviceAbbr, systemVersion } = body;
   const control = resolveControl(body);
+  const manualVersion = body.manualVersion ?? DEFAULT_MANUAL_VERSION;
   const { rows } = await pool.query(
-    `INSERT INTO projects (name, model_no, managing_org, device_abbr, system_version, program_type, control_level, control_level_reason)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${PROJECT_COLUMNS}`,
-    [name, modelNo ?? null, managingOrg ?? null, deviceAbbr ?? null, systemVersion ?? null, control.programType, control.controlLevel, control.controlLevelReason]
+    `INSERT INTO projects (name, model_no, managing_org, device_abbr, system_version, program_type, control_level, control_level_reason, manual_version)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PROJECT_COLUMNS}`,
+    [name, modelNo ?? null, managingOrg ?? null, deviceAbbr ?? null, systemVersion ?? null, control.programType, control.controlLevel, control.controlLevelReason, manualVersion]
   );
   await addCreatorAsOwner(pool, rows[0].id, req.user!.id);
-  await auditReq(req, "PROJECT_CREATED", { targetType: "project", targetId: rows[0].id, projectId: rows[0].id, detail: { name, programType: control.programType, controlLevel: control.controlLevel } });
+  await auditReq(req, "PROJECT_CREATED", { targetType: "project", targetId: rows[0].id, projectId: rows[0].id, detail: { name, programType: control.programType, controlLevel: control.controlLevel, manualVersion } });
   res.status(201).json(toProject(rows[0]));
 }));
 
@@ -129,7 +133,7 @@ projectsRouter.patch("/:projectId", asyncHandler(async (req, res) => {
 
 // 프로젝트 복제: 기본정보·산출물 선택(테일러링, 프로젝트 공통 문서만 — 문서의 제외·병합 사유와 절 삭제·해당없음 기록 포함)·공유 블록(개념도·용어집)을 복제한다.
 // 버전/CR/추적성/베이스라인/CSCI별 문서는 새 프로젝트에서 처음부터 새로 시작하므로 복제하지 않는다.
-// 사업 유형·수준은 복제할 때 다시 고를 수 있다(생략하면 원본과 같게).
+// 사업 유형·수준은 복제할 때 다시 고를 수 있다(생략하면 원본과 같게). 적용 규정은 원본과 같다(서식이 규정마다 달라 문서 선택·절 기록을 옮길 수 없다).
 const ProjectClone = z.object({
   name: z.string().min(1),
   programType: z.enum(PROGRAM_TYPE_CODES).optional(),
@@ -150,9 +154,9 @@ projectsRouter.post("/:projectId/clone", asyncHandler(async (req, res) => {
     const control = resolveControl(body, src);
 
     const created = await client.query(
-      `INSERT INTO projects (name, model_no, managing_org, device_abbr, system_version, program_type, control_level, control_level_reason)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${PROJECT_COLUMNS}`,
-      [body.name, src.modelNo, src.managingOrg, src.deviceAbbr, src.systemVersion, control.programType, control.controlLevel, control.controlLevelReason]
+      `INSERT INTO projects (name, model_no, managing_org, device_abbr, system_version, program_type, control_level, control_level_reason, manual_version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PROJECT_COLUMNS}`,
+      [body.name, src.modelNo, src.managingOrg, src.deviceAbbr, src.systemVersion, control.programType, control.controlLevel, control.controlLevelReason, src.manualVersion]
     );
     const newProject = created.rows[0];
 

@@ -11,6 +11,7 @@ import { chapterNoSchema, isSafeId } from "../../schemas";
 import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } from "./common";
 import { lineageOf } from "./export";
 import { isControlLevel, isProgramType } from "../programType";
+import { asManualVersion } from "../manualVersions";
 import { IGNORE_DIFF, LIMITS, PROJECT_COLS, PROJECT_FIXED_COLS, RefType, Row, Spec, SPECS } from "./spec";
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
@@ -156,6 +157,8 @@ class Importer {
       };
       fixCol("program_type", isProgramType);
       fixCol("control_level", isControlLevel);
+      // 적용 규정은 가져온 값 그대로(알 수 없는 값이면 기본 2024-6호). 서식이 규정마다 달라 합치기에서는 같은 규정끼리만 합친다.
+      values[cols.indexOf("manual_version")] = asManualVersion(values[cols.indexOf("manual_version")]);
       if (values[cols.indexOf("control_level")] == null) values[cols.indexOf("control_level_reason")] = null;
       const withVal = cols.filter((_c, i) => values[i] != null);
       await this.db.query(`INSERT INTO projects (id, ${withVal.join(", ")}) VALUES ($1, ${withVal.map((_c, i) => `$${i + 2}`).join(", ")})`, [id, ...values.filter((v) => v != null)]);
@@ -173,6 +176,8 @@ class Importer {
     if (lineage !== incoming.id)
       throw conflict("이 프로젝트는 이전 파일의 프로젝트와 같은 프로젝트에서 나온 사본이 아니어서 합칠 수 없습니다. 같은 프로젝트에서 내보낸 파일을 쓰거나 '새 프로젝트로 가져오기'를 선택하세요.");
     this.report.project.name = String(target.name);
+    if (asManualVersion(target.manual_version) !== asManualVersion(incoming.manual_version ?? null))
+      throw conflict("이전 파일의 적용 규정(매뉴얼 판)이 이 프로젝트와 달라 합칠 수 없습니다. '새 프로젝트로 가져오기'를 선택하세요.");
     // 프로젝트 기본 정보는 정책에 따라 고른다.
     // 사업 유형·수준은 만들 때만 정하므로 합치기에서 바꾸지 않는다.
     const changed = cols.filter((c) => !PROJECT_FIXED_COLS.has(c)).filter((c) => !sameValue(normOut(c, target[c]), normOut(c, incoming[c] ?? null)));
@@ -232,7 +237,13 @@ class Importer {
     if (!code || chapterNo == null) return null;
     const key = `${code}:${String(chapterNo)}`;
     if (!this.templateCache.has(key)) {
-      const row = (await this.q(`SELECT id FROM section_templates WHERE document_type_code = $1 AND chapter_no = $2`, [code, String(chapterNo)]))[0];
+      const row = (
+        await this.q(`SELECT id FROM section_templates WHERE document_type_code = $1 AND chapter_no = $2 AND manual_version = (SELECT manual_version FROM projects WHERE id = $3)`, [
+          code,
+          String(chapterNo),
+          this.projectId,
+        ])
+      )[0];
       this.templateCache.set(key, row ? String(row.id) : null);
     }
     return this.templateCache.get(key) ?? null;

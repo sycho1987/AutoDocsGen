@@ -1,14 +1,16 @@
 import { Queryable } from "./generatedBlocks";
 import { DesiredSection, keyOf, SyncResult, syncSections } from "./generatedSections";
 import { stubMermaidFor } from "./diagram";
+import { chapterIn, DEFAULT_MANUAL_VERSION, ManualVersion, MANUAL_2022, manualVersionOf } from "./manualVersions";
 
 // SDD 양식은 CSC/CSU마다 절이 반복된다(별첨1-5 목차):
 //   3.2.2 구성요소별 실행개념      → 3.2.2.i CSC → 3.2.2.i.j CSU → 3.2.2.i.j.1 OO 다이어그램
 //   4.1   소프트웨어 구성요소 설계 → 4.1.i CSC(상세 Class Diagram) → 4.1.i.j CSU → 4.1.i.j.1 설계 제한사항, 4.1.i.j.2 함수설명
 // 등록한 CSC/CSU를 기준으로 이 절들을 문서 목차에 자동으로 만들고(이름·순서가 바뀌면 따라가고, 지운 구성의 절은 정리한다),
 // 사용자가 쓴 내용은 지우지 않는다. 자동 생성한 절은 document_sections.generated_kind가 표시되며 목차에서 직접 고칠 수 없다.
+// 2022-6호 서식(별첨1-5)은 4.2.2.i CSC → 4.2.2.i.j CSU(다이어그램은 CSU 절에), 5.i CSC → 5.i.j CSU → 5.i.j.1 CSU 설명, .2 단위설계 제한사항, .3 함수설명이다.
 
-const UNIT_KIND_LIST = ["exec-intro", "exec-units", "exec-csc", "exec-csu", "exec-diagram", "design-csc", "design-csu", "design-limit", "design-func"] as const;
+const UNIT_KIND_LIST = ["exec-intro", "exec-units", "exec-csc", "exec-csu", "exec-diagram", "design-csc", "design-csu", "design-desc", "design-limit", "design-func"] as const;
 export type GeneratedKind = (typeof UNIT_KIND_LIST)[number];
 const UNIT_KINDS = new Set<string>(UNIT_KIND_LIST);
 export type { SyncResult } from "./generatedSections";
@@ -44,10 +46,13 @@ const FUNC_TABLE = (csu: string) => ({
 });
 
 /** 등록한 CSC/CSU(문서가 CSCI 전용이면 그 CSCI의 것, 공통 문서면 모든 CSCI의 것)에서 만들어야 할 절 목록. 순수 함수. */
-export function desiredUnitSections(cscs: { csc: UnitRow; csus: UnitRow[] }[]): Desired[] {
+export function desiredUnitSections(cscs: { csc: UnitRow; csus: UnitRow[] }[], version: ManualVersion = DEFAULT_MANUAL_VERSION): Desired[] {
   if (cscs.length === 0) return [];
   const out: Desired[] = [];
-  const add = (d: Omit<Desired, "key">) => out.push({ ...d, key: keyOf(d.kind, d.unitId) });
+  const v2022 = version === MANUAL_2022;
+  // 2024 서식 번호로 적고 규정에 맞게 바꾼다(2022: 3.2.x → 4.2.x, 4.1.x → 5.x).
+  const at = (n: string) => chapterIn(version, "SDD", "SDD", n) ?? n;
+  const add = (d: Omit<Desired, "key">) => out.push({ ...d, chapterNo: at(d.chapterNo), parentChapterNo: at(d.parentChapterNo), key: keyOf(d.kind, d.unitId) });
   add({ kind: "exec-intro", unitId: null, chapterNo: "3.2.1", title: "실행 개념", parentChapterNo: "3.2", blocks: [{ blockType: "DIAGRAM", payload: { diagramType: "flowchart", mermaidSource: stubMermaidFor("flowchart", "소프트웨어 구성요소 실행 개념"), caption: "소프트웨어 구성요소 실행 개념도" } }] });
   add({ kind: "exec-units", unitId: null, chapterNo: "3.2.2", title: "구성요소별 실행개념", parentChapterNo: "3.2", blocks: [] });
   cscs.forEach(({ csc, csus }, i) => {
@@ -58,11 +63,14 @@ export function desiredUnitSections(cscs: { csc: UnitRow; csus: UnitRow[] }[]): 
     csus.forEach((csu, j) => {
       const ej = `${e}.${j + 1}`;
       const dj = `${d}.${j + 1}`;
-      add({ kind: "exec-csu", unitId: csu.id, chapterNo: ej, title: csu.name, parentChapterNo: e, blocks: [] });
-      add({ kind: "exec-diagram", unitId: csu.id, chapterNo: `${ej}.1`, title: "OO 다이어그램", parentChapterNo: ej, blocks: [{ blockType: "DIAGRAM", payload: { diagramType: "sequence", mermaidSource: stubMermaidFor("sequence", `${csu.name} 실행 흐름`), caption: `${csu.name} OO 다이어그램` } }] });
+      const oo = { blockType: "DIAGRAM" as const, payload: { diagramType: "sequence", mermaidSource: stubMermaidFor("sequence", `${csu.name} 실행 흐름`), caption: `${csu.name} OO 다이어그램` } };
+      add({ kind: "exec-csu", unitId: csu.id, chapterNo: ej, title: csu.name, parentChapterNo: e, blocks: v2022 ? [oo] : [] });
+      if (!v2022) add({ kind: "exec-diagram", unitId: csu.id, chapterNo: `${ej}.1`, title: "OO 다이어그램", parentChapterNo: ej, blocks: [oo] });
       add({ kind: "design-csu", unitId: csu.id, chapterNo: dj, title: csu.name, parentChapterNo: d, blocks: [] });
-      add({ kind: "design-limit", unitId: csu.id, chapterNo: `${dj}.1`, title: "설계 제한사항", parentChapterNo: dj, blocks: [{ blockType: "TABLE", payload: LIMIT_TABLE }] });
-      add({ kind: "design-func", unitId: csu.id, chapterNo: `${dj}.2`, title: "함수설명", parentChapterNo: dj, blocks: [{ blockType: "TABLE", payload: FUNC_TABLE(csu.name) }] });
+      const n = v2022 ? 1 : 0;
+      if (v2022) add({ kind: "design-desc", unitId: csu.id, chapterNo: `${dj}.1`, title: "CSU 설명", parentChapterNo: dj, blocks: [{ blockType: "TEXT", payload: { markdown: `${csu.name}은(는) 〔기능〕을 수행한다.` } }] });
+      add({ kind: "design-limit", unitId: csu.id, chapterNo: `${dj}.${1 + n}`, title: v2022 ? "단위설계 제한사항" : "설계 제한사항", parentChapterNo: dj, blocks: [{ blockType: "TABLE", payload: LIMIT_TABLE }] });
+      add({ kind: "design-func", unitId: csu.id, chapterNo: `${dj}.${2 + n}`, title: "함수설명", parentChapterNo: dj, blocks: [{ blockType: "TABLE", payload: FUNC_TABLE(csu.name) }] });
     });
   });
   return out;
@@ -89,5 +97,5 @@ export async function syncUnitSections(db: Queryable, doc: { id: string; project
   ).rows as UnitRow[];
   const cscs = units.filter((u) => u.level === "CSC").map((csc) => ({ csc, csus: units.filter((u) => u.level === "CSU" && u.parentUnitId === csc.id) }));
 
-  return syncSections(db, doc.id, desiredUnitSections(cscs), (kind) => UNIT_KINDS.has(kind));
+  return syncSections(db, doc.id, desiredUnitSections(cscs, await manualVersionOf(db, doc.projectId)), (kind) => UNIT_KINDS.has(kind));
 }

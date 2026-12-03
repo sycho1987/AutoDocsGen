@@ -1,10 +1,12 @@
 import { Queryable } from "./generatedBlocks";
+import { MANUAL_2022, manualVersionOf } from "./manualVersions";
 
 // 프로젝트 개념도(프로젝트 홈에 올린 공유 이미지)를 문서의 그림 자리에 넣는다.
 //  - SDP 1.2 체계개요: 양식의 예시 그림 자리에 프로젝트 개념도를 공유 블록으로 연결한다.
 //    공유 블록이므로 개념도를 새로 올리면 표지와 이 절이 함께 바뀐다.
 //  - 대체하는 것은 "수정한 적 없는 예시 그림"(리비전 1개, 자동 생성 표시 없음)뿐이다.
 //    사용자가 그 절의 그림을 직접 바꿨거나 지웠다면 건드리지 않는다.
+//  - 2022-6호 서식은 모든 문서의 1.2가 체계개요(같은 체계운용개념도 자리)이므로 모든 문서의 1.2에 넣는다.
 
 // 별첨1-3 SDP 양식 1.2의 그림 제목("그림 1 체계운용개념도")
 export const CONCEPT_CAPTION = "체계운용개념도";
@@ -36,12 +38,13 @@ export async function syncConceptImage(db: Queryable, projectId: string): Promis
   const conceptId = await conceptBlockId(db, projectId);
   if (!conceptId) return 0;
   let changed = 0;
-  for (const target of CONCEPT_TARGETS) {
+  const targets: { docType: string | null; chapterNo: string }[] = (await manualVersionOf(db, projectId)) === MANUAL_2022 ? [{ docType: null, chapterNo: "1.2" }] : CONCEPT_TARGETS;
+  for (const target of targets) {
     const sections = (
       await db.query(
         `SELECT ds.id FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id
-         WHERE pd.project_id = $1 AND pd.document_type_code = $2 AND pd.status <> 'TAILORED_OUT' AND ds.chapter_no = $3`,
-        [projectId, target.docType, target.chapterNo]
+         WHERE pd.project_id = $1 AND ($2 = '*' OR pd.document_type_code = $2) AND pd.status <> 'TAILORED_OUT' AND ds.chapter_no = $3`,
+        [projectId, target.docType ?? "*", target.chapterNo]
       )
     ).rows as { id: string }[];
     for (const section of sections) {

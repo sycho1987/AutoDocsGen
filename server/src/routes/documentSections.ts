@@ -112,7 +112,7 @@ documentSectionsRouter.post("/projects/:projectId/documents/:documentId/sections
     if (n === null) throw unprocessable("이 절에는 양식 예시가 없습니다(직접 추가한 절이거나 예시가 없는 절).");
     if (n > 0) {
       await runGenerators(client, { id: documentId, projectId, documentTypeCode: doc.documentTypeCode, deviceId: doc.deviceId });
-      if (doc.documentTypeCode === "SDP") await syncConceptImage(client, projectId);
+      await syncConceptImage(client, projectId); // SDP 1.2(2022-6호는 모든 문서의 1.2)
     }
     return n;
   });

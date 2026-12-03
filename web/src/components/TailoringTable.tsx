@@ -1,7 +1,7 @@
 import type { ControlLevel, DocumentTypeTemplate } from "../api/types";
 import type { TailoringChoices, TailoringMode } from "../lib/tailoring";
 
-// docTypes는 프로젝트 수준에 맞춘 규칙이다(GET /document-types?level=). 유연이면 필수는 SRS·SDD·STD뿐이라 "필수"로 표시한다.
+// docTypes는 프로젝트의 적용 규정·수준에 맞춘 규칙이다(GET /document-types?level=&manual=). 유연이면 필수는 SRS·SDD·통합시험 문서뿐이라 "필수"로 표시한다.
 function categoryBadge(t: DocumentTypeTemplate, level: ControlLevel) {
   if (t.standardizationRequired) return <span className="badge badge-danger">{level === "FLEXIBLE" ? "필수" : "필수 규격화"}</span>;
   if (t.defaultTarget) return <span className="badge badge-primary">기본 작성</span>;

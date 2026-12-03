@@ -343,7 +343,7 @@ class SectionWriter {
 export class HwpxTemplateMissing extends Error {}
 
 export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
-  const tpl = loadHwpxTemplate(doc.meta.code, { nameKr: doc.meta.nameKr });
+  const tpl = loadHwpxTemplate(doc.meta.code, { nameKr: doc.meta.nameKr }, doc.meta.manualVersion);
   if (!tpl) throw new HwpxTemplateMissing(`${doc.meta.code} 문서의 한글 서식 조각이 없습니다.`);
   const styles = new Styles(tpl.header);
   const bins: BinItem[] = [];

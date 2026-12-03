@@ -1,3 +1,4 @@
+import { docTypesOf, manualVersionOf } from "../services/manualVersions";
 import { syncRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { autoPopulateStructureSection, autoPopulateTailoringSection, autoPopulat
 import { getSubstitutionTokens, seedDocumentSections } from "../services/documentSeeding";
 import { tailoringSummary, validateTailoring } from "../services/tailoring";
 import ExcelJS from "exceljs";
-import { asyncHandler, attachment, conflictOnUnique, notFound, parseBody, withTransaction } from "../http";
+import { asyncHandler, attachment, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
 
 
 // 프로젝트의 산출문서: 목록·CSCI 전용 문서 추가/삭제·테일러링(PUT)·상세 조회. 절은 documentSections.ts, 버전·점검은 documentVersions.ts.
@@ -44,7 +45,10 @@ documentsRouter.get("/projects/:projectId/documents", asyncHandler(async (req, r
      WHERE pd.project_id = $1 ORDER BY dtt.display_order, pd.document_type_code, d.name NULLS FIRST`,
     [req.params.projectId]
   );
-  res.json(rows);
+  // 서식 번호 순서는 적용 규정마다 다르다(2022-6호: STP·STD·STR 순).
+  const types = docTypesOf(await manualVersionOf(pool, req.params.projectId));
+  const order = (code: string) => types.find((t) => t.code === code)?.displayOrder ?? 99;
+  res.json([...rows].sort((a, b) => order(a.documentTypeCode) - order(b.documentTypeCode)));
 }));
 
 // CSCI(device) 전용 문서 인스턴스 추가. 프로젝트 공통(device_id NULL) 행은 테일러링 PUT에서만 관리한다.
@@ -52,6 +56,9 @@ documentsRouter.post("/projects/:projectId/documents/instances", asyncHandler(as
   const body = parseBody(DocumentInstanceCreate, req.body);
   const { projectId } = req.params;
   const { documentTypeCode, deviceId } = body;
+  if (!docTypesOf(await manualVersionOf(pool, projectId)).some((t) => t.code === documentTypeCode)) {
+    throw unprocessable(`이 프로젝트의 적용 규정에 없는 문서 종류입니다: ${documentTypeCode}`);
+  }
   const result = await withTransaction(async (client) => {
     const device = await client.query(`SELECT name FROM devices WHERE id = $1 AND project_id = $2`, [deviceId, projectId]);
     if (device.rowCount === 0) {
@@ -181,7 +188,7 @@ documentsRouter.get("/projects/:projectId/documents/:documentId", asyncHandler(a
   const doc = docResult.rows[0];
   if (!doc) throw notFound();
   // 개념도를 올리기 전에 만든 SDP도 열 때 예시 그림 자리가 개념도로 바뀌게 한다(이미 연결됐거나 직접 바꾼 경우는 그대로).
-  if (doc.documentTypeCode === "SDP") await syncConceptImage(pool, req.params.projectId).catch(() => 0);
+  await syncConceptImage(pool, req.params.projectId).catch(() => 0); // SDP 1.2(2022-6호는 모든 문서의 1.2)
   // 구성(CSC/CSU)을 등록하기 전에 만든 SDD도 열 때 목차(3.2.2.x·4.1.x)가 구성을 따라가게 한다.
   if (doc.documentTypeCode === "SDD") await syncUnitSections(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: "SDD", deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[unitSections]", err instanceof Error ? err.message : err));
 

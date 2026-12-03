@@ -6,7 +6,7 @@ import { ProgramTypeFields } from "../../components/ProgramTypeFields";
 import { ProgressRing } from "../../components/ProgressRing";
 import { Modal } from "../../components/Modal";
 import { ProjectSearch } from "../../components/ProjectSearch";
-import { controlError, controlPayload, LEVEL_LABEL, programTypeName, useProgramTypes, type ProgramControl } from "../../lib/programType";
+import { controlError, controlPayload, flexibleDocsOf, LEVEL_LABEL, manualName, type ProgramControl, programTypeName, useProgramTypes } from "../../lib/programType";
 
 // 프로젝트 홈 머리: 이름·사업 유형·작성 진도와 [복제]·[프로젝트 삭제]. 복제할 때 사업 유형·수준을 다시 고를 수 있다.
 export function HomeHeader({
@@ -72,7 +72,7 @@ export function HomeHeader({
           <div>
             <h1>{project?.name ?? "불러오는 중..."}</h1>
             <p>
-              {project ? `${programTypeName(catalog?.programTypes, project.programType)} · 절차 ${LEVEL_LABEL[project.controlLevel]}` : ""}
+              {project ? `${manualName(catalog, project.manualVersion)} · ${programTypeName(catalog?.programTypes, project.programType)} · 절차 ${LEVEL_LABEL[project.controlLevel]}` : ""}
               {project?.modelNo ? ` · 모델번호 ${project.modelNo}` : ""}
               {project && progress ? " · " : ""}
               {progress ? `작성 진도 ${progress.percent}% · 작성 대상 ${progress.documentCount}개 · 확정 ${progress.confirmedCount}/${progress.documentCount}` : ""}
@@ -126,11 +126,11 @@ export function HomeHeader({
             <input id="clone-name" className="input" value={cloneName} onChange={(e) => setCloneName(e.target.value)} />
           </div>
           <span className="hint flex-full">
-            기본정보·산출물 선택·개념도·용어집이 복제됩니다. 버전·CR·추적성·베이스라인·CSCI별 문서는 새로 시작합니다.
+            기본정보·산출물 선택·개념도·용어집이 복제됩니다. 버전·CR·추적성·베이스라인·CSCI별 문서는 새로 시작합니다. 적용 규정({manualName(catalog, project?.manualVersion)})은 원본과 같습니다.
           </span>
           {catalog && (
             <div className="flex-full">
-              <ProgramTypeFields types={catalog.programTypes} value={cloneControl} onChange={setCloneControl} />
+              <ProgramTypeFields types={catalog.programTypes} value={cloneControl} onChange={setCloneControl} flexibleDocs={flexibleDocsOf(catalog, project?.manualVersion)} />
             </div>
           )}
           <button className="btn btn-primary" disabled={busy || !cloneName || !catalog || !!cloneError} onClick={cloneProject}>

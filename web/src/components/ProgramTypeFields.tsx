@@ -1,9 +1,9 @@
 import { useId } from "react";
 import type { ControlLevel, ProgramTypeInfo } from "../api/types";
-import { controlError, defaultLevelOf, LEVEL_HINT, LEVEL_LABEL, type ProgramControl } from "../lib/programType";
+import { controlError, defaultLevelOf, levelHint, LEVEL_LABEL, type ProgramControl } from "../lib/programType";
 
 /** 사업 유형·절차 적용 수준·(기본과 다를 때) 사유 입력. 새 프로젝트와 복제에서 쓴다. 유형을 바꾸면 수준은 그 유형의 기본값으로 돌아간다. */
-export function ProgramTypeFields({ types, value, onChange }: { types: ProgramTypeInfo[]; value: ProgramControl; onChange: (v: ProgramControl) => void }) {
+export function ProgramTypeFields({ types, value, onChange, flexibleDocs }: { types: ProgramTypeInfo[]; value: ProgramControl; onChange: (v: ProgramControl) => void; flexibleDocs?: string[] }) {
   const uid = useId();
   const defaultLevel = defaultLevelOf(types, value.programType);
   const differs = value.controlLevel !== defaultLevel;
@@ -45,7 +45,7 @@ export function ProgramTypeFields({ types, value, onChange }: { types: ProgramTy
         </div>
       </div>
       <span id={`${uid}-level-hint`} className="hint">
-        {LEVEL_HINT[value.controlLevel]} 사업 유형과 수준은 만든 뒤에 바꿀 수 없습니다(바꾸려면 복제).
+        {levelHint(value.controlLevel, flexibleDocs)} 사업 유형과 수준은 만든 뒤에 바꿀 수 없습니다(바꾸려면 복제).
       </span>
       {differs && (
         <div className="field">

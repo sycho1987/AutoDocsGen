@@ -51,6 +51,8 @@ export interface ExportChapter {
 
 export interface ExportMeta {
   code: string;
+  /** 프로젝트의 적용 규정(한글 서식 조각을 고른다) */
+  manualVersion: string;
   nameKr: string;
   nameEn: string;
   versionNo: string;
@@ -263,6 +265,7 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
   return {
     meta: {
       code: version.documentTypeCode,
+      manualVersion: version.manualVersion,
       nameKr: version.nameKr,
       nameEn: version.nameEn,
       versionNo: version.versionNo,

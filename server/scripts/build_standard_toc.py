@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """별첨1-2 "6. 기술문서 표준서식"의 표준 목차에서 누락 문서 11종의 절 템플릿을 만들고, 기존 문서에 빠진 고정 절을 보강한다.
 
-입력:  reference/format/별첨1-2. 기술문서 작성서식.pdf (저장소에 없음 — .gitignore), server/src/seed-data/format-sections.json
+입력:  reference/format/2024-6/별첨1-2. 기술문서 작성서식.pdf (저장소에 없음 — .gitignore), server/src/seed-data/format-sections.json
 출력:  server/src/seed-data/format-sections.json (새 문서 11종을 추가·갱신, SDD 보강), docs/rules/standard-toc-review.md (대조 결과)
 실행:  python3 -I server/scripts/build_standard_toc.py   (이어서 python3 -I server/scripts/section_classification.py, cd server && npm run seed)
 
@@ -18,7 +18,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 
 ROOT = Path(__file__).resolve().parents[2]
-PDF = ROOT / "reference" / "format" / "별첨1-2. 기술문서 작성서식.pdf"
+PDF = ROOT / "reference" / "format" / "2024-6" / "별첨1-2. 기술문서 작성서식.pdf"
 SECTIONS = ROOT / "server" / "src" / "seed-data" / "format-sections.json"
 REPORT = ROOT / "docs" / "rules" / "standard-toc-review.md"
 
@@ -143,7 +143,7 @@ def main():
     tail = pick(sip, lambda n: n.split(".")[0] == "4")  # 참고사항/부록(필요시), 용어/약어 설명, 기타 참고자료
 
     report = ["# 별첨1-2 표준 목차 대조 결과", "",
-              "> `server/scripts/build_standard_toc.py`가 만든다(`reference/format/별첨1-2. 기술문서 작성서식.pdf`의 \"6. 기술문서 표준서식\" 기준). 직접 고치지 않는다.", ""]
+              "> `server/scripts/build_standard_toc.py`가 만든다(`reference/format/2024-6/별첨1-2. 기술문서 작성서식.pdf`의 \"6. 기술문서 표준서식\" 기준). 직접 고치지 않는다.", ""]
 
     # ── 1) 새 문서 11종 ──────────────────────────────────────
     summary = []

@@ -47,8 +47,8 @@ describe.skipIf(!rhwpAvailable())("내보낸 HWPX를 rhwp로 열어 확인", () 
   }, 60_000);
 });
 
-// 기관 서식 원본(.hwp, reference/format/ — 저장소에 없다)을 읽을 수 있는지: 이 도구가 바이너리 HWP를 읽는다는 점이 가져오기의 전제다.
-const SAMPLE = path.resolve(__dirname, "..", "..", "reference", "format", "별첨1-5. SW기술문서-03 소프트웨어설계기술서(SDD).hwp");
+// 기관 서식 원본(.hwp, reference/format/2024-6/ — 저장소에 없다)을 읽을 수 있는지: 이 도구가 바이너리 HWP를 읽는다는 점이 가져오기의 전제다.
+const SAMPLE = path.resolve(__dirname, "..", "..", "reference", "format", "2024-6", "별첨1-5. SW기술문서-03 소프트웨어설계기술서(SDD).hwp");
 describe.skipIf(!rhwpAvailable() || !fs.existsSync(SAMPLE))("기관 서식 원본(.hwp) 읽기", () => {
   it("바이너리 HWP를 열어 쪽 수를 읽고 가져오기 미리보기가 오류 없이 끝난다", async () => {
     const buf = fs.readFileSync(SAMPLE);

@@ -1,5 +1,6 @@
 import { QueryableClient } from "../db";
 import { prepareRevisionPayload } from "./revisionPayload";
+import { chapterIn, ManualVersion, manualVersionOf } from "./manualVersions";
 
 // 문서 안의 표·도식 중 "다른 데이터에서 자동으로 만든" 블록을 다루는 공통 규칙.
 //  - 자동 생성한 리비전에는 payload.generator = { kind, ... } 표시를 남긴다.
@@ -21,14 +22,36 @@ export interface GeneratedDoc {
   projectId: string;
   documentTypeCode: string;
   deviceId: string | null;
+  /** 프로젝트의 적용 규정(없으면 versionOfDoc이 찾아 기억한다) */
+  manualVersion?: ManualVersion;
+}
+
+/** 문서의 적용 규정 */
+export async function versionOfDoc(db: Queryable, doc: GeneratedDoc): Promise<ManualVersion> {
+  if (!doc.manualVersion) doc.manualVersion = await manualVersionOf(db, doc.projectId);
+  return doc.manualVersion;
+}
+
+/** 2024 서식 기준 (문서 종류, 장절번호)가 이 문서에서 몇 절인가(services/manualVersions.ts). 이 문서에 없으면 null. */
+export async function docChapter(db: Queryable, doc: GeneratedDoc, canonicalDoc: string, canonicalChapter: string): Promise<string | null> {
+  return chapterIn(await versionOfDoc(db, doc), doc.documentTypeCode, canonicalDoc, canonicalChapter);
+}
+
+/** def가 가리키는 이 문서의 절 번호(local이면 이미 이 문서의 번호) */
+export async function defChapter(db: Queryable, doc: GeneratedDoc, def: Pick<GeneratorDef, "docType" | "chapterNo" | "local">): Promise<string | null> {
+  return def.local ? def.chapterNo : docChapter(db, doc, def.docType, def.chapterNo);
 }
 
 /** 자동 생성 규칙 하나: 어떤 문서의 어느 절에, 무엇을 근거로, 어떤 블록을 만드는가. */
 export interface GeneratorDef {
   /** payload.generator.kind — 같은 종류의 자동 생성물을 알아보는 이름 */
   kind: string;
+  /** 2024 서식의 문서 종류. 2022-6호 프로젝트에서는 이 문서에서 나온 문서(예: STD → STP·STD·STR)에 적용한다 */
   docType: string;
+  /** 2024 서식의 장절번호(문서의 적용 규정에 맞게 바꿔 쓴다). local이면 이미 그 문서의 번호 */
   chapterNo: string;
+  /** chapterNo가 이미 그 문서 목차의 번호(자료에서 만든 절 등) */
+  local?: boolean;
   blockType: GeneratedBlockType;
   caption: string;
   /** 무엇이 바뀌면 다시 만드는가: structure=장비/CSC/CSU 구성, table=원천 표의 저장, schedule=프로젝트 일정 변경 */
@@ -74,7 +97,9 @@ export async function upsertGeneratedBlock(
   def: GeneratorDef,
   opts: { force?: boolean; blockId?: string; onlyAuto?: boolean } = {}
 ): Promise<boolean> {
-  const section = (await db.query(`SELECT id FROM document_sections WHERE project_document_id = $1 AND chapter_no = $2`, [doc.id, def.chapterNo])).rows[0];
+  const chapterNo = await defChapter(db, doc, def);
+  if (!chapterNo) return false; // 이 규정의 문서에는 없는 절
+  const section = (await db.query(`SELECT id FROM document_sections WHERE project_document_id = $1 AND chapter_no = $2`, [doc.id, chapterNo])).rows[0];
   if (!section) return false;
 
   const built = await def.build(db, doc);

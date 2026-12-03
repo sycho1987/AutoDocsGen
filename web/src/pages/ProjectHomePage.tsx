@@ -67,8 +67,9 @@ export function ProjectHomePage() {
       api.get<{ hasCoverageGap: boolean }[]>(`${base}/traceability-matrix`).catch(() => []),
       api.get<ProjectMember[]>(`${base}/members`).catch(() => []),
     ]);
-    // 문서 규칙은 프로젝트의 절차 적용 수준에 맞춘 것을 읽는다(유연이면 SRS·SDD·STD만 필수). 수준은 바뀌지 않으므로 한 번만.
-    const types = docTypes.length === 0 ? await api.get<DocumentTypeTemplate[]>(`/document-types?level=${p.controlLevel ?? "STRICT"}`) : null;
+    // 문서 종류·규칙은 프로젝트의 적용 규정과 절차 적용 수준에 맞춘 것을 읽는다(유연이면 SRS·SDD·통합시험 문서만 필수). 둘 다 바뀌지 않으므로 한 번만.
+    const types =
+      docTypes.length === 0 ? await api.get<DocumentTypeTemplate[]>(`/document-types?level=${p.controlLevel ?? "STRICT"}&manual=${encodeURIComponent(p.manualVersion)}`) : null;
     setProject(p);
     setDocuments(docs);
     setSharedBlocks(blocks);

@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-11-30, 버전 0.12.2.
+> 기준일 2026-12-03, 버전 0.13.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -12,6 +12,7 @@
 | 기능 | 상태 | 비고 |
 |---|---|---|
 | 프로젝트·공통 1장 개요·복제 | ✅ | 프로젝트 정보가 모든 문서의 표지·1장에 들어감 |
+| 적용 규정(매뉴얼 2024-6호·2022-6호) | ✅ | 만들 때 고르고 바꾸지 않음. 2022는 STP·STD·STR 3종과 2022 서식(장 번호), 자동 생성도 2022 절에. `rules/manual-versions.md` |
 | 기술문서 22종(별첨1-2) | ✅ | 개별 서식 11종 + 표준 목차로 만든 11종. 새 11종은 목차만 있고 기본 선택이 아님. `rules/standard-toc-review.md` |
 | 문서·절 단위 테일러링 | ✅ | 필수 규격화 대상은 병합만, 기본 작성 대상 제외 시 사유, 결과는 SDP 3.2 표. 절 규칙 173건(필수·조건부·선택·해당없음), 삭제·복원과 사유 기록. `rules/tailoring-rules.md` |
 | 절 분류·내용 제한 | ✅ | 22종 881절 분류, 구분용 삽입 금지·표준 문안·고정 형식을 서버(409)와 편집기가 강제. 근거는 추정이라 협의 필요. `rules/section-classification.md` |
@@ -73,8 +74,8 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 498 · SQLite 492(DB 전용 시험 포함) | `cd server && npm test` |
-| e2e(Playwright) | 32 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 516 · SQLite 510(DB 전용 시험 포함) | `cd server && npm test` |
+| e2e(Playwright) | 33 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
 시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
@@ -86,6 +87,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 | 우선 | 항목 | 설명 |
 |---|---|---|
 | 0 | 요구사항 흐름 사용자 확인 | 요구사항 화면, 준비도, 기준선, 문서 장절 반영, 단계별 엑셀이 구현되어 있다. **실제 요구사항과 문서로 써 보고 흐름과 엑셀 시트가 실제로 쓰던 것과 맞는지 확인한다.** 결정은 `history.md` 2026-11-15·11-17. 없는 것: 신뢰성 시험(STD 7.X) 절, Use Case 명세·다이어그램, STD 7장 본문·SDD 4.1 읽어 들이기 |
+| 0 | 2022-6호 문서 사용자 확인 | 2022 서식(장 번호·2022 전용 절의 안내문)과 시험 문서 3종 나누기를 실제 2022 사업 문서와 맞춰 본다. 2022 데모·매뉴얼 캡처는 없다. 2024-6호 필수 규격화 대상 불일치(SIP·SVD·SCS) 결정 필요(`rules/manual-versions.md` 4장) |
 | 1 | 도식 AI 초안 사용자 확인 | 실제 문서 설명으로 써 보고 모델·프롬프트 보정. 모델 비교는 `history.md` 5.3 |
 | 2 | 한글 내보내기를 한글에서 확인 | 서식·차례 재생성 확인(표·그림 차례 비트 값 2·4는 추정). 어긋나면 문서 종류별로 조정. `export-office.md` 3장 |
 | 3 | 한글 문서 가져오기 보강 | 구성·식별자 가져오기는 되어 있다(`design/rhwp.md`). 서식이 다른 실제 기관 문서로 써 보고 머리글 규칙을 보강하고, 본문 전체 가져오기 여부를 판단한다 |

@@ -55,10 +55,13 @@ export async function seedDocumentSections(
   ]);
   if (existingSections.rowCount !== 0) return;
 
+  // 프로젝트의 적용 규정(services/manualVersions.ts)의 서식으로 만든다.
   const templates = await client.query(
     `SELECT id, parent_section_id, order_index, chapter_no, title, sample_content FROM section_templates
-     WHERE document_type_code = $1 ORDER BY chapter_sort_key(chapter_no)`,
-    [documentTypeCode]
+     WHERE document_type_code = $1
+       AND manual_version = (SELECT p.manual_version FROM project_documents pd JOIN projects p ON p.id = pd.project_id WHERE pd.id = $2)
+     ORDER BY chapter_sort_key(chapter_no)`,
+    [documentTypeCode, documentId]
   );
   const templateIdToSectionId = new Map<string, string>();
   for (const t of templates.rows as SectionTemplateRow[]) {

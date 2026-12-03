@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type RequirementItem, type RequirementMeta, requirementName, type TestCase, TEST_STATUS_LABEL, type TraceLink } from "../../api/traceability-types";
 import type { Device, SoftwareUnit } from "../../api/types";
 import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
+import { testDocsLabel } from "../../lib/programType";
 import { CheckList, InlineText, MethodChecks, SubcategorySelect } from "./InlineFields";
 import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
@@ -330,10 +331,10 @@ export function DesignTab({ reqs, units, ...c }: Common & { reqs: RequirementIte
 
 // ───────────── 시험 (TRR → STD) ─────────────
 
-export function TestTab({ reqs, tests, links, addTest, openTest, ...c }: Common & { reqs: RequirementItem[]; tests: TestCase[]; links: TraceLink[]; addTest: (r: RequirementItem) => void; openTest: (id: string) => void }) {
+export function TestTab({ reqs, tests, links, addTest, openTest, manualVersion, ...c }: Common & { reqs: RequirementItem[]; tests: TestCase[]; links: TraceLink[]; addTest: (r: RequirementItem) => void; openTest: (id: string) => void; manualVersion?: string }) {
   return (
     <div className="stack">
-      <p className="hint">검증 방법에 '시험'이 있는 요구사항에는 시험 케이스가 있어야 합니다. <strong>+ 시험</strong>은 같은 CSCI·기능구분으로 시험을 만들어 요구사항에 잇고 시험 명세 창을 엽니다. 시험은 소프트웨어통합시험서(STD) 4.2·7장·9장에 들어갑니다.</p>
+      <p className="hint">검증 방법에 '시험'이 있는 요구사항에는 시험 케이스가 있어야 합니다. <strong>+ 시험</strong>은 같은 CSCI·기능구분으로 시험을 만들어 요구사항에 잇고 시험 명세 창을 엽니다. 시험은 {testDocsLabel(manualVersion)}에 들어갑니다.</p>
       <div className="table-wrap">
         <table>
           <thead>

@@ -14,7 +14,7 @@ CREATE TABLE projects (
   id             TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
   name           TEXT NOT NULL,
   model_no       TEXT,
-  manual_version TEXT NOT NULL DEFAULT '2024-12-26',
+  manual_version TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(services/manualVersions.ts: '2024-12-26' 2024-6호, '2022-12-02' 2022-6호), 만들 때만 정한다
   managing_org   TEXT,
   device_abbr    TEXT,
   system_version TEXT,
@@ -72,6 +72,7 @@ CREATE TABLE document_type_templates (
 
 CREATE TABLE section_templates (
   id                        TEXT PRIMARY KEY DEFAULT (gen_random_uuid()),
+  manual_version            TEXT NOT NULL DEFAULT '2024-12-26', -- 적용 규정(매뉴얼 판, services/manualVersions.ts). 같은 문서·장절번호라도 규정마다 다른 절이다
   document_type_code        TEXT NOT NULL REFERENCES document_type_templates(code) ON DELETE CASCADE,
   parent_section_id         TEXT REFERENCES section_templates(id) ON DELETE CASCADE,
   chapter_no                TEXT NOT NULL,
@@ -86,9 +87,9 @@ CREATE TABLE section_templates (
   content_flexible          BOOLEAN NOT NULL DEFAULT 0,
   content_lock              TEXT NOT NULL DEFAULT 'NONE' CHECK (content_lock IN ('NONE','NO_CONTENT','FIXED','EDIT_ONLY')),
   rule_note                 TEXT,
-  sample_content            TEXT, -- JSONB 대응(JSON 텍스트로 저장 — db-sqlite.ts가 읽고 쓸 때 자동 직렬화/역직렬화)
-  UNIQUE (document_type_code, chapter_no)
+  sample_content            TEXT -- JSONB 대응(JSON 텍스트로 저장 — db-sqlite.ts가 읽고 쓸 때 자동 직렬화/역직렬화)
 );
+CREATE UNIQUE INDEX section_templates_version_chapter_uq ON section_templates (manual_version, document_type_code, chapter_no);
 
 -- =========================================================
 -- B. 프로젝트(계속) / 문서

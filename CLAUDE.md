@@ -35,8 +35,8 @@
 - 사용 매뉴얼·진행 현황·규칙·다이어그램 가이드는 `docs/README.md`에서 시작한다.
 
 ## 참고 자료 (`reference/`, 저장소 제외)
-- `reference/format/`: 국방 사업 SW 산출물 양식(별첨1-1~1-17, `.hwp`·`.hwpx`와 변환한 `.pdf`).
-- `reference/guide/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 개정안 본문·부록. 규칙의 근거는 여기서 찾는다.
+- `reference/format/2024-6/`·`2022-6/`: 국방 사업 SW 산출물 양식(매뉴얼 판별, `.hwp`·`.hwpx`와 변환한 `.pdf`).
+- `reference/guide/2024-6/`·`2022-6/`: 「무기체계 소프트웨어 개발 및 관리 매뉴얼」 본문·부록(2024-6호 개정안, 2022-6호 원안). 규칙의 근거는 여기서 찾는다.
 - `reference/ci/`: 기관 로고 원본(화면에 쓰는 로고는 `web/public`에 따로 있다), `reference/samples/`: 양식으로 작성해 본 문서.
 - 서버 실행에는 필요 없고, 서식 조각·표준 목차 재생성 스크립트와 일부 시험(없으면 건너뜀)만 쓴다.
   목록과 쓰는 곳은 `reference/README.md`(이 파일만 저장소에 올린다).
@@ -76,15 +76,26 @@
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
 - 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
-- 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/seed.ts`의 `DOC_TYPE_META`(문서).
+- 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
 - 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
+
+## 적용 규정 (매뉴얼 2024-6호 · 2022-6호)
+- 프로젝트는 만들 때 적용 규정(`projects.manual_version`: `2024-12-26` 기본, `2022-12-02`)을 정하고 바꿀 수 없다(복제해도 같다, 이전 파일의 합치기는 같은 규정끼리만).
+  차이와 처리는 `docs/rules/manual-versions.md`.
+- 규정별 문서 종류·이름·필수 규격화 대상·유연 필수 문서와 장절번호 변환은 `server/src/services/manualVersions.ts`.
+  2022-6호는 시험 문서가 STP·STD(절차서)·STR 3종이고 모든 문서에 1.2 체계개요·2장 관련문서가 있어 장 번호가 다르다.
+- 절 템플릿은 규정마다 있다(`section_templates.manual_version`, 마이그레이션 `017_manual_version`).
+  2022 서식(`seed-data/format-sections-2022.json`)과 변환 규칙(`manual-2022-map.json`)은 `python3 -I server/scripts/build_manual_2022.py`가 2024 서식에서 만든다 — 직접 고치지 말고 스크립트를 고친다(이어서 `npm run seed`).
+- **자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다.** `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
+  문서 종류를 SQL로 고를 때는 `allDocsFor`로 STP·STR까지 넓힌다.
+- 한글 서식 조각은 2022-6호가 `server/assets/hwpx/2022/<코드>/`.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
   유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
   기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
-- 유연이면: SRS·SDD·STD만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
+- 유연이면: SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
   **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
   마이그레이션 `013_program_type`.
 
@@ -102,10 +113,10 @@
   마이그레이션 `015_installed_software`.
 
 ## 기술문서 목록 22종 (별첨1-2)
-- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/ 필요).
+- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 같은 표준 목차를 쓴다.
   이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
-- 새 문서는 기본 선택·필수 규격화 대상이 아니다(`seed.ts`의 `DOC_TYPE_META`).
+- 새 문서는 기본 선택·필수 규격화 대상이 아니다(`services/manualVersions.ts`).
   한글(HWPX)은 문서별 조각이 없어 별첨1-2 "기술문서 작성서식 예"의 견본에서 뽑은 공통 조각(`server/assets/hwpx/COMMON`, `build_hwpx_templates.py`)에 문서 이름만 바꿔 쓴다(`hwpxTemplate.ts`).
   시험 `test/standardToc.test.ts`.
 
@@ -209,16 +220,17 @@
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
-  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
+  HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, 2022-6호는 `2022/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/<판>/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 `reference/format/`의 .hwpx를 갱신한 뒤 재생성한다.
 
-## 데모 프로젝트 "해안감시체계 시연"
-- 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
+## 데모 프로젝트 "해안감시체계 시연(2024-6호)"·"(2022-6호)"
+- 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 적용 규정마다 하나씩 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.
+  두 데모는 같은 자료이고 서식과 시험 문서(2022는 STP·STD 작성 중, STR 작성 전, SVD는 SPS에 포함)만 판을 따른다. 장비 id·식별자가 서버 전체에서 유일해야 해서 2022 데모는 장비 id `CSS22-*`, 약어 `SRV22`·`CON22`를 쓴다(`demoCscis`).
   회의마다 그때 확정하는 문서를 Ver 1.0으로 확정하고(SDP·SSRS·SSDD·SRS·IDD·SDD) 요구사항 기준선(SRR·SSR·PDR)을 남긴다.
   PDR 뒤의 변경(CSU 할당, 요구사항 수정·추가)과 작성 중 문서(SDD·STD·SCS)가 있고, 검토회의 준비도는 회의마다 다르게(준비됨·경고·미비) 나오도록 자료를 일부러 비워 둔다.
-  다시 실행하면 같은 이름 프로젝트를 지우고 새로 만든다.
+  다시 실행하면 같은 이름 프로젝트(판을 나누기 전 이름 "해안감시체계 시연" 포함)를 지우고 새로 만든다.
 - 데모 사용자 4명(`css.*@example.com`, 작성 1·보기 3, 비밀번호 `demo-pass-1234`)을 만들어 참여자로 등록하고, 문서마다 작성자·검토자·승인자 명단을 이들의 프로필로 채운다(`DEMO_USERS`의 `signs`·`docs`). 이미 있는 사용자는 재사용한다.
-- 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`TAILORING`), 테스트 `server/test/demo.test.ts`(전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)도 이 데모로 찍는다.
+- 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`tailoringOf`, 장절번호는 2024 서식 기준을 `chapterIn`으로 바꾼다), 테스트 `server/test/demo.test.ts`(두 판 모두, 전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 2024-6호 데모로 찍는다.
   양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
   탑재 SW 자료(디바이스 정보·외부 라이브러리)는 같은 파일의 `DEVICE_INFO`·`EXTERNAL_LIBRARIES`.
   **서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.**

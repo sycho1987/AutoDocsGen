@@ -1,6 +1,7 @@
 import { QueryableClient } from "../db";
 import { conflict, unprocessable } from "../http";
 import { ControlLevel, effectiveDocRule, loadProjectControl } from "./programType";
+import { DEFAULT_MANUAL_VERSION, docTypesOf, ManualVersion, manualVersionOf } from "./manualVersions";
 
 type Queryable = Pick<QueryableClient, "query">;
 
@@ -13,19 +14,9 @@ export interface DocTypeRule {
   displayOrder: number;
 }
 
-/** 문서 종류 규칙. level을 주면 그 수준에 맞게 바꾼 규칙(유연이면 SRS·SDD·STD만 필수, programType.ts). */
-export async function loadDocTypeRules(db: Queryable, level: ControlLevel = "STRICT"): Promise<Map<string, DocTypeRule>> {
-  const { rows } = await db.query(
-    `SELECT code, name_kr AS "nameKr", default_target AS "defaultTarget", standardization_required AS "standardizationRequired",
-            mergeable_into AS "mergeableInto", display_order AS "displayOrder"
-     FROM document_type_templates ORDER BY display_order, code`
-  );
-  return new Map(
-    rows.map((r) => [
-      r.code as string,
-      effectiveDocRule({ ...r, defaultTarget: Boolean(r.defaultTarget), standardizationRequired: Boolean(r.standardizationRequired) } as DocTypeRule, level),
-    ])
-  );
+/** 문서 종류 규칙(적용 규정별, services/manualVersions.ts). level을 주면 그 수준에 맞게 바꾼 규칙(유연이면 SRS·SDD·통합시험 문서만 필수, programType.ts). */
+export function loadDocTypeRules(level: ControlLevel = "STRICT", version: ManualVersion = DEFAULT_MANUAL_VERSION): Map<string, DocTypeRule> {
+  return new Map(docTypesOf(version).map((r) => [r.code, effectiveDocRule<DocTypeRule>({ ...r }, level, version)]));
 }
 
 export interface TailoringInput {
@@ -47,7 +38,7 @@ const isBlank = (s?: string | null) => !s || !s.trim();
  */
 export async function validateTailoring(db: Queryable, projectId: string, items: TailoringInput[]): Promise<void> {
   const { controlLevel } = await loadProjectControl(db, projectId);
-  const rules = await loadDocTypeRules(db, controlLevel);
+  const rules = loadDocTypeRules(controlLevel, await manualVersionOf(db, projectId));
   const current = new Map<string, string>(
     (
       await db.query(
@@ -60,7 +51,7 @@ export async function validateTailoring(db: Queryable, projectId: string, items:
 
   for (const item of items) {
     const rule = rules.get(item.documentTypeCode);
-    if (!rule) continue; // 알 수 없는 문서종류는 FK 제약이 거부한다
+    if (!rule) throw unprocessable(`이 프로젝트의 적용 규정에 없는 문서 종류입니다: ${item.documentTypeCode}`);
     const merged = item.mergedIntoDocumentTypeCode;
 
     if (merged && merged !== rule.mergeableInto) {
@@ -98,19 +89,19 @@ export interface TailoringSummaryRow {
 /** 프로젝트 공통 산출물의 테일러링 결과 표(SDP에 포함하고 CDRL에 반영해야 하는 내용). 유연 프로젝트는 SRS·SDD·STD만 "필수"다. */
 export async function tailoringSummary(db: Queryable, projectId: string): Promise<TailoringSummaryRow[]> {
   const { controlLevel } = await loadProjectControl(db, projectId);
-  const { rows } = await db.query(
-    `SELECT dtt.code, dtt.name_kr AS "nameKr", dtt.default_target AS "defaultTarget",
-            dtt.standardization_required AS "standardizationRequired",
-            pd.status, pd.tailoring_note AS "note", pd.tailoring_substitute AS "substitute",
-            mt.document_type_code AS "mergedInto"
-     FROM document_type_templates dtt
-     LEFT JOIN project_documents pd ON pd.document_type_code = dtt.code AND pd.project_id = $1 AND pd.device_id IS NULL
-     LEFT JOIN project_documents mt ON mt.id = pd.merged_into_document_id
-     ORDER BY dtt.display_order, dtt.code`,
-    [projectId]
+  const version = await manualVersionOf(db, projectId);
+  const docs = new Map(
+    (
+      await db.query(
+        `SELECT pd.document_type_code AS code, pd.status, pd.tailoring_note AS "note", pd.tailoring_substitute AS "substitute", mt.document_type_code AS "mergedInto"
+         FROM project_documents pd LEFT JOIN project_documents mt ON mt.id = pd.merged_into_document_id
+         WHERE pd.project_id = $1 AND pd.device_id IS NULL`,
+        [projectId]
+      )
+    ).rows.map((d) => [d.code as string, d as { status: string | null; note: string | null; substitute: string | null; mergedInto: string | null }])
   );
-  return rows.map((raw) => {
-    const r = effectiveDocRule({ ...raw, defaultTarget: Boolean(raw.defaultTarget), standardizationRequired: Boolean(raw.standardizationRequired) }, controlLevel);
+  return docTypesOf(version).map((meta) => {
+    const r = { ...effectiveDocRule({ ...meta }, controlLevel, version), status: null, note: null, substitute: null, mergedInto: null, ...docs.get(meta.code) };
     const category = r.standardizationRequired ? (controlLevel === "FLEXIBLE" ? "필수" : "필수 규격화 대상") : r.defaultTarget ? "기본 작성" : "선택";
     const excluded = !r.status || r.status === "TAILORED_OUT";
     const applied = excluded ? (r.mergedInto ? `${r.mergedInto}에 포함` : "제외") : "작성";

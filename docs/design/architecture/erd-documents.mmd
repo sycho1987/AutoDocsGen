@@ -2,6 +2,7 @@ erDiagram
   projects {
     uuid id PK
     string name
+    string manual_version
   }
   document_type_templates {
     string code PK
@@ -9,6 +10,7 @@ erDiagram
   }
   section_templates {
     uuid id PK
+    string manual_version
     string document_type_code FK
     uuid parent_section_id FK
     string chapter_no
