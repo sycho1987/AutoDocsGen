@@ -227,7 +227,7 @@ export async function runDocumentChecks(input: { documentId: string; versionId?:
   ).rows.map((r) => r.code as string).filter((code) => docRules.get(code)?.standardizationRequired);
   if (excluded.length > 0) {
     const label = controlLevel === "FLEXIBLE" ? "필수 문서" : "필수 규격화 대상 문서";
-    add("WARNING", "REQUIRED_DOC_EXCLUDED", `${label}가 제외되어 있습니다: ${excluded.join(", ")} (다른 문서에 포함하지 않았다면 작성 대상으로 되돌리세요).`);
+    add("INFO", "REQUIRED_DOC_EXCLUDED", `규정상 ${label}를 작성하지 않기로 했습니다: ${excluded.join(", ")} (사유는 테일러링 결과에 남습니다).`);
   }
   // ---- 요구사항 연계: 문서에 들어갈 자료가 비어 있는 항목 ----
   {

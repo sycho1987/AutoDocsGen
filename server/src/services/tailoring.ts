@@ -32,9 +32,9 @@ const isBlank = (s?: string | null) => !s || !s.trim();
 /**
  * 산출물 선택(테일러링) 요청이 매뉴얼 5. 테일러링 지침에 맞는지 검사한다. 새로 "제외"로 바뀌는 항목만 검사하므로,
  * 규칙이 생기기 전에 이미 제외되어 있던 문서는 그대로 두고 다른 항목을 저장할 수 있다(그 문서는 점검에서 경고한다).
- *  - 필수 규격화 대상은 제외할 수 없다. 단 mergeable_into 문서(IDD·DBDD→SDD, SIG→SPS)에 포함하는 경우는 별도 작성을 생략할 수 있다.
- *  - 기본 작성 대상(default_target) 문서를 제외·병합할 때는 사유가 필요하다.
- * 유연 프로젝트는 SRS·SDD·STD만 뺄 수 없고, 나머지는 사유 없이 뺄 수 있다(programType.ts).
+ *  - 필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고 뺄 수 있다(사용자 결정). 기본 작성 대상이므로 빼거나 다른 문서에 포함할 때 사유가 필요하다.
+ *  - 다른 문서에 포함하는 것은 mergeable_into 문서(IDD·DBDD→SDD, SVD·SIG→SPS)에만, 그 문서가 작성 대상일 때만 된다.
+ * 유연 프로젝트는 SRS·SDD·통합시험 문서만 기본 작성 대상이고, 나머지는 사유 없이 뺄 수 있다(programType.ts).
  */
 export async function validateTailoring(db: Queryable, projectId: string, items: TailoringInput[]): Promise<void> {
   const { controlLevel } = await loadProjectControl(db, projectId);
@@ -59,21 +59,16 @@ export async function validateTailoring(db: Queryable, projectId: string, items:
     }
     if (item.status !== "TAILORED_OUT" || current.get(item.documentTypeCode) === "TAILORED_OUT") continue;
 
-    if (rule.standardizationRequired) {
-      const target = rule.mergeableInto;
-      if (!merged || !target) {
-        throw conflict(
-          `${rule.nameKr}(${rule.code})는 ${controlLevel === "FLEXIBLE" ? "필수 문서라" : "필수 규격화 대상이라"} 제외할 수 없습니다.` +
-            (target ? ` ${target}에 포함하는 경우에만 별도 작성을 생략할 수 있습니다.` : "")
-        );
-      }
-      const targetStatus = requested.get(target) ?? current.get(target);
+    // 필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고, 작성 여부는 사용자가 정한다(2026-12-03 사용자 결정).
+    // 다른 문서에 포함할 때만 그 문서가 작성 대상이어야 한다.
+    if (merged) {
+      const targetStatus = requested.get(merged) ?? current.get(merged);
       if (!targetStatus || targetStatus === "TAILORED_OUT") {
-        throw conflict(`${rule.code}를 ${target}에 포함하려면 ${target}가 작성 대상이어야 합니다.`);
+        throw conflict(`${rule.code}를 ${merged}에 포함하려면 ${merged}가 작성 대상이어야 합니다.`);
       }
     }
     if (rule.defaultTarget && isBlank(item.tailoringNote)) {
-      throw unprocessable(`기본 작성 대상인 ${rule.nameKr}(${rule.code})를 ${merged ? "다른 문서에 포함" : "제외"}하려면 사유가 필요합니다.`);
+      throw unprocessable(`${rule.standardizationRequired ? (controlLevel === "FLEXIBLE" ? "필수 문서" : "필수 규격화 대상") : "기본 작성 대상"}인 ${rule.nameKr}(${rule.code})를 ${merged ? "다른 문서에 포함" : "제외"}하려면 사유가 필요합니다.`);
     }
   }
 }

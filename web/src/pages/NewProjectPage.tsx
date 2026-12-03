@@ -6,7 +6,7 @@ import { api, ApiError } from "../api/client";
 import type { DocumentTypeTemplate, Project } from "../api/types";
 import { ProgramTypeFields } from "../components/ProgramTypeFields";
 import { TailoringTable } from "../components/TailoringTable";
-import { controlError, controlPayload, flexibleDocsOf, MANUAL_2022, useProgramTypes, type ProgramControl } from "../lib/programType";
+import { controlError, controlPayload, flexibleDocsOf, useProgramTypes, type ProgramControl } from "../lib/programType";
 import { buildTailoringPayload, defaultChoices, validateChoices, type TailoringChoices } from "../lib/tailoring";
 
 export function NewProjectPage() {
@@ -170,20 +170,19 @@ export function NewProjectPage() {
           <h2>산출물 선택 (테일러링)</h2>
           {flexible ? (
             <p className="hint">
-              유연 프로젝트는 <strong>{flexibleDocs.join("·")}</strong>만 제외할 수 없고, 나머지 문서는 사유 없이 고르거나 뺄 수 있습니다. SDP를 빼면 테일러링 결과는
+              유연 프로젝트는 <strong>{flexibleDocs.join("·")}</strong>를 빼려면 사유를 남기고, 나머지 문서는 사유 없이 고르거나 뺄 수 있습니다. SDP를 빼면 테일러링 결과는
               SDP 3.2 표 대신 이 화면에만 남습니다.
             </p>
           ) : (
             <p className="hint">
-              매뉴얼 테일러링 지침에 따라 <strong>필수 규격화 대상</strong>은 제외할 수 없습니다(IDD·DBDD는 SDD에, {manual === MANUAL_2022 ? "SVD·SIG" : "SIG"}는 SPS에 포함하는
-              경우만 별도 작성 생략 가능). 기본 작성 대상을 제외하거나 포함할 때는 사유를 남기면, 이 결과가 SDP 3.2 표에 자동으로 반영됩니다.
+              <strong>필수 규격화 대상</strong>은 규정상 표시이고 작성 여부는 사업에서 정합니다(IDD·DBDD는 SDD에, SVD·SIG는 SPS에 포함할 수 있음). 필수 규격화
+              대상이나 기본 작성 대상을 제외하거나 포함할 때는 사유를 남기면, 이 결과가 SDP 3.2 표에 자동으로 반영됩니다.
             </p>
           )}
           <TailoringTable
             level={control.controlLevel}
             docTypes={docTypes}
             choices={choices}
-            initial={initial}
             errors={errors}
             onChange={(code, patch) => setChoices((prev) => ({ ...prev, [code]: { ...prev[code], ...patch } }))}
           />

@@ -43,7 +43,7 @@ export interface DocumentTypeTemplate {
   nameKr: string;
   nameEn: string;
   defaultTarget: boolean;
-  /** 매뉴얼 "필수 규격화 대상" — 테일러링으로 제외할 수 없다(mergeableInto 문서에 포함하는 경우만 별도 작성 생략). */
+  /** 매뉴얼 "필수 규격화 대상"(유연이면 필수 문서) — 규정상 표시이고 작성 여부는 사용자가 정한다(빼거나 포함할 때 사유). */
   standardizationRequired: boolean;
   mergeableInto: string | null;
   /** 별첨1-2 "5. 기술문서 목록"의 서식 번호 순서 */

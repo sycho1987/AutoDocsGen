@@ -5,8 +5,9 @@
 ## 1. 구현된 것
 
 ### A. 규칙 데이터
-- 문서 단위: 적용 규정(매뉴얼 판)별 "필수 규격화 대상(○)" — 2024-6호 SRS·SDD·IDD·DBDD·STD·SPS·SIP·SIG, 2022-6호 SDP·SRS·SDD·IDD·DBDD·STP·STD·STR·SVD·SPS·SIG·SCS.
-  출처는 `server/src/services/manualVersions.ts`(판별 차이는 `manual-versions.md`, 2024 값의 확인 필요 사항은 같은 문서 4장).
+- 문서 단위: 적용 규정(매뉴얼 판)별 "필수 규격화 대상(○)" — 2024-6호 SRS·SDD·IDD·DBDD·STD·SVD·SPS·SIG·SCS, 2022-6호 SDP·SRS·SDD·IDD·DBDD·STP·STD·STR·SVD·SPS·SIG·SCS(각 판 본문 1장 산출물 표의 ○).
+  규정상 표시이고 작성 여부는 사용자가 정한다(사용자 결정): 빼거나 다른 문서에 포함할 때 사유를 남기고, 작성 규칙 점검은 정보(INFO)로만 알린다.
+  출처는 `server/src/services/manualVersions.ts`(판별 차이는 `manual-versions.md`).
 - 2022-6호 서식의 절은 2024 절에서 옮긴 것이면 원본 절의 규칙·내용 제한을 그대로 쓰고, 2022 전용 절은 기본값(필수, 묶음 절은 구분용)이다(`seed.ts`).
 - 절 단위: `section_templates.requirement_level / na_allowed / content_flexible / rule_note` — 값은 `server/src/seed-data/section-rules.json`에서 시드한다.
   파일에 없는 절은 기본값 **REQUIRED**.
@@ -21,11 +22,10 @@
   COM·CPM은 서식 안내상 "신규개발/특수목적용 컴퓨터 또는 상업용 매뉴얼이 없을 경우"에만, SCS는 "내장형 소프트웨어만" 작성한다(문서 단위 조건은 아직 도구가 강제하지 않는다).
 
 ### B. 동작
-- **문서 단위**(`services/tailoring.ts`): 필수 규격화 대상은 제외 불가(IDD·DBDD→SDD, SVD·SIG→SPS에 포함하는 경우만 예외). 프로젝트의 적용 규정에 없는 문서는 고를 수 없다.
-  기본 작성 대상(SDP 등)을 제외·포함할 때는 사유 필수.
+- **문서 단위**(`services/tailoring.ts`): 필수 규격화 대상·기본 작성 대상을 제외하거나 다른 문서에 포함(IDD·DBDD→SDD, SVD·SIG→SPS, 대상 문서가 작성 대상일 때만)하려면 사유가 필요하다. 프로젝트의 적용 규정에 없는 문서는 고를 수 없다.
   새로 제외하는 항목만 검사하므로 이미 제외된 문서는 다른 저장을 막지 않는다.
 - **절차 적용 수준**(`services/programType.ts`): 프로젝트의 사업 유형에 따라 엄격(체계개발·성능개량)·유연(기술연구 성격의 사업)이 기본으로 정해진다(근거: 매뉴얼 1장 3.나·5.라).
-  유연 프로젝트는 SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수이고 나머지 문서는 사유 없이 고르거나 뺄 수 있다(`effectiveDocRule`, `GET /document-types?level=FLEXIBLE`).
+  유연 프로젝트는 SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수(빼려면 사유)이고 나머지 문서는 사유 없이 고르거나 뺄 수 있다(`effectiveDocRule`, `GET /document-types?level=FLEXIBLE`).
   SDP를 빼면 테일러링 결과는 화면(`tailoring-summary`)에만 남는다.
 - 테일러링 결과는 SDP **3.2 문서화상의 요구사항과 제약사항** 절에 표로 자동 반영(`autoPopulateTailoringSection`), `GET /projects/:id/tailoring-summary`로도 조회.
 - **절 단위**(`services/sectionTailoring.ts`): 필수=삭제 불가(사유를 남긴 "해당없음"만 가능), 조건부=사유 필수 삭제, 생략 가능=자유 삭제, 직접 추가한 절=자유.

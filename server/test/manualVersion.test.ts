@@ -107,9 +107,10 @@ describe("적용 규정: 문서 종류", () => {
     await api.patch(`/projects/${p.id}`, { manualVersion: MANUAL_2024 }).expect(422);
     expect((await api.post(`/projects/${p.id}/clone`, { name: uniq("복제") }).expect(201)).body.manualVersion).toBe(MANUAL_2022);
 
-    // 2022 엄격: SDP는 필수 규격화 대상이라 뺄 수 없다
-    const res = await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SDP", status: "TAILORED_OUT", tailoringNote: "사유" }]);
-    expect(res.status).toBe(409);
+    // 2022 엄격: SDP는 필수 규격화 대상(규정상 표시)이라 빼려면 사유가 필요하다
+    const res = await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SDP", status: "TAILORED_OUT" }]);
+    expect(res.status).toBe(422);
+    expect(res.body.detail).toMatch(/필수 규격화 대상/);
     // 2024 프로젝트에 STP는 없다
     const p24 = (await api.post("/projects", { name: uniq("규정") }).expect(201)).body;
     await api.put(`/projects/${p24.id}/documents`, [{ documentTypeCode: "STP", status: "PLANNED" }]).expect(422);

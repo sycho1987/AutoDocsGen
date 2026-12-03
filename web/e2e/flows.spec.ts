@@ -198,13 +198,16 @@ test("프로젝트 일정: 작업과 마일스톤 회의를 편집 창에서 저
   await expect(card.locator(".gantt-milestone")).toHaveCount(0);
 });
 
-test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 작성 대상은 사유가 있어야 제외된다", async () => {
+test("산출물 선택: 필수 규격화 대상·기본 작성 대상은 사유가 있어야 제외된다(작성 여부는 사용자가 정한다)", async () => {
   await openTab(page, "문서");
   await page.getByRole("button", { name: "산출물 현황 편집" }).click();
 
-  // SRS(필수 규격화): '제외' 선택지가 없다. IDD(필수, SDD에 병합 가능): '작성' 또는 'SDD에 포함'만 있다.
-  await expect(page.getByLabel("SRS 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
-  await expect(page.getByLabel("IDD 적용", { exact: true }).locator("option")).toHaveText(["작성", "SDD에 포함"]);
+  // SRS(필수 규격화): 규정상 표시이고 제외할 수 있다(사유 필수). IDD는 SDD에 포함할 수도 있다.
+  await expect(page.getByLabel("SRS 적용", { exact: true }).locator("option")).toHaveText(["작성", "제외"]);
+  await expect(page.getByLabel("IDD 적용", { exact: true }).locator("option")).toHaveText(["작성", "제외", "SDD에 포함"]);
+  await page.getByLabel("SRS 적용", { exact: true }).selectOption("EXCLUDE");
+  await expect(page.getByText("규정상 필수 문서를 제외·포함하려면 사유를 입력하세요.")).toBeVisible();
+  await page.getByLabel("SRS 적용", { exact: true }).selectOption("WRITE");
 
   // SDP(기본 작성, 필수 규격화 아님): 제외로 바꾸면 사유가 필요하고, 사유가 없으면 저장할 수 없다.
   await page.getByLabel("SDP 적용", { exact: true }).selectOption("EXCLUDE");
@@ -225,7 +228,7 @@ test("산출물 선택: 필수 규격화 대상은 제외할 수 없고, 기본 
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDP/ })).toBeVisible();
 });
 
-test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 필수이며, 열지 않는 회의를 뺀다", async () => {
+test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 기본 작성(필수)이며, 열지 않는 회의를 뺀다", async () => {
   const home = page.url();
   await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
   await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
@@ -233,7 +236,7 @@ test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD�
   // 핵심기술을 고르면 수준이 유연이 되고, 산출물 선택이 유연 규칙으로 바뀐다.
   await page.getByLabel("사업 유형").selectOption("CORE_TECH");
   await expect(page.getByLabel("절차 적용 수준")).toHaveValue("FLEXIBLE");
-  await expect(page.getByLabel("SRS 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
+  await expect(page.getByLabel("SRS 적용", { exact: true })).toHaveValue("WRITE");
   await expect(page.getByLabel("SPS 적용", { exact: true })).toHaveValue("EXCLUDE");
   await page.getByLabel("SDP 적용", { exact: true }).selectOption("EXCLUDE");
   // 기본 수준과 다르게 정하면 사유가 있어야 만들 수 있다.
@@ -257,7 +260,7 @@ test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD�
   await openTab(page, "문서");
 });
 
-test("적용 규정: 2022-6호를 고르면 시험 문서가 STP·STD·STR 3종이고 SDP도 뺄 수 없으며, 문서는 2022 서식으로 만들어진다", async () => {
+test("적용 규정: 2022-6호를 고르면 시험 문서가 STP·STD·STR 3종이고 SDP도 기본 작성이며, 문서는 2022 서식으로 만들어진다", async () => {
   const home = page.url();
   await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
   await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
@@ -267,7 +270,7 @@ test("적용 규정: 2022-6호를 고르면 시험 문서가 STP·STD·STR 3종�
   await page.getByLabel("적용 규정").selectOption("2022-12-02");
   await expect(page.getByLabel("STP 적용", { exact: true })).toHaveValue("WRITE");
   await expect(page.getByLabel("STR 적용", { exact: true })).toHaveValue("WRITE");
-  await expect(page.getByLabel("SDP 적용", { exact: true }).locator("option")).toHaveText(["작성"]);
+  await expect(page.getByLabel("SDP 적용", { exact: true })).toHaveValue("WRITE"); // 2022는 SDP도 필수 규격화 대상(기본 작성)
   await page.getByRole("button", { name: "프로젝트 생성" }).click();
   await expect(page.getByRole("heading", { name: "E2E 2022 사업" })).toBeVisible();
   await expect(page.getByText(/2022-6호\(2022\.12\.2\.\) · 체계개발 · 절차 엄격/)).toBeVisible();

@@ -8,8 +8,8 @@ export const LEVEL_LABEL: Record<ControlLevel, string> = { STRICT: "엄격", FLE
 /** 수준 안내. 유연 필수 문서는 적용 규정마다 다르다(2024: SRS·SDD·STD, 2022: SRS·SDD·STP·STD·STR). */
 export function levelHint(level: ControlLevel, flexibleDocs: string[] = ["SRS", "SDD", "STD"]): string {
   return level === "STRICT"
-    ? "매뉴얼 테일러링 규칙을 그대로 적용합니다(필수 규격화 대상은 작성, 기본 작성 대상을 빼려면 사유)."
-    : `${flexibleDocs.join("·")}만 필수이고 나머지 문서는 사유 없이 고르며, 검토회의 준비도의 미비는 경고로 표시됩니다.`;
+    ? "매뉴얼 테일러링 규칙을 적용합니다(필수 규격화 대상·기본 작성 대상을 빼려면 사유)."
+    : `${flexibleDocs.join("·")}만 필수(빼려면 사유)이고 나머지 문서는 사유 없이 고르며, 검토회의 준비도의 미비는 경고로 표시됩니다.`;
 }
 
 export interface ProgramTypeCatalog {

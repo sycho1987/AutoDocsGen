@@ -26,7 +26,7 @@ export const PROGRAM_TYPES = [
 export type ProgramType = (typeof PROGRAM_TYPES)[number]["code"];
 export const PROGRAM_TYPE_CODES = PROGRAM_TYPES.map((t) => t.code) as [ProgramType, ...ProgramType[]];
 
-/** 유연 프로젝트에서 뺄 수 없는 문서(사용자 결정): 2024-6호는 SRS·SDD·STD, 2022-6호는 SRS·SDD·STP·STD·STR(services/manualVersions.ts). 나머지 문서는 사유 없이 고르거나 뺄 수 있다. */
+/** 유연 프로젝트의 필수 문서(사용자 결정, 빼려면 사유): 2024-6호는 SRS·SDD·STD, 2022-6호는 SRS·SDD·STP·STD·STR(services/manualVersions.ts). 나머지 문서는 사유 없이 고르거나 뺄 수 있다. */
 export const FLEXIBLE_REQUIRED_DOCS = flexibleRequiredDocs(DEFAULT_MANUAL_VERSION);
 
 export function defaultLevelOf(programType: string): ControlLevel {

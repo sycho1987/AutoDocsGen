@@ -8,20 +8,17 @@ function categoryBadge(t: DocumentTypeTemplate, level: ControlLevel) {
   return <span className="badge">선택</span>;
 }
 
-/** 산출물별로 작성 / 제외 / 포함을 고르고 사유를 적는 표. 필수 규격화 대상은 제외를 고를 수 없다. */
+/** 산출물별로 작성 / 제외 / 포함을 고르고 사유를 적는 표. 필수 규격화 대상은 규정상 표시이고, 빼려면 사유를 남긴다. */
 export function TailoringTable({
   level = "STRICT",
   docTypes,
   choices,
-  initial,
   errors,
   onChange,
 }: {
   level?: ControlLevel;
   docTypes: DocumentTypeTemplate[];
   choices: TailoringChoices;
-  /** 이미 제외돼 있던 문서는 '제외'를 계속 보여 줄 수 있어야 하므로, 저장된 초기 선택을 함께 받는다. */
-  initial: TailoringChoices;
   errors: Record<string, string>;
   onChange: (code: string, patch: Partial<TailoringChoices[string]>) => void;
 }) {
@@ -40,7 +37,6 @@ export function TailoringTable({
         <tbody>
           {docTypes.map((t) => {
             const c = choices[t.code];
-            const canExclude = !t.standardizationRequired || initial[t.code]?.mode === "EXCLUDE";
             return (
               <tr key={t.code}>
                 <td>{t.code}</td>
@@ -54,7 +50,7 @@ export function TailoringTable({
                     onChange={(e) => onChange(t.code, { mode: e.target.value as TailoringMode })}
                   >
                     <option value="WRITE">작성</option>
-                    {canExclude && <option value="EXCLUDE">제외</option>}
+                    <option value="EXCLUDE">제외</option>
                     {t.mergeableInto && <option value="MERGE">{t.mergeableInto}에 포함</option>}
                   </select>
                 </td>

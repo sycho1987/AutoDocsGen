@@ -30,7 +30,7 @@ export interface DocTypeMeta {
   nameEn: string;
   /** 프로젝트를 만들 때 기본으로 고르는 문서(강제 아님) */
   defaultTarget: boolean;
-  /** 매뉴얼 1장 "세부 프로세스 및 산출물" 표의 필수 규격화 대상(○) — 테일러링으로 뺄 수 없다(mergeableInto 문서에 포함할 때만 생략) */
+  /** 매뉴얼 1장 "세부 프로세스 및 산출물" 표의 필수 규격화 대상(○) — 규정상 표시이고 작성 여부는 사용자가 정한다(빼거나 포함할 때 사유) */
   standardizationRequired: boolean;
   mergeableInto: string | null;
   /** 별첨1-2 "5. 기술문서 목록"의 서식 번호 순서 */
@@ -42,9 +42,9 @@ const meta = (code: string, nameKr: string, nameEn: string, defaultTarget: boole
 });
 
 // 2024-6호. displayOrder는 별첨1-2 "5. 기술문서 목록"의 서식 번호(서식-1~24, 서식-10·11은 <삭제>).
-// standardizationRequired는 개정안(본문) 제1장 "세부 프로세스 및 산출물" 표의 ○ 표시(매뉴얼 5. 테일러링 지침: 테일러링으로 제외할 수 없음,
-// IDD·DBDD는 SDD에, SVD·SIG는 SPS에 포함하는 경우만 별도 작성 생략 가능).
-// 실제 작성 대상은 사업 성격에 따라 다르므로 defaultTarget은 프로젝트를 만들 때의 기본 선택값으로만 쓴다.
+// standardizationRequired는 개정안(본문) 제1장 "세부 프로세스 및 산출물" 표의 ○ 표시: SRS·SDD·IDD·DBDD·STD·SVD·SPS·SIG·SCS(SIP는 ○ 아님).
+// 규정상 표시이고 작성 여부는 사용자가 정한다(2026-12-03 사용자 결정): 빼거나 다른 문서에 포함할 때 사유를 남긴다(services/tailoring.ts).
+// IDD·DBDD는 SDD에, SVD·SIG는 SPS에 포함할 수 있다. defaultTarget은 프로젝트를 만들 때의 기본 선택값이다.
 // 별첨1-2 목록에 있으나 개별 서식이 없는 11종(SSRS 등)은 표준 목차에서 절을 만들었고(scripts/build_standard_toc.py) 기본 선택이 아니다.
 const DOC_TYPES_2024: DocTypeMeta[] = [
   meta("SSRS", "체계요구사항명세서", "System/Subsystem Requirements Specification", false, false, null, 1),
@@ -58,13 +58,13 @@ const DOC_TYPES_2024: DocTypeMeta[] = [
   meta("STD", "소프트웨어통합시험서", "Software Test Document", true, true, null, 9),
   meta("SUM", "사용자지침서", "Software User Manual", false, false, null, 12),
   meta("SCOM", "체계운영자지침서", "System Computer Operator Manual", false, false, null, 13),
-  meta("SVD", "소프트웨어버전기술서", "Software Version Description", false, false, "SPS", 14),
+  meta("SVD", "소프트웨어버전기술서", "Software Version Description", true, true, "SPS", 14),
   meta("SPS", "소프트웨어산출물명세서", "Software Product Specification", true, true, null, 15),
-  meta("SIP", "소프트웨어설치계획서", "Software Installation Plan", true, true, null, 16),
+  meta("SIP", "소프트웨어설치계획서", "Software Installation Plan", true, false, null, 16),
   meta("STrP", "소프트웨어전이계획서", "Software Transition Plan", false, false, null, 17),
   meta("SIG", "소프트웨어설치절차서", "Software Installation Guide", true, true, "SPS", 18),
   // 내장형 소프트웨어에만 해당(계약요구 자료목록 기준). 다른 문서에 병합되지 않는 독립 문서.
-  meta("SCS", "소프트웨어목록명세서", "Software Catalog Specification", false, false, null, 19),
+  meta("SCS", "소프트웨어목록명세서", "Software Catalog Specification", true, true, null, 19),
   meta("OTESP", "운용시험평가지원계획서", "Operational Test and Evaluation Support Plan", false, false, null, 20),
   meta("OTESR", "운용시험평가지원결과서", "Operational Test and Evaluation Support Result", false, false, null, 21),
   meta("SIR", "소프트웨어설치결과서", "Software Installation Result", false, false, null, 22),
@@ -95,7 +95,7 @@ export const docTypesOf = (version: ManualVersion): DocTypeMeta[] => DOC_TYPES[v
 export const docTypeMeta = (version: ManualVersion, code: string): DocTypeMeta | undefined => DOC_TYPES[version].find((d) => d.code === code);
 /** 모든 규정의 문서 종류 코드(document_type_templates에 넣는 목록) */
 export const ALL_DOC_TYPES: DocTypeMeta[] = [...DOC_TYPES_2024, ...DOC_TYPES_2022.filter((d) => !DOC_TYPES_2024.some((x) => x.code === d.code))];
-/** 유연 프로젝트에서 뺄 수 없는 문서(사용자 결정): SRS·SDD와 통합시험 문서(2022는 STP·STD·STR) */
+/** 유연 프로젝트의 필수 문서(사용자 결정, 빼려면 사유): SRS·SDD와 통합시험 문서(2022는 STP·STD·STR) */
 export const flexibleRequiredDocs = (version: ManualVersion): string[] => (version === MANUAL_2022 ? ["SRS", "SDD", "STP", "STD", "STR"] : ["SRS", "SDD", "STD"]);
 /** 문서 이름(모르는 코드면 코드) */
 export const docName = (version: ManualVersion, code: string) => docTypeMeta(version, code)?.nameKr ?? code;

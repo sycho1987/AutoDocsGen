@@ -95,6 +95,7 @@
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
   유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
   기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
+- **필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고 작성 여부는 사용자가 정한다**: 빼거나 포함할 때 사유만 받는다(`services/tailoring.ts`), 점검은 정보로만 알린다.
 - 유연이면: SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
   **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
   마이그레이션 `013_program_type`.

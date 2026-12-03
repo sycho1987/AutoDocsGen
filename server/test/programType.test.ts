@@ -71,7 +71,7 @@ describe("사업 유형과 수준", () => {
 });
 
 describe("유연 프로젝트의 테일러링", () => {
-  it("SRS·SDD·STD는 뺄 수 없고, 나머지(SDP·필수 규격화 대상 포함)는 사유 없이 뺄 수 있다", async () => {
+  it("SRS·SDD·STD는 빼려면 사유가 필요하고, 나머지(SDP·필수 규격화 대상 포함)는 사유 없이 뺄 수 있다", async () => {
     const p = await newProject({ programType: "CORE_TECH" });
     await api.put(`/projects/${p.id}/documents`, [
       { documentTypeCode: "SRS", status: "PLANNED" },
@@ -81,8 +81,8 @@ describe("유연 프로젝트의 테일러링", () => {
       { documentTypeCode: "SPS", status: "TAILORED_OUT" },
       { documentTypeCode: "IDD", status: "TAILORED_OUT" },
     ]).expect(200);
-    const res = await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "STD", status: "TAILORED_OUT" }]).expect(409);
-    expect(res.body.detail).toMatch(/필수 문서라 제외할 수 없습니다/);
+    const res = await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "STD", status: "TAILORED_OUT" }]).expect(422);
+    expect(res.body.detail).toMatch(/필수 문서인/);
 
     const summary = (await api.get(`/projects/${p.id}/tailoring-summary`).expect(200)).body as { code: string; category: string; applied: string }[];
     expect(summary.find((r) => r.code === "SRS")).toMatchObject({ category: "필수", applied: "작성" });
@@ -107,9 +107,9 @@ describe("유연 프로젝트의 테일러링", () => {
     expect(rows.find((r) => r[1] === "SRS")!.slice(2, 4)).toEqual(["필수", "작성"]);
   });
 
-  it("엄격 프로젝트는 지금 규칙 그대로다(필수 규격화 대상은 뺄 수 없고 기본 작성 대상은 사유가 필요하다)", async () => {
+  it("엄격 프로젝트는 필수 규격화 대상·기본 작성 대상을 빼려면 사유가 필요하다", async () => {
     const p = await newProject();
-    await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SPS", status: "TAILORED_OUT" }]).expect(409);
+    await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SPS", status: "TAILORED_OUT" }]).expect(422);
     await api.put(`/projects/${p.id}/documents`, [{ documentTypeCode: "SDP", status: "TAILORED_OUT" }]).expect(422);
   });
 
