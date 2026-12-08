@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { downloadFile } from "../../api/client";
 import type { MilestoneReadiness } from "../../api/traceability-types";
+import { AiFeature, AiProgress } from "../../components/AiFeature";
+import { useAiRequest } from "../../lib/useAi";
 
 // 검토회의(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도를 한 줄로 보여 주고, 회의를 누르면 확인 항목을 펼친다.
 // 항목과 근거는 서버(services/milestoneReadiness.ts)가 매뉴얼의 단계별 "산출물 검토시 고려할 사항"에서 정한다.
@@ -52,6 +54,7 @@ export function ReadinessCard({ milestones, onOpen, projectId }: {
             {current.date && <span className="hint"> · {current.date}</span>}
           </h3>
           {projectId && <DeckDownload key={current.code} projectId={projectId} code={current.code} name={current.name} />}
+          {projectId && <ReviewQuestions key={`ai-${current.code}`} projectId={projectId} code={current.code} />}
           {current.findings.length === 0 ? (
             <p role="status">이 회의에서 확인하는 자료가 모두 갖추어졌습니다.</p>
           ) : (
@@ -129,6 +132,55 @@ function DeckDownload({ projectId, code, name }: { projectId: string; code: stri
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** 검토회의 예상 질문과 발표 요약(AI, 선택 기능). 저장하지 않으므로 필요한 것은 복사해 쓴다. */
+function ReviewQuestions({ projectId, code }: { projectId: string; code: string }) {
+  const ai = useAiRequest<{ model: string; summary: string[]; questions: { question: string; about: string; prepare: string }[] }>();
+  return (
+    <div className="mb-3">
+      <AiFeature feature="review-questions" label="AI 예상 질문·발표 요약" sends="이 회의의 준비도와 요구사항·시험의 글">
+        <div>
+          <button type="button" className="btn btn-tertiary" disabled={ai.running} onClick={() => void ai.request(`/projects/${projectId}/milestones/${encodeURIComponent(code)}/ai-questions`)}>
+            {code} 예상 질문 만들기
+          </button>
+        </div>
+        <AiProgress {...ai} />
+        {ai.result && (
+          <div className="ai-draft stack">
+            {ai.result.summary.length > 0 && (
+              <div>
+                <strong>발표 요약</strong>
+                <ul>
+                  {ai.result.summary.map((s, n) => (
+                    <li key={n}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div>
+              <strong>예상 질문</strong>
+              {ai.result.questions.length === 0 ? (
+                <p>만든 질문이 없습니다.</p>
+              ) : (
+                <ol aria-label="AI 예상 질문">
+                  {ai.result.questions.map((q, n) => (
+                    <li key={n}>
+                      {q.question}
+                      <span className="hint block">
+                        근거: {q.about} · 준비: {q.prepare}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+            <span className="hint">{ai.result.model} · 저장하지 않습니다. 필요한 것은 복사해 쓰세요.</span>
+          </div>
+        )}
+      </AiFeature>
     </div>
   );
 }

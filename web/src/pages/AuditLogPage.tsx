@@ -21,6 +21,8 @@ const ACTION_LABELS: Record<string, string> = {
   LIBRARY_ADDED: "외부 라이브러리 추가", LIBRARY_UPDATED: "외부 라이브러리 수정", LIBRARY_DELETED: "외부 라이브러리 삭제",
   ARTIFACT_FILE_DELETED: "산출 파일 삭제", ARTIFACT_FILES_REPLACED: "산출 파일 목록 엑셀로 바꾸기",
   DIAGRAM_AI_GENERATED: "도식 AI 초안 생성", DIAGRAMS_EXPORTED: "도식 일괄 내보내기",
+  REQUIREMENT_AI_REVIEWED: "요구사항 AI 검토", AI_ASSIST_USED: "AI 도우미 사용", AI_SUGGESTION_DECIDED: "AI 제안 적용·넘김", AI_FEATURES_TOGGLED: "AI 기능 켜기·끄기",
+  LLM_SETTINGS_UPDATED: "LLM 설정 변경", LLM_SETTINGS_CLEARED: "LLM 설정 기본값으로",
   HWP_IMPORTED: "한글 문서 가져오기",
   REQUIREMENTS_EXCEL_IMPORTED: "요구사항 엑셀 올리기",
   REQUIREMENTS_HARVESTED: "문서의 표에서 요구사항 읽어 들이기",

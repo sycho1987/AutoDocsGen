@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, Page, test } from "@playwright/test";
 
 // 사용자가 실제로 밟는 흐름을 처음부터 끝까지 한 번에 확인한다(하나의 프로젝트를 이어서 사용하므로 직렬 실행).
@@ -124,8 +126,8 @@ test("새 프로젝트를 만들면 프로젝트 홈에 산출물 현황이 나�
   await page.getByLabel("상태로 거르기").selectOption("ALL");
 
   // KRDS 메뉴: 주 메뉴는 현재 위치를 aria-current로 알리고, 탭은 선택 상태를 알린다.
-  await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" })).toHaveAttribute("aria-current", "page");
-  // 화면 상단을 줄이려고 브레드크럼은 없다(주 메뉴의 "프로젝트 목록"으로 돌아가고, 추적표·편집기에는 "홈" 링크가 있다).
+  await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트" })).toHaveAttribute("aria-current", "page");
+  // 화면 상단을 줄이려고 브레드크럼은 없다(주 메뉴의 "프로젝트"으로 돌아가고, 추적표·편집기에는 "홈" 링크가 있다).
   await expect(page.getByRole("navigation", { name: "현재 위치" })).toHaveCount(0);
   await expect(page.getByRole("tablist", { name: "프로젝트 홈 구역" }).getByRole("tab", { selected: true })).toHaveCount(1);
   // 탭은 화살표 키로 옮기고, 선택한 탭은 주소에 남아 새로고침해도 유지된다.
@@ -230,7 +232,7 @@ test("산출물 선택: 필수 규격화 대상·기본 작성 대상은 사유�
 
 test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD·STD만 기본 작성(필수)이며, 열지 않는 회의를 뺀다", async () => {
   const home = page.url();
-  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
+  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트" }).click();
   await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
   await page.getByLabel("사업명").fill("E2E 유연 사업");
   // 핵심기술을 고르면 수준이 유연이 되고, 산출물 선택이 유연 규칙으로 바뀐다.
@@ -262,7 +264,7 @@ test("유연 프로젝트: 사업 유형으로 수준이 정해지고, SRS·SDD�
 
 test("적용 규정: 2022-6호를 고르면 시험 문서가 STP·STD·STR 3종이고 SDP도 기본 작성이며, 문서는 2022 서식으로 만들어진다", async () => {
   const home = page.url();
-  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트 목록" }).click();
+  await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "프로젝트" }).click();
   await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
   await page.getByLabel("사업명").fill("E2E 2022 사업");
   await expect(page.getByLabel("적용 규정")).toHaveValue("2024-12-26");
@@ -969,6 +971,67 @@ test("요구사항: 체계 요구사항 → SW 요구사항 → 할당 → 시�
   await expect(baselineCard.locator("tbody tr", { hasText: sysId })).toContainText("E2E 체계 요구사항 수정");
 });
 
+test("요구사항 AI 검토(선택): 제안을 하나씩 적용하면 창의 칸만 채워지고 저장해야 남으며, 끄면 보이지 않는다", async () => {
+  const projectId = page.url().match(/projects\/([^/?]+)/)![1];
+  const headers = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem("autodocsgen_token"))}` };
+  const base = `/api/v1/projects/${projectId}/requirements`;
+  const made = await page.request.post(base, { headers, data: { category: "SFR", title: "AI 검토 대상", description: "표적을 신속하게 표시하여야 한다.", deviceId: "HDEV-E2E" } });
+  const id = (await made.json()).id as string;
+  const saved = async () => ((await (await page.request.get(base, { headers })).json()) as { id: string; description: string; verificationMethods: string[] }[]).find((r) => r.id === id)!;
+  const answer = {
+    issues: [{ kind: "AMBIGUOUS", quote: "신속하게", reason: "기준이 없습니다.", replacement: "〔응답시간〕 이내에" }],
+    duplicates: [],
+    subcategory: { code: "-", reason: "" },
+    methods: { codes: ["DEMO"], reason: "화면으로 확인합니다." },
+  };
+  const fake = http.createServer((req, res) => {
+    req.resume();
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
+  });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  try {
+    await page.request.put("/api/v1/llm-settings", { headers, data: { baseUrl: `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`, model: "fake" } });
+    await page.goto(`/projects/${projectId}/requirements?tab=software`);
+    await page.getByRole("button", { name: `${id} 명세` }).click();
+    const dialog = page.getByRole("dialog", { name: /요구사항 명세/ });
+    // 기능은 처음에 꺼져 있고, 켠 기능의 버튼만 나온다
+    await expect(dialog.getByRole("switch", { name: "AI 문장·분류 검토" })).not.toBeChecked();
+    await expect(dialog.getByRole("button", { name: "문장·분류 검토" })).toHaveCount(0);
+    await dialog.getByText("AI 문장·분류 검토").click();
+    await expect(dialog.getByRole("switch", { name: "AI 문장·분류 검토" })).toBeChecked();
+    await expect(dialog.getByRole("button", { name: "추적 후보 찾기" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "문장·분류 검토" }).click();
+    await expect(dialog.getByRole("list", { name: "AI 제안" }).getByRole("listitem")).toHaveCount(2);
+    await dialog.getByRole("button", { name: /^모호한 표현 제안 적용/ }).click();
+    await dialog.getByRole("button", { name: /^검증 방법 제안 넘기기/ }).click();
+    await expect(dialog.getByLabel("요구사항 본문")).toHaveValue("표적을 〔응답시간〕 이내에 표시하여야 한다.");
+    await expect(dialog.getByLabel("데모")).not.toBeChecked();
+    expect((await saved()).description).toBe("표적을 신속하게 표시하여야 한다."); // 아직 저장 전
+    await dialog.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await saved()).toMatchObject({ description: "표적을 〔응답시간〕 이내에 표시하여야 한다.", verificationMethods: [] });
+
+    // 관리자가 끄면 구역이 사라지고 명세는 그대로 쓴다
+    await page.goto("/admin/llm");
+    await page.getByLabel("이 서버에서 AI 기능 허용").click();
+    await expect(page.getByLabel("이 서버에서 AI 기능 허용")).not.toBeChecked();
+    await page.goto(`/projects/${projectId}/requirements?tab=software`);
+    const off = page.waitForResponse((r) => r.url().endsWith("/llm-status"));
+    await page.getByRole("button", { name: `${id} 명세` }).click();
+    await off;
+    await expect(dialog.getByLabel("요구사항 본문")).toBeVisible();
+    await expect(dialog.getByRole("switch")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  } finally {
+    fake.close();
+    await page.request.put("/api/v1/llm-settings/enabled", { headers, data: { enabled: true } });
+    await page.request.put("/api/v1/llm-status/features", { headers, data: { feature: "requirement-quality", enabled: false } });
+    await page.request.delete("/api/v1/llm-settings", { headers });
+    await page.request.delete(`${base}/${encodeURIComponent(id)}?confirm=true`, { headers });
+  }
+});
+
 test("장비의 상위 장비를 지정하면 SCS 하드웨어 패밀리 트리도에 계층이 반영된다", async () => {
   const projectId = page.url().match(/projects\/([^/]+)\//)![1];
   const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
@@ -1062,14 +1125,123 @@ test("CSCI 식별자·이름과 CSC/CSU를 수정하고 삭제할 수 있다", a
   await page.request.delete(`/api/v1/projects/${projectId}/devices/HDEV-FIX?confirm=true`, { headers });
 });
 
+test("문서·검토회의 AI 도우미(선택): 기능마다 켜야 버튼이 나오고, 본문 초안은 넣어야 저장된다", async () => {
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const headers = { Authorization: `Bearer ${token}` };
+  const projectId = (await (await page.request.post("/api/v1/projects", { headers, data: { name: "E2E AI 도우미" } })).json()).id as string;
+  const base = `/api/v1/projects/${projectId}`;
+  const answers: unknown[] = [];
+  const fake = http.createServer((req, res) => {
+    req.resume();
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answers.shift() ?? {}) } }] }));
+  });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  try {
+    await page.request.put("/api/v1/llm-settings", { headers, data: { baseUrl: `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`, model: "fake" } });
+    await page.request.post(`${base}/requirements`, { headers, data: { category: "SFR", title: "표적 탐지", description: "표적을 탐지하여야 한다." } });
+    await page.request.put(`${base}/documents`, { headers, data: [{ documentTypeCode: "SDP", status: "PLANNED" }] });
+    const doc = ((await (await page.request.get(`${base}/documents`, { headers })).json()) as { id: string; documentTypeCode: string }[]).find((d) => d.documentTypeCode === "SDP")!.id;
+    const sections = async () => (await (await page.request.get(`${base}/documents/${doc}`, { headers })).json()).sections as { id: string; contentLock: string | null; guidance: string | null; blocks: unknown[] }[];
+    const section = (await sections()).find((s) => (!s.contentLock || s.contentLock === "NONE") && s.guidance)!;
+
+    // 본문 초안
+    await page.goto(`/projects/${projectId}/documents/${doc}?section=${section.id}`);
+    const region = page.getByRole("region", { name: "이 절의 AI 도우미" });
+    await expect(region.getByRole("switch")).toHaveCount(2);
+    await expect(region.getByRole("button")).toHaveCount(0);
+    await region.getByText("AI 본문 초안").click();
+    answers.push({ markdown: "주기는 77초로 한다.", used: [] });
+    await region.getByRole("button", { name: "본문 초안 만들기" }).click();
+    const draft = region.getByLabel(/^AI 초안/);
+    await expect(draft).toHaveValue("주기는 〔값〕초로 한다.");
+    expect((await sections()).find((s) => s.id === section.id)!.blocks.length).toBe(section.blocks.length); // 아직 저장 전
+    await draft.fill("주기는 협의하여 정한다.");
+    await region.getByRole("button", { name: "새 텍스트 블록으로 넣기" }).click();
+    await expect(page.getByText("초안을 새 텍스트 블록으로 넣었습니다.")).toBeVisible();
+    await expect(page.getByText("주기는 협의하여 정한다.").first()).toBeVisible();
+    // 켠 상태는 다시 열어도 남는다
+    await page.reload();
+    await expect(region.getByRole("switch", { name: "AI 본문 초안" })).toBeChecked();
+    await expect(region.getByRole("switch", { name: "AI 절 내용 점검" })).not.toBeChecked();
+
+    // 문서 간 모순: 견줄 문장이 없으면 부르지 않고 알려 준다
+    await page.goto(`/projects/${projectId}?tab=docs`);
+    await page.getByText("AI 문서 간 모순 찾기").click();
+    await page.getByRole("button", { name: "모순 찾기", exact: true }).click();
+    await expect(page.getByText(/비슷한 문장 0쌍을 견주어 0건/)).toBeVisible();
+
+    // 검토회의 예상 질문
+    await page.goto(`/projects/${projectId}?tab=schedule`);
+    await page.getByRole("button", { name: /^SRR/ }).click();
+    await page.getByText("AI 예상 질문·발표 요약").click();
+    answers.push({ summary: ["표적을 탐지한다."], questions: [{ ref: "M1", question: "탐지 기준은 무엇인가?", prepare: "기준 자료" }] });
+    await page.getByRole("button", { name: "SRR 예상 질문 만들기" }).click();
+    await expect(page.getByRole("list", { name: "AI 예상 질문" })).toContainText("탐지 기준은 무엇인가?");
+  } finally {
+    fake.close();
+    for (const feature of ["section-draft", "consistency", "review-questions"]) await page.request.put("/api/v1/llm-status/features", { headers, data: { feature, enabled: false } });
+    await page.request.delete("/api/v1/llm-settings", { headers });
+  }
+});
+
+test("LLM 설정: 주소·키를 넣어 모델을 고르고 연결을 시험해 저장하며, 다른 컴퓨터의 주소는 전송 확인이 필요하다", async () => {
+  // 가짜 OpenAI 호환 서버(이 시험 프로세스)
+  const keys: (string | undefined)[] = [];
+  const fake = http.createServer((req, res) => {
+    keys.push(req.headers.authorization);
+    req.resume();
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(req.url === "/v1/models" ? { data: [{ id: "lab-large" }, { id: "lab-small" }] } : { choices: [{ message: { content: '{"answer":"확인"}' } }] }));
+  });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  try {
+    await page.goto("/admin/llm");
+    await expect(page).toHaveTitle(/LLM 설정/);
+    await expect(page.getByText("아직 설정하지 않아 기본값인 로컬 Ollama를 씁니다")).toBeVisible();
+    const save = page.getByRole("button", { name: "저장", exact: true });
+    const url = page.getByLabel("서버 주소(URL)");
+
+    await url.fill("https://llm.example/v1");
+    await page.getByLabel("모델", { exact: false }).first().fill("x");
+    await expect(page.getByText("이 컴퓨터가 아닌 주소입니다")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await page.getByLabel("내용이 이 서버로 전송되는 것을 확인했습니다.").check();
+    await expect(save).toBeEnabled();
+
+    await url.fill(`http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`);
+    await expect(page.getByText("이 컴퓨터가 아닌 주소입니다")).toHaveCount(0);
+    await page.getByLabel("API 키").fill("e2e-key");
+    await page.getByRole("button", { name: "모델 목록 불러오기" }).click();
+    await page.getByLabel("불러온 모델").selectOption("lab-large");
+    await page.getByRole("button", { name: "연결 시험" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "연결했습니다" })).toBeVisible();
+    expect(keys.every((k) => k === "Bearer e2e-key")).toBe(true);
+    await save.click();
+    await expect(page.getByText("저장했습니다.")).toBeVisible();
+
+    // 저장된 키는 화면으로 돌아오지 않는다
+    await page.reload();
+    await expect(page.getByText("지금 쓰는 LLM: lab-large")).toBeVisible();
+    await expect(page.getByLabel("API 키")).toHaveValue("");
+    await expect(page.getByText("저장된 키가 있습니다.")).toBeVisible();
+
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "기본값으로 되돌리기" }).click();
+    await expect(page.getByText("기본값으로 되돌렸습니다.")).toBeVisible();
+  } finally {
+    fake.close();
+  }
+});
+
 test("사용자 관리: 관리자가 계정을 추가·초기화·비활성화하고, 일반 사용자는 관리 메뉴가 없으며 비밀번호를 바꿀 수 있다", async () => {
   await page.goto("/");
-  // 관리자 전용 "관리" 메뉴: 열림 상태를 알리고, Esc로 닫히며, 하위에 사용자 관리·감사 로그가 있다.
+  // 관리자 전용 "관리" 메뉴: 열림 상태를 알리고, Esc로 닫히며, 하위에 사용자 관리·감사 로그·LLM 설정이 있다.
   const adminMenu = page.getByRole("button", { name: "관리", exact: true });
   await expect(adminMenu).toHaveAttribute("aria-expanded", "false");
   await adminMenu.click();
   await expect(adminMenu).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("list", { name: "관리 메뉴" }).getByRole("link")).toHaveText(["사용자 관리", "감사 로그"]);
+  await expect(page.getByRole("list", { name: "관리 메뉴" }).getByRole("link")).toHaveText(["사용자 관리", "감사 로그", "LLM 설정"]);
   await page.keyboard.press("Escape");
   await expect(adminMenu).toHaveAttribute("aria-expanded", "false");
   await adminMenu.click();

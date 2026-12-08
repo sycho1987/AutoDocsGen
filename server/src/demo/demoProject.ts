@@ -123,7 +123,7 @@ type Method = "DEMO" | "TEST" | "ANALYSIS" | "INSPECTION";
 
 // 체계 요구사항(SSRS, 담당 CSCI 없음): [열쇠, 기능구분, 세부 구분, 제목, 본문, 출처 항목, 검증 방법]
 // 출처는 시연용 가상의 "제안요청서" 조항이다. "체계 포장"은 하드웨어에만 해당해 SW 요구사항에 할당하지 않는다(SFR·SSR 경고 시연).
-const SYSTEM_REQUIREMENTS: [string, "SFR" | "SSR" | "ETR", string | null, string, string, string, Method[]][] = [
+export const SYSTEM_REQUIREMENTS: [string, "SFR" | "SSR" | "ETR", string | null, string, string, string, Method[]][] = [
   ["SYS-1", "SFR", null, "해상 표적 탐지·추적", "체계는 해안 감시 레이다와 열상 감시 장비의 정보를 융합하여 해상 표적을 탐지·추적하여야 한다.", "3.2.1", ["TEST", "DEMO"]],
   ["SYS-2", "SFR", null, "접근 위협 경보", "체계는 경계 구역에 접근하는 표적의 위협을 판단하여 운용자에게 경보하여야 한다.", "3.2.2", ["TEST"]],
   ["SYS-3", "SFR", null, "상황 보고", "체계는 탐지한 표적 정보를 상급 지휘통제체계에 보고하여야 한다.", "3.2.3", ["TEST", "DEMO"]],
@@ -148,7 +148,7 @@ interface SwReq {
   /** 시험 케이스(STD). 없으면 시험이 없다(TRR 미비) */
   test?: string;
 }
-const SW_REQUIREMENTS: SwReq[] = [
+export const SW_REQUIREMENTS: SwReq[] = [
   { key: "R1", csc: "표적 처리 CSC", category: "IEIR", title: "레이다 표적 정보 수신", text: "해안 감시 레이다로부터 표적 정보를 TCP/IP로 수신하여야 한다.", parents: ["SYS-1"], methods: ["TEST"],
     overview: "레이다와 TCP/IP 소켓으로 접속해 표적 메시지를 받고 형식을 검사한다.", decisions: ["메시지 형식은 인터페이스설계기술서를 따른다", "접속이 끊기면 5초마다 다시 접속한다"], csus: ["센서 자료 수신 CSU"], test: "레이다 표적 수신 시험" },
   { key: "R2", csc: "표적 처리 CSC", category: "SFR", title: "표적 정보 융합", text: "레이다와 열상 감시 장비의 표적 보고를 융합하여 하나의 궤적으로 관리하여야 한다.", parents: ["SYS-1"], methods: ["TEST"],

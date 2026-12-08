@@ -194,12 +194,22 @@
   새 칸이 기존 행을 채워야 하면 그 파일의 `BACKFILL`에 넣는다.
   CHECK 조건·칸 형식 변경은 보강하지 못하므로 그런 변경은 파일을 새로 만든다.
 
-## 도식 AI 초안 (로컬 LLM)
-- 설명 → 로컬 Ollama가 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
+## 도식 AI 초안 (LLM)
+- 설명 → LLM이 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
-- 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
+- 어느 LLM을 쓰는지는 관리 화면 LLM 설정(`/admin/llm`, `routes/llmSettings.ts`, `services/llmSettings.ts`, 표 `llm_settings` — 마이그레이션 `018_llm_settings`)의 OpenAI 호환 주소·API 키·모델이고, 없으면 환경 변수의 로컬 Ollama다.
+  **LLM을 쓰는 새 기능은 `activeLlm()`으로 부르고**, 내용이 다른 컴퓨터로 가면(`remoteHost`) 화면에 알린다.
+  키는 암호화해 저장하고 응답·로그에 싣지 않으며, 저장할 때의 서버로만 보낸다.
+- 환경 변수(설정이 없을 때): `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
   모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
   자세한 내용은 `docs/design/diagrams-guide.md` 4.2.
+
+## AI 도우미 (모두 선택 기능)
+- **AI 기능은 필수가 아니라 도움을 주는 기능이다**: 사용자가 누를 때만 부르고, 제안만 하고 저장하지 않으며, 하나씩 적용해 평소의 저장 경로를 거친다. 준비도·작성 규칙 점검·진도·저장이 LLM에 기대지 않는다.
+  **기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다**(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
+- 요구사항 AI 검토: 명세 창의 `pages/traceability/RequirementAiPanel.tsx`, `POST /projects/:id/requirements/:id/ai-review`, 규칙 `services/requirementAi.ts`(후보 밖의 것·원문에 없는 인용·새 수치를 거른다). 품질은 `scripts/eval_requirement_ai.ts`로 잰다.
+- 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`, 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
+- LLM 호출은 `llmClient.ts`의 `queueLlm`으로 한 번에 하나씩 한다.
 
 ## 도식 이미지 내보내기
 - 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip).

@@ -55,6 +55,19 @@ export function createBlockActions(d: EditorDeps) {
       });
     },
 
+    /** 글이 든 텍스트 블록을 절 끝에 더한다(AI 초안 넣기). 성공하면 true */
+    async addTextBlock(section: DocumentSection, markdown: string): Promise<boolean> {
+      let ok = false;
+      await d.run(async () => {
+        const block = await api.post<{ id: string }>(`/sections/${section.id}/blocks`, { blockType: "TEXT", scope: "LOCAL", orderIndex: section.blocks.length });
+        await api.post(`/blocks/${block.id}/revisions`, { payload: { markdown } });
+        ok = true;
+        await d.reloadDetail();
+        d.setNotice("초안을 새 텍스트 블록으로 넣었습니다. 〔 〕로 비운 값을 채우세요.");
+      });
+      return ok;
+    },
+
     saveTextRevision: (block: ContentBlock, markdown: string) => saveRevision(block, { markdown }, "저장했습니다."),
     uploadTable: (block: ContentBlock, file: File, caption: string) => upload(block, "table-import", file, caption),
     uploadImage: (block: ContentBlock, file: File, caption: string) => upload(block, "image", file, caption),
@@ -77,7 +90,7 @@ export function createBlockActions(d: EditorDeps) {
       }
     },
 
-    // 설명 → 로컬 LLM 도식 초안. 저장은 하지 않는다(사람이 확인한 뒤 일반 저장).
+    // 설명 → LLM 도식 초안. 저장은 하지 않는다(사람이 확인한 뒤 일반 저장).
     async generateDiagram(block: ContentBlock, diagramType: string, prompt: string): Promise<AiDiagramDraft | null> {
       try {
         return await api.post<AiDiagramDraft>(`/blocks/${block.id}/diagram-generate`, { diagramType, prompt });

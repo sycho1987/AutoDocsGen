@@ -281,7 +281,7 @@ describe("API4 자원 소비 제한 · API7 SSRF · A02 보안 설정 오류", (
   });
 
   it("도식 AI 초안은 외부 주소의 LLM을 허용 설정 없이 쓸 수 없다(문서 내용 외부 전송 방지)", async () => {
-    const { llmConfig } = await import("../src/services/diagramLlm");
+    const { llmConfig } = await import("../src/services/llmClient");
     expect(() => llmConfig({ OLLAMA_URL: "http://evil.example:11434" } as NodeJS.ProcessEnv)).toThrow(/127\.0\.0\.1|OLLAMA_ALLOW_REMOTE/);
     expect(() => llmConfig({ OLLAMA_URL: "http://127.0.0.1:11434" } as NodeJS.ProcessEnv)).not.toThrow();
     expect(() => llmConfig({ OLLAMA_URL: "http://127.0.0.1.evil.example:11434" } as NodeJS.ProcessEnv)).toThrow();

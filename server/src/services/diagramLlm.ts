@@ -1,28 +1,13 @@
 import { DIAGRAM_TYPES } from "./diagram";
 import { renderMermaid } from "./diagramRender";
+import { ChatFn, ChatMessage, parseJsonReply } from "./llmClient";
 import { isSpecType, SPEC_JSON_SCHEMAS, SpecType, specToMermaid } from "./diagramSpec";
 
-// 설명(프롬프트) → 로컬 LLM이 "구조(JSON)"를 만들고 → 서버가 Mermaid 코드로 바꿔 검증·렌더링한다(docs/design/diagrams-guide.md 4.2).
-//  - 로컬 Ollama만 쓴다(기본 127.0.0.1). 외부 주소는 OLLAMA_ALLOW_REMOTE=1을 명시해야 하며 문서 내용이 그곳으로 나가므로 권하지 않는다.
-//  - LLM의 출력은 구조 JSON 스키마(Ollama 구조화 출력)와 zod로 검증하고, 라벨은 서버가 이스케이프한다. 코드를 LLM이 직접 쓰지 않는다.
+// 설명(프롬프트) → LLM이 "구조(JSON)"를 만들고 → 서버가 Mermaid 코드로 바꿔 검증·렌더링한다(docs/design/diagrams-guide.md 4.2).
+//  - 어느 LLM을 쓰는지(관리 화면의 OpenAI 호환 설정 또는 기본 로컬 Ollama)는 llmSettings.ts, 호출은 llmClient.ts가 맡는다.
+//  - LLM의 출력은 구조 JSON 스키마(구조화 출력)와 zod로 검증하고, 라벨은 서버가 이스케이프한다. 코드를 LLM이 직접 쓰지 않는다.
 
 export const MAX_ATTEMPTS = 3;
-
-export interface DiagramLlmConfig {
-  url: string;
-  model: string;
-  timeoutMs: number;
-}
-
-export function llmConfig(env: NodeJS.ProcessEnv = process.env): DiagramLlmConfig {
-  const url = (env.OLLAMA_URL ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
-  const host = new URL(url).hostname;
-  const local = host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1";
-  if (!local && env.OLLAMA_ALLOW_REMOTE !== "1") {
-    throw new Error("OLLAMA_URL은 이 컴퓨터(127.0.0.1)여야 합니다. 다른 컴퓨터를 쓰려면 OLLAMA_ALLOW_REMOTE=1을 설정하세요(문서 내용이 그 컴퓨터로 전송됩니다).");
-  }
-  return { url, model: env.DIAGRAM_LLM_MODEL ?? "gemma4:26b-mlx", timeoutMs: Number(env.DIAGRAM_LLM_TIMEOUT_MS ?? 180_000) };
-}
 
 const TYPE_RULES: Record<SpecType, string> = {
   flowchart: `순서도·절차도. nodes(id,label,shape)와 edges(from,to,label). 시작·종료는 shape "terminal", 판단은 "decision"(분기선 label에 예/아니오), 처리는 "box". 위에서 아래(TD) 흐름.`,
@@ -68,28 +53,6 @@ function systemPrompt(type: SpecType, ctx: LlmContext): string {
     .join("\n");
 }
 
-interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
-
-export type ChatFn = (messages: ChatMessage[], format: unknown) => Promise<string>;
-
-/** Ollama /api/chat(구조화 출력). 테스트에서는 가짜 ChatFn으로 바꾼다. */
-export function ollamaChat(cfg: DiagramLlmConfig): ChatFn {
-  return async (messages, format) => {
-    const res = await fetch(`${cfg.url}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: cfg.model, messages, stream: false, think: false, format, options: { temperature: 0.2, num_predict: 3000 } }),
-      signal: AbortSignal.timeout(cfg.timeoutMs),
-    });
-    if (!res.ok) throw new Error(`로컬 LLM 응답 오류(${res.status})`);
-    const json = (await res.json()) as { message?: { content?: string } };
-    return json.message?.content ?? "";
-  };
-}
-
 export interface DiagramDraft {
   diagramType: string;
   mermaidSource: string;
@@ -132,10 +95,10 @@ export async function generateDiagramDraft(
     try {
       raw = await chat(messages, SPEC_JSON_SCHEMAS[diagramType]);
     } catch (err) {
-      throw new DiagramLlmError(`로컬 LLM에 연결하지 못했습니다. Ollama가 실행 중이고 모델(${model})이 설치되어 있는지 확인하세요. (${err instanceof Error ? err.message : String(err)})`, 503);
+      throw new DiagramLlmError(`LLM에 연결하지 못했습니다. LLM 서버가 실행 중이고 모델(${model})을 쓸 수 있는지 확인하세요(관리자: 관리 > LLM 설정). (${err instanceof Error ? err.message : String(err)})`, 503);
     }
     try {
-      const spec: unknown = JSON.parse(raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim());
+      const spec: unknown = parseJsonReply(raw);
       const mermaidSource = specToMermaid(diagramType, spec);
       await render(mermaidSource);
       const text = mermaidSource;
@@ -152,7 +115,7 @@ export async function generateDiagramDraft(
       };
     } catch (err) {
       lastError = err instanceof Error ? err.message.split("\n")[0].slice(0, 300) : String(err);
-      messages.push({ role: "assistant", content: raw }, { role: "user", content: `구조에 문제가 있다: ${lastError}\n규칙에 맞게 고친 JSON만 다시 출력하라.` });
+      messages.push({ role: "assistant", content: raw.trim() || "(빈 응답)" }, { role: "user", content: `구조에 문제가 있다: ${lastError}\n규칙에 맞게 고친 JSON만 다시 출력하라.` });
     }
   }
   throw new DiagramLlmError(`도식 구조를 만들지 못했습니다(${MAX_ATTEMPTS}회 시도). 설명을 더 구체적으로 쓰거나 유형을 바꿔 보세요. 마지막 오류: ${lastError}`);

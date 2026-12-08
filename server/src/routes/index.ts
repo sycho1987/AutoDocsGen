@@ -1,3 +1,4 @@
+import { aiRouter } from "./ai";
 import { Router } from "express";
 import { artifactsRouter } from "./artifacts";
 import { assetsRouter } from "./assets";
@@ -12,6 +13,7 @@ import { documentsRouter } from "./documents";
 import { exportRouter } from "./exportRoutes";
 import { hwpImportRouter } from "./hwpImport";
 import { identifiersRouter } from "./identifiers";
+import { llmSettingsRouter, llmStatusRouter } from "./llmSettings";
 import { membersRouter } from "./members";
 import { progressRouter } from "./progress";
 import { milestonesRouter } from "./milestones";
@@ -48,6 +50,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: traceabilityRouter },
   { prefix: "", router: requirementExcelRouter },
   { prefix: "", router: requirementHarvestRouter },
+  { prefix: "", router: aiRouter },
   { prefix: "", router: useCasesRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: milestonesRouter },
@@ -62,4 +65,6 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: projectPackagesRouter },
   { prefix: "/users", router: usersRouter },
   { prefix: "/audit-logs", router: auditRouter },
+  { prefix: "/llm-settings", router: llmSettingsRouter },
+  { prefix: "/llm-status", router: llmStatusRouter },
 ];

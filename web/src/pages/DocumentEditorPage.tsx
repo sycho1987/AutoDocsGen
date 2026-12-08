@@ -21,6 +21,7 @@ import { SectionTreeRow } from "./document-editor/SectionTree";
 import { AddSectionForm, RemovedSections } from "./document-editor/SectionTreeForms";
 import { SectionRuleNotice } from "./document-editor/SectionRuleNotice";
 import { SignerManagementPanel } from "./document-editor/SignerManagementPanel";
+import { SectionAi } from "./document-editor/SectionAi";
 import { useVersions } from "./document-editor/useVersions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
@@ -270,6 +271,13 @@ export function DocumentEditorPage() {
                       양식 예시 다시 가져오기
                     </button>
                   </fieldset>
+                  <SectionAi
+                    key={activeSection.id}
+                    sectionId={activeSection.id}
+                    canAdd={!readOnly && (!activeSection.contentLock || activeSection.contentLock === "NONE")}
+                    busy={busy}
+                    onInsert={(markdown) => blocks.addTextBlock(activeSection, markdown)}
+                  />
                 </>
               )}
             </div>
@@ -279,6 +287,7 @@ export function DocumentEditorPage() {
 
       {managePanelOpen && (
         <ReviewModal
+          documentId={documentId ?? ""}
           versions={v.versions}
           checks={checks}
           busy={busy}

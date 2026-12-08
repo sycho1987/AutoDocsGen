@@ -5,6 +5,7 @@ import { VersionPanel } from "./VersionPanel";
 
 // "제개정 관리" 창: 버전 확정(개정이력)과 작성 규칙 점검. 승인 절차는 없다(확정한 버전이 곧 개정본, 2026-11-26 결정).
 export function ReviewModal({
+  documentId,
   versions,
   checks,
   busy,
@@ -13,6 +14,7 @@ export function ReviewModal({
   onSelectChapter,
   onClose,
 }: {
+  documentId: string;
   versions: DocumentVersion[] | null;
   checks: CheckResult | null;
   busy: boolean;
@@ -24,7 +26,7 @@ export function ReviewModal({
   return (
     <Modal title="제개정 관리" onClose={onClose} panelStyle={{ width: "min(60rem, 100%)", height: "auto", maxHeight: "90vh", overflowY: "auto" }}>
       <div className="stack">
-        <VersionPanel versions={versions} onConfirm={onConfirmVersion} busy={busy} canConfirm={canConfirm} />
+        <VersionPanel documentId={documentId} versions={versions} onConfirm={onConfirmVersion} busy={busy} canConfirm={canConfirm} />
 
         <div className="card">
           <h2>작성 규칙 점검</h2>

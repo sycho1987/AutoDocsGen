@@ -15,6 +15,7 @@ import { useHelp } from "../help/useHelp";
 import { usePageActions } from "../lib/usePageActions";
 import { useProjectAccess } from "../lib/useProjectAccess";
 import { ROLE_LABELS } from "../lib/roles";
+import { ConsistencyCard } from "./project-home/ConsistencyCard";
 import { DocumentsCard } from "./project-home/DocumentsCard";
 import { ScheduleCard } from "./project-home/ScheduleCard";
 import { ReviewReadinessCard } from "./project-home/RequirementsCard";
@@ -193,6 +194,7 @@ export function ProjectHomePage() {
             />
           </fieldset>
         )}
+        {tab === "docs" && projectId && <ConsistencyCard projectId={projectId} />}
         {/* 테일러링 결과는 읽기 권한으로 보고 내려받는다(위 fieldset 밖). */}
         {tab === "docs" && projectId && project && (
           <TailoringSummaryCard

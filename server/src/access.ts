@@ -62,13 +62,15 @@ export const RULES: readonly Rule[] = [
   // ---- 프로젝트와 무관 ----
   { methods: ["GET"], re: /^\/document-types(\/[^/]+\/sections|\/program-types)?$/, need: "NONE" },
   { methods: ["GET"], re: /^\/(diagram-types|excel-template)$/, need: "NONE" },
+  { methods: ["GET"], re: /^\/llm-status$/, need: "NONE" }, // 어느 LLM을 쓰는지(모델·전송 여부) 안내용, 주소의 호스트와 모델 이름만
+  { methods: ["PUT"], re: /^\/llm-status\/features$/, need: "NONE" }, // 본인의 AI 기능 켜고 끄기
   { methods: ["GET"], re: /^\/permissions$/, need: "NONE" }, // 역할별 권한표(화면 안내용)
   { methods: ["GET"], re: /^\/assets\/[^/]+$/, need: "NONE" }, // 이미지: 라우트가 참여 프로젝트를 확인한다
   { methods: ["GET"], re: /^\/exports\/[^/]+(\/file)?$/, need: "NONE" }, // 내보내기 작업·파일: 라우트가 요청한 본인(또는 관리자)만 허용
   { methods: ["GET"], re: /^\/projects$/, need: "NONE" }, // 목록은 라우트가 참여 프로젝트만 돌려준다
   { methods: ["POST"], re: /^\/projects$/, need: "CREATE_PROJECT", global: true },
   { methods: ["POST"], re: /^\/project-imports(\/preview)?$/, need: "CREATE_PROJECT", global: true }, // 합치기(merge)는 라우트가 대상 프로젝트 소유자를 확인한다
-  { methods: ALL, re: /^\/(users|audit-logs)(\/.*)?$/, need: "NONE" }, // 관리자 전용 라우터가 따로 막는다
+  { methods: ALL, re: /^\/(users|audit-logs|llm-settings)(\/.*)?$/, need: "NONE" }, // 관리자 전용 라우터가 따로 막는다
   // ---- 프로젝트 (경로의 프로젝트 id) ----
   { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/clone$`), need: "CREATE_PROJECT", from: "project", global: true },
   { methods: ["DELETE"], re: new RegExp(`^/projects/${SEG}$`), need: "OWNER", from: "project" },
@@ -76,9 +78,12 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/(members|access)$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
+  // AI 도우미 가운데 읽기만 하고 고칠 칸도 없는 것(보기 역할도 쓴다)
+  { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/(ai-consistency|milestones/[^/]+/ai-questions)$`), need: "READ", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "EDIT", from: "project" },
   // ---- 문서 · 버전 ----
+  { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/ai-change-summary$`), need: "EDIT", from: "document" },
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/versions$`), need: "EDIT", from: "document" },
   // 문서마다 작성자·검토자·승인자 명단(버전을 확정하면 그 버전에 고정된다)
@@ -94,6 +99,8 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions|diagram-image)$`), need: "READ", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
+  { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-check$`), need: "READ", from: "section" },
+  { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-draft$`), need: "EDIT", from: "section" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/units/${SEG}$`), need: "EDIT", from: "unit" },
   // 탑재 SW 목록(외부 라이브러리·산출 파일, routes/artifacts.ts)
