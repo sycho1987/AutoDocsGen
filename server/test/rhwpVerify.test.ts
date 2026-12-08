@@ -2,7 +2,8 @@ import fs from "fs";
 import path from "path";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readInfo, rhwpAvailable, verify, withTempHwp } from "../src/services/rhwp";
+import { readInfo, rhwpAvailable, verify } from "../src/services/rhwp";
+import { withTempFile } from "../src/services/toolProcess";
 import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 
@@ -32,7 +33,7 @@ describe.skipIf(!rhwpAvailable())("내보낸 HWPX를 rhwp로 열어 확인", () 
     const name = uniq(`한글검증${code}`);
     const { doc } = await createProjectWithDoc(api, code, { name });
     const file = await hwpx(doc.id);
-    await withTempHwp(file, "hwpx", async (f) => {
+    await withTempFile(file, "hwpx", async (f) => {
       const info = await readInfo(f);
       expect(info.pages ?? 0).toBeGreaterThanOrEqual(3);
       expect(await verify(f, { format: "hwpx", minPages: 3, contains: [name], notContains: ["AAC-601K"] })).toEqual([]);
@@ -42,7 +43,7 @@ describe.skipIf(!rhwpAvailable())("내보낸 HWPX를 rhwp로 열어 확인", () 
   it("조건이 어긋나면 어긋난 항목을 알려 준다", async () => {
     const { doc } = await createProjectWithDoc(api, "SDP", { name: uniq("한글검증실패") });
     const file = await hwpx(doc.id);
-    const bad = await withTempHwp(file, "hwpx", (f) => verify(f, { format: "hwp5", contains: ["이 문구는 문서에 없다"] }));
+    const bad = await withTempFile(file, "hwpx", (f) => verify(f, { format: "hwp5", contains: ["이 문구는 문서에 없다"] }));
     expect(bad.length).toBe(2);
   }, 60_000);
 });
@@ -52,7 +53,7 @@ const SAMPLE = path.resolve(__dirname, "..", "..", "reference", "format", "2024-
 describe.skipIf(!rhwpAvailable() || !fs.existsSync(SAMPLE))("기관 서식 원본(.hwp) 읽기", () => {
   it("바이너리 HWP를 열어 쪽 수를 읽고 가져오기 미리보기가 오류 없이 끝난다", async () => {
     const buf = fs.readFileSync(SAMPLE);
-    const info = await withTempHwp(buf, "hwp", readInfo);
+    const info = await withTempFile(buf, "hwp", readInfo);
     expect(info.pages ?? 0).toBeGreaterThan(10);
     const api = await loginClient();
     const { project } = await createProjectWithDoc(api, "SDD", { name: uniq("한글서식읽기") });

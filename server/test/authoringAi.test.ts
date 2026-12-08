@@ -7,10 +7,11 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../src/db";
 import { numbers } from "../src/services/aiCommon";
-import { rankPassages, withDateParts } from "../src/services/authoringAi";
+import { rankPassages, withDateParts } from "../src/services/askDocumentsAi";
 import { extractFromTables, unknownTables } from "../src/services/hwpImport";
 import { findRhwp, type RhwpTable } from "../src/services/rhwp";
-import { readPasted, readSourceFile, toLines } from "../src/services/sourceText";
+import { toLines } from "../src/services/sourceLines";
+import { readPasted, readSourceFile } from "../src/services/sourceText";
 import { addTextBlock, Api, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 
@@ -19,7 +20,7 @@ import { testServer } from "./server";
 const table = (rows: string[][]): RhwpTable => ({ cells: rows.flatMap((r, row) => r.map((text, col) => ({ row, col, rowSpan: 1, colSpan: 1, text }))) });
 
 describe("원문을 문장으로 나누기", () => {
-  it("끊긴 줄을 잇고, 문장마다 나누고, 조항 번호를 붙이고, 머리말·목차·쪽번호를 뺀다", () => {
+  it("끊긴 줄을 잇고, 문장마다 나누고, 조항 번호를 붙이고, 머리말·목차·쪽번호를 뺀다", async () => {
     const page = (n: number, body: string) => `제안요청서 ${n}쪽\n${body}\n- ${n} -`;
     const lines = toLines(
       [
@@ -40,7 +41,7 @@ describe("원문을 문장으로 나누기", () => {
       { text: "제 5 조 보안", clause: "제5조" },
       { text: "○ 계정마다 권한을 나눈다.", clause: "제5조" },
     ]);
-    expect(() => readPasted("  \n ")).toThrow(/읽을 글이 없습니다/);
+    await expect(readPasted("  \n ")).rejects.toThrow(/읽을 글이 없습니다/);
   });
 
   it("PDF를 따로 실행한 프로세스에서 읽고 임시 파일을 남기지 않는다", async () => {
@@ -54,7 +55,7 @@ describe("원문을 문장으로 나누기", () => {
     await expect(readSourceFile(Buffer.from(await blank.save()))).rejects.toThrow(/스캔한 문서/);
     await expect(readSourceFile(Buffer.from("%PDF-1.7 broken"))).rejects.toThrow(/PDF를 읽을 수 없습니다/);
     await expect(readSourceFile(Buffer.from("plain"))).rejects.toThrow(/PDF가 아닙니다/);
-    expect(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("adg-pdf-"))).toEqual([]);
+    expect(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("adg-read-"))).toEqual([]);
   });
 
   const sample = path.resolve(__dirname, "../../reference/format/2024-6/별첨1-4. SW기술문서-02 소프트웨어요구사항 명세서(SRS).hwpx");

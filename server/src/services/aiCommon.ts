@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { unprocessable } from "../http";
 import { ChatFn, parseJsonReply } from "./llmClient";
+import { cut, numbers, squash } from "./textTools";
+
+export { bigrams, cut, numbers, squash } from "./textTools";
 
 // AI 도우미가 함께 쓰는 것: JSON으로 묻고 모양을 검증하기, 후보에 기호를 붙여 주고 답을 되돌리기, 지어낸 수치 거르기.
 // 원칙(제안만 하고 저장하지 않는다 등)은 docs/design/ai-assist.md.
@@ -16,8 +19,6 @@ export interface Link {
 }
 
 export const MAX_CANDIDATES = 40;
-export const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
-export const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** 후보가 많으면 글자가 많이 겹치는(두 글자씩) 것부터 남긴다 — 작은 모델의 입력 길이를 넘지 않게. */
 export function nearest(text: string, list: Candidate[], max = MAX_CANDIDATES): Candidate[] {
@@ -80,8 +81,6 @@ export function labelled(prefix: string, list: Candidate[], length = 200) {
 export const RefList = z.array(z.object({ ref: z.string(), reason: reasonText })).max(100);
 export const refSchema = (refs: string[]) => arr(obj({ ref: refs.length ? oneOf(refs) : str, reason: str }));
 
-export const numbers = (s: string): string[] => s.match(/\d+(?:[.,]\d+)*/g) ?? [];
-
 /** 작은 모델이 비울 값을 [응답시간]처럼 쓰면 〔응답시간〕으로 맞춘다(작성 진도·점검이 알아보는 모양). 링크 표기와 숫자는 둔다. */
 export const blankMarks = (text: string) => text.replace(/\[([^[\]\n]{1,30})\](?!\()/g, (all, name: string) => (/[가-힣]/.test(name) ? `〔${name}〕` : all));
 
@@ -90,3 +89,9 @@ export const onlyKnownNumbers = (text: string, source: string) => {
   const known = new Set(numbers(source));
   return numbers(text).every((n) => known.has(n));
 };
+
+/** 자료에 없는 수치(단위가 붙은 것)를 〔값〕으로 비운다. 목록 번호처럼 단위가 없는 숫자는 둔다. */
+export function blankUnknownNumbers(text: string, source: string): string {
+  const known = new Set(numbers(source));
+  return text.replace(/(\d+(?:[.,]\d+)*)(\s*(?:밀리초|초|분|시간|일|주|개월|년|회|개|건|명|대|배|단계|ms|s|Hz|kHz|MHz|GHz|kbps|Mbps|Gbps|bps|KB|MB|GB|TB|mm|cm|m|km|kg|g|V|A|W|%|퍼센트|도|℃)(?![A-Za-z]))/g, (all, n: string, unit: string) => (known.has(n) ? all : `〔값〕${unit}`));
+}

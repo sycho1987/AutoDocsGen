@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApiError, downloadFile } from "../api/client";
+import { downloadFile, errorText } from "../api/client";
 
 /**
  * 도식 하나를 이미지 파일로 내려받는 버튼(최신 저장본 기준). SVG는 다른 프로그램에서도 글자가 보이는 SVG 글자로, PNG는 화면과 같은 그림을 한글 본문 폭(155mm)·300dpi로.
@@ -15,7 +15,7 @@ export function DiagramDownloadButtons({ blockId, name, compact = false }: { blo
     try {
       await downloadFile(`/blocks/${blockId}/diagram-image?format=${format}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail ?? err.message : "내려받지 못했습니다.");
+      setError(errorText(err, "내려받지 못했습니다."));
     } finally {
       setBusy(null);
     }

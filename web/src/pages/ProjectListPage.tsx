@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, errorText } from "../api/client";
 import type { Project } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { ProgressRing } from "../components/ProgressRing";
@@ -21,7 +21,7 @@ export function ProjectListPage() {
     api
       .get<Project[]>("/projects")
       .then(setProjects)
-      .catch((err) => setError(err instanceof ApiError ? err.detail ?? err.message : "프로젝트 목록을 불러오지 못했습니다."));
+      .catch((err) => setError(errorText(err, "프로젝트 목록을 불러오지 못했습니다.")));
   }, []);
 
   return (

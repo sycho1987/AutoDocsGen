@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApiError } from "../api/client";
+import { errorText } from "../api/client";
 
 // 페이지 공통 "요청 중(busy) + 오류 안내(notice)" 상태. run()은 요청 동안 busy를 켜고, 실패하면 notice에 오류를 표시한다.
 export function usePageActions() {
@@ -7,7 +7,7 @@ export function usePageActions() {
   const [notice, setNotice] = useState<string | null>(null);
 
   function showError(err: unknown) {
-    setNotice(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+    setNotice(errorText(err));
   }
 
   async function run(action: () => Promise<void>) {

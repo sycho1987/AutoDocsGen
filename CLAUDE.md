@@ -208,9 +208,9 @@
 - **AI 기능은 필수가 아니라 도움을 주는 기능이다**: 사용자가 누를 때만 부르고, 제안만 하고 저장하지 않으며, 하나씩 적용해 평소의 저장 경로를 거친다. 준비도·작성 규칙 점검·진도·저장이 LLM에 기대지 않는다.
   **기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다**(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
 - 요구사항 AI 검토: 명세 창의 `pages/traceability/RequirementAiPanel.tsx`, `POST /projects/:id/requirements/:id/ai-review`, 규칙 `services/requirementAi.ts`(후보 밖의 것·원문에 없는 인용·새 수치를 거른다). 품질은 `scripts/eval_requirement_ai.ts`로 잰다.
-- 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`, 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
-- 작성 도우미(시험 명세 초안·원문에서 요구사항 뽑기·SW 요구사항 도출·함수 설명·머리글 맞추기·문서에 묻기·캡션·사유·용어): `services/authoringAi.ts`. 원문(한글·PDF·붙여넣기)과 소스 코드는 AI 없이 `services/sourceText.ts`·`codeFunctions.ts`가 읽고 저장하지 않는다(`routes/sourceText.ts`).
-- LLM 호출은 `llmClient.ts`의 `queueLlm`으로 한 번에 하나씩 한다.
+- 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`(문서의 글 읽기는 `documentText.ts`), 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
+- 작성 도우미(시험 명세 초안·원문에서 요구사항 뽑기·SW 요구사항 도출·함수 설명·머리글 맞추기·문서에 묻기·캡션·사유·용어): `services/requirementDraftAi.ts`(요구사항·시험 자료), `askDocumentsAi.ts`(묻기), `authoringAi.ts`(나머지). 원문(한글·PDF·붙여넣기)과 소스 코드는 AI 없이 `services/sourceText.ts`·`codeReader/`가 읽고 저장하지 않는다(`routes/sourceText.ts`).
+- LLM을 쓰는 라우트는 `routes/aiRespond.ts`의 `respond`(모양이 다르면 `withLlm`)를 쓴다: 한 번에 하나씩 줄을 세우고(사용자마다 3건), 부를 때마다 설정을 다시 확인하고, 사용자가 떠나면 끊는다. 화면은 `lib/useAi.ts`의 `useAiRequest`·`aiPost`로 부른다.
 
 ## 도식 이미지 내보내기
 - 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip).
@@ -287,6 +287,8 @@
   사람이 정하는 식별자는 `schemas.ts`의 `idSchema`, 장절번호는 `chapterNoSchema`로 받고, 화면은 주소에 넣을 때 `encodeURIComponent`를 쓴다.
   UPDATE의 SET 절은 `http.ts`의 `updateSet`, 내려받기 파일 이름은 `attachment`, 동시 실행 제한은 `services/concurrency.ts`를 쓴다.
   5xx 응답에는 원문 오류를 싣지 않는다.
+  **올린 글·코드를 훑는 일은 `services/readerThread.ts`의 `runReader`(시간·메모리 제한 스레드)로, 외부 프로그램은 `services/toolProcess.ts`의 `runTool`로 한다**(서버 프로세스에서 하면 조작한 입력 하나로 전체가 멈춘다). 스레드에서 돌 함수는 `readerTasks.ts`에 넣고 DB·HTTP 모듈을 부르지 않는다.
+  multer에는 `uploadLimits`를 쓰고, 큰 파일은 사용자별 동시 실행 확인(`createExclusive`) 안에서 `receive`로 받는다(`services/uploads.ts`).
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).
 - 운영 전: HTTPS(리버스 프록시) 뒤에 두고 `TRUST_PROXY`(예: `1`, 설정하면 HTTPS 응답에 HSTS), `NODE_ENV=production`, 32자 이상 `JWT_SECRET`을 설정한다.

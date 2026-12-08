@@ -85,6 +85,10 @@ const STATUS_TITLES: Record<number, string> = {
 const UPLOAD_ERRORS: Record<string, [number, string]> = {
   LIMIT_FILE_SIZE: [413, "파일이 너무 큽니다."],
   LIMIT_FILE_COUNT: [422, "파일은 하나만 올릴 수 있습니다."],
+  LIMIT_FIELD_COUNT: [422, "입력 항목이 너무 많습니다."],
+  LIMIT_PART_COUNT: [422, "입력 항목이 너무 많습니다."],
+  LIMIT_FIELD_VALUE: [413, "입력한 글이 너무 깁니다."],
+  LIMIT_FIELD_KEY: [422, "올바르지 않은 입력 항목입니다."],
   LIMIT_UNEXPECTED_FILE: [422, "올바르지 않은 파일 항목입니다."],
 };
 

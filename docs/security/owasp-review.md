@@ -13,7 +13,7 @@ OWASP 항목별로 지금의 통제, 확인한 시험, 상태를 적는다.
 |---|---|---|---|---|
 | **A01 접근 통제 실패** | 모든 `/api/v1` 요청을 `access.ts`의 RULES로 분류하고 분류가 없으면 거절(기본 거부). 자원 id→프로젝트 역추적으로 참여자 확인, 역할별 능력. 파일은 공개 경로가 없고 참여자·요청자만 | access.test, owasp(다른 프로젝트 자원 4건·기능 수준 권한) | 충족 | 서명자가 계정과 연결되지 않아 작성자가 임의 이름으로 서명 명단을 만들 수 있다(보류 항목) |
 | **A02 보안 설정 오류** | 보안 헤더(nosniff, 프레임 금지, Referrer, Permissions, COOP, 화면 CSP), `X-Powered-By` 제거, CORS 허용 목록, 오류 응답에 스택 없음 | security.test, owasp(CORS·오류 응답) | 충족 | 개발 계정(`dev1234`)과 `unsafe-inline` 스타일은 운영 전 정리. HTTPS 종단은 리버스 프록시에서 |
-| **A03 소프트웨어 공급망 실패** | 잠금 파일 커밋, mermaid 정확한 버전 고정(서버·웹 같아야 하는 시험), 서체 로컬 내장(외부 CDN 없음) | 전체 시험 | 부분 | 서버 운영 의존성 2종(exceljs→uuid 중간·pptxgenjs→image-size 높음, 해당 경로를 쓰지 않음)은 `security-review.md` 3장. 개발 도구·웹은 `npm audit` 0건. CI·SBOM·서명은 없음 |
+| **A03 소프트웨어 공급망 실패** | 잠금 파일 커밋, mermaid 정확한 버전 고정(서버·웹 같아야 하는 시험), 서체 로컬 내장(외부 CDN 없음) | 전체 시험 | 부분 | 서버 운영 의존성 2종(exceljs→unzipper 높음·uuid·glob 중간, pptxgenjs→image-size 높음, 해당 경로를 쓰지 않음)은 `security-review.md` 3장. 웹은 `npm audit` 0건. CI·SBOM·서명은 없음 |
 | **A04 암호화 실패** | 비밀번호 bcrypt(비용 10), JWT 비밀키 필수(운영), `.env`는 저장소 제외, 비밀번호 해시는 응답에 없음 | users.test, owasp | 부분 | 전송 구간은 HTTPS 필수(프록시). bcrypt 비용 12 상향은 운영 전 결정. 토큰이 localStorage에 있음(문서화) |
 | **A05 인젝션** | SQL은 모두 파라미터 바인딩(동적 SQL은 고정 상수와 범위를 제한한 숫자만). 명령 실행 코드 없음(`child_process` 미사용). 마크다운 HTML 비활성, 미리보기 CSP+iframe 샌드박스, 도식 라벨 이스케이프와 Mermaid `strict`, 간트·XML 이스케이프 | owasp(SQL 메타문자·XSS·간트 주입), security.test | 충족 | — |
 | **A06 안전하지 않은 설계** | 역할·참여자 모델(작성·보기·관리자), 요청 한도. 승인 절차는 도구에 두지 않는다(공식 결재는 도구 밖) | access.test, owasp | 부분 | 계정 잠금 악용(남의 이메일로 5회 실패)과 작성자 명단-계정 비연결은 알려진 설계 위험(문서화) |

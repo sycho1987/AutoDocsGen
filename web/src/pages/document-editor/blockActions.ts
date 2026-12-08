@@ -1,5 +1,6 @@
 import { api } from "../../api/client";
 import type { AiDiagramDraft, BlockType, ContentBlock, DiagramPayload, DocumentSection } from "../../api/types";
+import { aiPost } from "../../lib/useAi";
 import type { EditorDeps } from "./editorDeps";
 
 const BLOCK_LABEL: Record<BlockType, string> = { TEXT: "텍스트", TABLE: "표", IMAGE: "이미지", DIAGRAM: "다이어그램" };
@@ -93,7 +94,7 @@ export function createBlockActions(d: EditorDeps) {
     // 설명 → LLM 도식 초안. 저장은 하지 않는다(사람이 확인한 뒤 일반 저장).
     async generateDiagram(block: ContentBlock, diagramType: string, prompt: string): Promise<AiDiagramDraft | null> {
       try {
-        return await api.post<AiDiagramDraft>(`/blocks/${block.id}/diagram-generate`, { diagramType, prompt });
+        return await aiPost<AiDiagramDraft>(`/blocks/${block.id}/diagram-generate`, { diagramType, prompt });
       } catch (err) {
         d.showError(err);
         return null;

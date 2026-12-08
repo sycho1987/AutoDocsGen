@@ -2,7 +2,7 @@ import { z } from "zod";
 import { pool } from "../db";
 import { notFound, unprocessable } from "../http";
 import { FUNCTION_CODE_LIST } from "./identifiers";
-import { arr, ask, blankMarks, Candidate, cut, labelled, Link, nearest, numbers, obj, oneOf, reasonText, RefList, refSchema, RULES, squash, str } from "./aiCommon";
+import { arr, ask, blankMarks, Candidate, labelled, Link, nearest, numbers, obj, oneOf, reasonText, RefList, refSchema, RULES, str } from "./aiCommon";
 import { ChatFn } from "./llmClient";
 import { loadAllocations } from "./requirementAllocations";
 import { loadParents } from "./requirementParents";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, api, downloadFile } from "../../api/client";
+import { api, downloadFile, errorText } from "../../api/client";
 import type { ProjectDiagram } from "../../api/types";
 import { DiagramDownloadButtons } from "../../components/DiagramDownloadButtons";
 import { EditCard, OpenLink } from "../../components/EditCard";
@@ -58,7 +58,7 @@ export function DiagramsCard({
       await downloadFile(`/projects/${projectId}/diagrams/export${qs ? `?${qs}` : ""}`);
       setMessage(null);
     } catch (err) {
-      setMessage({ kind: "error", text: err instanceof ApiError ? err.detail ?? err.message : "내려받지 못했습니다." });
+      setMessage({ kind: "error", text: errorText(err, "내려받지 못했습니다.") });
     } finally {
       setZipping(false);
     }

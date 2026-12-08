@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ApiError, downloadFile } from "../../api/client";
+import { api, downloadFile, errorText } from "../../api/client";
 import { FileUploadButton } from "../../components/FileUploadButton";
 import { Modal } from "../../components/Modal";
 import { HarvestDialog } from "./HarvestDialog";
@@ -48,7 +48,7 @@ export function ExcelCard({ projectId, canEdit, onImported }: { projectId: strin
     try {
       await action();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

@@ -18,8 +18,7 @@ import { buildTemplateWorkbook, readTable } from "../services/excel";
 import { assertBlockContent, assertSectionContent } from "../services/sectionGuards";
 import { heavyLimiter } from "../loginRateLimit";
 import { DiagramLlmError, generateDiagramDraft } from "../services/diagramLlm";
-import { queueLlm } from "../services/llmClient";
-import { activeLlm } from "../services/llmSettings";
+import { withLlm } from "./aiRespond";
 import { isSpecType } from "../services/diagramSpec";
 import { loadDiagramContext } from "../services/diagramContext";
 
@@ -144,10 +143,9 @@ blocksRouter.post("/blocks/:blockId/diagram-generate", heavyLimiter, asyncHandle
   if (!isSpecType(diagramType)) throw unprocessable("이 유형은 AI 초안을 지원하지 않습니다.");
   const context = await loadDiagramContext(req.params.blockId);
   if (!context) throw notFound();
-  const llm = await activeLlm();
   try {
-    const draft = await queueLlm(() => generateDiagramDraft(diagramType, prompt, context, llm.chat, llm.model));
-    res.json({ ...draft, prompt });
+    const draft = await withLlm(res, (chat, model) => generateDiagramDraft(diagramType, prompt, context, chat, model));
+    if (draft !== null && !res.destroyed) res.json({ ...draft, prompt });
   } catch (err) {
     if (err instanceof DiagramLlmError) {
       res.status(err.status).json({ title: err.status === 503 ? "Service Unavailable" : "Unprocessable Entity", status: err.status, detail: err.message });
@@ -208,4 +206,3 @@ blocksRouter.delete("/sections/:sectionId/blocks/:blockId", asyncHandler(async (
   );
   res.status(204).send();
 }));
-

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api, errorText } from "../../api/client";
 import type { RequirementMeta } from "../../api/traceability-types";
 import { AiProgress } from "../../components/AiFeature";
 import { FileUploadButton } from "../../components/FileUploadButton";
@@ -67,7 +67,7 @@ export function ExtractDialog({ projectId, meta, onClose, onChanged }: { project
   const close = () => {
     if (confirmDiscard()) onClose();
   };
-  const fail = (err: unknown) => setError(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+  const fail = (err: unknown) => setError(errorText(err));
 
   async function read(file?: File) {
     setBusy(true);

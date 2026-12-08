@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { api, ApiError } from "../api/client";
+import { api, errorText } from "../api/client";
 import type { ImportMode, ImportPolicy, ImportPreview, ImportReport } from "../api/types";
 import { FileUploadButton } from "./FileUploadButton";
 import { Modal } from "./Modal";
@@ -64,7 +64,7 @@ export function ProjectImportDialog({
     if (mode === "new" && newName.trim()) fd.append("newName", newName.trim());
     return fd;
   };
-  const fail = (err: unknown) => setError(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+  const fail = (err: unknown) => setError(errorText(err));
 
   async function runPreview() {
     if (!file) return;

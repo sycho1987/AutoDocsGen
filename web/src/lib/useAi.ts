@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, errorText } from "../api/client";
 import type { AiFeatureId, LlmStatus } from "../api/types";
 
 // AI 기능의 상태: 관리자가 켜 두었는지, 내용이 어디로 가는지, 내가 켠 기능. 한 화면의 여러 토글이 같은 값을 본다.
@@ -34,6 +34,16 @@ export async function setAiFeature(feature: AiFeatureId, enabled: boolean) {
   if (status) publish({ ...status, features: r.features });
 }
 
+/** AI 요청을 보낸다. 화면이 안내한 LLM 서버를 함께 알려, 그사이 관리자가 서버를 바꾸었으면 보내지 않고 거절되게 한다(409면 안내를 새로 읽는다). */
+export async function aiPost<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  try {
+    return await api.post<T>(path, body, signal, status ? { "X-LLM-Host": status.remoteHost ?? "local" } : undefined);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) load();
+    throw err;
+  }
+}
+
 /** AI 요청 하나: 실행 중·결과·오류. 화면을 떠나면 끊는다. */
 export function useAiRequest<T>() {
   const [running, setRunning] = useState(false);
@@ -50,12 +60,12 @@ export function useAiRequest<T>() {
     setError(null);
     setResult(null);
     try {
-      const r = await api.post<T>(path, body, ctl.signal);
+      const r = await aiPost<T>(path, body, ctl.signal);
       if (ctl.signal.aborted) return null;
       setResult(r);
       return r;
     } catch (err) {
-      if (!ctl.signal.aborted) setError(err instanceof ApiError ? err.detail ?? err.message : "AI 요청에 실패했습니다.");
+      if (!ctl.signal.aborted) setError(errorText(err, "AI 요청에 실패했습니다."));
       return null;
     } finally {
       if (!ctl.signal.aborted) setRunning(false);

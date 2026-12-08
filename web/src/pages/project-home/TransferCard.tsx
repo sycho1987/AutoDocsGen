@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApiError, downloadFile } from "../../api/client";
+import { downloadFile, errorText } from "../../api/client";
 import type { ImportReport } from "../../api/types";
 import { EditCard } from "../../components/EditCard";
 import { ProjectImportDialog } from "../../components/ProjectImportDialog";
@@ -18,7 +18,7 @@ export function TransferCard({ projectId, projectName, isOwner, onMerged }: { pr
       await downloadFile(`/projects/${projectId}/package`);
       setMessage({ kind: "info", text: "이전 파일을 내려받았습니다. 파일에는 프로젝트의 모든 내용이 들어 있으니 보안 규정에 맞는 매체와 방법으로 옮기세요." });
     } catch (err) {
-      setMessage({ kind: "error", text: err instanceof ApiError ? err.detail ?? err.message : "내보내지 못했습니다." });
+      setMessage({ kind: "error", text: errorText(err, "내보내지 못했습니다.") });
     } finally {
       setExporting(false);
     }

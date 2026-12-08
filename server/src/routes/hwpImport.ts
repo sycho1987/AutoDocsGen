@@ -1,5 +1,5 @@
 import { refreshRequirementDocs } from "../services/requirementDocs";
-import { Router } from "express";
+import { Request, Response, Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { pool } from "../db";
@@ -11,8 +11,11 @@ import { refreshStructureBlocks } from "../services/generators";
 import { deviceToken } from "../services/identifiers";
 import { mapHeaders } from "../services/authoringAi";
 import { COLUMN_ROLES, extractFromTables, unknownTables, type Extraction, type HeaderMap, type TableKind } from "../services/hwpImport";
-import { aiLimiter, respond } from "./ai";
-import { RHWP_MISSING, readInfo, readTables, rhwpAvailable, sniffHwp, withTempHwp } from "../services/rhwp";
+import { aiLimiter, respond } from "./aiRespond";
+import { RHWP_MISSING, readInfo, readTables, rhwpAvailable, sniffHwp } from "../services/rhwp";
+import { activeLlm } from "../services/llmSettings";
+import { withTempFile } from "../services/toolProcess";
+import { receive, uploadLimits } from "../services/uploads";
 import { deviceInProject } from "../services/ownership";
 import { createUnit } from "../services/units";
 
@@ -24,7 +27,7 @@ import { createUnit } from "../services/units";
 export const hwpImportRouter = Router({ caseSensitive: true });
 
 const MAX_BYTES = 50 * 1024 * 1024;
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(MAX_BYTES) }).single("file");
 // 한 사람이 동시에 하나만(외부 도구를 실행하는 무거운 작업)
 const guard = createExclusive(() => unprocessable("이전 한글 문서 읽기가 아직 끝나지 않았습니다."));
 
@@ -58,21 +61,22 @@ hwpImportRouter.get("/projects/:projectId/hwp-import/status", asyncHandler(async
   res.json({ available: rhwpAvailable(), message: rhwpAvailable() ? null : RHWP_MISSING });
 }));
 
-function uploaded(req: import("express").Request): { buffer: Buffer; format: "hwp" | "hwpx" } {
+async function uploaded(req: Request, res: Response): Promise<{ buffer: Buffer; format: "hwp" | "hwpx" }> {
   if (!rhwpAvailable()) throw new HttpError(503, RHWP_MISSING);
+  await receive(upload, req, res);
   if (!req.file) throw unprocessable("한글 파일(.hwp 또는 .hwpx)을 선택하세요.");
   const format = sniffHwp(req.file.buffer);
   if (!format) throw unprocessable("한글 문서(.hwp, .hwpx)가 아닙니다.");
   return { buffer: req.file.buffer, format };
 }
 
-async function readUpload(req: import("express").Request): Promise<{ extraction: Extraction; format: "hwp" | "hwpx"; pages: number | null; deviceId: string | null }> {
-  const { buffer, format } = uploaded(req);
+async function readUpload(req: Request, res: Response): Promise<{ extraction: Extraction; format: "hwp" | "hwpx"; pages: number | null; deviceId: string | null }> {
+  const { buffer, format } = await uploaded(req, res);
   const { deviceId, mappings } = parseBody(Fields, { deviceId: req.body?.deviceId || undefined, mappings: jsonField(req.body?.mappings) });
   if (deviceId) {
     if (!(await deviceInProject(deviceId, req.params.projectId))) throw unprocessable("선택한 CSCI가 이 프로젝트의 것이 아닙니다.");
   }
-  const { tables, pages } = await withTempHwp(buffer, format, async (file) => ({ tables: await readTables(file), pages: (await readInfo(file)).pages }));
+  const { tables, pages } = await withTempFile(buffer, format, async (file) => ({ tables: await readTables(file), pages: (await readInfo(file)).pages }));
   return { extraction: extractFromTables(tables, mappings as HeaderMap[]), format, pages, deviceId: deviceId ?? null };
 }
 
@@ -107,21 +111,24 @@ async function plan(projectId: string, read: Awaited<ReturnType<typeof readUploa
   return { format, pages, tablesScanned: extraction.tablesScanned, deviceId, units, requirements, warnings };
 }
 
-hwpImportRouter.post("/projects/:projectId/hwp-import/preview", heavyLimiter, upload.single("file"), asyncHandler(async (req, res) => {
-  const result = await guard(req.user!.id, async () => plan(req.params.projectId, await readUpload(req)));
+hwpImportRouter.post("/projects/:projectId/hwp-import/preview", heavyLimiter, asyncHandler(async (req, res) => {
+  const result = await guard(req.user!.id, async () => plan(req.params.projectId, await readUpload(req, res)));
   res.setHeader("Cache-Control", "no-store");
   res.json(result);
 }));
 
-hwpImportRouter.post("/projects/:projectId/hwp-import/ai-headers", aiLimiter, upload.single("file"), asyncHandler(async (req, res) => {
-  const { buffer, format } = uploaded(req);
-  const unknown = await guard(req.user!.id, async () => unknownTables(await withTempHwp(buffer, format, readTables)));
+hwpImportRouter.post("/projects/:projectId/hwp-import/ai-headers", aiLimiter, asyncHandler(async (req, res) => {
+  await activeLlm(); // AI를 꺼 두었으면 파일을 받기 전에 거절한다
+  const unknown = await guard(req.user!.id, async () => {
+    const { buffer, format } = await uploaded(req, res);
+    return unknownTables(await withTempFile(buffer, format, readTables));
+  });
   await respond(res, (chat) => mapHeaders(unknown, chat));
 }));
 
-hwpImportRouter.post("/projects/:projectId/hwp-import", heavyLimiter, upload.single("file"), asyncHandler(async (req, res) => {
+hwpImportRouter.post("/projects/:projectId/hwp-import", heavyLimiter, asyncHandler(async (req, res) => {
   const projectId = req.params.projectId;
-  const p = await guard(req.user!.id, async () => plan(projectId, await readUpload(req)));
+  const p = await guard(req.user!.id, async () => plan(projectId, await readUpload(req, res)));
   const added = { units: 0, requirements: 0 };
   await withTransaction(async (client) => {
     if (p.deviceId) {
