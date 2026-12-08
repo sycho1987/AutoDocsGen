@@ -157,7 +157,8 @@ export async function loadMilestoneReadiness(db: Db, projectId: string): Promise
     if (m.code === "SSR") {
       push("CSCI_WITHOUT_REQUIREMENT", "error", "SW 요구사항이 없는 CSCI", BASIS.SSR_7, devices.filter((d) => !software.some((r) => r.deviceId === d.id)).map((d) => d.name));
       if (system.length) push("PARENT_MISSING", "error", "상위 체계 요구사항을 정하지 않은 SW 요구사항", BASIS.SSR_22, software.filter((r) => !parents.get(r.id)?.length).map((r) => r.id));
-      push("VERIFICATION_MISSING", "error", "검증 방법을 정하지 않은 SW 요구사항(시험 가능한 수준인지 판단할 수 없음)", ssr6, software.filter((r) => methods(r).length === 0).map((r) => r.id));
+      // 판단 방법(데모·시험·분석·검사) 식별은 2022-6호에만 명시되어 있다. 2024-6호는 시험 가능한 수준만 요구하므로 경고로 알린다.
+      push("VERIFICATION_MISSING", v2022 ? "error" : "warning", "검증 방법을 정하지 않은 SW 요구사항(시험 가능한 수준인지 판단할 수 없음)", ssr6, software.filter((r) => methods(r).length === 0).map((r) => r.id));
       push("TEXT_MISSING", "warning", "본문을 적지 않은 SW 요구사항", BASIS.SSR_7, software.filter((r) => !filled(r.description)).map((r) => r.id));
       push("SYSTEM_UNALLOCATED", "warning", "SW 요구사항으로 분석되지 않은 체계 요구사항(하드웨어만 해당하면 무시)", BASIS.SSR_3, system.filter((r) => !children.get(r.id)?.length).map((r) => r.id));
     }

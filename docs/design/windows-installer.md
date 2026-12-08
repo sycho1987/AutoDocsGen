@@ -24,7 +24,8 @@
 | `packaging/windows/build.mjs` | 의존성 설치·빌드 → 서버 운영 의존성만 스테이징 → 데모 DB 생성(임시 서버에 `seed_demo_project.ts`) → 공식 Node(Windows x64) 내려받기·SHA-256 확인 → rhwp(Windows x64, 한글 문서 가져오기) 릴리스 내려받기·SHA256SUMS 확인 → Inno Setup 컴파일 |
 | `packaging/windows/AutoDocsGen.iss` | 설치 스크립트: 사용자 단위 설치, 시작 메뉴(시작·종료·데모로 되돌리기·데이터 폴더·제거), 바탕 화면 바로가기(선택), 업데이트 전에 실행 중인 서버 끄기 |
 | `packaging/windows/launcher/launcher.js` | 설치된 `node\node.exe`로 실행: `start`·`stop`·`reset-demo`·`status` |
-| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·도식 PNG/zip·관리자 자기 비밀번호 초기화 거부·종료·데모 되돌리기를 확인 |
+| `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 아이콘·데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·원문 읽기(PDF)·도식 PNG/zip·관리자 자기 비밀번호 초기화 거부·종료·데모 되돌리기를 확인 |
+| `packaging/windows/make_icon.py`, `assets/AutoDocsGen.ico` | 바로 가기·설치 파일·제거 목록의 아이콘. 국방과학연구소 엠블럼(`web/public/favicon.png`) 안쪽에 흰 원을 깔아 여러 크기(16~256px)의 .ico로 만든다(`python3 -I packaging/windows/make_icon.py`, Pillow 필요). 엠블럼이 바뀌면 다시 만든다 |
 | `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → 설치 파일을 Artifacts로 올림(14일) |
 
 설치 폴더와 데이터 폴더는 나눈다.

@@ -267,6 +267,81 @@ await page.goto(`${BASE}/projects/${P}/requirements?tab=software`);
 await page.getByRole("heading", { name: "SW 요구사항 · SRS" }).waitFor();
 await page.waitForTimeout(500);
 await shot("41-requirements-software");
+// AI 기능은 처음에 꺼져 있다. 찍을 것만 켰다가 끈다.
+const aiFeature = (feature, enabled) => fetch(`${BASE}/api/v1/llm-status/features`, { method: "PUT", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ feature, enabled }) });
+await aiFeature("requirement-quality", true);
+// 명세 창의 AI 검토: 캡처가 모델에 따라 달라지지 않게 정해 둔 예시 답을 보여 준다(실제 LLM을 부르지 않는다, 저장하지 않는다).
+await page.route("**/ai-review", (r) =>
+  r.fulfill({
+    json: {
+      aspect: "quality", model: "예시 모델",
+      issues: [{ kind: "AMBIGUOUS", label: "모호한 표현", quote: "신속하게", reason: "얼마나 빨라야 하는지 기준이 없어 시험으로 확인할 수 없습니다.", replacement: "〔응답시간〕 이내에" }],
+      duplicates: [], subcategory: null,
+      methods: { codes: ["DEMO", "TEST"], label: "데모, 시험", reason: "화면에 보이는 기능이라 데모로도 확인할 수 있습니다." },
+    },
+  })
+);
+await page.getByRole("button", { name: /^R-CON-SFR-\d{3} 명세$/ }).first().click();
+const specDialog = page.getByRole("dialog", { name: /요구사항 명세/ });
+await specDialog.getByLabel("요구사항 본문").fill("표적과 경계 구역을 전자지도 위에 신속하게 표시하여야 한다.");
+await specDialog.getByRole("button", { name: "문장·분류 검토" }).click();
+await specDialog.getByRole("list", { name: "AI 제안" }).waitFor();
+await specDialog.screenshot({ path: path.join(outDir, "47-requirement-ai.png") });
+console.log("shot 47-requirement-ai");
+await page.keyboard.press("Escape");
+await page.unroute("**/ai-review");
+await aiFeature("requirement-quality", false);
+// 편집기의 본문 초안(정해 둔 예시 답, 저장하지 않는다)
+await aiFeature("section-draft", true);
+await page.route("**/ai-draft", (r) => r.fulfill({ json: { model: "예시 모델", markdown: "표적처리 소프트웨어는 레이더와 카메라에서 받은 표적을 융합하여 전시한다.\n\n- 융합 주기는 〔융합 주기〕로 한다.", used: [{ id: "R-SRV-SFR-101", text: "", reason: "" }] } }));
+const sddId = (await (await fetch(`${BASE}/api/v1/projects/${P}/documents`, { headers: { authorization: `Bearer ${token}` } })).json()).find((d) => d.documentTypeCode === "SDD").id;
+const sddSections = (await (await fetch(`${BASE}/api/v1/projects/${P}/documents/${sddId}`, { headers: { authorization: `Bearer ${token}` } })).json()).sections;
+await page.goto(`${BASE}/projects/${P}/documents/${sddId}?section=${sddSections.find((s) => (!s.contentLock || s.contentLock === "NONE") && s.guidance).id}`);
+const sectionAi = page.getByRole("region", { name: "이 절의 AI 도우미" });
+await sectionAi.getByLabel("부탁할 내용 (선택)").fill("표적처리 소프트웨어가 하는 일을 간단히 설명");
+await sectionAi.getByRole("button", { name: "본문 초안 만들기" }).click();
+await sectionAi.getByRole("button", { name: "새 텍스트 블록으로 넣기" }).waitFor();
+await sectionAi.screenshot({ path: path.join(outDir, "48-section-ai.png") });
+console.log("shot 48-section-ai");
+await sectionAi.getByRole("button", { name: "버리기" }).click();
+await page.unroute("**/ai-draft");
+await aiFeature("section-draft", false);
+// 원문에서 요구사항 뽑기(정해 둔 예시 답, 추가하지 않는다)
+await aiFeature("requirement-extract", true);
+const extracted = (n, title, text, category, subcategory) => ({ lines: [n], title, text, category, subcategory, existing: null });
+await page.route("**/ai-extract-requirements", (r) =>
+  r.fulfill({
+    json: {
+      model: "예시 모델",
+      items: [
+        extracted(1, "해상 표적 탐지", "체계는 해상 표적을 탐지하여야 한다.", "SFR", "FUNCTION"),
+        extracted(2, "표적 표시 시간", "탐지한 표적은 2초 이내에 운용자 화면에 표시하여야 한다.", "SQR", "QUALITY"),
+        extracted(5, "운용자 인증", "운용자는 계정과 암호로 인증하여야 한다.", "SSR", "SECURITY"),
+      ],
+    },
+  })
+);
+await page.goto(`${BASE}/projects/${P}/requirements?tab=system`);
+await page.getByRole("button", { name: "제안요청서·체계 규격에서 뽑기" }).click();
+const extractDialog = page.getByRole("dialog", { name: "원문에서 요구사항 뽑기" });
+await extractDialog.getByLabel("또는 글 붙여넣기").fill("2.1 탐지\n체계는 해상 표적을 탐지하여야 한다.\n탐지한 표적은 2초 이내에 운용자 화면에 표시하여야 한다.\n경보 이력은 1년간 보관할 것.\n3. 보안\n운용자는 계정과 암호로 인증하여야 한다.");
+await extractDialog.getByRole("button", { name: "붙여넣은 글 읽기" }).click();
+await extractDialog.getByLabel("출처(문서 이름)").fill("제안요청서");
+await extractDialog.getByRole("button", { name: "요구사항 뽑기", exact: true }).click();
+await extractDialog.getByLabel("2번째 문장의 요구사항 제목").waitFor();
+await extractDialog.screenshot({ path: path.join(outDir, "49-extract-requirements.png") });
+console.log("shot 49-extract-requirements");
+await page.unroute("**/ai-extract-requirements");
+await aiFeature("requirement-extract", false);
+// SDD 함수설명: 소스 코드에서 채우기(표에 넣지 않는다)
+page.once("dialog", (d) => d.accept());
+await page.goto(`${BASE}/projects/${P}/documents/${sddId}?section=${sddSections.find((s) => s.title === "함수설명").id}`);
+await page.getByRole("button", { name: /편집|수정/ }).filter({ hasNotText: "목차" }).last().click();
+const codeRegion = page.getByRole("region", { name: "소스 코드에서 채우기" });
+await codeRegion.locator("input[type=file]").setInputFiles([{ name: "track_fusion.cpp", mimeType: "text/plain", buffer: Buffer.from("// 레이다와 열상 장비의 표적 보고를 하나의 궤적으로 합친다.\nint FuseTracks(const Track* radar, const Track* thermal, Track* out) { return 0; }\n// 오래 갱신되지 않은 궤적을 지운다.\nvoid RemoveOldTracks(double now) {}\nbool IsSameTarget(const Track& a, const Track& b) { return false; }\n") }]);
+await codeRegion.getByLabel("FuseTracks() 기능").waitFor();
+await codeRegion.screenshot({ path: path.join(outDir, "50-code-functions.png") });
+console.log("shot 50-code-functions");
 // 일정 탭: 일정 아래 검토회의 준비도, 다음 회의(CDR)를 펼쳐 확인 항목과 발표자료 초안
 await page.goto(`${BASE}/projects/${P}?tab=schedule`);
 const readinessCard = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });
@@ -309,6 +384,15 @@ await page.getByRole("list", { name: "관리 메뉴" }).waitFor();
 await page.screenshot({ path: path.join(outDir, "27-admin-menu.png"), clip: { x: 0, y: 0, width: 1360, height: 320 } });
 console.log("shot 27-admin-menu");
 await page.keyboard.press("Escape");
+// LLM 설정: 저장하지 않은 입력 예시(가상의 내부 서버)
+await page.goto(`${BASE}/admin/llm`);
+await page.getByLabel("서버 주소(URL)").fill("https://llm.example/v1");
+await page.getByLabel("API 키").fill("sample-key");
+await page.getByRole("textbox", { name: /^모델/ }).fill("lab-model");
+await page.getByLabel("내용이 이 서버로 전송되는 것을 확인했습니다.").check();
+await shot("46-llm-settings", { fullPage: true });
+page.once("dialog", (d) => d.accept());
+await page.goto(`${BASE}/admin/users`);
 await page.locator("header").getByRole("button", { name: /내 정보 메뉴/ }).click();
 await page.screenshot({ path: path.join(outDir, "45-account-menu.png"), clip: { x: 760, y: 0, width: 600, height: 420 } });
 console.log("shot 45-account-menu");

@@ -9,11 +9,14 @@ export function FileUploadButton({
   disabled,
   label = "파일 선택",
   onFile,
+  onFiles,
 }: {
   accept: string;
   disabled?: boolean;
   label?: string;
-  onFile: (file: File) => void;
+  onFile?: (file: File) => void;
+  /** 여러 파일을 한 번에 고르게 한다 */
+  onFiles?: (files: File[]) => void;
 }) {
   const [fileName, setFileName] = useState<string | null>(null);
 
@@ -25,12 +28,14 @@ export function FileUploadButton({
           type="file"
           accept={accept}
           disabled={disabled}
+          multiple={!!onFiles}
           className="hidden"
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              setFileName(file.name);
-              onFile(file);
+            const files = [...(e.target.files ?? [])];
+            if (files.length) {
+              setFileName(files.length > 1 ? `${files[0].name} 외 ${files.length - 1}개` : files[0].name);
+              onFile?.(files[0]);
+              onFiles?.(files);
             }
             e.target.value = "";
           }}

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import type { SearchHit, SearchResult } from "../api/types";
+import { AskDocs } from "./AskDocs";
 import { SearchResults } from "./SearchResults";
 
 /** 찾기 칸(레이블 + 입력 + 찾기 버튼)과 결과. 결과를 고르면 onPick(hit, 검색어). 편집기에서는 documentId로 그 문서만 찾는다. */
@@ -68,6 +69,7 @@ export function ProjectSearch({
         </p>
       )}
       {result && <SearchResults hits={result.hits} truncated={result.truncated} showDocument={!documentId} onPick={(h) => onPick(h, result.q)} />}
+      <AskDocs projectId={projectId} documentId={documentId} onPick={(h) => onPick(h, "")} />
     </div>
   );
 }

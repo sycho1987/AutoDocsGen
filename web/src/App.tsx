@@ -11,6 +11,7 @@ import { DocumentEditorPage } from "./pages/DocumentEditorPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { AuditLogPage } from "./pages/AuditLogPage";
+import { LlmSettingsPage } from "./pages/LlmSettingsPage";
 
 // 데이터 라우터(createBrowserRouter)를 쓴다: 저장하지 않은 입력이 있을 때 화면 이동을 막는 useBlocker가 이 라우터에서만 동작한다.
 function Root() {
@@ -33,6 +34,7 @@ const router = createBrowserRouter(
         <Route path="/" element={<ProjectListPage />} />
         <Route path="/admin/users" element={<UsersPage />} />
         <Route path="/admin/audit" element={<AuditLogPage />} />
+        <Route path="/admin/llm" element={<LlmSettingsPage />} />
         <Route path="/projects/new" element={<NewProjectPage />} />
         <Route path="/projects/:projectId" element={<ProjectHomePage />} />
         <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />

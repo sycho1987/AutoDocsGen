@@ -17,6 +17,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/projects\/[^/]+$/, "프로젝트"],
   [/^\/admin\/users$/, "사용자 관리"],
   [/^\/admin\/audit$/, "감사 로그"],
+  [/^\/admin\/llm$/, "LLM 설정"],
   [/^\/$/, "프로젝트 목록"],
 ];
 
@@ -24,7 +25,7 @@ export function AppShell() {
   const { user, loading, logout } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
   const { pathname, search } = useLocation();
-  // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트 목록" 메뉴에 속한다.
+  // 프로젝트 목록·새 프로젝트·프로젝트 안의 모든 화면은 "프로젝트" 메뉴에 속한다.
   const inProjects = pathname === "/" || pathname.startsWith("/projects") || pathname === "/new";
   const displayName = user?.name?.trim() || user?.email || "";
   const mainRef = useRef<HTMLElement>(null);
@@ -56,7 +57,7 @@ export function AppShell() {
       <a className="krds-skip-link" href="#main-content">
         본문 바로가기
       </a>
-      {/* KRDS 헤더(_header.scss): 위 줄은 로고·서비스 이름과 동작 버튼(btn-navi), 아래 줄은 주 메뉴(_main_menu.scss) */}
+      {/* KRDS 헤더(_header.scss)의 로고·서비스 이름과 동작 버튼(btn-navi) 사이에 주 메뉴(_main_menu.scss)를 둔 한 줄 구성(공식은 주 메뉴가 아래 줄) */}
       <header className="app-header">
         <div className="header-container">
           <Link to="/" className="header-branding no-underline">
@@ -68,25 +69,27 @@ export function AppShell() {
               <small>무기체계 소프트웨어 개발 기술문서 자동생성/버전관리 시스템</small>
             </span>
           </Link>
-          <div className="header-actions">
-            <ContrastToggle />
-            <AccountMenu name={displayName} email={user.email} mustChangePassword={!!user.mustChangePassword} onEdit={() => setAccountOpen(true)} onLogout={logout} />
+          <div className="header-menus">
+            <nav className="main-menu" aria-label="주 메뉴">
+              <ul className="gnb-menu">
+                <li>
+                  <Link to="/" className={`btn-navi project${inProjects ? " selected" : ""}`} aria-current={inProjects ? "page" : undefined}>
+                    프로젝트
+                  </Link>
+                </li>
+                {user.role === "ADMIN" && (
+                  <li>
+                    <AdminMenu />
+                  </li>
+                )}
+              </ul>
+            </nav>
+            <div className="header-actions">
+              <ContrastToggle />
+              <AccountMenu name={displayName} email={user.email} mustChangePassword={!!user.mustChangePassword} onEdit={() => setAccountOpen(true)} onLogout={logout} />
+            </div>
           </div>
         </div>
-        <nav className="main-menu" aria-label="주 메뉴">
-          <ul className="gnb-menu">
-            <li>
-              <Link to="/" className={`gnb-main-trigger is-link${inProjects ? " selected" : ""}`} aria-current={inProjects ? "page" : undefined}>
-                프로젝트 목록
-              </Link>
-            </li>
-            {user.role === "ADMIN" && (
-              <li>
-                <AdminMenu />
-              </li>
-            )}
-          </ul>
-        </nav>
       </header>
       <main className="app-main" id="main-content" tabIndex={-1} ref={mainRef}>
         <Outlet />

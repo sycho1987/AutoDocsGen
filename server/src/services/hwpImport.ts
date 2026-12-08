@@ -1,4 +1,5 @@
 import { FUNCTION_CODE_LIST } from "./identifiers";
+import { isSafeId } from "../schemas";
 import type { RhwpTable } from "./rhwp";
 
 // 기존 한글 문서(.hwp/.hwpx)의 표에서 CSC/CSU 구성과 요구사항 식별자를 추려 낸다.
@@ -50,60 +51,123 @@ function isPlaceholder(s: string): boolean {
   return /예시|xxx|00x|\[[^\]]*\]|〔[^〕]*〕/i.test(s);
 }
 
-export function extractFromTables(tables: RhwpTable[]): Extraction {
+/** 표의 열이 무엇인지. 규칙(머리글 이름)으로 알거나, 사람이 확인한 맞춤(HeaderMap)으로 안다. */
+export const COLUMN_ROLES = {
+  units: ["level", "name", "designId"], // 구분(CSC/CSU) | 명칭 | 설계식별자
+  pairs: ["csc", "csu"], // CSC 이름 | CSU 이름(한 줄에 함께)
+  requirements: ["id", "title"], // 식별자 | 요구사항
+} as const;
+export type TableKind = keyof typeof COLUMN_ROLES;
+export interface HeaderMap {
+  /** 표의 머리글(빈칸을 뺀 글자). 머리글이 같은 표에 모두 쓴다 */
+  header: string[];
+  kind: TableKind;
+  /** 역할 → 열 번호 */
+  columns: Record<string, number>;
+}
+const headerKey = (h: string[]) => h.map(squash).join("\u0001");
+
+/** 머리글 이름으로 아는 표 */
+function knownTable(head: string[]): Pick<HeaderMap, "kind" | "columns"> | null {
+  const col = (...names: string[]) => head.findIndex((h) => names.includes(h));
+  const units = { level: col("구분"), name: col("명칭", "이름"), designId: col("설계식별자") };
+  if (Object.values(units).every((c) => c >= 0)) return { kind: "units", columns: units };
+  const reqs = { id: col("식별자", "요구사항식별자"), title: col("요구사항", "요구사항명") };
+  if (reqs.id >= 0 && reqs.title >= 0 && reqs.id !== reqs.title) return { kind: "requirements", columns: reqs };
+  return null;
+}
+
+export interface UnknownTable {
+  header: string[];
+  /** 같은 머리글의 표 수와 내용 행 수 */
+  tables: number;
+  rows: number;
+  sample: string[][];
+}
+/** 규칙으로 읽지 못한 표(머리글이 같은 것끼리 묶어 내용이 많은 것부터) */
+export function unknownTables(tables: RhwpTable[], max = 25): UnknownTable[] {
+  const found = new Map<string, UnknownTable>();
+  for (const t of tables) {
+    const rows = toRows(t);
+    const head = (rows[0] ?? []).map(squash);
+    if (rows.length < 2 || head.length > 12 || head.filter(Boolean).length < 2 || head.some((h) => h.length > 30) || knownTable(head)) continue;
+    const key = headerKey(head);
+    const u = found.get(key) ?? found.set(key, { header: head, tables: 0, rows: 0, sample: [] }).get(key)!;
+    u.tables++;
+    u.rows += rows.length - 1;
+    if (u.sample.length < 3) u.sample.push(...rows.slice(1, 4 - u.sample.length).map((r) => r.map((c) => clean(c).slice(0, 80))));
+  }
+  return [...found.values()].sort((a, b) => b.rows - a.rows).slice(0, max);
+}
+
+export function extractFromTables(tables: RhwpTable[], maps: HeaderMap[] = []): Extraction {
   const units: ExtractedUnit[] = [];
   const requirements: ExtractedRequirement[] = [];
   const warnings: string[] = [];
   const seenReq = new Set<string>();
+  const mapped = new Map(maps.map((m) => [headerKey(m.header), m]));
   let skippedIds = 0;
+  let foreignIds = 0;
 
   for (const t of tables) {
     const rows = toRows(t);
     if (rows.length < 2) continue;
     const head = rows[0].map(squash);
-    const col = (pred: (h: string) => boolean) => head.findIndex(pred);
+    const known = knownTable(head);
+    const table = known ?? mapped.get(headerKey(head));
+    if (!table) continue;
+    const at = (r: string[], role: string) => (table.columns[role] === undefined ? "" : r[table.columns[role]] ?? "");
+    const unitName = (s: string) => clean(s.replace(/^[\s└ㄴ├│-]+/, "")).slice(0, 200);
 
-    // CSC/CSU 구성표: 구분 | 명칭 | 설계식별자
-    const cLevel = col((h) => h === "구분");
-    const cName = col((h) => h === "명칭" || h === "이름");
-    const cDesign = col((h) => h === "설계식별자");
-    if (cLevel >= 0 && cName >= 0 && cDesign >= 0) {
+    if (table.kind === "units") {
       let parent: string | null = null;
       for (const r of rows.slice(1)) {
-        const level = clean(r[cLevel] ?? "").toUpperCase();
-        const name = clean((r[cName] ?? "").replace(/^[\s└ㄴ├│-]+/, "")).slice(0, 200);
+        const level = clean(at(r, "level")).toUpperCase();
+        const name = unitName(at(r, "name"));
         if ((level !== "CSC" && level !== "CSU") || !name) continue;
         if (isPlaceholder(name)) continue;
         if (level === "CSC") parent = name;
-        const designId = clean(r[cDesign] ?? "") || null;
+        const designId = clean(at(r, "designId")) || null;
         if (level === "CSU" && !parent) {
           warnings.push(`CSU '${name}'의 상위 CSC를 찾지 못해 건너뜁니다.`);
           continue;
         }
         units.push({ level, name, designId, parentName: level === "CSU" ? parent : null });
       }
-      continue;
-    }
-
-    // 요구사항 표: 식별자 | 요구사항 | …
-    const cId = col((h) => h === "식별자" || h === "요구사항식별자");
-    const cReq = col((h) => h === "요구사항" || h === "요구사항명");
-    if (cId >= 0 && cReq >= 0 && cId !== cReq) {
+    } else if (table.kind === "pairs") {
+      let parent = ""; // 세로로 합친 CSC 칸은 첫 행에만 글자가 있다
       for (const r of rows.slice(1)) {
-        const raw = clean(r[cId] ?? "");
+        const csc = unitName(at(r, "csc"));
+        const csu = unitName(at(r, "csu"));
+        if (csc && !isPlaceholder(csc)) {
+          parent = csc;
+          if (!units.some((u) => u.level === "CSC" && u.name === csc)) units.push({ level: "CSC", name: csc, designId: null, parentName: null });
+        }
+        if (csu && parent && !isPlaceholder(csu) && !/^[-–]$/.test(csu) && !units.some((u) => u.level === "CSU" && u.name === csu && u.parentName === parent)) units.push({ level: "CSU", name: csu, designId: null, parentName: parent });
+      }
+    } else {
+      for (const r of rows.slice(1)) {
+        const raw = clean(at(r, "id"));
         if (!raw) continue;
-        const id = normalizeId(raw);
+        let id = normalizeId(raw);
+        let category = id.split("-")[2];
         if (!REQ_ID.test(id)) {
-          if (!isPlaceholder(raw)) skippedIds++;
-          continue;
+          // 사람이 맞춘 표는 다른 형식의 식별자도 그대로 가져온다(나중에 식별자 규칙으로 일괄 재부여할 수 있다).
+          if (known || isPlaceholder(raw) || !/\d/.test(raw) || !isSafeId(raw)) {
+            if (!isPlaceholder(raw)) skippedIds++;
+            continue;
+          }
+          id = raw;
+          category = FUNCTION_CODE_LIST.find((c) => raw.toUpperCase().split(/[^A-Z]+/).includes(c)) ?? "SFR";
+          if (!seenReq.has(id)) foreignIds++;
         }
         if (seenReq.has(id)) continue;
         seenReq.add(id);
-        const category = id.split("-")[2];
-        requirements.push({ id, name: clean(r[cReq] ?? "").slice(0, 1000), category });
+        requirements.push({ id, name: clean(at(r, "title")).slice(0, 1000), category });
       }
     }
   }
+  if (foreignIds > 0) warnings.push(`식별자 형식이 이 도구의 규칙과 다른 요구사항 ${foreignIds}건은 문서의 식별자 그대로 가져옵니다. 요구사항 화면의 관리 탭에서 규칙대로 다시 붙일 수 있습니다.`);
   if (skippedIds > 0) warnings.push(`식별자 형식(R-약어-기능구분-세 자리)에 맞지 않아 건너뛴 요구사항 ${skippedIds}건이 있습니다.`);
   if (units.length > MAX_ITEMS || requirements.length > MAX_ITEMS) {
     warnings.push(`항목이 너무 많아 처음 ${MAX_ITEMS}건만 사용합니다.`);

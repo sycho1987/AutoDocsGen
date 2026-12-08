@@ -170,16 +170,16 @@
 - 도식 유형 9종(`GET /diagram-types`: 순서도·액티비티·시퀀스·클래스·상태·ERD·간트·구성도/트리·유스케이스)과 유형별 시작 코드.
   유스케이스는 Mermaid가 지원하지 않아 flowchart로 근사하고 화면에 안내한다.
 
-### 4.2 AI 초안 (설명 → 로컬 LLM → 구조 → Mermaid)
+### 4.2 AI 초안 (설명 → LLM → 구조 → Mermaid)
 | 항목 | 내용 |
 |---|---|
-| 흐름 | `services/diagramLlm.ts`: 유형별 프롬프트 + 컨텍스트 → Ollama(구조화 출력, JSON 스키마) → zod 검증 → `services/diagramSpec.ts`가 Mermaid 코드로 변환(라벨 이스케이프, 없는 노드를 가리키는 선 제거) → 렌더링 검증. 실패하면 이유를 알려 주고 최대 3회 재시도 |
+| 흐름 | `services/diagramLlm.ts`: 유형별 프롬프트 + 컨텍스트 → LLM(구조화 출력, JSON 스키마) → zod 검증 → `services/diagramSpec.ts`가 Mermaid 코드로 변환(라벨 이스케이프, 없는 노드를 가리키는 선 제거) → 렌더링 검증. 실패하면 이유를 알려 주고 최대 3회 재시도 |
 | 컨텍스트 | 블록이 속한 프로젝트의 CSCI/장비, CSC, CSU 이름과 설계 식별자를 자동 주입(`services/diagramContext.ts`). 설명에 나온 이름이 결과에 빠지면 `missingNames`로 알림 |
 | API | `POST /blocks/{blockId}/diagram-generate` `{diagramType, prompt}` → 초안(`mermaidSource`, `spec`, `model`, `attempts`, `missingNames`, `durationMs`). 저장하지 않는다. 권한 EDIT, 감사 로그 `DIAGRAM_AI_GENERATED`, 한 번에 하나씩 처리 |
 | 화면 | 도식 블록의 **AI 초안 생성**, "AI 생성 초안" 상자(모델·시각·소요 시간·누락 이름), **확인했습니다** 체크 후 저장 |
 | 출처 | 리비전 payload에 `ai: {model, generatedAt, reviewed}`만 남긴다 |
-| 설정 | 로컬 Ollama(127.0.0.1)만, 다른 주소는 `OLLAMA_ALLOW_REMOTE=1`. `OLLAMA_URL`, `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS` |
-| 시험 | `test/diagramLlm.test.ts`(9유형 변환, 재시도·실패, 주소 제한, 가짜 Ollama로 API 전 과정). 모델 평가 `scripts/eval_diagram_specs.ts` |
+| 설정 | 관리 화면 **LLM 설정**(`/admin/llm`, `services/llmSettings.ts`·`llmClient.ts`): OpenAI 호환 주소·API 키·모델. 공통인 값만 보내고(`temperature`·`max_tokens` 없음), JSON 스키마 출력을 거절하는 서버는 스키마 없이 다시 부른다. 설정이 없으면 환경 변수의 로컬 Ollama(다른 주소는 `OLLAMA_ALLOW_REMOTE=1`): `OLLAMA_URL`, `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS` |
+| 시험 | `test/diagramLlm.test.ts`(9유형 변환, 재시도·실패, 주소 제한, 가짜 Ollama로 API 전 과정), `test/llmSettings.test.ts`(가짜 OpenAI 호환 서버). 모델 평가 `scripts/eval_diagram_specs.ts` |
 
 ### 4.3 자동 생성 도식·표
 규칙 하나 = (문서 종류, 절, 블록 종류, 원천, 만드는 함수)이고 `services/generators.ts`에 등록한다(공통 처리 `services/generatedBlocks.ts`).

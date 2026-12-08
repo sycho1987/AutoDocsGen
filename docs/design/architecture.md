@@ -57,6 +57,8 @@ CSCI(`devices`) 아래 CSC/CSU(`software_units`)가 있고, 요구사항·설계
 | 적용 규정(매뉴얼 판) | `services/manualVersions.ts`(규정별 문서 종류·장절번호 변환) + `seed-data/format-sections-2022.json`·`manual-2022-map.json`(`scripts/build_manual_2022.py`가 만든다) | 자동 생성 규칙은 2024 서식 번호로 적고 2022 프로젝트에서 바꿔 넣는다(`rules/manual-versions.md`) |
 | 식별자 규칙 | `services/identifiers.ts`(규칙·번호·점검·재부여) + `services/idRuleTables.ts`(문서 표) | 요구사항·설계·시험 항목의 생성·식별자 변경은 이 서비스를 거친다(`identifier-rules.md`) |
 | 프로젝트 이전 | `services/projectPackage/`(`spec.ts` 표 목록 + `export.ts` + `import.ts`) | 프로젝트에 속한 새 테이블은 `SPECS`에 넣는다(`project-transfer.md`) |
+| AI 도우미 | `services/llmSettings.ts`(`activeLlm`)·`llmClient.ts`(호출) + `aiCommon.ts`(공통) + `requirementAi.ts`·`documentAi.ts`·`authoringAi.ts`(기능별 규칙), 라우트 `routes/ai.ts` | 제안만 하고 저장하지 않는다. 켜고 끄는 기능 목록은 `services/aiFeatures.ts`(`ai-assist.md`) |
+| 원문·소스 코드 읽기 | `services/sourceText.ts`·`codeFunctions.ts`, 라우트 `routes/sourceText.ts` | AI를 쓰지 않고, 올린 파일을 저장하지 않는다 |
 | 웹: 도움말 | `web/src/help/`(상태·훅·패널·내용 분리) | |
 | 웹: 공통 부품 | `components/EditCard.tsx`(읽기→편집 카드), `KrdsField.tsx`, `Modal.tsx`, `BackLink.tsx`(프로젝트 홈으로), `Tabs.tsx` | |
 | 웹: 접근 권한 | `lib/useProjectAccess.ts` | 화면 코드에서 권한 판단을 분리 |

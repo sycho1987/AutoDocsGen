@@ -74,6 +74,7 @@ export function DocumentsCard({
     >
       {editing && (
         <DocSelectionPanel
+          projectId={projectId}
           docTypes={docTypes}
           controlLevel={controlLevel}
           documents={documents ?? []}

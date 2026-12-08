@@ -47,11 +47,17 @@ describe("기술문서 목록 22종", () => {
       const titles = Object.fromEntries(s.map((x) => [x.chapterNo, x.title]));
       expect(titles["1"], code).toBe("개요");
       expect(titles["1.1"], code).toBe("적용범위");
-      expect(titles["1.2"], code).toBe("체계개요");
-      expect(titles["1.3"], code).toBe("문서개요");
-      expect(titles["2"], code).toBe("관련문서");
-      expect(titles["2.1"], code).toBe("정부 문서");
-      expect(titles["2.2"], code).toBe("비정부 문서");
+      if (code === "STrP" || code === "SIR") {
+        // 2024-6호 표준 목차에 체계개요·관련문서가 없다: 2장부터 본문
+        expect(titles["1.2"], code).toBe("문서개요");
+        expect(s.some((x) => x.title === "관련문서" || x.title === "체계개요"), code).toBe(false);
+      } else {
+        expect(titles["1.2"], code).toBe("체계개요");
+        expect(titles["1.3"], code).toBe("문서개요");
+        expect(titles["2"], code).toBe("관련문서");
+        expect(titles["2.1"], code).toBe("정부 문서");
+        expect(titles["2.2"], code).toBe("비정부 문서");
+      }
       // 장번호는 중복되지 않고, 모든 절의 상위 절이 앞에 있다
       const seen = new Set<string>();
       for (const sec of s) {
@@ -77,6 +83,12 @@ describe("기술문서 목록 22종", () => {
     expect(title("OTESP", "3.4.6")).toBe("시험평가 결과 수정 및 보완 지원계획");
     expect(title("OTESR", "3.5.4")).toBe("부대별 교육실시 현황");
     expect(title("OTESR", "5")).toBe("시험평가 진행간 이슈 및 조치결과");
+    expect(title("STrP", "2")).toBe("소프트웨어 지원자원");
+    expect(title("STrP", "2.5")).toBe("기타 자원");
+    expect(title("STrP", "6.3")).toBe("전이 조직");
+    expect(title("SIR", "2")).toBe("설치 개요");
+    expect(title("SIR", "2.4")).toBe("설치 소프트웨어 목록");
+    expect(title("SIR", "3.2.3")).toBe("설치 결과");
     expect(title("COM", "4.3")).toBe("진단 도구");
     expect(title("CPM", "3")).toBe("프로그래밍 환경");
     expect(title("CPM", "4")).toBe("프로그래밍 정보");

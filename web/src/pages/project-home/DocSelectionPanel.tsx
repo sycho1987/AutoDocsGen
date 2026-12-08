@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { ControlLevel, DocumentTypeTemplate, ProjectDocument } from "../../api/types";
+import { ReasonAi } from "../../components/ReasonAi";
 import { EditFooter } from "../../components/EditCard";
 import { TailoringTable } from "../../components/TailoringTable";
 import { buildTailoringPayload, choicesFromDocuments, validateChoices, type TailoringChoices } from "../../lib/tailoring";
 
 export function DocSelectionPanel({
+  projectId,
   controlLevel,
   docTypes,
   documents,
@@ -12,6 +14,7 @@ export function DocSelectionPanel({
   onSave,
   onCancel,
 }: {
+  projectId: string;
   onCancel: () => void;
   /** 프로젝트의 절차 적용 수준. docTypes는 이 수준에 맞춘 규칙이다. */
   controlLevel: ControlLevel;
@@ -21,13 +24,16 @@ export function DocSelectionPanel({
   onSave: (payload: ReturnType<typeof buildTailoringPayload>) => void;
 }) {
   if (docTypes.length === 0) return <p>불러오는 중...</p>;
-  return <DocSelectionForm controlLevel={controlLevel} docTypes={docTypes} documents={documents} busy={busy} onSave={onSave} onCancel={onCancel} />;
+  return <DocSelectionForm projectId={projectId} controlLevel={controlLevel} docTypes={docTypes} documents={documents} busy={busy} onSave={onSave} onCancel={onCancel} />;
 }
 
-function DocSelectionForm({ controlLevel, docTypes, documents, busy, onSave, onCancel }: React.ComponentProps<typeof DocSelectionPanel>) {
+function DocSelectionForm({ projectId, controlLevel, docTypes, documents, busy, onSave, onCancel }: React.ComponentProps<typeof DocSelectionPanel>) {
   const [initial] = useState(() => choicesFromDocuments(docTypes, documents));
   const [choices, setChoices] = useState<TailoringChoices>(initial);
   const errors = validateChoices(docTypes, choices, initial);
+  const left = docTypes.filter((t) => choices[t.code].mode !== "WRITE");
+  const [asked, setAsked] = useState("");
+  const target = left.find((t) => t.code === asked) ?? left.find((t) => !choices[t.code].note.trim()) ?? left[0];
   const hasErrors = Object.keys(errors).length > 0;
 
   return (
@@ -51,6 +57,29 @@ function DocSelectionForm({ controlLevel, docTypes, documents, busy, onSave, onC
         errors={errors}
         onChange={(code, patch) => setChoices((prev) => ({ ...prev, [code]: { ...prev[code], ...patch } }))}
       />
+      {target && (
+          <ReasonAi
+            key={target.code}
+            path={`/projects/${projectId}/ai-document-reason`}
+            body={{ documentTypeCode: target.code, action: choices[target.code].mode === "MERGE" ? "merge" : "exclude" }}
+            note={choices[target.code].note}
+            onPick={(note) => {
+              setAsked(target.code);
+              setChoices((prev) => ({ ...prev, [target.code]: { ...prev[target.code], note } }));
+            }}
+          >
+            <div className="field">
+              <label htmlFor="reason-ai-doc">사유를 쓸 문서</label>
+              <select id="reason-ai-doc" className="select" value={target.code} onChange={(e) => setAsked(e.target.value)}>
+                {left.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.code} {t.nameKr}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </ReasonAi>
+      )}
       <EditFooter busy={busy} saveDisabled={hasErrors} onSave={() => onSave(buildTailoringPayload(docTypes, choices, documents))} onCancel={onCancel} />
     </div>
   );

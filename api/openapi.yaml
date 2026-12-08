@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.13.1"
+  version: "0.15.0"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -109,6 +109,14 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    LlmSettingsInput:
+      type: object
+      required: [baseUrl, model]
+      properties:
+        baseUrl: { type: string, description: "OpenAI 호환 주소(/v1까지), http·https" }
+        model: { type: string }
+        apiKey: { type: string, description: "생략하면 저장된 키를 그대로 쓰고(같은 서버일 때만), 빈 문자열이면 지운다" }
+        allowRemote: { type: boolean, default: false, description: "이 컴퓨터가 아닌 서버로 내용이 전송됨을 확인" }
     Error:
       type: object
       properties:
@@ -776,6 +784,89 @@ paths:
       summary: 감사 로그 조회(관리자 전용). action, actorId, projectId, targetType, from, to, q, limit, offset. 전체 개수는 X-Total-Count.
       responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }
 
+  /llm-settings:
+    get:
+      tags: [Users]
+      summary: "LLM 연결 설정(관리자 전용). { aiEnabled, configured, baseUrl, model, hasApiKey, allowRemote, updatedAt, fallback }. API 키 값은 돌려주지 않는다"
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }
+    put:
+      tags: [Users]
+      summary: "LLM 연결 설정 저장(관리자 전용). OpenAI 호환 주소·키·모델"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmSettingsInput" }
+      responses:
+        "200": { description: OK }
+        "403": { description: 관리자가 아님 }
+        "422": { description: "주소 형식 오류 / 다른 컴퓨터로의 전송 미확인 / 서버가 바뀌었는데 키를 다시 입력하지 않음" }
+    delete:
+      tags: [Users]
+      summary: "LLM 연결 설정을 지우고 기본값(로컬 Ollama)으로 되돌린다(관리자 전용)"
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }
+
+  /llm-settings/enabled:
+    put:
+      tags: [Users]
+      summary: "AI 기능(모두 선택 기능)을 켜고 끈다(관리자 전용). 꺼도 연결 설정은 남는다"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 } }
+
+  /llm-settings/models:
+    post:
+      tags: [Users]
+      summary: "입력한 주소·키로 모델 목록을 읽는다(저장 전, 관리자 전용). { ok: true, models } 또는 { ok: false, message }"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseUrl]
+              properties:
+                baseUrl: { type: string }
+                apiKey: { type: string }
+                allowRemote: { type: boolean, default: false }
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 }, "422": { description: 입력 오류 }, "429": { description: 요청 한도 초과 } }
+
+  /llm-settings/test:
+    post:
+      tags: [Users]
+      summary: "입력한 값으로 짧은 시험 문장을 보내 확인한다(저장 전, 관리자 전용). { ok: true, durationMs, structured } 또는 { ok: false, message }"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LlmSettingsInput" }
+      responses: { "200": { description: OK }, "403": { description: 관리자가 아님 }, "422": { description: 입력 오류 }, "429": { description: 요청 한도 초과 } }
+
+  /llm-status:
+    get:
+      tags: [Content]
+      summary: "지금 쓰는 LLM(화면 안내용): { enabled, model, remoteHost, features }. enabled가 거짓이면 AI 기능을 보이지 않고, remoteHost가 있으면 내용이 그 서버로 전송된다. features는 본인이 켠 기능"
+      responses: { "200": { description: OK } }
+
+  /llm-status/features:
+    put:
+      tags: [Content]
+      summary: "본인의 AI 기능 하나를 켜거나 끈다(계정에 저장, 처음에는 모두 꺼짐). { features }"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feature, enabled]
+              properties:
+                feature: { type: string, enum: [diagram, section-draft, section-check, requirement-quality, requirement-trace, change-impact, change-summary, review-questions, consistency, test-draft, requirement-extract, requirement-derive, hwp-headers, function-desc, ask-docs, caption-draft, reason-draft, glossary-draft] }
+                enabled: { type: boolean }
+      responses: { "200": { description: OK }, "422": { description: 입력 오류 } }
+
   # ================= Master Data =================
   /document-types:
     get:
@@ -1204,7 +1295,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/blockId" }]
     post:
       tags: [Content]
-      summary: "설명 → 로컬 LLM이 도식 구조를 만들고 서버가 Mermaid로 변환·검증한 AI 초안(저장하지 않음)"
+      summary: "설명 → LLM이 도식 구조를 만들고 서버가 Mermaid로 변환·검증한 AI 초안(저장하지 않음)"
       requestBody:
         required: true
         content:
@@ -1219,7 +1310,7 @@ paths:
         "200":
           description: "초안(mermaidSource, spec, model, attempts, missingNames, durationMs, generatedAt, prompt). 리비전으로 저장되지 않음"
         "422": { description: "설명이 짧음 / 모델이 올바른 구조를 만들지 못함(3회 시도) / 허용되지 않은 LLM 주소" }
-        "503": { description: "로컬 LLM(Ollama)에 연결하지 못함" }
+        "503": { description: "LLM 서버에 연결하지 못함" }
 
   /blocks/{blockId}/diagram-image:
     parameters:
@@ -1651,6 +1742,273 @@ paths:
       parameters: [{ name: confirm, in: query, schema: { type: boolean } }]
       responses: { "204": { description: 삭제됨 }, "409": { description: 연결이 있음 } }
 
+  /projects/{projectId}/requirements/{id}/ai-review:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Traceability]
+      summary: "요구사항 AI 검토(선택 기능, 저장하지 않음). quality: { issues, duplicates, subcategory, methods }, trace: { parents, units, tests }"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aspect]
+              properties:
+                aspect: { type: string, enum: [quality, trace] }
+                title: { type: string, maxLength: 300, description: "화면에 적힌 저장 전 제목(생략하면 저장된 것)" }
+                description: { type: string, maxLength: 20000, description: "화면에 적힌 저장 전 본문(생략하면 저장된 것)" }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "검토할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/requirements/{id}/ai-decisions:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Traceability]
+      summary: "AI 제안을 적용했는지 넘겼는지 감사 기록에 남긴다(제안 내용은 남기지 않음)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, decision]
+              properties:
+                kind: { type: string, enum: [issue, duplicate, subcategory, methods, parent, unit, test, impact] }
+                decision: { type: string, enum: [applied, dismissed] }
+      responses: { "204": { description: 기록함 }, "404": { description: 없음 }, "422": { description: 입력 오류 } }
+
+  /projects/{projectId}/requirements/{id}/ai-impact:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Traceability]
+      summary: "요구사항 변경의 영향(AI, 선택 기능, 저장하지 않음): 저장된 글과 보낸 글을 견주어 다시 확인할 항목 { items: [{ kind, id, text, reason, documentId, sectionId }] }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string, maxLength: 300 }
+                description: { type: string, maxLength: 20000 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "저장된 글과 같음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/milestones/{code}/ai-questions:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: code, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Traceability]
+      summary: "검토회의 예상 질문·발표 요약(AI, 선택 기능, 저장하지 않음): { summary, questions: [{ question, about, prepare }] }"
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "볼 자료가 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-consistency:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "문서 간 모순 찾기(AI, 선택 기능, 저장하지 않음): 서로 다른 문서의 비슷한 문장을 견준다. { compared, skipped, conflicts: [{ a, b, reason }] }"
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/test-cases/{id}/ai-draft:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Content]
+      summary: "시험 명세 초안(AI, 선택 기능, 저장하지 않음): 연결된 요구사항에서 목적·고정 표·절차를 쓴다. 요구사항에 없는 수치는 비우고 시험 결과는 쓰지 않는다"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string, maxLength: 300 }
+                purpose: { type: string, maxLength: 20000 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-extract-requirements:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "원문에서 요구사항 뽑기(AI, 선택 기능, 저장하지 않음): 보낸 문장 가운데 요구사항인 것의 번호·제목·구분. 본문은 원문 그대로다. { items: [{ lines, title, text, category, subcategory, existing }] }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines: { type: array, minItems: 1, maxItems: 40, items: { type: string, maxLength: 1500 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/requirements/{id}/ai-derive:
+    parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Content]
+      summary: "체계 요구사항에서 CSCI마다의 SW 요구사항 후보(AI, 선택 기능, 저장하지 않음): { items, note }. 소프트웨어가 할 일이 없으면 items가 비고 note에 이유"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string, maxLength: 300 }
+                description: { type: string, maxLength: 20000 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-describe-code:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "함수·변수 설명(AI, 선택 기능, 저장하지 않음): code-functions가 뽑은 항목의 기능을 한 문장씩. { descriptions: [글자] } (알 수 없으면 빈 글자)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items: { type: array, minItems: 1, maxItems: 10, items: { type: object, required: [kind, type, name, comment, code], properties: { kind: { type: string, enum: [변수, 함수] }, type: { type: string }, name: { type: string }, comment: { type: string, maxLength: 500 }, code: { type: string, maxLength: 1500 } } } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-ask:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "문서에 묻기(AI, 선택 기능, 저장하지 않음, 읽기 권한): { answer, sources }. 근거를 대지 못하면 answer가 비어 있다"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, maxLength: 500 }
+                documentId: { type: string, format: uuid, description: 이 문서에서만 찾기 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /blocks/{blockId}/ai-caption:
+    parameters: [{ name: blockId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: "표·도식 캡션 초안(AI, 선택 기능, 저장하지 않음): { caption }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                columns: { type: array, items: { type: string } }
+                rows: { type: array, maxItems: 15, items: { type: array, items: { type: string } } }
+                source: { type: string, description: 도식 코드 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /sections/{sectionId}/ai-reason:
+    parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: "절을 빼거나 해당없음으로 둘 때의 사유 후보(AI, 선택 기능, 저장하지 않음): { reasons }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [delete, not-applicable] }
+                note: { type: string, maxLength: 500 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-document-reason:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "문서를 빼거나 다른 문서에 포함하는 사유 후보(AI, 선택 기능, 저장하지 않음): { reasons }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentTypeCode, action]
+              properties:
+                documentTypeCode: { type: string }
+                action: { type: string, enum: [exclude, merge] }
+                note: { type: string, maxLength: 500 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/ai-terms:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "용어·약어 설명 초안(AI, 선택 기능, 저장하지 않음): { items: [{ term, description, fromDocuments }] }"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [terms]
+              properties:
+                terms: { type: array, minItems: 1, maxItems: 15, items: { type: string, maxLength: 100 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /projects/{projectId}/source-text:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "원문(.hwp/.hwpx/.pdf 또는 붙여넣은 글)을 조항이 붙은 문장 목록으로 읽는다(AI 없이, 저장하지 않음): { format, pages, lines: [{ text, clause }], truncated }"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, text: { type: string, maxLength: 500000 } } }
+      responses: { "200": { description: OK }, "422": { description: 읽을 수 없는 파일 }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 설치되어 있지 않음(한글 파일) } }
+
+  /projects/{projectId}/code-functions:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "소스 코드(C/C++, C#, Java, Python)에서 함수와 변수를 뽑는다(AI 없이, 저장하지 않음): { items: [{ kind, type, name, comment, code, file }], truncated, files, skipped }"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { files: { type: array, maxItems: 50, items: { type: string, format: binary } } }, required: [files] }
+      responses: { "200": { description: OK }, "422": { description: 소스 파일이 없음 }, "429": { description: 요청 한도 초과 } }
+
+  /projects/{projectId}/hwp-import/ai-headers:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    post:
+      tags: [Content]
+      summary: "한글 문서에서 규칙으로 읽지 못한 표의 종류와 열 제안(AI, 선택 기능, 저장하지 않음): { maps }. 사람이 고른 것을 미리보기·반영의 mappings로 보낸다"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary } }, required: [file] }
+      responses: { "200": { description: OK }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: 한글 문서가 아니거나 모델의 답이 형식에 맞지 않음 }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 없거나 LLM에 연결하지 못함 } }
+
+  /sections/{sectionId}/ai-draft:
+    parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: "절 본문 초안(AI, 선택 기능, 저장하지 않음): { markdown, used }. 자료에 없는 수치는 〔값〕으로 비운다"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                instruction: { type: string, maxLength: 2000 }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /sections/{sectionId}/ai-check:
+    parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: "절 내용 점검(AI, 선택 기능, 저장하지 않음): 저장된 글이 작성 안내에 맞는지. { issues: [{ kind, label, quote, reason }] }"
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "점검할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
+  /documents/{documentId}/ai-change-summary:
+    parameters: [{ name: documentId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [Content]
+      summary: "변경 요약 초안(AI, 선택 기능, 저장하지 않음): 마지막 확정 버전에서 바뀐 절로 만든다. { summary, baseVersion, sections }"
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "확정 버전이나 바뀐 내용이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+
   /projects/{projectId}/design-items/{id}:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
     patch:
@@ -1803,7 +2161,7 @@ paths:
       requestBody:
         content:
           multipart/form-data:
-            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string, description: CSC/CSU를 반영할 CSCI } }, required: [file] }
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string, description: CSC/CSU를 반영할 CSCI }, mappings: { type: string, description: "표의 열 맞춤 목록(JSON): [{ header, kind: units|pairs|requirements, columns }]" } }, required: [file] }
       responses: { "200": { description: 추가될 항목 목록 }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
 
   /projects/{projectId}/hwp-import:
@@ -1814,7 +2172,7 @@ paths:
       requestBody:
         content:
           multipart/form-data:
-            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string } }, required: [file] }
+            schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string }, mappings: { type: string, description: "표의 열 맞춤 목록(JSON): [{ header, kind: units|pairs|requirements, columns }]" } }, required: [file] }
       responses: { "201": { description: 반영 결과(added) }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
 
   /projects/{projectId}/checks-summary:

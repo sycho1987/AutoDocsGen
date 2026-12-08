@@ -91,6 +91,7 @@
   2022 서식(`seed-data/format-sections-2022.json`)과 변환 규칙(`manual-2022-map.json`)은 `python3 -I server/scripts/build_manual_2022.py`가 2024 서식에서 만든다 — 직접 고치지 말고 스크립트를 고친다(이어서 `npm run seed`).
 - **자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다.** `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
   문서 종류를 SQL로 고를 때는 `allDocsFor`로 STP·STR까지 넓힌다.
+- **이미 있는 절의 번호·제목의 뜻을 바꾸거나 절을 더하면** `services/templateUpgrade.ts`의 `RESTRUCTURED`·`ADDED`에 넣는다: `npm run seed`가 기존 문서를 정리한다(손대지 않은 문서는 다시 만들고, 손댄 문서는 내용을 두고 맞지 않는 절만 직접 추가한 절로).
 - 한글 서식 조각은 2022-6호가 `server/assets/hwpx/2022/<코드>/`.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
@@ -116,7 +117,7 @@
   마이그레이션 `015_installed_software`.
 
 ## 기술문서 목록 22종 (별첨1-2)
-- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 같은 표준 목차를 쓴다.
+- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 STrP·SIR만 장 번호가 다르고(1.2 체계개요·2장 관련문서가 있다) 나머지는 같은 표준 목차를 쓴다.
   이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
 - 새 문서는 기본 선택·필수 규격화 대상이 아니다(`services/manualVersions.ts`).
@@ -207,12 +208,23 @@
   새 칸이 기존 행을 채워야 하면 그 파일의 `BACKFILL`에 넣는다.
   CHECK 조건·칸 형식 변경은 보강하지 못하므로 그런 변경은 파일을 새로 만든다.
 
-## 도식 AI 초안 (로컬 LLM)
-- 설명 → 로컬 Ollama가 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
+## 도식 AI 초안 (LLM)
+- 설명 → LLM이 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
-- 환경 변수: `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
+- 어느 LLM을 쓰는지는 관리 화면 LLM 설정(`/admin/llm`, `routes/llmSettings.ts`, `services/llmSettings.ts`, 표 `llm_settings` — 마이그레이션 `018_llm_settings`)의 OpenAI 호환 주소·API 키·모델이고, 없으면 환경 변수의 로컬 Ollama다.
+  **LLM을 쓰는 새 기능은 `activeLlm()`으로 부르고**, 내용이 다른 컴퓨터로 가면(`remoteHost`) 화면에 알린다.
+  키는 암호화해 저장하고 응답·로그에 싣지 않으며, 저장할 때의 서버로만 보낸다.
+- 환경 변수(설정이 없을 때): `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
   모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
   자세한 내용은 `docs/design/diagrams-guide.md` 4.2.
+
+## AI 도우미 (모두 선택 기능)
+- **AI 기능은 필수가 아니라 도움을 주는 기능이다**: 사용자가 누를 때만 부르고, 제안만 하고 저장하지 않으며, 하나씩 적용해 평소의 저장 경로를 거친다. 준비도·작성 규칙 점검·진도·저장이 LLM에 기대지 않는다.
+  **기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다**(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
+- 요구사항 AI 검토: 명세 창의 `pages/traceability/RequirementAiPanel.tsx`, `POST /projects/:id/requirements/:id/ai-review`, 규칙 `services/requirementAi.ts`(후보 밖의 것·원문에 없는 인용·새 수치를 거른다). 품질은 `scripts/eval_requirement_ai.ts`로 잰다.
+- 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`, 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
+- 작성 도우미(시험 명세 초안·원문에서 요구사항 뽑기·SW 요구사항 도출·함수 설명·머리글 맞추기·문서에 묻기·캡션·사유·용어): `services/authoringAi.ts`. 원문(한글·PDF·붙여넣기)과 소스 코드는 AI 없이 `services/sourceText.ts`·`codeFunctions.ts`가 읽고 저장하지 않는다(`routes/sourceText.ts`).
+- LLM 호출은 `llmClient.ts`의 `queueLlm`으로 한 번에 하나씩 한다.
 
 ## 도식 이미지 내보내기
 - 블록마다 `GET /blocks/:id/diagram-image?format=svg|png`, 프로젝트 홈 "도식" 카드(`web/src/pages/project-home/DiagramsCard.tsx`)는 `GET /projects/:id/diagrams`(목록)·`…/diagrams/export`(zip).
@@ -225,6 +237,7 @@
 
 ## SDD 목차 자동 생성 (CSC/CSU)
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때).
+  2022-6호는 4.2.2.x·5.x이고, 마지막 CSC 다음 번호에 인터페이스 절(원안 5.XX)도 함께 만든다.
   자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`).
   사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다.
 

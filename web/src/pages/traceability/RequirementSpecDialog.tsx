@@ -2,6 +2,8 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import { type RequirementItem, type RequirementMeta, requirementName, type UseCase } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
+import { RequirementDeriveAi } from "./RequirementDeriveAi";
+import { RequirementAiPanel } from "./RequirementAiPanel";
 import { sectionLabel } from "./sectionLabel";
 import { useUnits } from "./useUnits";
 
@@ -37,6 +39,8 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
   const [ucIds, setUcIds] = useState<string[]>(item.useCaseIds ?? []);
   const [methods, setMethods] = useState<string[]>(item.verificationMethods ?? []);
   const [allocated, setAllocated] = useState<string[]>(item.allocatedUnitIds ?? []);
+  // AI 검토에서 고른 시험. 시험 연결은 이 창에 칸이 없어 저장할 때 추적 연결로 만든다.
+  const [testIds, setTestIds] = useState<string[]>([]);
   const units = useUnits(projectId, item.deviceId ?? "");
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
   // 상위 요구사항 후보: 체계 요구사항(담당 CSCI 없음)과 이미 골라 둔 것
@@ -66,6 +70,10 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
               useCaseIds: ucIds,
               ...(decisionSection ? { designOverview: form.designOverview.trim() || null, designDecisions: form.designDecisions.trim() || null } : {}),
             });
+            for (const testId of testIds) {
+              await api.post(`/traceability-links`, { requirementId: item.id, testId });
+              setTestIds((p) => p.filter((t) => t !== testId));
+            }
             onClose();
           });
         }}
@@ -110,6 +118,29 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
             </span>
           </div>
         </div>
+        <RequirementAiPanel
+          projectId={projectId}
+          requirementId={item.id}
+          title={form.title}
+          description={form.description}
+          system={!item.deviceId}
+          changed={form.title.trim() !== (item.title ?? "").trim() || form.description.trim() !== (item.description ?? "").trim()}
+          apply={{
+            replaceText: (quote, replacement) => {
+              const key = form.description.includes(quote) ? "description" : form.title.includes(quote) ? "title" : null;
+              if (!key) return false;
+              set({ [key]: form[key].replace(quote, () => replacement) });
+              return true;
+            },
+            setSubcategory: (code) => set({ subcategory: code === options[0]?.code ? "" : code }),
+            setMethods,
+            addParent: (id) => setParents((p) => [...new Set([...p, id])]),
+            addUnit: (id) => setAllocated((p) => [...new Set([...p, id])]),
+            addTest: (id) => setTestIds((p) => [...new Set([...p, id])]),
+          }}
+        />
+        {!item.deviceId && <RequirementDeriveAi projectId={projectId} requirementId={item.id} title={form.title} description={form.description} busy={busy} run={run} />}
+        {testIds.length > 0 && <p className="hint">저장하면 시험 {testIds.join(", ")}에 추적 연결이 만들어집니다.</p>}
         <section className="stack" aria-labelledby="req-spec-verify-title">
           <h3 id="req-spec-verify-title">검증 방법</h3>
           <div className="row gap-3">

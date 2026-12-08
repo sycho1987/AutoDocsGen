@@ -226,7 +226,7 @@ export function specToMermaid(type: SpecType, spec: unknown): string {
   }
 }
 
-// ───────────── Ollama 구조화 출력용 JSON 스키마(모델이 이 모양으로만 답하게 한다) ─────────────
+// ───────────── 구조화 출력용 JSON 스키마(모델이 이 모양으로만 답하게 한다) ─────────────
 const str = { type: "string" };
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required });
 const arr = (items: unknown) => ({ type: "array", items });

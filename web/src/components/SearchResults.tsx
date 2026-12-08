@@ -12,12 +12,15 @@ export function SearchResults({
   truncated,
   showDocument = true,
   onPick,
+  label,
 }: {
   hits: SearchHit[];
   truncated: boolean;
   /** 결과마다 문서 이름을 보여 줄지(프로젝트 전체 찾기) */
   showDocument?: boolean;
   onPick: (hit: SearchHit) => void;
+  /** 찾은 수 대신 보일 이름(문서에 묻기의 근거) */
+  label?: string;
 }) {
   if (!hits.length) return <p className="hint" role="status">찾은 곳이 없습니다.</p>;
   const groups = new Map<string, SearchHit[]>();
@@ -27,11 +30,11 @@ export function SearchResults({
   }
   return (
     <div className="stack search-results">
-      <p className="hint" role="status">
+      {label ? <strong>{label}</strong> : <p className="hint" role="status">
         {hits.length}곳을 찾았습니다{truncated ? `(처음 ${hits.length}곳만 보여 줍니다. 검색어를 더 자세히 적으세요)` : ""}.
-      </p>
+      </p>}
       {[...groups].map(([group, items]) => (
-        <section key={group} aria-label={`${group} 찾기 결과`}>
+        <section key={group} aria-label={`${group} ${label ?? "찾기 결과"}`}>
           {showDocument && <h3 className="search-group">{group}</h3>}
           <ul className="search-list">
             {items.map((h, i) => (

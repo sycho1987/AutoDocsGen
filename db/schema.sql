@@ -54,6 +54,7 @@ CREATE TABLE users (
   affiliation        TEXT,                              -- 소속(기관·업체명) — 서명란의 작성자·검토자·승인자 정보로 쓴다
   department         TEXT,                              -- 부서
   job_title          TEXT,                              -- 직책/직급
+  ai_features        TEXT,                              -- 본인이 켠 AI 기능 이름(쉼표로 이음, services/aiFeatures.ts). NULL이면 모두 꺼짐
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -534,3 +535,14 @@ CREATE TABLE audit_logs (
 );
 CREATE INDEX audit_logs_at_idx ON audit_logs (at DESC);
 CREATE INDEX audit_logs_project_idx ON audit_logs (project_id, at DESC);
+
+-- LLM 연결 설정(서버 전체에 하나). 행이나 주소가 없으면 환경 변수의 로컬 Ollama를 쓴다.
+CREATE TABLE llm_settings (
+  id           INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  base_url     TEXT,                       -- OpenAI 호환 주소(예: http://llm.example/v1). 비면 환경 변수의 로컬 Ollama
+  model        TEXT,
+  api_key_enc  TEXT,                       -- AES-256-GCM으로 암호화한 API 키(없으면 키 없이 부른다)
+  allow_remote BOOLEAN NOT NULL DEFAULT false, -- 이 컴퓨터가 아닌 서버로 내용을 보내는 것을 관리자가 확인했는지
+  ai_enabled   BOOLEAN NOT NULL DEFAULT true, -- AI 기능(모두 선택 기능)을 보일지
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);

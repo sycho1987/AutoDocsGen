@@ -1,6 +1,8 @@
 // 로컬 LLM의 "구조(JSON) 생성 → Mermaid" 성공률을 잰다(Ollama 실행 필요).
+// OpenAI 호환 서버는 EVAL_LLM_BASE_URL(예: http://127.0.0.1:11434/v1)과 EVAL_LLM_API_KEY(있으면)로 지정한다. 설명은 아래의 가상 예시만 보낸다.
 //   cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "qwen3-coder:30b,gemma4:26b-mlx" [유형,...]
-import { DiagramLlmError, generateDiagramDraft, llmConfig, ollamaChat } from "../src/services/diagramLlm";
+import { DiagramLlmError, generateDiagramDraft } from "../src/services/diagramLlm";
+import { llmConfig, ollamaChat, openAiChat } from "../src/services/llmClient";
 import { closeDiagramRenderer } from "../src/services/diagramRender";
 
 const TASKS: { type: string; prompt: string; names: string[] }[] = [
@@ -19,8 +21,8 @@ const TASKS: { type: string; prompt: string; names: string[] }[] = [
   const models = (process.argv[2] ?? "qwen3-coder:30b").split(",");
   const only = (process.argv[3] ?? "").split(",").filter(Boolean);
   for (const model of models) {
-    const cfg = { ...llmConfig(), model };
-    const chat = ollamaChat(cfg);
+    const baseUrl = process.env.EVAL_LLM_BASE_URL;
+    const chat = baseUrl ? openAiChat({ baseUrl, model, apiKey: process.env.EVAL_LLM_API_KEY ?? null, timeoutMs: 180_000 }) : ollamaChat({ ...llmConfig(), model });
     let first = 0, ok = 0, ms = 0, n = 0;
     for (const t of TASKS.filter((x) => !only.length || only.includes(x.type))) {
       n++;

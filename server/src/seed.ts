@@ -5,6 +5,8 @@ import formatSections2022 from "./seed-data/format-sections-2022.json";
 import { ALL_DOC_TYPES, MANUAL_2022, MANUAL_2024 } from "./services/manualVersions";
 import sectionRules from "./seed-data/section-rules.json";
 import sectionLocks from "./seed-data/section-locks.json";
+import { withTransaction } from "./http";
+import { upgradeChangedTemplates } from "./services/templateUpgrade";
 
 type SampleBlockSeed =
   | { type: "text"; markdown: string }
@@ -169,6 +171,13 @@ async function main() {
     }
   }
   console.log(`Seed 2022-6호 규칙: ${copied}개 절(2024 절에서 옮김)`);
+
+  // 목차를 고친 문서의 기존 절 정리(services/templateUpgrade.ts)
+  const chapters = (version: string, code: string) => ((version === MANUAL_2022 ? formatSections2022 : formatSections) as DocTypeSeed[]).find((d) => d.code === code)?.sections.map((s) => s.chapterNo) ?? [];
+  const upgraded = await withTransaction((client) => upgradeChangedTemplates(client, chapters));
+  if (upgraded.rebuilt + upgraded.detachedDocs + upgraded.addedSections > 0) {
+    console.log(`목차를 고친 문서: 새 목차로 다시 만듦 ${upgraded.rebuilt}, 내용이 있어 그대로 둠(맞지 않는 절은 직접 추가한 절로) ${upgraded.detachedDocs}, 더한 절 ${upgraded.addedSections}`);
+  }
 
   console.log("Seed complete.");
   await pool.end();

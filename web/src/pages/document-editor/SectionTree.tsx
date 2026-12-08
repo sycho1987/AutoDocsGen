@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ReasonAi } from "../../components/ReasonAi";
 import type { DocumentSection, SectionProgressState } from "../../api/types";
 
 type ActionPanel = "edit" | "remove" | "na" | null;
@@ -26,6 +27,7 @@ function ReasonPanel({
   submitLabel,
   danger = false,
   busy,
+  ai,
   onSubmit,
   onCancel,
 }: {
@@ -38,6 +40,8 @@ function ReasonPanel({
   submitLabel: string;
   danger?: boolean;
   busy: boolean;
+  /** AI 사유 초안(선택 기능)이 볼 절과 동작 */
+  ai: { sectionId: string; action: "delete" | "not-applicable" };
   onSubmit: (reason?: string) => void;
   onCancel: () => void;
 }) {
@@ -56,6 +60,7 @@ function ReasonPanel({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
+      <ReasonAi path={`/sections/${ai.sectionId}/ai-reason`} body={{ action: ai.action }} note={reason} onPick={setReason} />
       <div className="row">
         <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} disabled={busy || (required && !reason.trim())} onClick={() => onSubmit(reason.trim() || undefined)}>
           {submitLabel}
@@ -235,6 +240,7 @@ export function SectionTreeRow({
           submitLabel="삭제"
           danger
           busy={busy}
+          ai={{ sectionId: section.id, action: "delete" }}
           onSubmit={(why) => {
             onDelete(why);
             close();
@@ -255,6 +261,7 @@ export function SectionTreeRow({
           required={naNeedsReason}
           submitLabel="해당없음으로 표시"
           busy={busy}
+          ai={{ sectionId: section.id, action: "not-applicable" }}
           onSubmit={(why) => {
             onMarkNotApplicable(why);
             close();

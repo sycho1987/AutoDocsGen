@@ -270,13 +270,13 @@ const TEST_PARTS: [string, string, string][] = [
   ["test-result", "8", "시험결과"],
   ["test-problem", "9", "직면한 문제점"],
 ];
-/** 시험 케이스마다 만드는 절의 자리: 2024 STD 7.n(아홉 단락), 2022 STD 5.(n+1)(요구사항~가정 및 제약사항), 2022 STR 6.n(시험결과·직면한 문제점). STP는 없다. */
+/** 시험 케이스마다 만드는 절의 자리: 2024 STD 7.n(아홉 단락), 2022 STD 5.(n+1)(요구사항~가정 및 제약사항), 2022 STR 6.n(시험결과·직면한 문제점·시험사례/절차에서의 편차). STP는 없다. */
 interface TestLayout {
   parent: string;
   base: (i: number) => string;
   parts: [string, string, string][];
 }
-const STR_PARTS: [string, string, string][] = [["test-case", "", ""], ["test-result", "1", "시험결과"], ["test-problem", "2", "직면한 문제점"]];
+const STR_PARTS: [string, string, string][] = [["test-case", "", ""], ["test-result", "1", "시험결과"], ["test-problem", "2", "직면한 문제점"], ["test-deviation", "3", "시험사례/절차에서의 편차"]];
 function testLayout(version: ManualVersion, docCode: string): TestLayout | null {
   if (version !== MANUAL_2022) return docCode === "STD" ? { parent: "7", base: (i) => `7.${i + 1}`, parts: TEST_PARTS } : null;
   if (docCode === "STD") return { parent: "5", base: (i) => `5.${i + 2}`, parts: TEST_PARTS.filter(([kind]) => kind !== "test-result" && kind !== "test-problem") };
@@ -344,6 +344,8 @@ function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<stri
     table(result, "test-result-info", `${label} 시험 수행 정보`, ["시험일시", "시험장소", "시험수행자", "시험입회자"], [[orTbd(t.testDate), orTbd(t.testPlace), orTbd(t.tester), orTbd(t.witness)]]);
     table(result, "test-result-steps", `${label} 시험 결과`, ["순번", "시험 항목", "결과", "비고"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, RESULT_LABEL[st.result], st.note]) : [[TBD, "", "시험 전", ""]]);
     text(at("test-problem"), "test-problem", orNone(t.problems));
+    // 편차(2022 STR에만 있는 절)는 따로 입력하는 칸이 없다: 모든 단계가 양호면 "해당 사항 없음", 아니면 "추후결정"을 넣고 편차가 있으면 사람이 이 절을 고쳐 쓴다.
+    text(at("test-deviation"), "test-deviation", statusFromSteps(s.steps) === "PASS" ? NONE : TBD);
   }
 
   // 9장: 시험 기준. 요구사항이 연결되지 않은 시험은 "추후결정".

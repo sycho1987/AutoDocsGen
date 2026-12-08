@@ -532,7 +532,92 @@
   "SCS": {
    "source": "SCS",
    "default": "same",
-   "rules": []
+   "rules": [
+    [
+     "4.2.1",
+     null
+    ],
+    [
+     "4.2.2",
+     null
+    ],
+    [
+     "4.2.2.1",
+     "4.2.1"
+    ],
+    [
+     "부록A",
+     null
+    ],
+    [
+     "부록B",
+     null
+    ]
+   ]
+  },
+  "STrP": {
+   "source": "STrP",
+   "default": "same",
+   "rules": [
+    [
+     "1.2",
+     "1.3"
+    ],
+    [
+     "1.2.2",
+     "1.3.3"
+    ],
+    [
+     "2",
+     "3"
+    ],
+    [
+     "3",
+     "4"
+    ],
+    [
+     "4",
+     "5"
+    ],
+    [
+     "5",
+     "6"
+    ],
+    [
+     "6",
+     "7"
+    ],
+    [
+     "7",
+     "8"
+    ]
+   ]
+  },
+  "SIR": {
+   "source": "SIR",
+   "default": "same",
+   "rules": [
+    [
+     "1.2",
+     "1.3"
+    ],
+    [
+     "1.2.2",
+     "1.3.3"
+    ],
+    [
+     "2",
+     "3"
+    ],
+    [
+     "3",
+     "4"
+    ],
+    [
+     "4",
+     "5"
+    ]
+   ]
   },
   "SSRS": {
    "source": "SSRS",
@@ -559,11 +644,6 @@
    "default": "same",
    "rules": []
   },
-  "STrP": {
-   "source": "STrP",
-   "default": "same",
-   "rules": []
-  },
   "OTESP": {
    "source": "OTESP",
    "default": "same",
@@ -571,11 +651,6 @@
   },
   "OTESR": {
    "source": "OTESR",
-   "default": "same",
-   "rules": []
-  },
-  "SIR": {
-   "source": "SIR",
    "default": "same",
    "rules": []
   },

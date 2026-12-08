@@ -30,9 +30,10 @@
 - **표**: 머리글 padding 8/16px·heading-xxsmall·surface-secondary·border-secondary-light, 본문 padding 12/16px·label-medium·text-subtle·divider, 바깥 테두리·행 강조 없음(공식에 없음).
 - **배지**: 높이 2.4rem, 좌우 8px, radius-small2, label-small, bg-light 변형(element-X-lighter 면 + text-X).
 - **모달**: 딤 background-dim, 면 surface-white-subtler, radius-xlarge1, padding-10(모바일 padding-8), 제목 heading-medium, 테두리·그림자 공식, **오른쪽 위 X 아이콘 닫기 버튼**(이름 "닫기").
-- **헤더**(`_header.scss`, 공식 `html/code/header.html` 구성): 위 줄은 로고·서비스 이름과 동작 버튼(`header-actions`의 `btn-navi`: 아이콘 위·글자 아래, size-height-6, navigation-depth-medium 굵게), 아래 줄은 주 메뉴.
+- **토글 스위치**(`_switch.scss`, 공식 `html/code/toggle_switch.html` 구성, medium): AI 기능을 켜고 끄는 곳(`components/AiFeature.tsx`).
+- **헤더**(`_header.scss`, 공식 `html/code/header.html` 구성): 로고·서비스 이름, 주 메뉴, 동작 버튼(`header-actions`의 `btn-navi`: 아이콘 위·글자 아래, size-height-6, navigation-depth-medium 굵게)을 한 줄에 둔다(공식은 주 메뉴가 아래 줄, 확장 표 참고).
   로그인한 사용자는 공식 **나의 메뉴**(`btn-navi my` + 드롭다운: 위 이름·이메일, 가운데 "내 정보 수정", 아래 텍스트 버튼 "로그아웃")이고, "선명한 화면"은 공식 아이콘 `ico_view_mode`의 `btn-navi`다.
-- **주 메뉴**(`_main_menu.scss`): 위·아래 구분선 divider-gray-light, 대메뉴 높이 size-height-8·좌우 padding-6·navigation-title-small 굵게·text-subtle, hover/pressed `action-secondary`, 현재 위치는 아래 0.4rem 막대(`action-secondary-active`), 하위 메뉴가 있으면 `ico_angle`(열리면 뒤집힘).
+- **주 메뉴**: 프로젝트(`ico_bread_home`)·관리(`ico_setting`)를 동작 버튼과 같은 `btn-navi` 모양으로 둔다. 현재 위치는 공식 주 메뉴(`_main_menu.scss`)의 아래 0.4rem 막대(`action-secondary-active`)로 알린다.
 - **드롭다운**(`common/_dropdown.scss`): 관리 메뉴와 나의 메뉴. 면 surface-white-subtler, 테두리 border-gray-light, radius-medium4, 그림자, 위쪽 꼭지, 항목 높이 size-height-7·navigation-depth-medium, 선택 항목은 굵게 text-secondary + action-secondary-selected.
 - **접기/펼치기**(`_disclosure.scss`, 브라우저 `details`): 버튼 body-medium text-bolder + `ico_expand`(펼치면 -90도), 펼친 내용은 surface-gray-subtle 면·radius-xlarge2·padding-card-small(역할별 권한 보기, 제외한 절).
 - **브레드크럼**: 화면 상단을 줄이려고 쓰지 않는다(요구사항 화면·편집기에는 "프로젝트 홈" 링크 `BackLink`).
@@ -52,6 +53,7 @@
 |---|---|
 | 파괴적 동작 버튼(`btn-danger`) | 공식에 없음. element-danger 면 + inverse 글자. |
 | 진도 막대·링, 간트 타임라인, 편집기 목차(side navigation 변형) | 공식 진행 표시·간트 없음. element 색·action-secondary 색 조합. |
+| 한 줄 헤더 | 공식은 주 메뉴가 로고 아래 줄이다. 대메뉴가 둘뿐이라 프로젝트 · 관리 · 선명한 화면 · 사용자를 한 줄에 둔다(사용자 요청). 프로젝트·관리는 공식 대메뉴(글자만)가 아니라 옆 버튼과 같은 `btn-navi`(공식 아이콘)로 맞췄고, 좁으면 넷이 함께 다음 줄로 내려간다. |
 | 헤더 "선명한 화면" 버튼 | 공식 헤더에 화면 모드 버튼은 없다. 공식 `btn-navi` 모양과 공식 아이콘 `ico_view_mode`를 쓰고, 켜짐은 action-secondary-selected 면으로 알린다. |
 | 모달 크기 | 공식은 small 40rem·medium 56rem·large 76rem이다. 표·미리보기가 큰 작업 창은 더 넓게 쓴다(기본 120rem, 창마다 `panelStyle`). |
 | 관리 메뉴의 하위 메뉴 | 공식 주 메뉴의 하위 메뉴는 전체 너비 패널이다. 항목이 둘뿐이라 공식 드롭다운(`krds-drop-wrap`)으로 연다. |

@@ -1,13 +1,24 @@
 import { useState } from "react";
 import type { DocumentVersion } from "../../api/types";
+import { AiFeature, AiProgress } from "../../components/AiFeature";
+import { useAiRequest } from "../../lib/useAi";
 
 // 개정이력과 버전 확정. 확정하면 지금 내용과 문서의 작성자·검토자·승인자 명단이 그 버전에 고정된다.
+interface Summary {
+  model: string;
+  summary: string;
+  baseVersion: string;
+  sections: { chapterNo: string; title: string }[];
+}
+
 export function VersionPanel({
+  documentId,
   versions,
   onConfirm,
   busy,
   canConfirm = true,
 }: {
+  documentId: string;
   versions: DocumentVersion[] | null;
   onConfirm: (changeSummary: string) => void;
   busy: boolean;
@@ -15,6 +26,7 @@ export function VersionPanel({
   canConfirm?: boolean;
 }) {
   const [changeSummary, setChangeSummary] = useState("");
+  const ai = useAiRequest<Summary>();
 
   return (
     <div className="card">
@@ -34,6 +46,33 @@ export function VersionPanel({
         <label htmlFor="version-summary">변경 요약</label>
         <input id="version-summary" className="input" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
       </div>
+
+      {canConfirm && !!versions?.length && (
+        <div className="mt-3">
+          <AiFeature feature="change-summary" label="AI 변경 요약 초안" sends="마지막 확정 버전에서 바뀐 절의 앞뒤 글">
+            <div>
+              <button type="button" className="btn btn-tertiary" disabled={busy || ai.running} onClick={() => void ai.request(`/documents/${documentId}/ai-change-summary`)}>
+                변경 요약 초안 만들기
+              </button>
+            </div>
+            <AiProgress {...ai} />
+            {ai.result && (
+              <div className="ai-draft stack">
+                <span>{ai.result.summary}</span>
+                <span className="hint">
+                  {ai.result.model} · {ai.result.baseVersion}에서 바뀐 절 {ai.result.sections.length}개: {ai.result.sections.slice(0, 12).map((s) => `${s.chapterNo} ${s.title}`).join(", ")}
+                  {ai.result.sections.length > 12 && " 등"}
+                </span>
+                <div>
+                  <button type="button" className="btn btn-secondary" onClick={() => setChangeSummary(ai.result!.summary)}>
+                    변경 요약 칸에 넣기
+                  </button>
+                </div>
+              </div>
+            )}
+          </AiFeature>
+        </div>
+      )}
 
       <button
         className="btn btn-primary mt-3"

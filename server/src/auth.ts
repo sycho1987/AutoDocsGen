@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { pool } from "./db";
 
@@ -24,6 +25,9 @@ export function resolveJwtSecret(env: { JWT_SECRET?: string; NODE_ENV?: string }
 const JWT_SECRET = resolveJwtSecret();
 // 서명 알고리즘을 HS256 하나로 고정한다(검증 때 다른 알고리즘으로 서명한 토큰을 받지 않는다).
 const JWT_ALGORITHM = "HS256" as const;
+
+/** 서버 비밀키에서 용도별 암호화 키(32바이트)를 만든다. JWT_SECRET이 바뀌면 이 키로 암호화한 값은 읽을 수 없다. */
+export const deriveKey = (purpose: string): Buffer => Buffer.from(crypto.hkdfSync("sha256", JWT_SECRET, "autodocsgen", purpose, 32));
 
 export interface AuthUser {
   id: string;

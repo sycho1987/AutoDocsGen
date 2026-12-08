@@ -112,6 +112,18 @@ export async function readTables(file: string): Promise<RhwpTable[]> {
   }));
 }
 
+/** 문서의 본문을 쪽마다 글자로 읽는다(표 안의 글자 포함). */
+export async function readText(file: string): Promise<string[]> {
+  let out: { pages?: { text?: unknown }[] };
+  try {
+    out = JSON.parse(await run(["export-text", file, "--json"]));
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(422, "한글 문서의 본문을 읽을 수 없습니다(도구의 출력이 올바르지 않습니다).");
+  }
+  return (Array.isArray(out?.pages) ? out.pages : []).slice(0, 2000).map((p) => String(p?.text ?? ""));
+}
+
 export interface RhwpDocInfo {
   pages: number | null;
   paragraphs: number | null;

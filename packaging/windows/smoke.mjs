@@ -52,6 +52,7 @@ const json = async (p) => {
 const isZip = (buf) => buf[0] === 0x50 && buf[1] === 0x4b;
 
 try {
+  await check("바로 가기 아이콘(국방과학연구소 엠블럼)이 들어 있다", async () => assert(fs.existsSync(path.join(appDir, "AutoDocsGen.ico")), "AutoDocsGen.ico 없음"));
   await check("SQLite 스키마 자동 보강용 스키마 파일이 들어 있다", async () => assert(fs.existsSync(path.join(appDir, "db", "schema.sqlite.sql")), "db/schema.sqlite.sql 없음"));
   await check("운영 모드로 뜨고 설치마다 다른 JWT 비밀키를 쓴다", async () => assert(cfgOf().jwtSecret.length >= 64, "비밀키가 없음"));
   await check("서버는 이 PC(127.0.0.1)에서만 받는다", async () => {
@@ -106,6 +107,7 @@ try {
         assert(r.ok, `${r.status} ${body.detail ?? ""}`);
         assert(body.tablesScanned > 0, "표를 읽지 못함");
       });
+    let pdf = null;
     await check("PDF 내보내기(Edge/Chrome 사용)", async () => {
       const job = await (await fetch(`${base}/api/v1/documents/${sdd.id}/exports`, { method: "POST", headers: H })).json();
       let st = job;
@@ -114,8 +116,18 @@ try {
         st = await json(`/exports/${job.id}`);
       }
       assert(st.status === "DONE", `상태 ${st.status} ${st.error ?? ""}`);
-      const pdf = Buffer.from(await (await get(st.downloadUrl)).arrayBuffer());
+      pdf = Buffer.from(await (await get(st.downloadUrl)).arrayBuffer());
       assert(pdf.subarray(0, 4).toString() === "%PDF", "PDF가 아님");
+    });
+    // 원문 읽기(요구사항 뽑기의 입력): PDF는 server/scripts/pdf_text.mjs를 따로 실행해 읽는다 — 설치 폴더에 그 스크립트가 있어야 한다.
+    await check("원문 읽기(PDF → 문장 목록)", async () => {
+      assert(pdf, "내보낸 PDF가 없음");
+      const fd = new FormData();
+      fd.append("file", new Blob([pdf]), "SDD.pdf");
+      const r = await fetch(`${base}/api/v1/projects/${demo.id}/source-text`, { method: "POST", headers: H, body: fd });
+      const body = await r.json().catch(() => ({}));
+      assert(r.ok, `${r.status} ${body.detail ?? ""}`);
+      assert(body.format === "pdf" && body.lines?.length > 0, "문장을 읽지 못함");
     });
     const diagrams = await json(`/projects/${demo.id}/diagrams`);
     const auto = diagrams.find((d) => d.status === "AUTO");

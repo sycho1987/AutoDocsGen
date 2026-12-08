@@ -12,6 +12,8 @@
 #define AppName "AutoDocsGen"
 #define NodeExe "{app}\node\node.exe"
 #define Launcher "{app}\launcher\launcher.js"
+; 아이콘: 국방과학연구소 엠블럼(packaging/windows/make_icon.py가 만든 assets/AutoDocsGen.ico, build.mjs가 스테이징 맨 위에 둔다)
+#define AppIcon "{app}\AutoDocsGen.ico"
 
 [Setup]
 ; AppId는 바꾸지 않는다(업데이트·제거가 같은 프로그램으로 인식하는 기준).
@@ -32,7 +34,8 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
-UninstallDisplayIcon={#NodeExe}
+SetupIconFile={#StageDir}\AutoDocsGen.ico
+UninstallDisplayIcon={#AppIcon}
 ; 실행 중인 서버는 [Code]에서 런처로 끈다.
 CloseApplications=no
 
@@ -56,12 +59,12 @@ Type: filesandordirs; Name: "{app}\web"
 Type: filesandordirs; Name: "{app}\demo"
 
 [Icons]
-Name: "{group}\AutoDocsGen 시작"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" start"; WorkingDir: "{app}"; Flags: runminimized; Comment: "서버를 띄우고 브라우저를 엽니다"
-Name: "{group}\AutoDocsGen 종료"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" stop"; WorkingDir: "{app}"; Flags: runminimized
-Name: "{group}\데모 데이터로 되돌리기"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" reset-demo"; WorkingDir: "{app}"; Comment: "지금 데이터를 backup 폴더로 옮기고 설치 때의 데모 데이터로 되돌립니다"
+Name: "{group}\AutoDocsGen 시작"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" start"; WorkingDir: "{app}"; IconFilename: "{#AppIcon}"; Flags: runminimized; Comment: "서버를 띄우고 브라우저를 엽니다"
+Name: "{group}\AutoDocsGen 종료"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" stop"; WorkingDir: "{app}"; IconFilename: "{#AppIcon}"; Flags: runminimized
+Name: "{group}\데모 데이터로 되돌리기"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" reset-demo"; WorkingDir: "{app}"; IconFilename: "{#AppIcon}"; Comment: "지금 데이터를 backup 폴더로 옮기고 설치 때의 데모 데이터로 되돌립니다"
 Name: "{group}\데이터 폴더 열기"; Filename: "{localappdata}\{#AppName}"
 Name: "{group}\AutoDocsGen 제거"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\AutoDocsGen"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" start"; WorkingDir: "{app}"; Flags: runminimized; Tasks: desktopicon
+Name: "{userdesktop}\AutoDocsGen"; Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" start"; WorkingDir: "{app}"; IconFilename: "{#AppIcon}"; Flags: runminimized; Tasks: desktopicon
 
 [Run]
 Filename: "{#NodeExe}"; Parameters: """{#Launcher}"" start"; WorkingDir: "{app}"; Description: "AutoDocsGen 실행(처음 로그인: dev@autodocsgen.local / dev1234 — 로그인 후 비밀번호를 바꾸세요)"; Flags: postinstall nowait skipifsilent runminimized

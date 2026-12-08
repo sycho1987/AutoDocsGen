@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { downloadFile } from "../../../api/client";
 import type { ContentBlock } from "../../../api/types";
 import { FileUploadButton } from "../../../components/FileUploadButton";
+import { useParams } from "react-router-dom";
+import { isFunctionTable, mergeFunctionRows } from "../../../lib/functionTable";
+import { CaptionAi } from "./CaptionAi";
 import { CaptionRow } from "./CaptionRow";
+import { CodeFunctions } from "./CodeFunctions";
 import { sourceOf } from "./generatorSource";
 import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
@@ -27,6 +31,7 @@ export function TableBlockBody({
     caption?: string;
     generator?: { kind: string };
   };
+  const { projectId } = useParams();
   const [caption, setCaption] = useState(payload.caption ?? "");
   const [tableColumns, setTableColumns] = useState<string[]>(payload.columns ?? []);
   const [tableRows, setTableRows] = useState<string[][]>(payload.rows ?? []);
@@ -149,6 +154,15 @@ export function TableBlockBody({
           </button>
         )}
       </div>
+      {projectId && isFunctionTable(tableColumns) && (
+        <CodeFunctions
+          projectId={projectId}
+          onInsert={(found) => {
+            setTableRows((prev) => mergeFunctionRows(prev, found));
+            setTableDirty(true);
+          }}
+        />
+      )}
       <CaptionRow
         placeholder="표 캡션 (예: 소프트웨어 형상항목 목록)"
         caption={caption}
@@ -157,6 +171,7 @@ export function TableBlockBody({
         onSave={onSaveCaption}
       />
       <span className="hint">캡션은 "표 N. ○○○" 형태로 표 위에 자동 번호와 함께 표시됩니다.</span>
+      <CaptionAi blockId={block.id} content={{ columns: tableColumns, rows: tableRows.slice(0, 15) }} disabled={busy || tableRows.length === 0} onPick={setCaption} />
       <div className="file-upload-row">
         <button
           type="button"

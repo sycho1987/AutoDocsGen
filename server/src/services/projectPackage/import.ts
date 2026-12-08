@@ -12,6 +12,7 @@ import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } fr
 import { lineageOf } from "./export";
 import { isControlLevel, isProgramType } from "../programType";
 import { asManualVersion } from "../manualVersions";
+import { titleMustMatch } from "../templateUpgrade";
 import { IGNORE_DIFF, LIMITS, PROJECT_COLS, PROJECT_FIXED_COLS, RefType, Row, Spec, SPECS } from "./spec";
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
@@ -51,7 +52,7 @@ class Importer {
   private readonly textMap = new Map<string, string>();
   private readonly orgMap = new Map<string, string | null>();
   private readonly docType = new Map<string, string>(); // 문서 출처 id → 문서 종류 코드
-  private readonly templateCache = new Map<string, string | null>();
+  private readonly templateCache = new Map<string, { id: string; title: string; strict: boolean } | null>();
   private readonly sectionLabel = new Map<string, string>();
   private renamedIds = 0;
 
@@ -232,21 +233,23 @@ class Importer {
     return out;
   }
 
-  private async templateId(docGid: unknown, chapterNo: unknown): Promise<string | null> {
+  private async templateId(docGid: unknown, chapterNo: unknown, title: unknown): Promise<string | null> {
     const code = this.docType.get(String(docGid));
     if (!code || chapterNo == null) return null;
     const key = `${code}:${String(chapterNo)}`;
     if (!this.templateCache.has(key)) {
       const row = (
-        await this.q(`SELECT id FROM section_templates WHERE document_type_code = $1 AND chapter_no = $2 AND manual_version = (SELECT manual_version FROM projects WHERE id = $3)`, [
+        await this.q(`SELECT id, title, manual_version FROM section_templates WHERE document_type_code = $1 AND chapter_no = $2 AND manual_version = (SELECT manual_version FROM projects WHERE id = $3)`, [
           code,
           String(chapterNo),
           this.projectId,
         ])
       )[0];
-      this.templateCache.set(key, row ? String(row.id) : null);
+      this.templateCache.set(key, row ? { id: String(row.id), title: String(row.title), strict: titleMustMatch(String(row.manual_version), code) } : null);
     }
-    return this.templateCache.get(key) ?? null;
+    const t = this.templateCache.get(key);
+    // 목차를 고친 문서는 고치기 전 목차로 만든 파일일 수 있어 제목까지 같을 때만 잇는다(services/templateUpgrade.ts)
+    return t && (!t.strict || t.title === String(title)) ? t.id : null;
   }
 
   private decide(spec: Spec, local: Row, row: Row): "incoming" | "local" {
@@ -397,7 +400,7 @@ class Importer {
     }
     if (spec.extra && "template_chapter_no" in row) {
       const docCol = spec.table === "document_sections" || spec.table === "section_tailoring_records" ? "project_document_id" : null;
-      const tpl = docCol ? await this.templateId(row[docCol], row.template_chapter_no) : null;
+      const tpl = docCol ? await this.templateId(row[docCol], row.template_chapter_no, row.title) : null;
       if (tpl) {
         cols.push("template_section_id");
         params.push(tpl);

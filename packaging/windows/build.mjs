@@ -125,9 +125,14 @@ function stageFiles() {
   fs.mkdirSync(path.join(stageDir, "db"), { recursive: true });
   fs.copyFileSync(path.join(root, "db", "schema.sqlite.sql"), path.join(stageDir, "db", "schema.sqlite.sql"));
   for (const f of ["package.json", "package-lock.json"]) fs.copyFileSync(path.join(serverDir, f), path.join(s, f));
+  // 서버가 따로 실행하는 스크립트(services/sourceText.ts: server/dist 기준 ../../scripts/pdf_text.mjs — 원문 PDF 읽기)
+  fs.mkdirSync(path.join(s, "scripts"), { recursive: true });
+  for (const f of ["pdf_text.mjs"]) fs.copyFileSync(path.join(serverDir, "scripts", f), path.join(s, "scripts", f));
   run(npm, ["ci", "--omit=dev", "--no-audit", "--no-fund"], { cwd: s });
   copyDir(path.join(webDir, "dist"), path.join(stageDir, "web", "dist"));
   copyDir(path.join(here, "launcher"), path.join(stageDir, "launcher"));
+  // 바로 가기·설치 파일·제거 목록의 아이콘(국방과학연구소 엠블럼, make_icon.py로 만든다)
+  fs.copyFileSync(path.join(here, "assets", "AutoDocsGen.ico"), path.join(stageDir, "AutoDocsGen.ico"));
   fs.writeFileSync(path.join(stageDir, "VERSION"), `${appVersion()}\n`);
 }
 

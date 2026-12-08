@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { AiDiagramDraft, AiDraftMeta, ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../../api/types";
+import { AiFeature, AiProgress } from "../../../components/AiFeature";
 import { MermaidDiagram } from "../../../components/MermaidDiagram";
+import { CaptionAi } from "./CaptionAi";
 import { sourceOf } from "./generatorSource";
 import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
@@ -37,7 +39,7 @@ export function DiagramBlockBody({
   const [source, setSource] = useState(saved.mermaidSource ?? "");
   const [caption, setCaption] = useState(saved.caption ?? "");
   const draft = useDebounced(source, 500);
-  // 로컬 LLM이 만든 초안이면 출처와 사람의 확인 여부를 함께 저장한다.
+  // LLM이 만든 초안이면 출처와 사람의 확인 여부를 함께 저장한다.
   const [ai, setAi] = useState<AiDraftMeta | undefined>(saved.ai);
   const [generating, setGenerating] = useState(false);
   const [aiNote, setAiNote] = useState("");
@@ -118,16 +120,15 @@ export function DiagramBlockBody({
         <button className="btn btn-tertiary" disabled={busy || generating} onClick={makeSkeleton}>
           시작 코드 생성
         </button>
-        <button
-          className="btn btn-primary"
-          disabled={busy || generating || prompt.trim().length < 5}
-          title="이 컴퓨터의 로컬 LLM이 설명으로 도식 초안을 만듭니다(외부로 전송하지 않음)"
-          onClick={generate}
-        >
-          {generating ? "AI가 만드는 중…" : "AI 초안 생성"}
-        </button>
       </div>
-      {generating && <span className="hint" role="status">로컬 LLM이 도식을 만들고 있습니다. 모델에 따라 수십 초에서 몇 분 걸립니다.</span>}
+      <AiFeature feature="diagram" label="AI 도식 초안" sends="위에 쓴 설명과 프로젝트의 구성 이름">
+        <div>
+          <button type="button" className="btn btn-tertiary" disabled={busy || generating || prompt.trim().length < 5} onClick={generate}>
+            {generating ? "AI가 만드는 중…" : "AI 초안 생성"}
+          </button>
+        </div>
+        <AiProgress running={generating} error={null} />
+      </AiFeature>
       {ai && (
         <div className="ai-draft stack" role="status">
           <div className="row gap-1">
@@ -190,8 +191,9 @@ export function DiagramBlockBody({
           도식 저장
         </button>
       </div>
+      <CaptionAi blockId={block.id} content={{ source }} disabled={busy || !source.trim()} onPick={setCaption} />
       <span className="hint">코드(Mermaid)가 낯설면 오른쪽 아래 <strong>도움말</strong>의 "도식 만들기"를 보세요(유형별 예시는 사용자 매뉴얼 부록 D).</span>
-      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. "AI 초안 생성"은 이 컴퓨터의 로컬 LLM이 설명으로 도식 구조를 만들고 서버가 검증해 코드로 바꿉니다. 초안은 반드시 직접 확인하세요.</span>
+      <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. "AI 초안 생성"은 LLM이 설명으로 도식 구조를 만들고 서버가 검증해 코드로 바꿉니다. 초안은 반드시 직접 확인하세요.</span>
     </div>
   );
 }

@@ -2,7 +2,8 @@ import http from "http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHROME_PATH } from "../src/services/chrome";
 import { closeDiagramRenderer } from "../src/services/diagramRender";
-import { ChatFn, DiagramLlmError, generateDiagramDraft, llmConfig, MAX_ATTEMPTS } from "../src/services/diagramLlm";
+import { DiagramLlmError, generateDiagramDraft, MAX_ATTEMPTS } from "../src/services/diagramLlm";
+import { ChatFn, llmConfig } from "../src/services/llmClient";
 import { SPEC_SCHEMAS, specToMermaid, SpecType } from "../src/services/diagramSpec";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
 

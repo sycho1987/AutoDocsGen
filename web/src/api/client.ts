@@ -46,13 +46,14 @@ async function readJson<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, isForm = false): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, isForm = false, signal?: AbortSignal): Promise<T> {
   const headers = authHeaders();
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
     body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
   if (res.status === 204) return undefined as T;
   return readJson<T>(res);
@@ -78,7 +79,7 @@ export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   getText: (path: string) => requestText(path),
   getWithTotal,
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>("POST", path, body, body instanceof FormData, signal),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),

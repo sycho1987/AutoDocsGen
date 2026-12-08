@@ -316,7 +316,35 @@ export interface AiDraftMeta {
   reviewed: boolean;
 }
 
-/** 로컬 LLM이 만든 도식 초안(저장 전) */
+/** LLM 연결 설정(관리자). API 키는 저장 여부만 온다 */
+export interface LlmSettings {
+  /** AI 기능(모두 선택 기능)을 보일지 */
+  aiEnabled: boolean;
+  configured: boolean;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  allowRemote: boolean;
+  updatedAt: string | null;
+  /** 설정하지 않았을 때 쓰는 로컬 Ollama */
+  fallback: { baseUrl: string; model: string } | null;
+}
+
+/** 지금 쓰는 LLM. remoteHost가 있으면 내용이 그 서버로 전송된다 */
+/** 사용자가 기능마다 켜고 끄는 AI 기능(서버 services/aiFeatures.ts) */
+export type AiFeatureId = "diagram" | "section-draft" | "section-check" | "requirement-quality" | "requirement-trace" | "change-impact" | "change-summary" | "review-questions" | "consistency"
+  | "test-draft" | "requirement-extract" | "requirement-derive" | "hwp-headers" | "function-desc" | "ask-docs" | "caption-draft" | "reason-draft" | "glossary-draft";
+
+export interface LlmStatus {
+  /** 내가 켠 기능 */
+  features: AiFeatureId[];
+  /** 거짓이면 AI 버튼을 보이지 않는다(관리자가 껐거나 설정을 쓸 수 없음) */
+  enabled: boolean;
+  model: string | null;
+  remoteHost: string | null;
+}
+
+/** LLM이 만든 도식 초안(저장 전) */
 export interface AiDiagramDraft {
   diagramType: string;
   mermaidSource: string;
@@ -337,7 +365,7 @@ export interface DiagramPayload {
   caption?: string;
   svg?: string;
   renderer?: string;
-  /** 로컬 LLM이 만든 초안이면 출처와 사람 확인 여부(확인 전에는 작성 규칙 점검이 경고한다) */
+  /** LLM이 만든 초안이면 출처와 사람 확인 여부(확인 전에는 작성 규칙 점검이 경고한다) */
   ai?: AiDraftMeta;
   /** 있으면 CSCI/CSC/CSU 구성에서 자동 생성된 도식(구성이 바뀌면 자동 갱신). 사용자가 코드를 고쳐 저장하면 사라진다. */
   generator?: { kind: string; scope?: string; nodeCount?: number; detail?: "full" | "csc"; sourceChapterNo?: string };

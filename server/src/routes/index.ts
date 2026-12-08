@@ -1,3 +1,4 @@
+import { aiRouter } from "./ai";
 import { Router } from "express";
 import { artifactsRouter } from "./artifacts";
 import { assetsRouter } from "./assets";
@@ -12,6 +13,7 @@ import { documentsRouter } from "./documents";
 import { exportRouter } from "./exportRoutes";
 import { hwpImportRouter } from "./hwpImport";
 import { identifiersRouter } from "./identifiers";
+import { llmSettingsRouter, llmStatusRouter } from "./llmSettings";
 import { membersRouter } from "./members";
 import { progressRouter } from "./progress";
 import { milestonesRouter } from "./milestones";
@@ -23,6 +25,7 @@ import { scheduleRouter } from "./schedule";
 import { searchRouter } from "./search";
 import { requirementExcelRouter } from "./requirementExcel";
 import { requirementHarvestRouter } from "./requirementHarvest";
+import { sourceTextRouter } from "./sourceText";
 import { traceabilityRouter } from "./traceability";
 import { useCasesRouter } from "./useCases";
 import { traceabilityItemsRouter } from "./traceabilityItems";
@@ -48,6 +51,8 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: traceabilityRouter },
   { prefix: "", router: requirementExcelRouter },
   { prefix: "", router: requirementHarvestRouter },
+  { prefix: "", router: aiRouter },
+  { prefix: "", router: sourceTextRouter },
   { prefix: "", router: useCasesRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: milestonesRouter },
@@ -62,4 +67,6 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: projectPackagesRouter },
   { prefix: "/users", router: usersRouter },
   { prefix: "/audit-logs", router: auditRouter },
+  { prefix: "/llm-settings", router: llmSettingsRouter },
+  { prefix: "/llm-status", router: llmStatusRouter },
 ];
