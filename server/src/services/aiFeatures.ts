@@ -11,6 +11,15 @@ export const AI_FEATURES = [
   "change-summary", // 제개정 변경 요약 초안
   "review-questions", // 검토회의 예상 질문·요약
   "consistency", // 문서 간 모순 찾기
+  "test-draft", // 시험 명세 초안
+  "requirement-extract", // 원문에서 요구사항 뽑기
+  "requirement-derive", // 체계 요구사항에서 SW 요구사항 도출
+  "hwp-headers", // 한글 가져오기: 모르는 표의 머리글 맞추기
+  "function-desc", // 소스 코드의 함수·변수 설명
+  "ask-docs", // 문서에 묻기
+  "caption-draft", // 표·도식 캡션
+  "reason-draft", // 제외·해당없음 사유
+  "glossary-draft", // 용어 설명
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 

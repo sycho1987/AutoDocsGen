@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import { type RequirementItem, type RequirementMeta, requirementName, type UseCase } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
+import { RequirementDeriveAi } from "./RequirementDeriveAi";
 import { RequirementAiPanel } from "./RequirementAiPanel";
 import { sectionLabel } from "./sectionLabel";
 import { useUnits } from "./useUnits";
@@ -138,6 +139,7 @@ export function RequirementSpecDialog({ projectId, item, requirements, useCases,
             addTest: (id) => setTestIds((p) => [...new Set([...p, id])]),
           }}
         />
+        {!item.deviceId && <RequirementDeriveAi projectId={projectId} requirementId={item.id} title={form.title} description={form.description} busy={busy} run={run} />}
         {testIds.length > 0 && <p className="hint">저장하면 시험 {testIds.join(", ")}에 추적 연결이 만들어집니다.</p>}
         <section className="stack" aria-labelledby="req-spec-verify-title">
           <h3 id="req-spec-verify-title">검증 방법</h3>

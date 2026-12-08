@@ -306,6 +306,42 @@ console.log("shot 48-section-ai");
 await sectionAi.getByRole("button", { name: "버리기" }).click();
 await page.unroute("**/ai-draft");
 await aiFeature("section-draft", false);
+// 원문에서 요구사항 뽑기(정해 둔 예시 답, 추가하지 않는다)
+await aiFeature("requirement-extract", true);
+const extracted = (n, title, text, category, subcategory) => ({ lines: [n], title, text, category, subcategory, existing: null });
+await page.route("**/ai-extract-requirements", (r) =>
+  r.fulfill({
+    json: {
+      model: "예시 모델",
+      items: [
+        extracted(1, "해상 표적 탐지", "체계는 해상 표적을 탐지하여야 한다.", "SFR", "FUNCTION"),
+        extracted(2, "표적 표시 시간", "탐지한 표적은 2초 이내에 운용자 화면에 표시하여야 한다.", "SQR", "QUALITY"),
+        extracted(5, "운용자 인증", "운용자는 계정과 암호로 인증하여야 한다.", "SSR", "SECURITY"),
+      ],
+    },
+  })
+);
+await page.goto(`${BASE}/projects/${P}/requirements?tab=system`);
+await page.getByRole("button", { name: "제안요청서·체계 규격에서 뽑기" }).click();
+const extractDialog = page.getByRole("dialog", { name: "원문에서 요구사항 뽑기" });
+await extractDialog.getByLabel("또는 글 붙여넣기").fill("2.1 탐지\n체계는 해상 표적을 탐지하여야 한다.\n탐지한 표적은 2초 이내에 운용자 화면에 표시하여야 한다.\n경보 이력은 1년간 보관할 것.\n3. 보안\n운용자는 계정과 암호로 인증하여야 한다.");
+await extractDialog.getByRole("button", { name: "붙여넣은 글 읽기" }).click();
+await extractDialog.getByLabel("출처(문서 이름)").fill("제안요청서");
+await extractDialog.getByRole("button", { name: "요구사항 뽑기", exact: true }).click();
+await extractDialog.getByLabel("2번째 문장의 요구사항 제목").waitFor();
+await extractDialog.screenshot({ path: path.join(outDir, "49-extract-requirements.png") });
+console.log("shot 49-extract-requirements");
+await page.unroute("**/ai-extract-requirements");
+await aiFeature("requirement-extract", false);
+// SDD 함수설명: 소스 코드에서 채우기(표에 넣지 않는다)
+page.once("dialog", (d) => d.accept());
+await page.goto(`${BASE}/projects/${P}/documents/${sddId}?section=${sddSections.find((s) => s.title === "함수설명").id}`);
+await page.getByRole("button", { name: /편집|수정/ }).filter({ hasNotText: "목차" }).last().click();
+const codeRegion = page.getByRole("region", { name: "소스 코드에서 채우기" });
+await codeRegion.locator("input[type=file]").setInputFiles([{ name: "track_fusion.cpp", mimeType: "text/plain", buffer: Buffer.from("// 레이다와 열상 장비의 표적 보고를 하나의 궤적으로 합친다.\nint FuseTracks(const Track* radar, const Track* thermal, Track* out) { return 0; }\n// 오래 갱신되지 않은 궤적을 지운다.\nvoid RemoveOldTracks(double now) {}\nbool IsSameTarget(const Track& a, const Track& b) { return false; }\n") }]);
+await codeRegion.getByLabel("FuseTracks() 기능").waitFor();
+await codeRegion.screenshot({ path: path.join(outDir, "50-code-functions.png") });
+console.log("shot 50-code-functions");
 // 일정 탭: 일정 아래 검토회의 준비도, 다음 회의(CDR)를 펼쳐 확인 항목과 발표자료 초안
 await page.goto(`${BASE}/projects/${P}?tab=schedule`);
 const readinessCard = page.locator("section", { has: page.getByRole("heading", { name: "검토회의 준비도" }) });

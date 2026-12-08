@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import type { Device, HwpImportPlan } from "../../api/types";
 import { EditCard } from "../../components/EditCard";
 import { FileUploadButton } from "../../components/FileUploadButton";
+import { type HeaderMap, HwpHeadersAi } from "./HwpHeadersAi";
 
 const STATUS_LABEL = { new: "추가", exists: "이미 있음", conflict: "다른 프로젝트가 사용 중" } as const;
 
@@ -15,6 +16,7 @@ export function HwpImportCard({ projectId, devices, canEdit, onImported, onError
   const [file, setFile] = useState<File | null>(null);
   const [deviceId, setDeviceId] = useState("");
   const [plan, setPlan] = useState<HwpImportPlan | null>(null);
+  const [maps, setMaps] = useState<HeaderMap[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
@@ -28,18 +30,19 @@ export function HwpImportCard({ projectId, devices, canEdit, onImported, onError
       .catch(() => setAvailable(false));
   }, [projectId]);
 
-  function form(f: File): FormData {
+  function form(f: File, mappings = maps): FormData {
     const fd = new FormData();
     fd.append("file", f);
     if (deviceId) fd.append("deviceId", deviceId);
+    if (mappings.length) fd.append("mappings", JSON.stringify(mappings));
     return fd;
   }
 
-  async function preview(f: File = file!, device = deviceId) {
+  async function preview(f: File = file!, device = deviceId, mappings = maps) {
     setBusy(true);
     setResult(null);
     try {
-      const fd = form(f);
+      const fd = form(f, mappings);
       if (device !== deviceId) fd.set("deviceId", device);
       setPlan(await api.postForm<HwpImportPlan>(`/projects/${projectId}/hwp-import/preview`, fd));
     } catch (err) {
@@ -90,7 +93,8 @@ export function HwpImportCard({ projectId, devices, canEdit, onImported, onError
             setFile(f);
             setPlan(null);
             setResult(null);
-            void preview(f);
+            setMaps([]);
+            void preview(f, deviceId, []);
           }}
         />
         <div className="field">
@@ -132,6 +136,19 @@ export function HwpImportCard({ projectId, devices, canEdit, onImported, onError
                 <li key={w}>{w}</li>
               ))}
             </ul>
+          )}
+          {file && canEdit && (
+            <HwpHeadersAi
+              key={`${file.name}-${file.lastModified}`}
+              projectId={projectId}
+              file={file}
+              chosen={maps}
+              busy={busy}
+              onChange={(next) => {
+                if (next.length || maps.length) void preview(file, deviceId, next);
+                setMaps(next);
+              }}
+            />
           )}
           {plan.units.length > 0 && (
             <div className="table-wrap">

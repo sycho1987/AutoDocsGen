@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AiFeature } from "../components/AiFeature";
+import { ExtractDialog } from "./traceability/ExtractDialog";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { RequirementItem, TestCase } from "../api/traceability-types";
@@ -56,6 +58,7 @@ export function RequirementsPage() {
   const data = useRequirementsData(projectId, { deviceId: traceDevice, gapOnly });
   const { requirements, tests, links, devices, readiness, meta } = data;
   const [specId, setSpecId] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
   const [testSpecId, setTestSpecId] = useState<string | null>(null);
   // 저장이 실패하면 표의 칸이 고른 값(저장되지 않은 값)을 그대로 보이지 않도록, 단계 표를 서버 값으로 다시 그린다.
   const [failures, setFailures] = useState(0);
@@ -135,6 +138,15 @@ export function RequirementsPage() {
                   {tab !== "system" && <DeviceFilter devices={devices} value={stageDevice} onChange={setStageDevice} />}
                 </div>
                 {tab === "system" && <SystemTab {...common} reqs={system} all={requirements} create={create} />}
+                {tab === "system" && canEdit && (
+                  <AiFeature feature="requirement-extract" label="AI 원문에서 요구사항 뽑기" sends="올리거나 붙여넣은 원문의 문장">
+                    <div>
+                      <button type="button" className="btn btn-tertiary" onClick={() => setExtracting(true)}>
+                        제안요청서·체계 규격에서 뽑기
+                      </button>
+                    </div>
+                  </AiFeature>
+                )}
                 {tab === "software" && <SoftwareTab key={devices.length} {...common} reqs={software} system={system} devices={devices} create={create} />}
                 {tab === "design" && <DesignTab {...common} reqs={software} units={data.units} />}
                 {tab === "test" && <TestTab {...common} reqs={software} tests={tests} links={links} addTest={addTest} openTest={setTestSpecId} manualVersion={manualVersion} />}
@@ -180,6 +192,7 @@ export function RequirementsPage() {
         </div>
       </Tabs>
 
+      {extracting && <ExtractDialog projectId={projectId} meta={meta} onClose={() => setExtracting(false)} onChanged={data.reload} />}
       {specOf && <RequirementSpecDialog key={specOf.id} projectId={projectId} item={specOf} requirements={requirements} useCases={data.useCases} meta={meta} busy={busy} run={run} onClose={() => setSpecId(null)} />}
       {testSpecOf && <TestSpecDialog key={testSpecOf.id} projectId={projectId} manualVersion={manualVersion} item={testSpecOf} meta={meta} requirements={requirements} links={links} busy={busy} run={run} onClose={() => setTestSpecId(null)} />}
     </div>

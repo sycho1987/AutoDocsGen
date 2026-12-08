@@ -3,6 +3,7 @@ import { api, downloadFile } from "../../api/client";
 import type { ContentBlock } from "../../api/types";
 import { EditFooter } from "../../components/EditCard";
 import { FileUploadButton } from "../../components/FileUploadButton";
+import { GlossaryAi } from "./GlossaryAi";
 import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
 interface TablePayload {
@@ -11,6 +12,7 @@ interface TablePayload {
 }
 
 export function GlossaryEditor({
+  projectId,
   block,
   busy,
   setBusy,
@@ -20,6 +22,7 @@ export function GlossaryEditor({
   editing,
   onClose,
 }: {
+  projectId: string;
   editing: boolean;
   onClose: () => void;
   block: ContentBlock | null;
@@ -41,6 +44,9 @@ export function GlossaryEditor({
     setDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [block?.latestRevision?.id]);
+
+  const named = columns.findIndex((c, i) => i > 0 && /설명|의미|뜻|정의|내용/.test(c));
+  const descriptionAt = named > 0 ? named : 1;
 
   function updateCell(rowIndex: number, colIndex: number, value: string) {
     setRows((prev) => prev.map((row, i) => (i === rowIndex ? row.map((c, j) => (j === colIndex ? value : c)) : row)));
@@ -179,6 +185,16 @@ export function GlossaryEditor({
         </div>
       </div>
       <span className="hint">샘플 엑셀을 다운로드해 작업한 뒤 업로드하세요. 첫 행을 컬럼명으로 사용하며, 기존 표 전체를 대체합니다. 엑셀 업로드는 바로 저장됩니다.</span>
+      {columns.length > 1 && (
+        <GlossaryAi
+          projectId={projectId}
+          empty={[...new Set(rows.filter((r) => r[0]?.trim() && r[0].trim().length <= 100 && !r[descriptionAt]?.trim()).map((r) => r[0].trim()))]}
+          onFill={(found) => {
+            setRows((prev) => prev.map((r) => (found.has(r[0]?.trim()) && !r[descriptionAt]?.trim() ? columns.map((_, j) => (j === descriptionAt ? found.get(r[0].trim())! : r[j] ?? "")) : r)));
+            setDirty(true);
+          }}
+        />
+      )}
       <EditFooter busy={busy} saveDisabled={!dirty} onSave={save} onCancel={cancel} />
     </div>
   );

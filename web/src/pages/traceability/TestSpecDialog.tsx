@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import { type RequirementItem, type RequirementMeta, requirementName, type SpecStep, type StepResult, stepNumbers, type TestCase, type TraceLink } from "../../api/traceability-types";
 import { Modal } from "../../components/Modal";
+import { TestDraftAi } from "./TestDraftAi";
 
 // 시험 케이스 한 건의 시험 명세(STD 7장의 아홉 단락). 표의 행(구분)은 양식에 정해져 있어 값만 채운다.
 // 저장하면 STD 4.2 시험 목록, 7.n 절, 9장 추적성 표에 반영된다.
@@ -178,6 +179,34 @@ export function TestSpecDialog({ projectId, manualVersion, item, meta, requireme
           </div>
           <span className="hint">연결을 고치거나 끊는 것은 추적 연결 창에서 합니다.</span>
         </section>
+
+        <TestDraftAi
+          projectId={projectId}
+          testId={item.id}
+          description={form.description}
+          purpose={form.purpose}
+          linked={linked.length}
+          hasSteps={spec.steps.some((s) => s.procedure.trim() || s.expected.trim())}
+          onFill={(d) => {
+            if (!form.purpose.trim()) set({ purpose: d.purpose });
+            setSpec((s) => {
+              const pairs = (key: "preconditions" | "inputs") =>
+                s[key].map((p, i) => {
+                  const v = d[key].find((x) => x.row === i);
+                  return v && !p.condition.trim() && !p.content.trim() ? { condition: v.condition, content: v.content } : p;
+                });
+              const cells = (key: "expected" | "criteria") => s[key].map((c, i) => (c.trim() ? c : d[key].find((x) => x.row === i)?.content ?? c));
+              return {
+                ...s,
+                preconditions: pairs("preconditions"),
+                inputs: pairs("inputs"),
+                expected: cells("expected"),
+                criteria: cells("criteria"),
+                steps: s.steps.some((x) => x.procedure.trim() || x.expected.trim()) ? s.steps : d.steps.map((x) => ({ ...EMPTY_STEP, ...x })),
+              };
+            });
+          }}
+        />
 
         {rows && pairTable("선행 조건", "preconditions", rows.preconditions)}
         {rows && pairTable("시험 입력자료", "inputs", rows.inputs)}

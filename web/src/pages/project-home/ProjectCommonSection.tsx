@@ -101,6 +101,7 @@ export function ProjectCommonSection({
         onEdit={() => setEditingGlossary(true)}
       >
         <GlossaryEditor
+          projectId={projectId}
           block={glossaryBlock}
           busy={busy}
           setBusy={setBusy}

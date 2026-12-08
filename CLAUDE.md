@@ -209,6 +209,7 @@
   **기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다**(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
 - 요구사항 AI 검토: 명세 창의 `pages/traceability/RequirementAiPanel.tsx`, `POST /projects/:id/requirements/:id/ai-review`, 규칙 `services/requirementAi.ts`(후보 밖의 것·원문에 없는 인용·새 수치를 거른다). 품질은 `scripts/eval_requirement_ai.ts`로 잰다.
 - 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`, 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
+- 작성 도우미(시험 명세 초안·원문에서 요구사항 뽑기·SW 요구사항 도출·함수 설명·머리글 맞추기·문서에 묻기·캡션·사유·용어): `services/authoringAi.ts`. 원문(한글·PDF·붙여넣기)과 소스 코드는 AI 없이 `services/sourceText.ts`·`codeFunctions.ts`가 읽고 저장하지 않는다(`routes/sourceText.ts`).
 - LLM 호출은 `llmClient.ts`의 `queueLlm`으로 한 번에 하나씩 한다.
 
 ## 도식 이미지 내보내기

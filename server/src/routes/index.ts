@@ -25,6 +25,7 @@ import { scheduleRouter } from "./schedule";
 import { searchRouter } from "./search";
 import { requirementExcelRouter } from "./requirementExcel";
 import { requirementHarvestRouter } from "./requirementHarvest";
+import { sourceTextRouter } from "./sourceText";
 import { traceabilityRouter } from "./traceability";
 import { useCasesRouter } from "./useCases";
 import { traceabilityItemsRouter } from "./traceabilityItems";
@@ -51,6 +52,7 @@ export const API_ROUTERS: readonly { prefix: string; router: Router }[] = [
   { prefix: "", router: requirementExcelRouter },
   { prefix: "", router: requirementHarvestRouter },
   { prefix: "", router: aiRouter },
+  { prefix: "", router: sourceTextRouter },
   { prefix: "", router: useCasesRouter },
   { prefix: "", router: progressRouter },
   { prefix: "", router: milestonesRouter },

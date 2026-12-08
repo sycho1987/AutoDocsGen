@@ -79,7 +79,7 @@ export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   getText: (path: string) => requestText(path),
   getWithTotal,
-  post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>("POST", path, body, false, signal),
+  post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>("POST", path, body, body instanceof FormData, signal),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),

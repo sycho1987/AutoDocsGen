@@ -13,6 +13,9 @@ import { loadMilestoneReadiness, MilestoneCode } from "./milestoneReadiness";
 type Payload = Record<string, unknown>;
 export interface Passage {
   documentId: string;
+  code?: string;
+  device?: string | null;
+  type?: string;
   doc: string;
   sectionId: string;
   chapterNo: string;
@@ -42,7 +45,7 @@ export function blockText(type: string, raw: unknown): string {
 const LATEST = `(SELECT x.id FROM content_block_revisions x WHERE x.block_id = cb.id ORDER BY x.revision_no DESC LIMIT 1)`;
 
 /** 작성 중인 최신 글. where는 고정된 조건문만 넣는다(값은 $1). */
-async function passages(where: "pd.project_id = $1" | "ds.id = $1", id: string): Promise<Passage[]> {
+export async function passages(where: "pd.project_id = $1" | "ds.id = $1", id: string): Promise<Passage[]> {
   const rows = (
     await pool.query(
       `SELECT pd.id AS "documentId", pd.document_type_code AS code, d.name AS device, ds.id AS "sectionId", ds.chapter_no AS "chapterNo",
@@ -61,13 +64,13 @@ async function passages(where: "pd.project_id = $1" | "ds.id = $1", id: string):
   return rows.map((r) => {
     const p = (typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload) as Payload | null;
     return {
-      documentId: r.documentId, doc: r.device ? `${r.code}(${r.device})` : r.code, sectionId: r.sectionId, chapterNo: r.chapterNo, title: r.title, blockId: r.blockId,
+      documentId: r.documentId, code: r.code, device: r.device, type: r.type, doc: r.device ? `${r.code}(${r.device})` : r.code, sectionId: r.sectionId, chapterNo: r.chapterNo, title: r.title, blockId: r.blockId,
       text: blockText(r.type, p), auto: Boolean(p?.generator), edited: r.author !== null || Number(r.rev) > 1,
     };
   });
 }
 
-async function sectionInfo(sectionId: string) {
+export async function sectionInfo(sectionId: string) {
   const s = (
     await pool.query(
       `SELECT ds.chapter_no AS "chapterNo", COALESCE(ds.title_override, ds.title) AS title, st.guidance, pd.project_id AS "projectId", pd.device_id AS "deviceId",
@@ -83,7 +86,7 @@ async function sectionInfo(sectionId: string) {
   if (!s) throw notFound("절을 찾을 수 없습니다.");
   return s;
 }
-const heading = (s: { code: string; docName: string; chapterNo: string; title: string; guidance: string | null }) =>
+export const heading = (s: { code: string; docName: string; chapterNo: string; title: string; guidance: string | null }) =>
   `[문서] ${s.code} ${s.docName}\n[절] ${s.chapterNo} ${s.title}\n[작성 안내]\n${cut(s.guidance ?? "(없음)", 3000)}`;
 
 // ───────────── 절 본문 초안 ─────────────

@@ -332,7 +332,8 @@ export interface LlmSettings {
 
 /** 지금 쓰는 LLM. remoteHost가 있으면 내용이 그 서버로 전송된다 */
 /** 사용자가 기능마다 켜고 끄는 AI 기능(서버 services/aiFeatures.ts) */
-export type AiFeatureId = "diagram" | "section-draft" | "section-check" | "requirement-quality" | "requirement-trace" | "change-impact" | "change-summary" | "review-questions" | "consistency";
+export type AiFeatureId = "diagram" | "section-draft" | "section-check" | "requirement-quality" | "requirement-trace" | "change-impact" | "change-summary" | "review-questions" | "consistency"
+  | "test-draft" | "requirement-extract" | "requirement-derive" | "hwp-headers" | "function-desc" | "ask-docs" | "caption-draft" | "reason-draft" | "glossary-draft";
 
 export interface LlmStatus {
   /** 내가 켠 기능 */

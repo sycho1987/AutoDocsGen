@@ -61,11 +61,33 @@ LLM은 서버 전체에서 한 번에 하나만 돌고(`queueLlm`, 도식 초안
 한도는 사용자마다 5분에 120회이고 문서 간 모순은 10회다(한 번에 LLM을 네 번까지 부르는 동안 다른 AI 요청은 기다린다).
 감사 로그에는 쓴 기능과 모델만 남는다(`AI_ASSIST_USED`).
 
+## 4. 작성 도우미
+규칙은 `services/authoringAi.ts`, 라우트는 `routes/ai.ts`(머리글 맞추기는 `routes/hwpImport.ts`)다.
+원문과 코드를 읽는 일은 LLM 없이 서버가 하고(`services/sourceText.ts`·`codeFunctions.ts`, `routes/sourceText.ts`), 올린 파일은 저장하지 않는다.
+
+| 기능(`feature`) | 라우트 | 보내는 것 | 거르는 것 | 권한 |
+|---|---|---|---|---|
+| 시험 명세 초안(`test-draft`) | `POST /projects/:id/test-cases/:id/ai-draft` | 시험명·목적, 연결된 요구사항 | 요구사항에 없는 수치는 〔값〕, 행 이름을 되풀이하거나 〔〕뿐인 칸 | 편집 |
+| 요구사항 뽑기(`requirement-extract`) | `POST /projects/:id/ai-extract-requirements` | 원문 문장 40개(12,000자)씩 | 줄의 기호(L1)를 쓰지 않은 답은 다시 묻고, 범위 밖의 줄·제목과 한 군데도 겹치지 않는 줄은 버린다. 본문은 원문에서 가져온다 | 편집 |
+| SW 요구사항 도출(`requirement-derive`) | `POST /projects/:id/requirements/:id/ai-derive` | 체계 요구사항, CSCI·CSC 이름, 이미 이어진 SW 요구사항 | 등록하지 않은 CSCI, 이미 있는 제목, 원문에 없는 수치. 체계에만 두는 구분은 묻지 않고, 소프트웨어가 할 일이 없다는 답이면 이유만 보인다 | 편집 |
+| 함수·변수 설명(`function-desc`) | `POST /projects/:id/ai-describe-code` | 고른 항목의 형식·이름·주석·코드 앞부분(10개까지) | 이름·형식은 받지 않는다(코드 분석 결과를 쓴다) | 편집 |
+| 머리글 맞추기(`hwp-headers`) | `POST /projects/:id/hwp-import/ai-headers` | 규칙으로 읽지 못한 표의 머리글과 앞 세 행 | 없는 열, 겹친 열, 숫자가 없는 설계식별자 열. 값은 파일에서 읽는다 | 편집 |
+| 문서에 묻기(`ask-docs`) | `POST /projects/:id/ai-ask` | 질문, 관련된 글 14곳 | 근거를 대지 않은 답, 자료에 없는 수치 | 보기 |
+| 캡션(`caption-draft`) | `POST /blocks/:id/ai-caption` | 표 앞부분이나 도식 코드, 절 제목 | 자료에 없는 수치 | 편집 |
+| 사유(`reason-draft`) | `POST /sections/:id/ai-reason`, `POST /projects/:id/ai-document-reason` | 문서·절 이름과 작성 안내, 사업·CSCI 이름, 적은 사유 | 자료에 없는 수치 | 편집 |
+| 용어 설명(`glossary-draft`) | `POST /projects/:id/ai-terms` | 설명이 빈 용어와 나오는 문장 | 묻지 않은 용어. 문서에 쓰임이 없으면 `fromDocuments: false`로 표시 | 편집 |
+
+문서에 묻기의 자료는 두 글자 조각이 겹치는 정도로 고르고, 드문 조각을 무겁게 본다(`rankPassages`).
+임베딩은 쓰지 않는다(모델을 하나 더 두지 않기 위해서다).
+
+원문은 쪽마다 되풀이되는 머리말·꼬리말, 차례, 쪽번호를 빼고, 줄이 나뉜 문장을 이은 뒤 조항 번호를 붙인다(3,000줄까지).
+PDF는 별도 프로세스(`scripts/pdf_text.mjs`, 60초·512MB)로 읽는다.
+
 OpenAI 호환 서버의 답은 흘려받고, 형식을 강제한 모델이 공백만 이어서 만들면 끊고 형식 강제 없이 다시 묻는다(`llmClient.ts`).
 
-## 4. 평가
+## 5. 평가
 요구사항 AI 검토만 점수를 잴 수 있다.
-문서·검토회의 도우미는 데모에서 한두 번 눌러 본 기록만 있다.
+문서·검토회의 도우미와 작성 도우미는 데모에서 한두 번 눌러 본 기록만 있다.
 가상의 데모 자료로 잰다: 추적 연결을 가리고 다시 찾게 하고, 일부러 모호하게 쓴 문장을 찾는지 본다.
 
 ```
@@ -75,7 +97,11 @@ EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx ts-node --transpile-only scripts
 
 결과는 [history.md](../status/history.md) 5.4에 있다.
 
-## 5. 한계
+## 6. 한계
+- 요구사항 뽑기는 문장을 빠뜨린다. 그래서 원문을 나란히 보이고 직접 고를 수 있게 했다.
+- 문서에 묻기는 질문과 글자가 겹치지 않는 자료를 찾지 못한다.
+- 사유 초안은 사정을 적지 않으면 추측이고, 문서에 쓰임이 없는 용어의 설명은 틀릴 수 있다.
+- 함수 목록은 컴파일러가 아니라 글자 분석으로 읽는다. 매크로로 만든 함수 등은 빠질 수 있다.
 - 작은 모델은 정상 문장도 자주 지적하고, 본문 초안이 길고 초점이 흐리다.
 - 문서 간 모순은 로컬 모델로 몇 분 걸리고, 양식에서 온 비슷한 문장이 많으면 한도(48쌍) 밖의 쌍이 많다.
 - 요구사항 검토는 하나씩만 본다. 프로젝트 전체를 한 번에 검토하지 않는다.

@@ -61,11 +61,11 @@ export const RULES = [
 export const reasonText = z.string().transform((s) => cut(squash(s), 300));
 
 /** 기호를 붙인 후보 목록과, 답의 기호를 후보로 되돌리는 함수 */
-export function labelled(prefix: string, list: Candidate[]) {
+export function labelled(prefix: string, list: Candidate[], length = 200) {
   const byRef = new Map(list.map((c, i) => [`${prefix}${i + 1}`, c]));
   return {
     refs: [...byRef.keys()],
-    lines: [...byRef].map(([ref, c]) => `${ref}: ${cut(squash(c.text), 200)}`).join("\n") || "(없음)",
+    lines: [...byRef].map(([ref, c]) => `${ref}: ${cut(squash(c.text), length)}`).join("\n") || "(없음)",
     pick(answers: { ref: string; reason: string }[]): Link[] {
       const seen = new Set<string>();
       return answers.flatMap((a) => {

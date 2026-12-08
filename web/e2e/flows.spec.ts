@@ -1185,6 +1185,114 @@ test("문서·검토회의 AI 도우미(선택): 기능마다 켜야 버튼이 �
   }
 });
 
+test("작성을 돕는 AI(선택): 원문 뽑기·SW 도출·시험 초안·함수 설명·묻기는 고르고 저장해야 남는다", async () => {
+  const token = await page.evaluate(() => localStorage.getItem("autodocsgen_token"));
+  const headers = { Authorization: `Bearer ${token}` };
+  const projectId = (await (await page.request.post("/api/v1/projects", { headers, data: { name: "E2E AI 작성" } })).json()).id as string;
+  const base = `/api/v1/projects/${projectId}`;
+  const list = async (path: string) => (await (await page.request.get(`${base}/${path}`, { headers })).json()) as Record<string, any>[];
+  const answers: unknown[] = [];
+  const fake = http.createServer((req, res) => {
+    req.resume();
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answers.shift() ?? {}) } }] }));
+  });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  const features = ["requirement-extract", "requirement-derive", "test-draft", "function-desc", "ask-docs", "caption-draft", "reason-draft", "glossary-draft"];
+  try {
+    await page.request.put("/api/v1/llm-settings", { headers, data: { baseUrl: `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`, model: "fake" } });
+    await page.request.post(`${base}/devices`, { headers, data: { id: "HDEV-AIW", name: "작성 서버" } });
+
+    // 원문에서 요구사항 뽑기: 원문과 나란히 보고, 빠진 문장은 직접 고르고, 추가를 눌러야 저장된다
+    await page.goto(`/projects/${projectId}/requirements?tab=system`);
+    await page.getByText("AI 원문에서 요구사항 뽑기").click();
+    await page.getByRole("button", { name: "제안요청서·체계 규격에서 뽑기" }).click();
+    const dialog = page.getByRole("dialog", { name: "원문에서 요구사항 뽑기" });
+    await dialog.getByLabel("또는 글 붙여넣기").fill("3.1 성능\n표적을 2초 이내에 표시하여야 한다.\n경보를 소리로 알려야 한다.");
+    await dialog.getByRole("button", { name: "붙여넣은 글 읽기" }).click();
+    await dialog.getByLabel("출처(문서 이름)").fill("제안요청서");
+    answers.push({ items: [{ from: "L2", to: "L2", title: "표적 표시", kind: "FUNCTION" }] });
+    await dialog.getByRole("button", { name: "요구사항 뽑기", exact: true }).click();
+    await expect(dialog.getByLabel("2번째 문장의 요구사항 제목")).toHaveValue("표적 표시");
+    await dialog.getByRole("button", { name: "3번째 문장을 요구사항으로" }).click();
+    await dialog.getByLabel("3번째 문장의 요구사항 제목").fill("경보 알림");
+    expect(await list("requirements")).toHaveLength(0);
+    await dialog.getByRole("button", { name: "고른 2건을 체계 요구사항으로 추가" }).click();
+    await expect(dialog.getByText("체계 요구사항 2건을 추가했습니다.")).toBeVisible();
+    await dialog.getByRole("button", { name: "닫기", exact: true }).last().click();
+    const system = (await list("requirements")).find((r) => r.title === "표적 표시")!;
+    expect(system).toMatchObject({ description: "표적을 2초 이내에 표시하여야 한다.", source: "제안요청서", sourceRef: "3.1" });
+
+    // SW 요구사항 도출: 고른 것만 추가되고 상위로 이어진다
+    await page.getByRole("button", { name: `${system.id} 명세` }).click();
+    const spec = page.getByRole("dialog", { name: /요구사항 명세/ });
+    await spec.getByText("AI SW 요구사항 도출").click();
+    answers.push({ software: "yes", why: "", items: [{ csci: "C1", title: "표적 전송", description: "작성 서버는 표적을 전송하여야 한다.", kind: "FUNCTION", reason: "처리" }, { csci: "C1", title: "안 쓸 것", description: "x", kind: "FUNCTION", reason: "" }] });
+    await spec.getByRole("button", { name: "CSCI마다 나누어 보기" }).click();
+    await spec.getByRole("button", { name: "SW 요구사항으로 추가" }).first().click();
+    await expect(spec.getByText(/추가했습니다: R-/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    const software = (await list("requirements")).filter((r) => r.deviceId);
+    expect(software).toHaveLength(1);
+    expect(software[0]).toMatchObject({ title: "표적 전송", parentRequirementIds: [system.id] });
+
+    // 시험 명세 초안: 이미 적은 칸은 두고 빈칸만 채우며, 저장해야 남는다
+    const test = await (await page.request.post(`${base}/test-cases`, { headers, data: { category: "SFR", deviceId: "HDEV-AIW", description: "전송 시험", purpose: "사람이 쓴 목적" } })).json();
+    await page.request.post("/api/v1/traceability-links", { headers, data: { requirementId: software[0].id, testId: test.id } });
+    await page.goto(`/projects/${projectId}/requirements?tab=test`);
+    await page.getByRole("button", { name: new RegExp(test.id) }).first().click();
+    const testSpec = page.getByRole("dialog", { name: /시험 명세/ });
+    await testSpec.getByText("AI 시험 명세 초안").click();
+    answers.push({ purpose: "AI 목적", steps: [{ procedure: "표적을 넣는다.", expected: "전송된다." }], preconditions: [], inputs: [], expected: [{ row: "E1", content: "정상 전송" }], criteria: [] });
+    await testSpec.getByRole("button", { name: "시험 명세 초안 만들기" }).click();
+    await testSpec.getByRole("button", { name: "빈칸에 넣기" }).click();
+    await expect(testSpec.getByLabel("개요 및 목적")).toHaveValue("사람이 쓴 목적");
+    await expect(testSpec.getByLabel("1단계 시험절차")).toHaveValue("표적을 넣는다.");
+    await expect(testSpec.getByLabel("1단계 결과", { exact: true })).toHaveValue("");
+    expect((await list("test-cases"))[0].spec.steps).toHaveLength(0);
+    await testSpec.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(testSpec).toHaveCount(0);
+    expect((await list("test-cases"))[0].spec.steps).toHaveLength(1);
+
+    // 함수설명 표: 이름·형식은 코드에서, 설명만 AI. 표에 넣어도 저장해야 남는다
+    const csc = await (await page.request.post(`${base}/devices/HDEV-AIW/units`, { headers, data: { level: "CSC", name: "통신 CSC" } })).json();
+    await page.request.post(`${base}/devices/HDEV-AIW/units`, { headers, data: { level: "CSU", name: "송신 CSU", parentUnitId: csc.id } });
+    await page.request.put(`${base}/documents`, { headers, data: [{ documentTypeCode: "SDD", deviceId: "HDEV-AIW", status: "PLANNED" }] });
+    const doc = (await list("documents")).find((d) => d.documentTypeCode === "SDD")!.id as string;
+    const sections = (await (await page.request.get(`${base}/documents/${doc}`, { headers })).json()).sections as { id: string; title: string }[];
+    await page.goto(`/projects/${projectId}/documents/${doc}?section=${sections.find((s) => s.title === "함수설명")!.id}`);
+    await page.getByRole("button", { name: /편집|수정/ }).filter({ hasNotText: "목차" }).last().click();
+    const code = page.getByRole("region", { name: "소스 코드에서 채우기" });
+    await code.locator("input[type=file]").setInputFiles([{ name: "send.c", mimeType: "text/plain", buffer: Buffer.from("/* 보낸다 */\nint send_track(int id) { return id; }\nvoid stop(void) {}\n") }]);
+    await expect(code.getByText("함수 2개, 변수 0개")).toBeVisible();
+    await expect(code.getByLabel("send_track() 기능")).toHaveValue("보낸다");
+    await code.getByText("AI 함수·변수 설명").click();
+    answers.push({ items: [{ ref: "F1", text: "송신을 멈춘다." }] });
+    await code.getByRole("button", { name: "빈 설명 1개 쓰기" }).click();
+    await expect(code.getByLabel("stop() 기능")).toHaveValue("송신을 멈춘다.");
+    await code.getByRole("button", { name: "고른 2개를 표에 넣기" }).click();
+    await page.getByRole("button", { name: "표 내용 저장" }).click();
+    await expect(page.getByRole("cell", { name: "송신을 멈춘다." }).or(page.locator('input[value="송신을 멈춘다."]')).first()).toBeVisible();
+
+    // 문서에 묻기: 답과 근거, 근거를 누르면 그곳으로 간다
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("button", { name: /찾기/ }).first().click();
+    const search = page.getByRole("dialog", { name: "프로젝트에서 찾기" });
+    await search.getByText("AI 문서에 묻기").click();
+    answers.push({ answer: "2초 이내다.", sources: ["S1"] });
+    await search.getByLabel("질문").fill("표적은 몇 초 안에 표시하나?");
+    await search.getByRole("button", { name: "묻기", exact: true }).click();
+    const answer = search.getByRole("region", { name: "AI 답" });
+    await expect(answer).toContainText("2초 이내다.");
+    await answer.getByRole("listitem").first().getByRole("button").click();
+    await expect(search).toHaveCount(0);
+  } finally {
+    fake.close();
+    for (const feature of features) await page.request.put("/api/v1/llm-status/features", { headers, data: { feature, enabled: false } });
+    await page.request.delete("/api/v1/llm-settings", { headers });
+  }
+});
+
 test("LLM 설정: 주소·키를 넣어 모델을 고르고 연결을 시험해 저장하며, 다른 컴퓨터의 주소는 전송 확인이 필요하다", async () => {
   // 가짜 OpenAI 호환 서버(이 시험 프로세스)
   const keys: (string | undefined)[] = [];

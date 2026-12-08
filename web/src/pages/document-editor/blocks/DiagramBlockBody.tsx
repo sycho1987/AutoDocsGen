@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AiDiagramDraft, AiDraftMeta, ContentBlock, DiagramPayload, DiagramTypeInfo } from "../../../api/types";
 import { AiFeature, AiProgress } from "../../../components/AiFeature";
 import { MermaidDiagram } from "../../../components/MermaidDiagram";
+import { CaptionAi } from "./CaptionAi";
 import { sourceOf } from "./generatorSource";
 import { useUnsavedChanges } from "../../../lib/unsavedChanges";
 
@@ -190,6 +191,7 @@ export function DiagramBlockBody({
           도식 저장
         </button>
       </div>
+      <CaptionAi blockId={block.id} content={{ source }} disabled={busy || !source.trim()} onPick={setCaption} />
       <span className="hint">코드(Mermaid)가 낯설면 오른쪽 아래 <strong>도움말</strong>의 "도식 만들기"를 보세요(유형별 예시는 사용자 매뉴얼 부록 D).</span>
       <span className="hint">캡션은 "그림 N. ○○○" 형태로 그림 아래에 자동 번호와 함께 표시됩니다. "AI 초안 생성"은 LLM이 설명으로 도식 구조를 만들고 서버가 검증해 코드로 바꿉니다. 초안은 반드시 직접 확인하세요.</span>
     </div>

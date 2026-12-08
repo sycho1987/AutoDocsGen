@@ -592,6 +592,7 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 .krds-form-toggle-switch input:checked ~ label .switch-toggle > i::before { background: var(--color-element-primary); -webkit-mask-image: url("/krds-icons/ico_switch_on.svg"); mask-image: url("/krds-icons/ico_switch_on.svg"); }
 .krds-form-toggle-switch input:focus-visible ~ label { outline: 0.4rem solid var(--color-element-primary); outline-offset: 0.2rem; border-radius: var(--krds-radius-small2); }
 .ai-list { margin: 0; padding: 0; list-style: none; }
+.extract-col { width: 45%; min-width: 24rem; }
 .ai-draft { padding: var(--space-3) var(--space-4); border: 0.1rem solid var(--color-border-warning); border-radius: var(--radius-large); background: var(--color-surface-warning); font: var(--font-body-small); }
 
 /* ---------- Modal (KRDS _modal.scss) ----------

@@ -35,7 +35,7 @@ OWASP 항목별로 지금의 통제, 확인한 시험, 상태를 적는다.
 | **API7 서버 측 요청 위조(SSRF)** | 사용자가 준 URL을 서버가 가져오는 기능이 없다. 이미지 주소는 우리가 발급한 형식만, 문서 HTML은 CSP로 외부 요청 차단, LLM 주소는 관리자만 정하고 다른 컴퓨터의 주소는 전송 확인이 필요하다 | security.test, owasp(LLM 주소 3건) | 충족 |
 | **API8 보안 설정 오류** | A02와 같음 | security.test, owasp | 충족 |
 | **API9 부적절한 인벤토리 관리** | `api/openapi.yaml`이 실제 라우트와 일치하는지 시험이 확인(없는 경로·남은 경로 모두). 분류되지 않은 경로는 거절 | owasp(API9 2건), access.test | 충족 |
-| **API10 API의 안전하지 않은 사용** | 외부 API는 관리자가 정한 LLM 하나뿐이고 응답은 JSON 스키마(zod)로 검증, 코드는 서버가 만들고 AI 제안은 사람이 적용해야 저장된다. 업로드 엑셀은 zip 검증 후 처리 즉시 삭제 | diagramLlm·requirementAi·documentAi 시험, security.test | 충족 |
+| **API10 API의 안전하지 않은 사용** | 외부 API는 관리자가 정한 LLM 하나뿐이고 응답은 JSON 스키마(zod)로 검증, 코드는 서버가 만들고 AI 제안은 사람이 적용해야 저장된다. 업로드 엑셀은 zip 검증 후 처리 즉시 삭제, 원문·소스 코드는 저장하지 않음 | diagramLlm·requirementAi·documentAi·authoringAi 시험, security.test | 충족 |
 
 ## 3. 점검하지 못한 것 · 한계
 - **동적 스캐너(DAST, 예: OWASP ZAP)와 외부 침투 시험은 하지 않았다.**

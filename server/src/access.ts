@@ -79,7 +79,7 @@ export const RULES: readonly Rule[] = [
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}/members(/.*)?$`), need: "OWNER", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}/member-candidates$`), need: "OWNER", from: "project" },
   // AI 도우미 가운데 읽기만 하고 고칠 칸도 없는 것(보기 역할도 쓴다)
-  { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/(ai-consistency|milestones/[^/]+/ai-questions)$`), need: "READ", from: "project" },
+  { methods: ["POST"], re: new RegExp(`^/projects/${SEG}/(ai-consistency|ai-ask|milestones/[^/]+/ai-questions)$`), need: "READ", from: "project" },
   { methods: ["GET"], re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "READ", from: "project" },
   { methods: WRITE, re: new RegExp(`^/projects/${SEG}(/.*)?$`), need: "EDIT", from: "project" },
   // ---- 문서 · 버전 ----
@@ -100,7 +100,7 @@ export const RULES: readonly Rule[] = [
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-check$`), need: "READ", from: "section" },
-  { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-draft$`), need: "EDIT", from: "section" },
+  { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-(draft|reason)$`), need: "EDIT", from: "section" },
   { methods: WRITE, re: new RegExp(`^/sections/${SEG}/blocks(/.*)?$`), need: "EDIT", from: "section" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/units/${SEG}$`), need: "EDIT", from: "unit" },
   // 탑재 SW 목록(외부 라이브러리·산출 파일, routes/artifacts.ts)
