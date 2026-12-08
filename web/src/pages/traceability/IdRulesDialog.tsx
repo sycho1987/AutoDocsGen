@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api, errorText } from "../../api/client";
 
 import { deviceCode } from "../../lib/identifiers";
 import { type Common, Dialog } from "./dialogParts";
@@ -51,7 +51,7 @@ export function IdRulesDialog({ projectId, busy, run, onClose, onChanged }: Comm
         setMessage(null);
         await fn();
       } catch (err) {
-        setMessage(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+        setMessage(errorText(err));
       }
     });
 

@@ -129,6 +129,15 @@ try {
       assert(r.ok, `${r.status} ${body.detail ?? ""}`);
       assert(body.format === "pdf" && body.lines?.length > 0, "문장을 읽지 못함");
     });
+    // 소스 코드 읽기(SDD 함수설명 표의 입력): 시간·메모리를 제한한 별도 스레드(services/readerThread.ts)가 설치 폴더의 dist 코드를 불러 읽는다.
+    await check("소스 코드 읽기(함수 목록, 별도 스레드)", async () => {
+      const fd = new FormData();
+      fd.append("files", new Blob(["/* 표적 정보를 갱신한다 */\nint update_track(int id, double range) {\n  return id;\n}\n"]), "track.c");
+      const r = await fetch(`${base}/api/v1/projects/${demo.id}/code-functions`, { method: "POST", headers: H, body: fd });
+      const body = await r.json().catch(() => ({}));
+      assert(r.ok, `${r.status} ${body.detail ?? ""}`);
+      assert(body.items?.some((i) => i.name === "update_track()"), "함수를 찾지 못함");
+    });
     const diagrams = await json(`/projects/${demo.id}/diagrams`);
     const auto = diagrams.find((d) => d.status === "AUTO");
     await check("도식 PNG(300dpi) 내려받기", async () => {

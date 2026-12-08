@@ -1,13 +1,13 @@
 # 보안 점검
 
 지금의 보안 통제, 남은 위험과 운영 전 권고, 다시 점검하는 방법을 적는다.
-OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 발견해 조치한 기록(번호 1~29)은 [history.md](../status/history.md) 4장에 있다.
+OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 발견해 조치한 기록(번호 1~30)은 [history.md](../status/history.md) 4장에 있다.
 점검은 개발자가 직접 한 것이며 **공식 보안성 검토(소프트웨어 개발보안 진단)를 대체하지 않는다.**
 운영에 들어가기 전에 기관 절차에 따른 진단을 받는다.
 
 ## 1. 범위와 방법
 - 인증·세션, 접근 통제(모든 API 라우트), 입력 검증, 파일 업로드·다운로드, 출력 처리(XSS), 오류 처리·정보 노출, 로그, 설정·헤더, 외부 도구 실행, 프로젝트 이전, 의존성.
-- 코드 읽기, 자동 시험(`security`·`access`·`users`·`owasp`·`securityRegression` 시험), 기능을 일부러 끄고 시험이 실패하는지 보는 변형 검사, `npm audit`.
+- 코드 읽기, 자동 시험(`security`·`access`·`users`·`owasp`·`securityRegression`·`readerLimits` 시험), 기능을 일부러 끄고 시험이 실패하는지 보는 변형 검사, `npm audit`.
 
 ## 2. 지금의 통제
 
@@ -20,7 +20,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 | 파일 | 공개 경로 없음. 이미지는 내용(시그니처)으로 PNG/JPEG/GIF/WEBP만 받아 무작위 이름으로 저장하고 `GET /assets/:name`(그 이미지를 쓰는 프로젝트 참여자)으로만, PDF는 `GET /exports/:id/file`(요청자, 24시간 뒤 삭제)으로만. 엑셀은 실제로 풀어 100MB·2,000항목 한도를 확인하고 처리 즉시 삭제 |
 | 출력 | 마크다운 HTML 비활성, 문서 HTML에 CSP(`default-src 'none'; img-src data:`), 미리보기 iframe `sandbox`, 도식은 서버가 그린 SVG만 저장, 라벨·XML 이스케이프, Mermaid `securityLevel: strict` |
 | 응답 | 보안 헤더(nosniff, 프레임 금지, Referrer, Permissions, COOP, 화면 CSP), `X-Powered-By` 제거, `/api` 응답 `Cache-Control: no-store`, HTTPS일 때 HSTS(`TRUST_PROXY`). 5xx는 일반 문구만 응답 |
-| 자원 | 내보내기·AI 사용자별 한도(`HEAVY_RATE_MAX`), PDF 동시 2건(`PDF_RENDER_CONCURRENCY`), 도식 렌더링 동시 3건(`DIAGRAM_RENDER_CONCURRENCY`), 일괄 도식 zip은 사용자마다 1건·300개·PNG 세로 10,000px |
+| 자원 | 내보내기·AI 사용자별 한도(`HEAVY_RATE_MAX`), PDF 동시 2건(`PDF_RENDER_CONCURRENCY`), 도식 렌더링 동시 3건(`DIAGRAM_RENDER_CONCURRENCY`), 일괄 도식 zip은 사용자마다 1건·300개·PNG 세로 10,000px. 올린 글·코드를 훑는 일은 별도 스레드(20초·768MB·동시 2건)에서 하고 넘으면 그 스레드만 끝낸다. 외부 프로그램(rhwp·PDF 읽기)은 동시 2건, 시간을 넘기면 강제 종료. 업로드는 파일 크기와 글자 칸 수를 제한하고, 큰 파일은 사용자마다 한 번에 하나만 받는다. LLM 줄은 사용자마다 3건·전체 30건 |
 | 외부 연동 | AI 기능은 기본이 로컬 Ollama이고, 관리자가 OpenAI 호환 서버를 정할 수 있다(`/llm-settings`, 관리자 전용·감사 기록). 다른 컴퓨터의 주소는 전송 확인이 필요하고 켠 기능마다 무엇을 어느 서버로 보내는지 표시한다. 기능은 처음에 모두 꺼져 있고 사용자가 하나씩 켜며(화면의 스위치), 관리자가 모두 막을 수 있다(서버가 거절). 문서 본문도 보낼 수 있으나 같은 프로젝트의 글만 보내고 저장하지 않으며, 감사 로그에 글을 남기지 않는다. API 키는 `JWT_SECRET`에서 만든 키로 AES-256-GCM 암호화, 응답·로그에 싣지 않음, 저장할 때의 서버로만 전송, 리다이렉트는 따르지 않음. LLM은 JSON만 만들고 서버가 검증한다(도식은 서버가 Mermaid 코드를 만들고, 요구사항 제안은 후보에 있는 것만 남긴다). 렌더링 페이지는 data: 외 네트워크 요청 차단. rhwp는 임시 폴더에서 허용 목록 환경 변수(PATH·HOME·LANG 등)로 실행, 표 5,000개·행 2만·열 200 한도. 원문 PDF는 별도 프로세스(60초·512MB, 제한한 환경 변수)로 읽고, 소스 코드는 실행하지 않고 글자로만 분석한다(파일 50개·2MB씩). 둘 다 저장하지 않으며 사용자마다 한 번에 하나만 읽는다 |
 | 프로젝트 이전 | 내보내기는 소유자만. zip은 메모리에서 크기(200MB, 실제로 풀린 600MB, 2만 항목)·SHA-256·이미지 시그니처 검사. payload는 `prepareImportedPayload`로 편집기 저장과 같은 규칙을 거치고 도식은 서버가 다시 그린다. 전체 트랜잭션, 가져온 감사 기록에 `imported` 표시 |
 | 기록 | 로그인·권한·버전 확정·작성자 명단 변경·삭제·이전 등 중요한 동작을 `audit_logs`에 남긴다(비밀은 남기지 않음). 확정한 버전의 명단은 바뀌지 않는다 |
@@ -47,7 +47,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 | rhwp·PDF 읽기 격리 | 운영체제 수준 격리 없이 서버 계정으로 실행된다 | 운영에서는 전용 계정으로 실행 |
 | 도식의 외부 이미지 주소 | Mermaid 이미지 노드의 http 주소가 저장된 SVG에 남는다. 화면·PDF·서버 렌더링·내려받는 SVG에서는 막힌다 | 필요하면 저장할 때 거부 |
 | `unsafe-inline` 스타일 | CSP가 인라인 스타일을 허용한다 | 스크립트는 막혀 영향이 낮다. 인라인 스타일을 클래스로 바꾸면 제거 가능 |
-| 의존성 | `npm audit`: 서버 운영 의존성 2종 — `pptxgenjs → image-size`(JXL/HEIF/ICNS 파서), `exceljs → uuid`(버퍼 인자). 서버 개발 도구·웹은 0건 | 이미지 4종만 허용, uuid 버퍼 인자 미사용으로 해당 경로를 쓰지 않는다. 상위 패키지의 새 판이 나오면 갱신 |
+| 의존성 | `npm audit`: 서버 운영 의존성 2종(2026-12-09) — `pptxgenjs → image-size`(JXL/HEIF/ICNS 파서), `exceljs → unzipper`(압축 풀 때 경로 벗어남)·`uuid`(버퍼 인자)·`glob`. 웹은 0건 | 이미지 4종만 허용한다. `unzipper`는 exceljs의 스트림 읽기에서만 쓰이는데 이 도구는 그 기능을 쓰지 않는다. uuid 버퍼 인자도 쓰지 않는다. 상위 패키지의 새 판이 나오면 갱신 |
 | 공급망 | CI·SBOM·빌드 서명 없음 | 배포 전 SBOM |
 | 성능 | 개요 탭이 열릴 때마다 전 문서의 작성 규칙 점검을 돌린다. 이미지 사용 프로젝트 조회가 모든 리비전을 훑는다 | 점검 결과 캐시, 이미지 ↔ 프로젝트 관계 표 |
 

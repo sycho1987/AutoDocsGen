@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.15.0"
+  version: "0.15.1"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -1758,7 +1758,7 @@ paths:
                 aspect: { type: string, enum: [quality, trace] }
                 title: { type: string, maxLength: 300, description: "화면에 적힌 저장 전 제목(생략하면 저장된 것)" }
                 description: { type: string, maxLength: 20000, description: "화면에 적힌 저장 전 본문(생략하면 저장된 것)" }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "검토할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "검토할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/requirements/{id}/ai-decisions:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
@@ -1791,21 +1791,21 @@ paths:
               properties:
                 title: { type: string, maxLength: 300 }
                 description: { type: string, maxLength: 20000 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "저장된 글과 같음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "저장된 글과 같음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/milestones/{code}/ai-questions:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: code, in: path, required: true, schema: { type: string } }]
     post:
       tags: [Traceability]
       summary: "검토회의 예상 질문·발표 요약(AI, 선택 기능, 저장하지 않음): { summary, questions: [{ question, about, prepare }] }"
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "볼 자료가 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "볼 자료가 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-consistency:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     post:
       tags: [Content]
       summary: "문서 간 모순 찾기(AI, 선택 기능, 저장하지 않음): 서로 다른 문서의 비슷한 문장을 견준다. { compared, skipped, conflicts: [{ a, b, reason }] }"
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/test-cases/{id}/ai-draft:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
@@ -1820,7 +1820,7 @@ paths:
               properties:
                 description: { type: string, maxLength: 300 }
                 purpose: { type: string, maxLength: 20000 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-extract-requirements:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1835,7 +1835,7 @@ paths:
               required: [lines]
               properties:
                 lines: { type: array, minItems: 1, maxItems: 40, items: { type: string, maxLength: 1500 } }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/requirements/{id}/ai-derive:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]
@@ -1851,7 +1851,7 @@ paths:
               properties:
                 title: { type: string, maxLength: 300 }
                 description: { type: string, maxLength: 20000 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-describe-code:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1866,7 +1866,7 @@ paths:
               required: [items]
               properties:
                 items: { type: array, minItems: 1, maxItems: 10, items: { type: object, required: [kind, type, name, comment, code], properties: { kind: { type: string, enum: [변수, 함수] }, type: { type: string }, name: { type: string }, comment: { type: string, maxLength: 500 }, code: { type: string, maxLength: 1500 } } } }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-ask:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1882,7 +1882,7 @@ paths:
               properties:
                 question: { type: string, maxLength: 500 }
                 documentId: { type: string, format: uuid, description: 이 문서에서만 찾기 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /blocks/{blockId}/ai-caption:
     parameters: [{ name: blockId, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -1898,7 +1898,7 @@ paths:
                 columns: { type: array, items: { type: string } }
                 rows: { type: array, maxItems: 15, items: { type: array, items: { type: string } } }
                 source: { type: string, description: 도식 코드 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /sections/{sectionId}/ai-reason:
     parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -1914,7 +1914,7 @@ paths:
               properties:
                 action: { type: string, enum: [delete, not-applicable] }
                 note: { type: string, maxLength: 500 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-document-reason:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1931,7 +1931,7 @@ paths:
                 documentTypeCode: { type: string }
                 action: { type: string, enum: [exclude, merge] }
                 note: { type: string, maxLength: 500 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/ai-terms:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1946,7 +1946,7 @@ paths:
               required: [terms]
               properties:
                 terms: { type: array, minItems: 1, maxItems: 15, items: { type: string, maxLength: 100 } }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/source-text:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1957,7 +1957,7 @@ paths:
         content:
           multipart/form-data:
             schema: { type: object, properties: { file: { type: string, format: binary }, text: { type: string, maxLength: 500000 } } }
-      responses: { "200": { description: OK }, "422": { description: 읽을 수 없는 파일 }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 설치되어 있지 않음(한글 파일) } }
+      responses: { "200": { description: OK }, "422": { description: "읽을 수 없는 파일 / 시간 초과" }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 설치되어 있지 않음(한글 파일) } }
 
   /projects/{projectId}/code-functions:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1968,7 +1968,7 @@ paths:
         content:
           multipart/form-data:
             schema: { type: object, properties: { files: { type: array, maxItems: 50, items: { type: string, format: binary } } }, required: [files] }
-      responses: { "200": { description: OK }, "422": { description: 소스 파일이 없음 }, "429": { description: 요청 한도 초과 } }
+      responses: { "200": { description: OK }, "422": { description: "소스 파일이 없음 / 합이 20MB를 넘음 / 시간 초과" }, "429": { description: 요청 한도 초과 } }
 
   /projects/{projectId}/hwp-import/ai-headers:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
@@ -1979,7 +1979,7 @@ paths:
         content:
           multipart/form-data:
             schema: { type: object, properties: { file: { type: string, format: binary } }, required: [file] }
-      responses: { "200": { description: OK }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: 한글 문서가 아니거나 모델의 답이 형식에 맞지 않음 }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 없거나 LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: 한글 문서가 아니거나 모델의 답이 형식에 맞지 않음 }, "429": { description: 요청 한도 초과 }, "503": { description: rhwp 도구가 없거나 LLM에 연결하지 못함 } }
 
   /sections/{sectionId}/ai-draft:
     parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -1993,21 +1993,21 @@ paths:
               type: object
               properties:
                 instruction: { type: string, maxLength: 2000 }
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "입력 오류 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /sections/{sectionId}/ai-check:
     parameters: [{ name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }]
     post:
       tags: [Content]
       summary: "절 내용 점검(AI, 선택 기능, 저장하지 않음): 저장된 글이 작성 안내에 맞는지. { issues: [{ kind, label, quote, reason }] }"
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "점검할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "점검할 글이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /documents/{documentId}/ai-change-summary:
     parameters: [{ name: documentId, in: path, required: true, schema: { type: string, format: uuid } }]
     post:
       tags: [Content]
       summary: "변경 요약 초안(AI, 선택 기능, 저장하지 않음): 마지막 확정 버전에서 바뀐 절로 만든다. { summary, baseVersion, sections }"
-      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: 관리자가 AI 기능을 끔 }, "422": { description: "확정 버전이나 바뀐 내용이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
+      responses: { "200": { description: OK }, "404": { description: 없음 }, "409": { description: "관리자가 AI 기능을 끔 / 화면이 안내한 LLM 서버(X-LLM-Host)와 지금 서버가 다름" }, "422": { description: "확정 버전이나 바뀐 내용이 없음 / 모델의 답이 형식에 맞지 않음" }, "429": { description: 요청 한도 초과 }, "503": { description: LLM에 연결하지 못함 } }
 
   /projects/{projectId}/design-items/{id}:
     parameters: [{ $ref: "#/components/parameters/projectId" }, { name: id, in: path, required: true, schema: { type: string } }]

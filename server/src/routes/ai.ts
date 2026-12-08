@@ -1,36 +1,22 @@
-import { Request, Response, Router } from "express";
+import { Request, Router } from "express";
 import { z } from "zod";
-import { asyncHandler, HttpError, notFound, parseBody } from "../http";
+import { asyncHandler, notFound, parseBody } from "../http";
 import { createHeavyLimiter } from "../loginRateLimit";
-import { askDocuments, deriveRequirements, describeCode, describeTerms, draftCaption, draftDocumentReason, draftSectionReason, draftTest, extractRequirements } from "../services/authoringAi";
+import { askDocuments } from "../services/askDocumentsAi";
+import { describeCode, describeTerms, draftCaption, draftDocumentReason, draftSectionReason } from "../services/authoringAi";
 import { checkSection, draftSection, findConflicts, reviewImpact, reviewQuestions, summarizeChanges } from "../services/documentAi";
-import { ChatFn, queueLlm } from "../services/llmClient";
-import { activeLlm } from "../services/llmSettings";
 import { MILESTONES } from "../services/milestoneReadiness";
 import { requirementInProject } from "../services/ownership";
 import { ASPECTS, loadReviewInput, reviewQuality, reviewTrace } from "../services/requirementAi";
+import { deriveRequirements, draftTest, extractRequirements } from "../services/requirementDraftAi";
+import { aiLimiter, respond } from "./aiRespond";
 
-// AI 도우미(모두 선택 기능): 제안만 돌려주고 아무것도 저장하지 않는다. 규칙은 services/requirementAi.ts·documentAi.ts·authoringAi.ts, 원칙은 docs/design/ai-assist.md.
+// AI 도우미(모두 선택 기능): 제안만 돌려주고 아무것도 저장하지 않는다. 규칙은 services의 requirementAi·requirementDraftAi·documentAi·askDocumentsAi·authoringAi, 원칙은 docs/design/ai-assist.md.
 // 도식 초안은 routes/blocks.ts(diagram-generate), 한글 표 머리글 맞추기는 routes/hwpImport.ts.
 export const aiRouter = Router({ caseSensitive: true });
 
-// 요구사항마다 한두 번씩 부르므로 내보내기 한도(heavyLimiter)와 따로 센다.
-export const aiLimiter = createHeavyLimiter({ max: 120 });
 // 문서 간 모순 찾기는 LLM을 여러 번 부른다.
 const wideLimiter = createHeavyLimiter({ max: 10 });
-
-/** 한 번에 하나씩 LLM을 부르고 결과에 모델 이름을 붙여 보낸다. 기다리던 사용자가 떠나면 부르지 않는다. */
-export async function respond(res: Response, job: (chat: ChatFn) => Promise<object>) {
-  const llm = await activeLlm();
-  try {
-    const result = await queueLlm(() => job(llm.chat), () => res.destroyed);
-    if (result !== null && !res.destroyed) res.json({ model: llm.model, ...result });
-  } catch (err) {
-    if (err instanceof HttpError) throw err;
-    console.warn("[ai] LLM 호출 실패:", err instanceof Error ? err.message : err);
-    res.status(503).json({ title: "Service Unavailable", status: 503, detail: "LLM에 연결하지 못했습니다. AI 없이 계속 작성할 수 있습니다(관리자: 관리 > LLM 설정에서 연결 시험)." });
-  }
-}
 
 const Texts = { title: z.string().max(300), description: z.string().max(20000) };
 
@@ -76,7 +62,7 @@ aiRouter.post("/projects/:projectId/ai-consistency", wideLimiter, asyncHandler(a
   await respond(res, (chat) => findConflicts(req.params.projectId, chat, () => res.destroyed));
 }));
 
-// ───────────── 작성 돕기(services/authoringAi.ts) ─────────────
+// ───────────── 작성 돕기(services의 requirementDraftAi·askDocumentsAi·authoringAi) ─────────────
 
 aiRouter.post("/projects/:projectId/test-cases/:id/ai-draft", aiLimiter, asyncHandler(async (req, res) => {
   const form = parseBody(z.object({ description: z.string().max(300).default(""), purpose: z.string().max(20000).default("") }), req.body);

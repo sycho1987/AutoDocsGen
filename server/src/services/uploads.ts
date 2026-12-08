@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { Request, RequestHandler, Response } from "express";
 import fs from "fs";
 import JSZip from "jszip";
 import multer from "multer";
@@ -21,8 +22,14 @@ const TMP_DIR = path.join(os.tmpdir(), "autodocsgen-uploads");
 for (const dir of [ASSET_DIR, EXPORT_DIR, TMP_DIR]) fs.mkdirSync(dir, { recursive: true });
 
 const MAX_BYTES = 10 * 1024 * 1024;
-export const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
-export const sheetUpload = multer({ dest: TMP_DIR, limits: { fileSize: MAX_BYTES, files: 1 } });
+/** 글자 칸의 수와 크기도 제한한다(multer의 기본은 무제한이라 요청 하나로 메모리를 다 쓸 수 있다). */
+export const uploadLimits = (fileSize: number, files = 1, fieldSize = 1024 * 1024) => ({ fileSize, files, fieldSize, fields: 10, parts: files + 10 });
+export const imageUpload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(MAX_BYTES) });
+export const sheetUpload = multer({ dest: TMP_DIR, limits: uploadLimits(MAX_BYTES) });
+
+/** 라우트 안에서 파일을 받는다. 큰 파일은 "한 사람이 한 번에 하나" 확인(createExclusive) 안에서 받아야 여러 개가 메모리에 쌓이지 않는다. */
+export const receive = (upload: RequestHandler, req: Request, res: Response): Promise<void> =>
+  new Promise((resolve, reject) => void upload(req, res, (err?: unknown) => (err ? reject(err) : resolve())));
 
 export interface ImageType {
   ext: "png" | "jpg" | "gif" | "webp";

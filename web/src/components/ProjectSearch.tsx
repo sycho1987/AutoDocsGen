@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api, errorText } from "../api/client";
 import type { SearchHit, SearchResult } from "../api/types";
 import { AskDocs } from "./AskDocs";
 import { SearchResults } from "./SearchResults";
@@ -36,7 +36,7 @@ export function ProjectSearch({
       setResult(await api.get<SearchResult>(`/projects/${projectId}/search?q=${encodeURIComponent(term)}${documentId ? `&documentId=${encodeURIComponent(documentId)}` : ""}`));
     } catch (err) {
       setResult(null);
-      setError(err instanceof ApiError ? (err.detail ?? err.message) : "찾지 못했습니다.");
+      setError(errorText(err, "찾지 못했습니다."));
     } finally {
       setBusy(false);
     }

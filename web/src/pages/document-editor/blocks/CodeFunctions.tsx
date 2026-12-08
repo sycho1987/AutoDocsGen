@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ApiError } from "../../../api/client";
+import { api, errorText } from "../../../api/client";
 import { AiFeature, AiProgress } from "../../../components/AiFeature";
 import { FileUploadButton } from "../../../components/FileUploadButton";
 import { useAiRequest } from "../../../lib/useAi";
@@ -42,7 +42,7 @@ export function CodeFunctions({ projectId, onInsert }: { projectId: string; /** 
           (r.skipped.length ? ` 읽지 않은 파일: ${r.skipped.join(", ")}` : "")
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail ?? err.message : "소스 코드를 읽지 못했습니다.");
+      setError(errorText(err, "소스 코드를 읽지 못했습니다."));
     } finally {
       setBusy(false);
     }

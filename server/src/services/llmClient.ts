@@ -3,6 +3,8 @@
 //  - Ollama 고유 API(/api/chat): 설정하지 않았을 때의 기본값(환경 변수 OLLAMA_URL)
 // 어느 쪽이든 다른 주소로 넘기는 응답(리다이렉트)은 따라가지 않는다(내용·API 키가 다른 서버로 가지 않게).
 
+import { HttpError } from "../http";
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
@@ -14,21 +16,50 @@ export type ChatFn = (messages: ChatMessage[], format: unknown) => Promise<strin
 export const isLocalHost = (hostname: string) => ["127.0.0.1", "localhost", "[::1]", "::1"].includes(hostname);
 
 // LLM은 한 번에 하나만 돌린다(동시에 여러 요청이 오면 줄을 세운다) — 큰 모델 여러 개가 메모리를 다투지 않게.
+// 한 사람이 줄을 독차지하지 않게 사람마다, 그리고 전체의 수를 제한한다.
+const MAX_PER_USER = 3;
+const MAX_QUEUE = 30;
 let queue: Promise<unknown> = Promise.resolve();
-export function queueLlm<T>(job: () => Promise<T>): Promise<T>;
+let total = 0;
+const waiting = new Map<string, number>();
+
 /** 차례가 왔을 때 cancelled()가 참이면(기다리던 사용자가 떠남) 부르지 않고 null */
-export function queueLlm<T>(job: () => Promise<T>, cancelled: () => boolean): Promise<T | null>;
-export function queueLlm<T>(job: () => Promise<T>, cancelled?: () => boolean): Promise<T | null> {
-  const run = queue.then(() => (cancelled?.() ? null : job()));
+export async function queueLlm<T>(userId: string, job: () => Promise<T>, cancelled: () => boolean): Promise<T | null> {
+  const mine = waiting.get(userId) ?? 0;
+  if (mine >= MAX_PER_USER) throw new HttpError(429, "앞서 부탁한 AI 작업이 아직 끝나지 않았습니다. 끝난 뒤에 다시 눌러 주세요.");
+  if (total >= MAX_QUEUE) throw new HttpError(429, "AI 작업을 기다리는 사람이 많습니다. 잠시 뒤에 다시 눌러 주세요.");
+  waiting.set(userId, mine + 1);
+  total++;
+  const run = queue.then(() => (cancelled() ? null : job()));
   queue = run.catch(() => undefined);
-  return run;
+  try {
+    return await run;
+  } finally {
+    total--;
+    const left = waiting.get(userId)! - 1;
+    if (left) waiting.set(userId, left);
+    else waiting.delete(userId);
+  }
 }
+
+/** 제한 시간이 지나거나 사용자가 떠나면 끊는다 */
+const signalOf = (cfg: { timeoutMs: number; signal?: AbortSignal }) => AbortSignal.any([AbortSignal.timeout(cfg.timeoutMs), ...(cfg.signal ? [cfg.signal] : [])]);
+/** 읽을 수 없는 답의 원문이 오류 글(로그·응답)에 섞이지 않게 한다 */
+const parseReply = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("LLM 서버의 응답을 읽을 수 없습니다(JSON이 아님).");
+  }
+};
 
 // ───────────── Ollama(기본값) ─────────────
 export interface OllamaConfig {
   url: string;
   model: string;
   timeoutMs: number;
+  /** 사용자가 떠나면 끊는다 */
+  signal?: AbortSignal;
 }
 
 export const llmTimeoutMs = (env: NodeJS.ProcessEnv = process.env) => Number(env.DIAGRAM_LLM_TIMEOUT_MS ?? 180_000);
@@ -49,10 +80,10 @@ export function ollamaChat(cfg: OllamaConfig): ChatFn {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ model: cfg.model, messages, stream: false, think: false, format, options: { temperature: 0.2, num_predict: 3000 } }),
       redirect: "error",
-      signal: AbortSignal.timeout(cfg.timeoutMs),
+      signal: signalOf(cfg),
     });
     if (!res.ok) throw new LlmHttpError(res.status);
-    const json = (await res.json()) as { message?: { content?: string } };
+    const json = parseReply(await res.text()) as { message?: { content?: string } };
     return json.message?.content ?? "";
   };
 }
@@ -64,6 +95,8 @@ export interface OpenAiConfig {
   model: string;
   apiKey: string | null;
   timeoutMs: number;
+  /** 사용자가 떠나면 끊는다 */
+  signal?: AbortSignal;
 }
 
 /** LLM 서버의 오류 응답. message에는 상태 번호만 넣고, 서버가 보낸 설명(upstream)은 관리자의 연결 시험에서만 보여 준다. */
@@ -88,7 +121,7 @@ async function readStream(body: ReadableStream<Uint8Array>): Promise<string> {
   const take = (line: string) => {
     const data = /^data:\s*(.*)$/.exec(line.trim())?.[1];
     if (!data || data === "[DONE]") return;
-    const chunk = JSON.parse(data) as { error?: unknown; choices?: { delta?: { content?: unknown } }[] };
+    const chunk = parseReply(data) as { error?: unknown; choices?: { delta?: { content?: unknown } }[] };
     if (chunk.error) throw new Error("LLM 서버가 답을 보내다가 오류를 알렸습니다.");
     const piece = chunk.choices?.[0]?.delta?.content;
     if (typeof piece === "string") content += piece;
@@ -110,7 +143,7 @@ async function callOpenAi(cfg: Omit<OpenAiConfig, "model">, path: string, body?:
     headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     redirect: "error",
-    signal: AbortSignal.timeout(cfg.timeoutMs),
+    signal: signalOf(cfg),
   });
   if (res.ok && res.body && res.headers.get("content-type")?.includes("text/event-stream")) return { choices: [{ message: { content: await readStream(res.body) } }] };
   const text = await res.text();

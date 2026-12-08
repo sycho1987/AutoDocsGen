@@ -13,6 +13,9 @@ export class ApiError extends Error {
   }
 }
 
+/** 화면에 보일 오류 글: 서버가 준 안내가 있으면 그것을, 아니면 fallback을 쓴다. */
+export const errorText = (err: unknown, fallback = "요청에 실패했습니다."): string => (err instanceof ApiError ? err.detail ?? err.message : fallback);
+
 function getToken(): string | null {
   return localStorage.getItem("autodocsgen_token");
 }
@@ -46,8 +49,8 @@ async function readJson<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, isForm = false, signal?: AbortSignal): Promise<T> {
-  const headers = authHeaders();
+async function request<T>(method: string, path: string, body?: unknown, isForm = false, signal?: AbortSignal, extraHeaders?: Record<string, string>): Promise<T> {
+  const headers = { ...authHeaders(), ...extraHeaders };
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
@@ -79,7 +82,7 @@ export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   getText: (path: string) => requestText(path),
   getWithTotal,
-  post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>("POST", path, body, body instanceof FormData, signal),
+  post: <T>(path: string, body?: unknown, signal?: AbortSignal, headers?: Record<string, string>) => request<T>("POST", path, body, body instanceof FormData, signal, headers),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),

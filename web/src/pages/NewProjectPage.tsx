@@ -2,7 +2,7 @@ import { newProjectHelp } from "../help/content";
 import { useHelp } from "../help/useHelp";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, errorText } from "../api/client";
 import type { DocumentTypeTemplate, Project } from "../api/types";
 import { ProgramTypeFields } from "../components/ProgramTypeFields";
 import { TailoringTable } from "../components/TailoringTable";
@@ -67,7 +67,7 @@ export function NewProjectPage() {
       await api.put(`/projects/${project.id}/documents`, buildTailoringPayload(docTypes, choices));
       navigate(`/projects/${project.id}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail ?? err.message : "생성에 실패했습니다.");
+      setError(errorText(err, "생성에 실패했습니다."));
       setSubmitting(false);
     }
   }

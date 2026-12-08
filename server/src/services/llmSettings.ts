@@ -146,17 +146,17 @@ export async function llmSettingsView() {
 }
 
 /** 지금 쓰는 LLM. remoteHost는 내용이 전송되는 다른 컴퓨터(이 컴퓨터면 null). */
-export async function activeLlm(): Promise<{ chat: ChatFn; model: string; remoteHost: string | null }> {
+export async function activeLlm(signal?: AbortSignal): Promise<{ chat: ChatFn; model: string; remoteHost: string | null }> {
   const row = await loadRow();
   if (row && !row.aiEnabled) throw conflict("관리자가 AI 기능을 꺼 두었습니다.");
   const s = connectionOf(row);
   if (s) {
-    const chat = openAiChat({ baseUrl: s.baseUrl, model: s.model, apiKey: storedKey(s), timeoutMs: llmTimeoutMs() });
+    const chat = openAiChat({ baseUrl: s.baseUrl, model: s.model, apiKey: storedKey(s), timeoutMs: llmTimeoutMs(), signal });
     return { chat, model: s.model, remoteHost: isRemote(s.baseUrl) ? new URL(s.baseUrl).host : null };
   }
   try {
     const cfg = llmConfig();
-    return { chat: ollamaChat(cfg), model: cfg.model, remoteHost: isRemote(cfg.url) ? new URL(cfg.url).host : null };
+    return { chat: ollamaChat({ ...cfg, signal }), model: cfg.model, remoteHost: isRemote(cfg.url) ? new URL(cfg.url).host : null };
   } catch (err) {
     throw unprocessable(err instanceof Error ? err.message : "LLM 설정이 올바르지 않습니다.");
   }

@@ -1,3 +1,4 @@
+import { HttpError } from "../http";
 import { DIAGRAM_TYPES } from "./diagram";
 import { renderMermaid } from "./diagramRender";
 import { ChatFn, ChatMessage, parseJsonReply } from "./llmClient";
@@ -95,7 +96,9 @@ export async function generateDiagramDraft(
     try {
       raw = await chat(messages, SPEC_JSON_SCHEMAS[diagramType]);
     } catch (err) {
-      throw new DiagramLlmError(`LLM에 연결하지 못했습니다. LLM 서버가 실행 중이고 모델(${model})을 쓸 수 있는지 확인하세요(관리자: 관리 > LLM 설정). (${err instanceof Error ? err.message : String(err)})`, 503);
+      if (err instanceof HttpError) throw err;
+      console.warn("[ai] 도식 초안 LLM 호출 실패:", err instanceof Error ? err.message : err);
+      throw new DiagramLlmError(`LLM에 연결하지 못했습니다. LLM 서버가 실행 중이고 모델(${model})을 쓸 수 있는지 확인하세요(관리자: 관리 > LLM 설정).`, 503);
     }
     try {
       const spec: unknown = parseJsonReply(raw);

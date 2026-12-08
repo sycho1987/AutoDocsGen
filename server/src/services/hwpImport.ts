@@ -27,6 +27,7 @@ export interface Extraction {
 const MAX_ITEMS = 3000;
 const MAX_TABLE_ROWS = 20000;
 const MAX_TABLE_COLS = 200;
+const MAX_CELL = 2000;
 const squash = (s: string) => s.replace(/\s+/g, "");
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
@@ -35,7 +36,7 @@ function toRows(t: RhwpTable): string[][] {
   for (const c of t.cells) {
     // 좌표는 외부 도구의 출력이라 범위를 확인한다(아주 큰 행 번호 하나가 거대한 배열을 만들지 않게).
     if (!Number.isInteger(c.row) || !Number.isInteger(c.col) || c.row < 0 || c.col < 0 || c.row >= MAX_TABLE_ROWS || c.col >= MAX_TABLE_COLS) continue;
-    (rows[c.row] ??= [])[c.col] = c.text;
+    (rows[c.row] ??= [])[c.col] = c.text.slice(0, MAX_CELL);
   }
   // 빈 행·빈 칸(구멍)도 빈 값으로 채운다.
   return Array.from(rows, (r) => Array.from(r ?? [], (v) => v ?? ""));
@@ -105,6 +106,13 @@ export function extractFromTables(tables: RhwpTable[], maps: HeaderMap[] = []): 
   const requirements: ExtractedRequirement[] = [];
   const warnings: string[] = [];
   const seenReq = new Set<string>();
+  const seenUnit = new Set<string>(); // 이미 넣은 구성(상위와 이름)
+  const unitKey = (name: string, parentName: string | null) => `${parentName ?? ""}\u0001${name}`;
+  const addUnit = (u: ExtractedUnit) => {
+    if (units.length > MAX_ITEMS) return; // 하나 넘친 것으로 잘렸음을 안다
+    units.push(u);
+    seenUnit.add(unitKey(u.name, u.parentName));
+  };
   const mapped = new Map(maps.map((m) => [headerKey(m.header), m]));
   let skippedIds = 0;
   let foreignIds = 0;
@@ -129,10 +137,10 @@ export function extractFromTables(tables: RhwpTable[], maps: HeaderMap[] = []): 
         if (level === "CSC") parent = name;
         const designId = clean(at(r, "designId")) || null;
         if (level === "CSU" && !parent) {
-          warnings.push(`CSU '${name}'의 상위 CSC를 찾지 못해 건너뜁니다.`);
+          if (warnings.length < 50) warnings.push(`CSU '${name}'의 상위 CSC를 찾지 못해 건너뜁니다.`);
           continue;
         }
-        units.push({ level, name, designId, parentName: level === "CSU" ? parent : null });
+        addUnit({ level, name, designId, parentName: level === "CSU" ? parent : null });
       }
     } else if (table.kind === "pairs") {
       let parent = ""; // 세로로 합친 CSC 칸은 첫 행에만 글자가 있다
@@ -141,9 +149,9 @@ export function extractFromTables(tables: RhwpTable[], maps: HeaderMap[] = []): 
         const csu = unitName(at(r, "csu"));
         if (csc && !isPlaceholder(csc)) {
           parent = csc;
-          if (!units.some((u) => u.level === "CSC" && u.name === csc)) units.push({ level: "CSC", name: csc, designId: null, parentName: null });
+          if (!seenUnit.has(unitKey(csc, null))) addUnit({ level: "CSC", name: csc, designId: null, parentName: null });
         }
-        if (csu && parent && !isPlaceholder(csu) && !/^[-–]$/.test(csu) && !units.some((u) => u.level === "CSU" && u.name === csu && u.parentName === parent)) units.push({ level: "CSU", name: csu, designId: null, parentName: parent });
+        if (csu && parent && !isPlaceholder(csu) && !/^[-–]$/.test(csu) && !seenUnit.has(unitKey(csu, parent))) addUnit({ level: "CSU", name: csu, designId: null, parentName: parent });
       }
     } else {
       for (const r of rows.slice(1)) {
@@ -161,7 +169,7 @@ export function extractFromTables(tables: RhwpTable[], maps: HeaderMap[] = []): 
           category = FUNCTION_CODE_LIST.find((c) => raw.toUpperCase().split(/[^A-Z]+/).includes(c)) ?? "SFR";
           if (!seenReq.has(id)) foreignIds++;
         }
-        if (seenReq.has(id)) continue;
+        if (seenReq.has(id) || requirements.length > MAX_ITEMS) continue;
         seenReq.add(id);
         requirements.push({ id, name: clean(at(r, "title")).slice(0, 1000), category });
       }

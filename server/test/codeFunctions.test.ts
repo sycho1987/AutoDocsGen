@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeSource, extractCode, langOf } from "../src/services/codeFunctions";
+import { decodeSource, extractCode, langOf } from "../src/services/codeReader";
 
 // 소스 코드에서 함수·변수를 뽑는다(SDD 함수설명 표). 이름·형식은 AI가 아니라 여기서 정한다.
 const read = (name: string, text: string) => extractCode([{ name, text }]).items;
@@ -178,5 +178,11 @@ if __name__ == "__main__":
     const t = Date.now();
     for (const bad of ["{".repeat(50_000), "(".repeat(50_000), "int a(".repeat(20_000), "a ".repeat(200_000) + "{", "template<".repeat(20_000), "int x = {".repeat(20_000), "class A {".repeat(5000), "/* ".repeat(50_000)]) for (const f of ["a.cpp", "a.cs", "a.java", "a.py"]) read(f, bad);
     expect(Date.now() - t).toBeLessThan(15_000);
+  });
+
+  it("Python: 따옴표로 쓴 형식과 줄을 이어 쓴 함수 머리를 읽는다", () => {
+    const items = read("a.py", 'console: Optional["Console"] = None\nmode: Literal["a", "b"]\ndef f(x) \\\n    -> int:\n    """값을 센다."""\n');
+    expect(brief(items)).toEqual(['변수 Optional["Console"] console', '변수 Literal["a", "b"] mode', "함수 int f()"]);
+    expect(items.at(-1)).toMatchObject({ name: "f()", comment: "값을 센다." });
   });
 });

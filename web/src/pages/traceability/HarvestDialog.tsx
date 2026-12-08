@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
+import { api, errorText } from "../../api/client";
 import { Modal } from "../../components/Modal";
 
 // 문서에 손으로 적어 둔 표를 요구사항 자료로 읽어 들인다: 미리보기 → 반영 → (선택) 읽은 표를 자동 생성 표로 바꾸기.
@@ -40,7 +40,7 @@ export function HarvestDialog({ projectId, onClose, onChanged }: { projectId: st
     try {
       await action();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail ?? err.message : "요청에 실패했습니다.");
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,9 @@ import http from "http";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../src/db";
-import { blankUnknownNumbers, blockText, Passage, similarPairs } from "../src/services/documentAi";
+import { blankUnknownNumbers } from "../src/services/aiCommon";
+import { similarPairs } from "../src/services/similarPairs";
+import { blockText, Passage } from "../src/services/documentText";
 import { addTextBlock, Api, getDocumentDetail, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
 

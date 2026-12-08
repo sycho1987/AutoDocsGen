@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Request, Response, Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { accessOf } from "../access";
@@ -11,6 +11,7 @@ import { buildProjectPackage } from "../services/projectPackage/export";
 import { parsePackage, relatedProjects, runImport } from "../services/projectPackage/import";
 import { LIMITS } from "../services/projectPackage/spec";
 import { bumpProject } from "../services/checksCache";
+import { receive, uploadLimits } from "../services/uploads";
 
 // 프로젝트 이전(내보내기·가져오기·병합). 접근 규칙은 access.ts:
 //  - GET  /projects/:id/package        프로젝트 소유자(또는 전체 관리자) — 감사 기록·참여자 정보까지 담긴 전체 사본이라 읽기 권한만으로는 받을 수 없다
@@ -19,7 +20,7 @@ import { bumpProject } from "../services/checksCache";
 export const projectPackagesRouter = Router({ caseSensitive: true });
 
 const limiter = heavyLimiter; // 사용자별 5분 30회(HEAVY_RATE_MAX)
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITS.maxFileBytes, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: uploadLimits(LIMITS.maxFileBytes) }).single("package");
 
 const safe = (s: string) => s.replace(/[\\/:*?"<>|\r\n]+/g, "_").trim().slice(0, 80) || "project";
 const stamp = () => new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -45,7 +46,8 @@ const ImportFields = z.object({
   newName: z.string().trim().min(1).max(200).optional(),
 });
 
-async function prepare(req: import("express").Request) {
+async function prepare(req: Request, res: Response) {
+  await receive(upload, req, res);
   if (!req.file) throw unprocessable("이전 파일(zip)을 선택하세요.");
   const fields = parseBody(ImportFields, { ...req.body, targetProjectId: req.body?.targetProjectId || undefined, newName: req.body?.newName || undefined });
   const user = req.user!;
@@ -59,17 +61,21 @@ async function prepare(req: import("express").Request) {
   return { fields, pkg, user };
 }
 
-projectPackagesRouter.post("/project-imports/preview", limiter, upload.single("package"), asyncHandler(async (req, res) => {
-  const { fields, pkg, user } = await prepare(req);
-  const report = await exclusive(user.id, () => runImport(pkg, { ...fields, importer: { id: user.id } }, true));
+projectPackagesRouter.post("/project-imports/preview", limiter, asyncHandler(async (req, res) => {
+  const { pkg, user, report } = await exclusive(req.user!.id, async () => {
+    const input = await prepare(req, res);
+    return { ...input, report: await runImport(input.pkg, { ...input.fields, importer: { id: input.user.id } }, true) };
+  });
   const related = await relatedProjects(pkg.data.project.id, user);
   res.setHeader("Cache-Control", "no-store");
   res.json({ report, related, package: { projectName: report.package.projectName, exportedAt: report.package.exportedAt, exportedBy: report.package.exportedBy, counts: pkg.manifest.counts ?? {} } });
 }));
 
-projectPackagesRouter.post("/project-imports", limiter, upload.single("package"), asyncHandler(async (req, res) => {
-  const { fields, pkg, user } = await prepare(req);
-  const report = await exclusive(user.id, () => runImport(pkg, { ...fields, importer: { id: user.id } }, false));
+projectPackagesRouter.post("/project-imports", limiter, asyncHandler(async (req, res) => {
+  const { fields, user, report } = await exclusive(req.user!.id, async () => {
+    const input = await prepare(req, res);
+    return { ...input, report: await runImport(input.pkg, { ...input.fields, importer: { id: input.user.id } }, false) };
+  });
   if (report.project.id) bumpProject(report.project.id); // 합치기는 접근 통제 밖에서 대상을 확인하므로 개요 점검 캐시를 직접 무효로 한다
   await audit({ id: user.id, role: user.role }, fields.mode === "new" ? "PROJECT_IMPORTED" : "PROJECT_MERGED", {
     targetType: "project", targetId: report.project.id, projectId: report.project.id,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, ApiError, setToken } from "../api/client";
+import { api, errorText, setToken } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { KrdsField, KrdsPasswordField } from "./KrdsField";
 import { Modal } from "./Modal";
@@ -27,7 +27,7 @@ function ProfileForm() {
       await refreshUser();
       setMessage({ ok: true, text: "내 정보를 저장했습니다." });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof ApiError ? err.detail ?? err.message : "저장하지 못했습니다." });
+      setMessage({ ok: false, text: errorText(err, "저장하지 못했습니다.") });
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       await refreshUser();
       setDone(true);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.detail ?? err.message : "비밀번호를 바꾸지 못했습니다. 잠시 뒤에 다시 시도해 주세요.");
+      setServerError(errorText(err, "비밀번호를 바꾸지 못했습니다. 잠시 뒤에 다시 시도해 주세요."));
     } finally {
       setBusy(false);
     }

@@ -72,7 +72,6 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
   // 절-블록 연결 · 버전 스냅샷 · 기준선-버전 · 검토 상태 · 참여자 · 감사 기록
   const sectionIn = `SELECT ds.id FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id WHERE pd.project_id = $1`;
   const versionIn = `SELECT dv.id FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE pd.project_id = $1`;
-  const versionIdText = `SELECT dv.id::text FROM document_versions dv JOIN project_documents pd ON pd.id = dv.project_document_id WHERE pd.project_id = $1`; // entity_id는 TEXT(다형 참조)
   tables.section_block_bindings = (await q(`SELECT section_id, block_id, order_index FROM section_block_bindings WHERE section_id IN (${sectionIn}) ORDER BY section_id, order_index`, [projectId])).map((r) => ({
     section_id: gid("document_sections", r.section_id), block_id: gid("content_blocks", r.block_id), order_index: Number(r.order_index),
   }));

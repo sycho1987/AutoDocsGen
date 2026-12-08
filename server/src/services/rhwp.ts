@@ -1,14 +1,10 @@
-import { execFile } from "child_process";
-import crypto from "crypto";
 import fs from "fs";
-import os from "os";
 import path from "path";
-import { promisify } from "util";
 import { HttpError } from "../http";
+import { runTool } from "./toolProcess";
 
 // rhwp(HWP/HWPX 읽기·렌더링 도구, MIT) 명령줄 실행기. 서버 코드에는 들어 있지 않고, 따로 내려받아 둔 실행 파일을 쓴다(`scripts/install_rhwp.sh`, `docs/design/rhwp.md`).
 // 업로드한 파일은 임시 폴더에 무작위 이름으로 저장하고, 명령은 셸 없이 인자 배열로만 실행하며, 시간·출력 크기를 제한한다. rhwp가 돌려준 내용은 신뢰하지 않는 데이터로 다룬다.
-const execFileAsync = promisify(execFile);
 const TIMEOUT_MS = 90_000;
 const MAX_OUTPUT = 64 * 1024 * 1024;
 const MAX_TABLES = 5000;
@@ -48,35 +44,17 @@ export function sniffHwp(buf: Buffer): "hwp" | "hwpx" | null {
   return null;
 }
 
-/** 임시 파일로 저장해 콜백에 경로를 주고, 끝나면 항상 지운다. */
-export async function withTempHwp<T>(buf: Buffer, ext: "hwp" | "hwpx", fn: (file: string) => Promise<T>): Promise<T> {
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "adg-rhwp-"));
-  const file = path.join(dir, `${crypto.randomBytes(8).toString("hex")}.${ext}`);
-  try {
-    await fs.promises.writeFile(file, buf, { mode: 0o600 });
-    return await fn(file);
-  } finally {
-    await fs.promises.rm(dir, { recursive: true, force: true });
-  }
-}
-
 /**
  * rhwp를 실행하는 조건: 셸 없이 인자 배열, 시간·출력 한도, 작업 폴더는 임시 폴더, 환경 변수는 실행에 필요한 것만 넘긴다(서버의 비밀키·DB 주소 등은 넘기지 않는다).
  * 업로드한 파일을 읽는 외부 실행 파일이므로 서버가 가진 값을 넘겨주지 않는다. 운영체제 수준의 격리(전용 계정·샌드박스)는 운영 환경에서 따로 한다.
  */
-function execOptions() {
-  // 허용 목록: 실행에 필요한 것만 넘긴다(이름으로 걸러 내는 방식은 새 비밀 값이 생기면 빠뜨린다).
-  const env: NodeJS.ProcessEnv = {};
-  for (const k of ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP", "SystemRoot", "USERPROFILE", "windir"]) if (process.env[k] !== undefined) env[k] = process.env[k];
-  return { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, windowsHide: true, cwd: os.tmpdir(), env };
-}
+const LIMITS = { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT };
 
 async function run(args: string[]): Promise<string> {
   const bin = findRhwp();
   if (!bin) throw new HttpError(503, RHWP_MISSING);
   try {
-    const { stdout } = await execFileAsync(bin, args, execOptions());
-    return stdout;
+    return await runTool(bin, args, LIMITS);
   } catch (err) {
     const e = err as { killed?: boolean; code?: number | string };
     if (e.killed) throw new HttpError(422, "한글 문서를 읽는 데 시간이 너무 오래 걸려 중단했습니다.");
@@ -153,10 +131,7 @@ export async function verify(file: string, expect: RhwpExpect): Promise<string[]
   const bin = findRhwp();
   if (!bin) throw new HttpError(503, RHWP_MISSING);
   // 조건이 어긋나면 종료 코드 3과 함께 같은 JSON을 내보낸다.
-  const res = await execFileAsync(bin, args, execOptions()).then(
-    (r) => r.stdout,
-    (e: { stdout?: string }) => e.stdout ?? ""
-  );
+  const res = await runTool(bin, args, LIMITS).catch((e: { stdout?: string }) => e.stdout ?? "");
   const parsed = JSON.parse(res || "{}") as { expectations?: { kind: string; pass: boolean; expected: unknown; actual: unknown; subject?: string }[] };
   return (parsed.expectations ?? []).filter((x) => !x.pass).map((x) => `${x.kind}${x.subject ? `(${x.subject})` : ""}: 기대 ${String(x.expected)}, 실제 ${String(x.actual)}`);
 }
