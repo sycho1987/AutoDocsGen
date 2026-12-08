@@ -89,6 +89,7 @@
   2022 서식(`seed-data/format-sections-2022.json`)과 변환 규칙(`manual-2022-map.json`)은 `python3 -I server/scripts/build_manual_2022.py`가 2024 서식에서 만든다 — 직접 고치지 말고 스크립트를 고친다(이어서 `npm run seed`).
 - **자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다.** `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
   문서 종류를 SQL로 고를 때는 `allDocsFor`로 STP·STR까지 넓힌다.
+- **이미 있는 절의 번호·제목의 뜻을 바꾸거나 절을 더하면** `services/templateUpgrade.ts`의 `RESTRUCTURED`·`ADDED`에 넣는다: `npm run seed`가 기존 문서를 정리한다(손대지 않은 문서는 다시 만들고, 손댄 문서는 내용을 두고 맞지 않는 절만 직접 추가한 절로).
 - 한글 서식 조각은 2022-6호가 `server/assets/hwpx/2022/<코드>/`.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
@@ -114,7 +115,7 @@
   마이그레이션 `015_installed_software`.
 
 ## 기술문서 목록 22종 (별첨1-2)
-- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 같은 표준 목차를 쓴다.
+- 별첨1-2 "5. 기술문서 목록" 22종 중 개별 서식 파일이 있는 11종(SDP·SRS·SDD·IDD·DBDD·STD·SIP·SIG·SVD·SPS·SCS)은 서식에서 절을 추출해 두었고, 나머지 11종(SSRS·SSDD·ICD·SUM·SCOM·STrP·OTESP·OTESR·SIR·COM·CPM)은 "6. 기술문서 표준서식"의 표준 목차에서 `python3 -I server/scripts/build_standard_toc.py`로 만든다(reference/format/2024-6/ 필요). 2022-6호는 STrP·SIR만 장 번호가 다르고(1.2 체계개요·2장 관련문서가 있다) 나머지는 같은 표준 목차를 쓴다.
   이 스크립트가 `format-sections.json`의 새 문서 11종과 SDD 보강 절을 다시 쓰고 대조 결과 `docs/rules/standard-toc-review.md`를 만든다 — 그 11종은 직접 고치지 말고 스크립트를 고친다.
   이어서 `python3 -I server/scripts/section_classification.py`, `cd server && npm run seed`.
 - 새 문서는 기본 선택·필수 규격화 대상이 아니다(`services/manualVersions.ts`).
@@ -211,6 +212,7 @@
 
 ## SDD 목차 자동 생성 (CSC/CSU)
 - `server/src/services/unitSections.ts`의 `syncUnitSections`가 등록한 CSC/CSU로 SDD의 3.2.2.x·4.1.x 절을 만든다(구성 변경 시 `refreshStructureBlocks`, 문서 생성 시 `autoPopulateStructureSection`, SDD를 열 때).
+  2022-6호는 4.2.2.x·5.x이고, 마지막 CSC 다음 번호에 인터페이스 절(원안 5.XX)도 함께 만든다.
   자동 절은 `document_sections.generated_kind`가 채워지고 목차에서 수정·삭제 불가(`AUTO_SECTION_MESSAGE`).
   사람이 쓴 절·확정본에 든 절은 지우지 않으며, 확정본이 있으면 번호를 고정한다.
 

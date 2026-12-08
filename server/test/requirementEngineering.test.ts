@@ -193,6 +193,8 @@ describe("요구사항 공학: 마일스톤 준비도", () => {
     expect(codes(of(ms, "SSR"))).toEqual(["CSCI_WITHOUT_REQUIREMENT", "SYSTEM_UNALLOCATED"]);
     const sw = (await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "탐지 처리" }).expect(201)).body;
     expect(of(await load(api, pid), "SSR").findings.find((f) => f.code === "PARENT_MISSING")!.items).toEqual([sw.id]);
+    // 판단 방법 식별은 2022-6호에만 명시되어 있어 2024-6호 프로젝트에서는 경고다(SRR의 체계 요구사항은 두 판 모두 미비)
+    expect(of(await load(api, pid), "SSR").findings.find((f) => f.code === "VERIFICATION_MISSING")!.severity).toBe("warning");
     await api.patch(`/projects/${pid}/requirements/${encodeURIComponent(sw.id)}`, { parentRequirementIds: [sys.id], verificationMethods: ["TEST"], description: "본문" }).expect(200);
     ms = await load(api, pid);
     expect(of(ms, "SFR").status).toBe("ready");

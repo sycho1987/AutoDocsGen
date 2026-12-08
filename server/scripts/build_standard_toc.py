@@ -140,6 +140,7 @@ def main():
 
     ch1 = pick(sdp, lambda n: n.split(".")[0] == "1")  # 1 개요, 1.1 적용범위, 1.2 체계개요(1.2.x), 1.3 문서개요(1.3.x)
     ch2 = pick(sdp, lambda n: n.split(".")[0] == "2")  # 2 관련문서, 2.1 정부 문서, 2.2 비정부 문서
+    ch1_short = pick(sip, lambda n: n.split(".")[0] == "1")  # 1 개요, 1.1 적용범위, 1.2 문서개요(1.2.x): 체계개요·관련문서 장이 없는 문서(STrP·SIR)용
     tail = pick(sip, lambda n: n.split(".")[0] == "4")  # 참고사항/부록(필요시), 용어/약어 설명, 기타 참고자료
 
     report = ["# 별첨1-2 표준 목차 대조 결과", "",
@@ -151,18 +152,30 @@ def main():
         f = forms[n]
         log = []
         secs = normalize_numbers(parse_toc(f["lines"][1:]), log)  # 첫 줄은 문서 제목
-        # 1·2장은 기존 문서와 같은 구성·예시를 쓴다(표준 목차의 1장 개요·2장 관련문서와 번호·제목이 같다).
-        body = [s for s in secs if s["chapterNo"].split(".")[0] not in ("1", "2")]
+        # 1장(과 2장 관련문서)은 기존 문서와 같은 구성·예시를 쓴다. 표준 목차의 2장이 관련문서가 아니면(STrP·SIR) 2장은 이 문서의 본문이고 1.2는 문서개요다.
+        toc = {s["chapterNo"]: s["title"] for s in secs}
+        short = not toc["2"].startswith("관련문서")
+        assert toc["1.2"] == ("문서개요" if short else "체계개요"), (code, toc["1.2"])
+        body = [s for s in secs if s["chapterNo"].split(".")[0] not in (("1",) if short else ("1", "2"))]
         last_no = body[-1]["chapterNo"] if body else "2"
         # 마지막 "참고사항/부록(필요시)" 장은 기존 문서처럼 용어/약어·기타 참고자료 절을 둔다
         tail_no = last_no.split(".")[0]
         assert body and body[-1]["title"].startswith("참고사항"), (code, body[-1:] if body else None)
         body = [s for s in body if s["chapterNo"] != tail_no]
-        new_secs = copy.deepcopy(ch1) + copy.deepcopy(ch2)
+        name_kr = re.sub(r"\s*\(.*", "", f["name"]).strip()
+        if short:
+            new_secs = copy.deepcopy(ch1_short)
+            chapters = ["개요"] + [s["title"] for s in body if "." not in s["chapterNo"]] + ["참고사항", "부록"]
+            for s in new_secs:  # 복사한 설치계획서(SIP)의 문안을 이 문서의 이름·장 구성으로 바꾼다
+                if s["title"] == "문서개요":
+                    s["sample"] = [{"type": "text", "markdown": "본 문서는 {{PROJECT}}의 %s로서 [문서의 목적]을 기술함을 목적으로 하며, [보안등급] 등급으로 관리한다." % name_kr}]
+                elif s["title"] == "문서목적":
+                    s["sample"] = [{"type": "text", "markdown": "본 %s는 {{PROJECT}}의 소프트웨어 형상항목(CSCI: Computer Software Configuration Item)에 대한 %s 등을 규정한 문서이다." % (name_kr, ", ".join(chapters))}]
+        else:
+            new_secs = copy.deepcopy(ch1) + copy.deepcopy(ch2)
         for s in body:
             e = {"chapterNo": s["chapterNo"], "title": s["title"], "guidance": " ".join(s["notes"]) or None}
             new_secs.append(e)
-        name_kr = re.sub(r"\s*\(.*", "", f["name"]).strip()
         for t in copy.deepcopy(tail):
             t["chapterNo"] = tail_no + t["chapterNo"][1:]
             if t["title"] == "용어/약어 설명":  # 견본 표는 이 문서 자신의 약어로 바꾼다(복사한 SIP의 약어가 남지 않게)
@@ -223,6 +236,7 @@ def main():
     report += ["| 서식-10, 11 | (삭제) | - | - | - | 별첨1-2에서 삭제된 서식 |", ""]
     report += ["## 2. 새 문서 11종 처리 내용", "",
                "- 1장(개요)·2장(관련문서)은 SDP와 같은 구성·예시를 복사했다(표준 목차의 1.1 적용범위, 1.2 체계개요, 1.3 문서개요, 2.1 정부 문서, 2.2 비정부 문서와 번호·제목이 같다).",
+               "- STrP·SIR은 표준 목차에 체계개요·관련문서가 없어(1.2가 문서개요) 1장은 SIP의 구성을 따르고 2장부터 표준 목차의 본문(STrP 2 소프트웨어 지원자원, SIR 2 설치 개요)이다.",
                "- 마지막 \"참고사항/부록(필요시)\" 장에는 기존 문서(SIP 등)처럼 용어/약어 설명·기타 참고자료 절을 두었다.",
                "- 표준 목차에서 번호 없이 붙은 설명(예: 4장 \"시험평가시 …\")은 해당 절의 작성 안내문(guidance)으로 옮겼다.",
                "- 개별 서식 파일이 없으므로 양식 예시(표·그림)는 없다. 절별 필수/선택 규칙은 기본값(필수)이며 사업관리부서 확인이 필요하다(`docs/rules/tailoring-rules.md`).", ""]

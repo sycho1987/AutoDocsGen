@@ -22,7 +22,7 @@ describe("적용 규정: 장절번호 변환", () => {
     expect(chapterIn(MANUAL_2022, "SRS", "SRS", "1.2.3.1")).toBe("1.3.4.1");
     expect(chapterIn(MANUAL_2022, "SDD", "SDD", "2.7.1")).toBe("3.7.1");
     expect(chapterIn(MANUAL_2022, "SDD", "SDD", "4.1.2.1")).toBe("5.2.1");
-    expect(chapterIn(MANUAL_2022, "SDD", "SDD", "4.2")).toBeNull(); // 2022 SDD에는 인터페이스 연동 설계가 없다
+    expect(chapterIn(MANUAL_2022, "SDD", "SDD", "4.2")).toBeNull(); // 2022 SDD의 인터페이스 절은 CSC 절 다음 번호로 서버가 만든다(고정 번호가 없다)
     // 2024 통합시험서는 2022에서 세 문서로 나뉜다
     expect(docsFor(MANUAL_2022, "STD").sort()).toEqual(["STD", "STP", "STR"]);
     expect(chapterIn(MANUAL_2022, "STP", "STD", "4.2")).toBe("6.2");
@@ -64,7 +64,18 @@ describe("적용 규정: 장절번호 변환", () => {
   it("2022 SDD의 CSC/CSU 절은 4.2.2.x(실행개념)와 5.x(상세설계)에 CSU 설명·단위설계 제한사항·함수설명으로 만든다", () => {
     const csc = { id: "c1", level: "CSC" as const, parentUnitId: null, name: "제어 CSC" };
     const csu = { id: "u1", level: "CSU" as const, parentUnitId: "c1", name: "통신 CSU" };
-    const d2022 = desiredUnitSections([{ csc, csus: [csu] }], MANUAL_2022).map((d) => `${d.chapterNo} ${d.title}`);
+    const all2022 = desiredUnitSections([{ csc, csus: [csu] }], MANUAL_2022).map((d) => `${d.chapterNo} ${d.title}`);
+    const d2022 = all2022.filter((x) => !x.startsWith("5.2"));
+    // 마지막 CSC 다음 번호는 인터페이스 절(원안 5.XX)이고, CSC가 없으면 5.1이다
+    expect(all2022.filter((x) => x.startsWith("5.2"))).toEqual([
+      "5.2 인터페이스 대상과 상호연동 내역",
+      "5.2.1 외부 인터페이스 설계", "5.2.1.1 데이터요소 목록", "5.2.1.2 통신방법 특성", "5.2.1.3 프로토콜 특성", "5.2.1.4 물리적 호환성 등 기타 특성",
+      "5.2.2 내부 인터페이스 설계", "5.2.2.1 데이터요소 목록", "5.2.2.2 통신방법 특성", "5.2.2.3 프로토콜 특성", "5.2.2.4 물리적 호환성 등 기타 특성",
+      "5.2.3 사용자 인터페이스 설계",
+    ]);
+    const empty = desiredUnitSections([], MANUAL_2022);
+    expect(empty).toHaveLength(12);
+    expect(empty[0].chapterNo).toBe("5.1");
     expect(d2022).toEqual(["4.2.1 실행 개념", "4.2.2 구성요소별 실행개념", "4.2.2.1 제어 CSC", "5.1 제어 CSC", "4.2.2.1.1 통신 CSU", "5.1.1 통신 CSU", "5.1.1.1 CSU 설명", "5.1.1.2 단위설계 제한사항", "5.1.1.3 함수설명"]);
     const d2024 = desiredUnitSections([{ csc, csus: [csu] }], MANUAL_2024).map((d) => d.chapterNo);
     expect(d2024).toContain("3.2.2.1.1.1");
@@ -188,16 +199,24 @@ describe("적용 규정: 2022-6호 문서", () => {
     // STR: 6.1 시험결과·직면한 문제점, 7장 요구사항기반 시험 완료여부
     const str = await sections("STR");
     expect(str.find((s) => s.chapterNo === "6.1")!.title).toBe(`${t.id}(에러정정 시험)`);
-    expect(str.filter((s) => s.chapterNo.startsWith("6.1.")).map((s) => s.title)).toEqual(["시험결과", "직면한 문제점"]);
+    expect(str.filter((s) => s.chapterNo.startsWith("6.1.")).map((s) => s.title)).toEqual(["시험결과", "직면한 문제점", "시험사례/절차에서의 편차"]);
+    expect(auto(str, "6.1.3", "test-deviation")!.payload.markdown).toBe("해당 사항 없음"); // 모든 단계가 양호
     expect(auto(str, "6.1.1", "test-result-steps")!.payload.rows![0]).toEqual(["1", "실행한다.", "양호", ""]);
     expect(auto(str, "7", "req-test-done")!.payload.rows).toEqual([[r.id, t.id, "양호"]]);
 
-    // SDD: 4.2.2.x 실행개념, 5.x 상세설계
+    // SDD: 4.2.2.x 실행개념, 5.x 상세설계. 인터페이스 절은 CSC가 늘면 뒤로 밀리고 사람이 쓴 내용은 그대로 따라간다
+    const before = await sections("SDD");
+    expect(before.find((s) => s.chapterNo === "4.1.4")?.title).toBe("하드웨어 자원");
+    expect(before.find((s) => s.chapterNo === "5.1")?.title).toBe("인터페이스 대상과 상호연동 내역");
+    const user = before.find((s) => s.chapterNo === "5.1.3")!;
+    await api.post(`/blocks/${user.blocks[0].id}/revisions`, { payload: { markdown: "운용자는 콘솔로 조작한다." } }).expect(201);
     const csc = (await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSC", name: "제어 CSC" }).expect(201)).body.id as string;
     await api.post(`/projects/${pid}/devices/${dev}/units`, { level: "CSU", name: "통신 CSU", parentUnitId: csc }).expect(201);
     const sdd = await sections("SDD");
     expect(sdd.find((s) => s.chapterNo === "4.2.2.1")?.title).toBe("제어 CSC");
     expect(sdd.find((s) => s.chapterNo === "5.1.1.1")?.title).toBe("CSU 설명");
+    expect(sdd.filter((s) => s.title === "인터페이스 대상과 상호연동 내역").map((s) => s.chapterNo)).toEqual(["5.2"]);
+    expect(sdd.find((s) => s.chapterNo === "5.2.3")).toMatchObject({ id: user.id, blocks: [{ payload: { markdown: "운용자는 콘솔로 조작한다." } }] });
   });
 
   it("한글(HWPX)로 내보내면 2022 서식 조각(STP)을 쓴다", async () => {
@@ -216,4 +235,25 @@ describe("적용 규정: 2022-6호 문서", () => {
     expect(xml).toContain("소프트웨어통합시험계획서");
     expect(xml).toContain("6.1.3.1");
   }, 60_000);
+});
+
+describe("적용 규정: 2022-6호 표준 목차 문서와 준비도", () => {
+  const title = (code: string, no: string) => (sections2022 as { code: string; sections: { chapterNo: string; title: string }[] }[]).find((d) => d.code === code)!.sections.find((s) => s.chapterNo === no)?.title;
+
+  it("STrP·SIR은 1.2 체계개요·2장 관련문서가 있고 본문이 3장부터다. SCS 4.2에는 설치 절차만 있다", () => {
+    for (const code of ["STrP", "SIR"]) expect([title(code, "1.2"), title(code, "1.3"), title(code, "2")], code).toEqual(["체계개요", "문서개요", "관련문서"]);
+    expect([title("STrP", "3"), title("STrP", "3.1"), title("STrP", "7"), title("STrP", "8")]).toEqual(["소프트웨어 지원자원", "설비", "전이계획", "참고사항/부록(필요시)"]);
+    expect([title("SIR", "3"), title("SIR", "4"), title("SIR", "5")]).toEqual(["설치 개요", "설치 결과", "참고사항/부록(필요시)"]);
+    expect([title("SCS", "4.2"), title("SCS", "4.2.1"), title("SCS", "4.2.2"), title("SCS", "부록A")]).toEqual(["구매 소프트웨어 목록", "구매 소프트웨어별 설치 절차", undefined, undefined]);
+  });
+
+  it("SSR: 검증 방법이 없는 SW 요구사항은 2022-6호에서 미비(오류)다", async () => {
+    const api = await loginClient();
+    const pid = (await api.post("/projects", { name: uniq("2022준비도"), manualVersion: MANUAL_2022 }).expect(201)).body.id as string;
+    const dev = uniq("M22-RDY");
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "준비도 CSCI", idCode: uniq("V").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+    await api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: "기능" }).expect(201);
+    const ms = (await api.get(`/projects/${pid}/milestone-readiness`).expect(200)).body.milestones as { code: string; findings: { code: string; severity: string }[] }[];
+    expect(ms.find((m) => m.code === "SSR")!.findings.find((f) => f.code === "VERIFICATION_MISSING")!.severity).toBe("error");
+  });
 });

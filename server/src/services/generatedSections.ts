@@ -103,6 +103,7 @@ export async function syncSections(db: Queryable, docId: string, allDesired: Des
   const parentOf = (d: DesiredSection) => assigned.get(d.parentChapterNo) ?? d.parentChapterNo;
   const plan: { d: DesiredSection; chapterNo: string; existing?: ExistingRow }[] = [];
   for (const d of desired) {
+    if (ownChapters.has(d.parentChapterNo) && !assigned.has(d.parentChapterNo)) continue; // 상위 절을 건너뛰었으면 하위 절도 만들지 않는다
     const existing = existingByKey.get(d.key);
     let chapterNo = d.chapterNo;
     if (frozen) {
