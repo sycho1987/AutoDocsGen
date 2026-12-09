@@ -110,7 +110,7 @@
 - 마이그레이션 `014_simplify_approval`(명단 옮기기, 승인 상태·옛 역할을 바꾸고 형상관리 표를 지운다). SQLite는 `sqliteUpgrade.ts`의 `TABLE_BACKFILL`이 같은 일을 한다.
 
 ## 탑재 SW 목록 (SPS · SCS · 별첨1-17)
-- 구성·요구사항 탭의 `pages/project-home/InstalledSoftwareCard.tsx`: 디바이스 정보(용도·도면번호·부품번호), 외부 라이브러리(`external_libraries`, 여러 디바이스 `external_library_devices`), 디바이스·종류별 산출 파일(`artifact_files`, 엑셀로 통째로 바꾸기·한 줄 편집).
+- 구성·요구사항 탭의 `pages/project-home/InstalledSoftwareCard.tsx`(세 부분은 `installed-software/`의 `DeviceInfo`·`Libraries`·`Files`): 디바이스 정보(용도·도면번호·부품번호), 외부 라이브러리(`external_libraries`, 여러 디바이스 `external_library_devices`), 디바이스·종류별 산출 파일(`artifact_files`, 엑셀로 통째로 바꾸기·한 줄 편집).
   라우트 `routes/artifacts.ts`, 규칙·표 생성·엑셀은 `services/installedSoftware.ts`(SPS 2·2.1~2.3, SCS 4장, trigger `software`의 `refreshSoftwareBlocks`).
   마이그레이션 `015_installed_software`.
 

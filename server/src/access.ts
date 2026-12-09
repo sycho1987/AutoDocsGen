@@ -42,6 +42,8 @@ const LOOKUPS: Record<string, string> = {
   requirement: `SELECT project_id AS p FROM requirement_items WHERE id = $1`,
 };
 type LookupKind = keyof typeof LOOKUPS | "project" | "body-requirement";
+/** 사람이 정하는 식별자(TEXT)를 id로 쓰는 표. 나머지는 UUID다. */
+const TEXT_ID_KINDS = new Set(["requirement", "device"]);
 
 type Need = Capability | "OWNER" | "NONE";
 interface Rule {
@@ -125,6 +127,7 @@ async function projectOf(kind: LookupKind, id: string | undefined, req: Request)
   const key = kind === "body-requirement" ? "requirement" : kind;
   const resourceId = kind === "body-requirement" ? (req.body as { requirementId?: unknown } | undefined)?.requirementId : id;
   if (typeof resourceId !== "string" || !resourceId) return undefined; // 본문 오류는 라우트가 422로 처리
+  if (!TEXT_ID_KINDS.has(key) && !isUuid(resourceId)) return null; // UUID 칸에 다른 형식을 넣으면 PostgreSQL이 오류를 내므로 조회 전에 대상 없음으로
   const row = (await pool.query(LOOKUPS[key], [resourceId])).rows[0] as { p: string | null } | undefined;
   return row?.p ?? null;
 }

@@ -11,6 +11,9 @@
   - 정리: `authoringAi.ts`를 셋으로, `codeFunctions.ts`를 `codeReader/`로 나누고, 문서의 글 읽기(`documentText.ts`)·외부 프로그램 실행(`toolProcess.ts`)·AI 응답(`aiRespond.ts`)·웹의 오류 글(`errorText`)을 한곳으로 모았다.
   - 점검: 자료 노출·키 유출·주입은 찾지 못했고, 작성 계정 하나로 서버를 멈추거나 죽일 수 있는 길을 막았다(4장 30번).
   - 소스 코드 읽기가 Python의 따옴표로 쓴 형식(`Optional["Console"]`)을 빈칸으로 내던 결함을 고쳤다.
+- **경로의 id 형식 오류를 404로(개선 점검)**: 블록·절·버전·명단·CSC/CSU·외부 라이브러리·산출 파일·추적 연결의 id가 UUID 형식이 아니면 PostgreSQL에서 권한 조회가 500으로 끝나던 것을, 조회 전에 형식을 확인해 404로 했다(`access.ts`, 시험 `owasp.test.ts`). 보안 점검표 3장의 그 줄을 지우고 성능 줄을 점검 요약 캐시에 맞췄다.
+- **큰 파일 정리(개선 점검)**: 탑재 SW 목록 화면(`InstalledSoftwareCard.tsx`, 576줄)을 세 부분(`installed-software/`의 디바이스 정보·외부 라이브러리·산출 파일)으로 나눴다. 동작은 같다. 프로젝트 이전 가져오기(`projectPackage/import.ts`)는 클래스 하나가 한 가지 일을 하고, 요구사항 엑셀(`requirementExcel.ts`)은 시트·열 규칙을 한곳에 두는 것이 설계라서 나누지 않았다.
+  보안 점검표의 `unsafe-inline` 권고를 바로잡았다: 막을 수 없는 이유는 React의 `style` 속성이 아니라 화면에 넣는 도식 SVG와 문서 미리보기의 `<style>`이다.
 
 ### 2026-12-08
 - **LLM 설정 화면(사용자 요청)**: OpenAI 호환 서버의 주소·API 키·모델을 관리자가 화면에서 정한다(`/admin/llm`, 마이그레이션 `018_llm_settings`). 연구소 내부 LLM을 붙이기 위한 준비이고, 설정하지 않으면 지금까지처럼 로컬 Ollama를 쓴다.

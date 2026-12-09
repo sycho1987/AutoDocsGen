@@ -207,6 +207,21 @@ describe("A05 인젝션 · A10 예외 상황 처리", () => {
       const res = await admin.get(path);
       expect(res.status, path).toBeLessThan(500);
     }
+    // UUID로 찾는 대상의 id가 다른 형식이면 PostgreSQL 오류(500)가 아니라 대상 없음(404)이다
+    const bad = "not-a-uuid";
+    for (const [method, path] of [
+      ["get", `/blocks/${bad}/revisions`],
+      ["get", `/document-versions/${bad}/preview`],
+      ["post", `/sections/${bad}/ai-check`],
+      ["patch", `/units/${bad}`],
+      ["patch", `/external-libraries/${bad}`],
+      ["patch", `/artifact-files/${bad}`],
+      ["patch", `/traceability-links/${bad}`],
+      ["patch", `/document-signers/${bad}`],
+    ] as const) {
+      const res = await admin[method](path, {});
+      expect(res.status, `${method} ${path}`).toBe(404);
+    }
   });
 
   it("JSON이 아닌 본문·깨진 JSON·배열 본문도 500이 아니다", async () => {

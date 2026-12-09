@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-09, 버전 0.15.1.
+> 기준일 2026-12-09, 버전 0.15.2.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -118,7 +118,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
   항목 단위 수동 충돌 해결, 삭제 전파, 3자 병합은 없다(`project-transfer.md`).
 
 ### 3.4 코드 · 저장소 정리
-- 서버 `services/slides.ts`·`diagramSpec.ts`는 한 가지 일을 하는 파일이라 나누지 않는다.
+- 서버 `services/slides.ts`·`diagramSpec.ts`·`projectPackage/import.ts`는 한 가지 일을 하는 파일이고, `requirementExcel.ts`는 시트·열 규칙을 한곳에 두려는 것이라 나누지 않는다.
 - 운영 의존성의 남은 취약점: `pptxgenjs → image-size`·`exceljs → unzipper·uuid·glob`은 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
 
 
