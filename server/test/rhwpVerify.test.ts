@@ -2,9 +2,10 @@ import fs from "fs";
 import path from "path";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readInfo, rhwpAvailable, verify } from "../src/services/rhwp";
+import { readInfo, rhwpAvailable } from "../src/services/rhwp";
 import { withTempFile } from "../src/services/toolProcess";
 import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
+import { sideOverflows, verify } from "./rhwpTools";
 import { testServer } from "./server";
 
 // 내보낸 한글(HWPX)이 실제 한글 해석기(rhwp)로 열리는지 확인한다(한컴 한글에서 열어 보는 것을 대신하지는 않는다). rhwp가 없으면 건너뛴다(docs/design/rhwp.md).
@@ -38,6 +39,19 @@ describe.skipIf(!rhwpAvailable())("내보낸 HWPX를 rhwp로 열어 확인", () 
       expect(info.pages ?? 0).toBeGreaterThanOrEqual(3);
       expect(await verify(f, { format: "hwpx", minPages: 3, contains: [name], notContains: ["AAC-601K"] })).toEqual([]);
     });
+  }, 120_000);
+
+  // 양식 예시의 표가 많은 문서(개별 서식 SDP·SDD·STD, 공통 양식 SSRS, 2022 서식 SDD): 표·글줄이 본문 좌우 여백 밖으로 나가지 않는다.
+  it.each([
+    ["SDP", undefined],
+    ["SDD", undefined],
+    ["STD", undefined],
+    ["SSRS", undefined],
+    ["SDD", "2022-12-02"],
+  ] as const)("%s(%s): 표와 글이 본문 폭 안에 있다", async (code, manualVersion) => {
+    const { doc } = await createProjectWithDoc(api, code, { name: uniq(`한글배치${code}`), ...(manualVersion ? { manualVersion } : {}) });
+    const file = await hwpx(doc.id);
+    expect(await withTempFile(file, "hwpx", (f) => sideOverflows(f))).toEqual([]);
   }, 120_000);
 
   it("조건이 어긋나면 어긋난 항목을 알려 준다", async () => {

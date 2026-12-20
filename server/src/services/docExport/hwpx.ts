@@ -1,9 +1,10 @@
 import JSZip from "jszip";
 import { fillTemplate, loadHwpxTemplate, TemplateContext } from "./hwpxTemplate";
-import { DocBlock, ExportDoc, ExportImage, Run } from "./model";
+import { columnShares, DocBlock, ExportDoc, ExportImage, Run } from "./model";
 
 // 한글(HWPX, KS X 6101/OWPML) 생성기. HWPX는 zip 안의 XML 묶음이다.
-//  mimetype → version.xml → META-INF/* → Contents/{content.hpf, header.xml, section0.xml, section1.xml} → BinData/*
+//  mimetype → version.xml → META-INF/* → Contents/{content.hpf, header.xml, section0…n.xml} → BinData/*
+// 앞부분(표지·경고·이력서·목차)은 기관 서식에서 뗀 조각을 채워 쓰고(hwpxTemplate.ts), 마지막 구역이 본문이다.
 // 쪽 나눔·목차 쪽번호는 한글이 열 때 다시 조판한다(PDF와 쪽 구분이 다를 수 있다).
 
 const NS = {
@@ -20,20 +21,25 @@ const NS = {
   odf: "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0",
 };
 const nsAttrs = (keys: (keyof typeof NS)[]) => keys.map((k) => `xmlns:${k}="${NS[k]}"`).join(" ");
+/** XML 1.0에 쓸 수 없는 글자. 하나라도 있으면 한글이 파일을 열지 못한다(서식 조각에 넣은 프로젝트 이름·서명자 등 사용자 입력 포함). */
+const INVALID_XML_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
+
 const XML_DECL = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`;
 
 const esc = (s: string) =>
   String(s)
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+    .replace(INVALID_XML_CHARS, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-// 쪽(A4)과 여백 — 단위는 HWPUNIT(1/7200인치). 실제 기술문서 서식(별첨1-2~)의 쪽 설정: 위·좌·우 25mm, 아래 15mm, 머리말·꼬리말 10mm.
+// 쪽(A4)과 여백 — 단위는 HWPUNIT(1/7200인치). 실제 기술문서 서식(별첨1-2~)의 쪽 설정: 위·좌·우 25mm, 아래 15mm, 머리말·꼬리말 10mm, 제본 5mm.
+// 본문 폭은 좌우 여백과 제본 여백을 뺀 155mm다(서식의 꼬리말 textWidth와 같다). 표·그림은 이 폭을 넘지 않는다.
 const PAGE_W = 59528;
 const M_SIDE = 7087;
-const TEXT_W = PAGE_W - M_SIDE * 2;
+const M_GUTTER = 1417;
+const TEXT_W = PAGE_W - M_SIDE * 2 - M_GUTTER;
 const HWP_PER_PX = 75; // 96dpi 화면 픽셀 → HWPUNIT
 const MAX_IMG_W = TEXT_W - 400;
 const MAX_IMG_H = 52000;
@@ -41,21 +47,13 @@ const MAX_IMG_H = 52000;
 // 서식 파일(별첨1-2. 기술문서 작성서식)의 스타일 정의. 글꼴·글자 모양·문단 모양·이름 붙은 스타일을 그대로 쓰고,
 // 인라인 서식(굵게·기울임·코드)과 목록 들여쓰기처럼 서식에 없는 모양만 뒤에 덧붙인다.
 
-/** 서식의 스타일 이름 → 문단/글자 모양 번호 */
-export const STYLE = {
+/** 본문에 쓰는 서식의 스타일 이름(표지·경고·이력서·목차는 서식 조각을 그대로 쓴다, hwpxTemplate.ts) */
+const STYLE = {
   body: "03_본문_내용",
   heading: "02_본문_항목제목",
   caption: "04_도표그림_제목",
   cellHead: "05_도표내용_항목제목",
   cellText: "07_도표내용_본문혼합",
-  cellCenter: "06_도표내용_본문중앙",
-  coverTitle: "08_표지_제목",
-  coverDevice: "09_표지_장비명",
-  coverText: "10_표지_작성자",
-  headerFooter: "12_머리꼬리말",
-  toc1: "목차 1",
-  toc2: "목차 2",
-  toc3: "목차 3",
 } as const;
 type StyleName = (typeof STYLE)[keyof typeof STYLE];
 
@@ -86,10 +84,6 @@ class Styles {
   readonly cellBorder: number;
   /** 장절 제목용 개요 번호 모양(번호는 글자로 이미 적혀 있으므로 표시 형식이 비어 있다) */
   readonly outlineId: number;
-  readonly headBorder: number;
-  readonly boxBorder: number;
-  readonly underBorder: number;
-  readonly overBorder: number;
 
   constructor(header: string) {
     this.header = header;
@@ -114,12 +108,7 @@ class Styles {
       const block = `<hh:numberings itemCnt="1">${numbering}</hh:numberings>`;
       this.header = /<hh:bullets /.test(this.header) ? this.header.replace("<hh:bullets ", `${block}<hh:bullets `) : this.header.replace("<hh:paraProperties ", `${block}<hh:paraProperties `);
     }
-    const all = { l: "thin", r: "thin", t: "thin", b: "thin" } as const;
-    this.cellBorder = this.addBorder(all);
-    this.headBorder = this.addBorder(all, "#E7EBF0");
-    this.boxBorder = this.addBorder({ l: "thick", r: "thick", t: "thick", b: "thick" });
-    this.underBorder = this.addBorder({ b: "thick" }); // 머리말 아래 굵은 선
-    this.overBorder = this.addBorder({ t: "thick" }); // 꼬리말 위 굵은 선
+    this.cellBorder = this.addBorder({ l: "thin", r: "thin", t: "thin", b: "thin" });
   }
 
   style(name: StyleName): StyleRef {
@@ -256,9 +245,10 @@ class SectionWriter {
     );
   }
 
-  table(columns: string[], rows: string[][], widths?: number[], caption?: Cap): string {
-    const n = Math.max(columns.length, ...rows.map((r) => r.length), 1);
-    const colW = Array.from({ length: n }, (_, i) => Math.floor(TEXT_W * (widths ? widths[i] / 100 : 1 / n)));
+  /** 칸 너비는 본문 폭(TEXT_W)을 내용 길이에 비례해 나눈다(columnShares). 캡션이 없는 표는 표 번호를 세지 않는다. */
+  table(columns: string[], rows: string[][], caption?: Cap): string {
+    const colW = columnShares(columns, rows).map((f) => Math.floor(TEXT_W * f));
+    const n = colW.length;
     const all = [...(columns.length ? [columns] : []), ...rows];
     const rowH = 1800;
     const trs = all
@@ -280,7 +270,7 @@ class SectionWriter {
       .join("");
     const width = colW.reduce((a, b) => a + b, 0);
     return (
-      `<hp:run charPrIDRef="0"><hp:tbl id="${this.nextId()}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${columns.length ? 1 : 0}" rowCnt="${all.length}" colCnt="${n}" cellSpacing="0" borderFillIDRef="${this.styles.cellBorder}" noAdjust="0">` +
+      `<hp:run charPrIDRef="0"><hp:tbl id="${this.nextId()}" zOrder="0" numberingType="${caption ? "TABLE" : "NONE"}" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${columns.length ? 1 : 0}" rowCnt="${all.length}" colCnt="${n}" cellSpacing="0" borderFillIDRef="${this.styles.cellBorder}" noAdjust="0">` +
       `<hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${rowH * all.length}" heightRelTo="ABSOLUTE" protect="0"/>` +
       `<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>` +
       `<hp:outMargin left="0" right="0" top="0" bottom="0"/>${caption ? this.caption("TOP", "표", caption.no, caption.title, width) : ""}<hp:inMargin left="283" right="283" top="141" bottom="141"/>${trs}</hp:tbl></hp:run>`
@@ -288,11 +278,12 @@ class SectionWriter {
   }
 
   /** 표를 담는 문단(글자처럼 취급) */
-  tableParagraph(columns: string[], rows: string[][], widths?: number[], caption?: Cap): string {
+  tableParagraph(columns: string[], rows: string[][], caption?: Cap): string {
     const st = this.styles.style(STYLE.body);
-    return `<hp:p id="${this.nextId()}" paraPrIDRef="${this.styles.paraVariant(st.para, { align: "LEFT" })}" styleIDRef="${st.id}" pageBreak="0" columnBreak="0" merged="0">${this.table(columns, rows, widths, caption)}</hp:p>`;
+    return `<hp:p id="${this.nextId()}" paraPrIDRef="${this.styles.paraVariant(st.para, { align: "LEFT" })}" styleIDRef="${st.id}" pageBreak="0" columnBreak="0" merged="0">${this.table(columns, rows, caption)}</hp:p>`;
   }
 
+  /** 그림은 원래 비율로 maxW×maxH 안에 줄여 넣는다. 캡션이 없는 그림(표지 그림)은 그림 번호를 세지 않는다. */
   picture(image: ExportImage, maxW = MAX_IMG_W, maxH = MAX_IMG_H, caption?: Cap): string {
     const data = image.ext === "jpg" ? image.jpg : image.png;
     const id = `adgimg${this.bins.length + 1}`;
@@ -304,7 +295,7 @@ class SectionWriter {
     const org = { w: image.width * HWP_PER_PX, h: image.height * HWP_PER_PX };
     const matrix = `<hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="${(w / org.w).toFixed(6)}" e2="0" e3="0" e4="0" e5="${(h / org.h).toFixed(6)}" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>`;
     return (
-      `<hp:run charPrIDRef="0"><hp:pic id="${this.nextId()}" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${this.nextId()}" reverse="0">` +
+      `<hp:run charPrIDRef="0"><hp:pic id="${this.nextId()}" zOrder="0" numberingType="${caption ? "PICTURE" : "NONE"}" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${this.nextId()}" reverse="0">` +
       `<hp:offset x="0" y="0"/><hp:orgSz width="${org.w}" height="${org.h}"/><hp:curSz width="${w}" height="${h}"/><hp:flip horizontal="0" vertical="0"/>` +
       `<hp:rotationInfo angle="0" centerX="${Math.round(w / 2)}" centerY="${Math.round(h / 2)}" rotateimage="1"/><hp:renderingInfo>${matrix}</hp:renderingInfo>` +
       `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${org.w}" y="0"/><hc:pt2 x="${org.w}" y="${org.h}"/><hc:pt3 x="0" y="${org.h}"/></hp:imgRect>` +
@@ -333,18 +324,16 @@ class SectionWriter {
         return this.p(STYLE.body, [{ text: b.text, char: this.styles.charVariant(this.styles.style(STYLE.body).char, { mono: true, color: "#666666" }) }]);
       case "table":
         // 표 번호·제목은 표 위 가운데, 그림 번호·제목은 그림 아래 가운데(서식 규정).
-        return this.tableParagraph(b.columns, b.rows, undefined, { no: b.capNo, title: b.capTitle }) + this.p(STYLE.body, "");
+        return this.tableParagraph(b.columns, b.rows, { no: b.capNo, title: b.capTitle }) + this.p(STYLE.body, "");
       case "image":
         return this.pictureParagraph(b.image, { no: b.capNo, title: b.capTitle }) + this.p(STYLE.body, "");
     }
   }
 }
 
-export class HwpxTemplateMissing extends Error {}
-
 export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
   const tpl = loadHwpxTemplate(doc.meta.code, { nameKr: doc.meta.nameKr }, doc.meta.manualVersion);
-  if (!tpl) throw new HwpxTemplateMissing(`${doc.meta.code} 문서의 한글 서식 조각이 없습니다.`);
+  if (!tpl) throw new Error(`${doc.meta.code} 문서의 한글 서식 조각이 없습니다.`);
   const styles = new Styles(tpl.header);
   const bins: BinItem[] = [];
   const w = new SectionWriter(styles, bins);
@@ -383,7 +372,7 @@ export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
   const leadRun = filled.bodyLeadRun.replace(/outlineShapeIDRef="\d+"/, `outlineShapeIDRef="${styles.outlineId}"`);
   body = body.replace(/^(<hp:p [^>]*>)/, `$1${leadRun}`);
 
-  const sectionXml = (inner: string) => `${XML_DECL}<hs:sec ${filled.nsDecl}>${inner}</hs:sec>`;
+  const sectionXml = (inner: string) => `${XML_DECL}<hs:sec ${filled.nsDecl}>${inner.replace(INVALID_XML_CHARS, "")}</hs:sec>`;
   const sections = [...filled.frontSections.map((x) => x.replace(/^<hs:sec [^>]*>|<\/hs:sec>$/g, "")), body];
   tpl.bins.forEach((b) => bins.push({ id: b.id, file: `BinData/${b.file}`, mime: b.mime, data: b.data }));
 

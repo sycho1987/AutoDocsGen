@@ -38,7 +38,9 @@
   검증 시험도 "열리는지"를 볼 뿐 모양이 같은지는 보지 않는다.
 
 ## 5. 시험
-- 내보낸 HWPX 28개(기술문서 22종 + CSCI별 SDD·SRS)를 모두 열어 쪽 수·문단 수를 읽는다(`rhwpVerify.test.ts`).
+- 내보낸 HWPX(개별 서식 SDP·SRS·SDD·SCS, 공통 양식 SSRS·SUM)를 열어 쪽 수와 프로젝트 이름을 확인하고 견본 문서번호가 남지 않는지 본다(`rhwpVerify.test.ts`).
+- 양식 예시의 표가 많은 문서(SDP·SDD·STD·SSRS, 2022-6호 SDD)는 쪽 배치 검사(`layout-anomaly`)로 표·글이 본문 좌우 여백 밖으로 나가지 않는지 본다. 아래로 넘치는 것은 rhwp가 표 행 높이를 늘리지 않아 생기므로 보지 않는다.
+- 시험에서만 쓰는 rhwp 명령(`verify`, `layout-anomaly`)은 `test/rhwpTools.ts`에 있다.
 - 기관 서식 원본(바이너리 `.hwp`, `reference/format/` — 저장소에 없음)의 표도 읽는다(그 시험은 `reference/format/`이 있을 때만).
 - 내보낸 SDD를 다른 프로젝트에 가져오면 CSC/CSU가 같은 구조로 생기고, SRS의 요구사항 표가 요구사항으로 들어간다(`hwpImport.test.ts`).
 

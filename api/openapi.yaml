@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.15.2"
+  version: "0.15.4"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -224,11 +224,11 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string }
-        modelNo: { type: string }
-        managingOrg: { type: string }
-        deviceAbbr: { type: string }
-        systemVersion: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        modelNo: { type: string, maxLength: 100 }
+        managingOrg: { type: string, maxLength: 200 }
+        deviceAbbr: { type: string, maxLength: 100, description: "적용범위식별 표의 표기(예: SS1(Sample System 1)). 식별자 예시에는 괄호 앞 약어만 쓴다" }
+        systemVersion: { type: string, maxLength: 100 }
         programType: { $ref: "#/components/schemas/ProgramType" }
         controlLevel: { $ref: "#/components/schemas/ControlLevel" }
         controlLevelReason: { type: string, description: "유형의 기본 수준과 다르게 정하면 필수" }
@@ -947,11 +947,11 @@ paths:
             schema:
               type: object
               properties:
-                name: { type: string }
-                modelNo: { type: string }
-                managingOrg: { type: string }
-                deviceAbbr: { type: string }
-                systemVersion: { type: string }
+                name: { type: string, minLength: 1, maxLength: 200 }
+                modelNo: { type: string, maxLength: 100 }
+                managingOrg: { type: string, maxLength: 200 }
+                deviceAbbr: { type: string, maxLength: 100 }
+                systemVersion: { type: string, maxLength: 100 }
                 skippedMilestones: { type: array, items: { type: string, enum: [SRR, SFR, SSR, PDR, CDR, TRR] }, description: "유연 프로젝트만. 사업 유형·수준은 바꿀 수 없다(복제)" }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
@@ -991,10 +991,10 @@ paths:
               type: object
               required: [name]
               properties:
-                name: { type: string }
+                name: { type: string, minLength: 1, maxLength: 200 }
                 programType: { $ref: "#/components/schemas/ProgramType" }
                 controlLevel: { $ref: "#/components/schemas/ControlLevel" }
-                controlLevelReason: { type: string }
+                controlLevelReason: { type: string, maxLength: 2000 }
       description: "사업 유형·수준을 생략하면 원본과 같다. 유형만 주면 그 유형의 기본 수준."
       responses:
         "201":

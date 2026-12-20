@@ -271,10 +271,15 @@ describe("복제와 프로젝트 정보", () => {
     expect(await texts()).toContain("[모델번호]");
     const before = await progress();
 
-    await api.patch(`/projects/${project.id}`, { modelNo: "K-9" }).expect(200);
+    await api.patch(`/projects/${project.id}`, { modelNo: "K-9", deviceAbbr: "KS9(Korea System 9)" }).expect(200);
     const after = await texts();
     expect(after).not.toContain("[모델번호]");
     expect(after).toContain("K-9");
+    // 장비약어: 적용범위식별 표에는 표기 그대로, 식별자 예시에는 괄호 앞 장비명만
+    expect(after).not.toContain("[장비약어]");
+    expect(after).toContain("KS9(Korea System 9)");
+    expect(after).toMatch(/D-KS9-XXX-001/);
+    expect(after).not.toMatch(/D-KS9\(Korea/);
     expect(await progress()).toBe(before);
   });
 });

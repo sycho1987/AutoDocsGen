@@ -114,24 +114,3 @@ export async function readInfo(file: string): Promise<RhwpDocInfo> {
   };
   return { pages: pick(/^페이지 수:\s*(\d+)/m), paragraphs: pick(/^총 문단 수:\s*(\d+)/m) };
 }
-
-export interface RhwpExpect {
-  format?: "hwp5" | "hwpx";
-  minPages?: number;
-  contains?: string[];
-  notContains?: string[];
-}
-/** `rhwp verify`로 기대 조건을 대조한다. 통과하면 빈 목록, 아니면 어긋난 항목 설명. */
-export async function verify(file: string, expect: RhwpExpect): Promise<string[]> {
-  const args = ["verify", file, "--json"];
-  if (expect.format) args.push("--expect-format", expect.format);
-  if (expect.minPages !== undefined) args.push("--expect-min-pages", String(expect.minPages));
-  for (const s of expect.contains ?? []) args.push("--expect-contains", s);
-  for (const s of expect.notContains ?? []) args.push("--expect-not-contains", s);
-  const bin = findRhwp();
-  if (!bin) throw new HttpError(503, RHWP_MISSING);
-  // 조건이 어긋나면 종료 코드 3과 함께 같은 JSON을 내보낸다.
-  const res = await runTool(bin, args, LIMITS).catch((e: { stdout?: string }) => e.stdout ?? "");
-  const parsed = JSON.parse(res || "{}") as { expectations?: { kind: string; pass: boolean; expected: unknown; actual: unknown; subject?: string }[] };
-  return (parsed.expectations ?? []).filter((x) => !x.pass).map((x) => `${x.kind}${x.subject ? `(${x.subject})` : ""}: 기대 ${String(x.expected)}, 실제 ${String(x.actual)}`);
-}

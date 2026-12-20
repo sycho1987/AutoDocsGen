@@ -16,7 +16,7 @@ import {
   TextRun,
   WidthType,
 } from "docx";
-import { DocBlock, ExportDoc, ExportImage, Run } from "./model";
+import { columnShares, DocBlock, ExportDoc, ExportImage, Run } from "./model";
 
 const FONT = "맑은 고딕";
 const MONO = "D2Coding";
@@ -45,9 +45,11 @@ function imageRun(image: ExportImage): ImageRun {
 const CELL_BORDER = { style: BorderStyle.SINGLE, size: 4, color: "808080" };
 const BORDERS = { top: CELL_BORDER, bottom: CELL_BORDER, left: CELL_BORDER, right: CELL_BORDER };
 
+/** widths(%)가 없으면 칸 너비를 내용 길이에 비례해 나눈다(columnShares, 한글 내보내기와 같다). */
 function tableOf(columns: string[], rows: string[][], widths?: number[]): Table {
-  const n = Math.max(columns.length, ...rows.map((r) => r.length), 1);
-  const pct = (i: number) => (widths ? widths[i] : Math.floor(100 / n));
+  const shares = widths ? widths.map((w) => w / 100) : columnShares(columns, rows);
+  const n = shares.length;
+  const pct = (i: number) => Math.max(1, Math.floor(shares[i] * 100));
   const cell = (text: string, i: number, head: boolean) =>
     new TableCell({
       borders: BORDERS,

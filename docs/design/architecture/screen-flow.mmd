@@ -1,48 +1,56 @@
 flowchart LR
   LOGIN["로그인<br/>/login"] --> LIST["프로젝트 목록<br/>/"]
-  LIST --> NEW["새 프로젝트<br/>/projects/new"]
+  LIST --> NEW["새 프로젝트<br/>/projects/new<br/>(적용 규정·사업 유형·절차 수준)"]
   LIST -- "이전 파일 가져오기" --> IMPORT["프로젝트 가져오기 창<br/>(미리보기 → 실행)"]
   IMPORT --> HOME
   NEW --> HOME
   LIST --> HOME["프로젝트 홈<br/>/projects/:id"]
 
-  subgraph HOMETABS["프로젝트 홈의 탭 (카드는 각각 편집 → 저장/취소)"]
+  subgraph HOMETABS["프로젝트 홈의 탭 6개 (카드는 각각 편집 → 저장/취소)"]
     direction TB
     H0["개요<br/>(현황·프로젝트 정보·개념도·용어)"]
-    H5["문서<br/>(개발 단계별 묶음·상태 거르기·테일러링·CSCI별 문서)"]
-    H4["구성·요구사항<br/>(CSCI/장비·CSC/CSU·한글 가져오기)"]
+    H7["일정<br/>(작업·마일스톤 → SDP 6장 간트,<br/>검토회의 준비도·발표자료 초안)"]
+    H5["문서<br/>(개발 단계별 묶음·점검 거르기·테일러링 결과·CSCI별 문서)"]
+    H4["구성·요구사항<br/>(CSCI/장비·CSC/CSU·탑재 SW 목록·한글 가져오기)"]
     H8["도식<br/>(SVG·PNG·zip 내려받기)"]
-    H7["일정<br/>(작업·마일스톤 → SDP 6장 간트)"]
     H6["설정<br/>(참여자·이전)"]
   end
   HOME --- HOMETABS
   HOME -- "복제·삭제" --> LIST
+  HOME -- "찾기 창" --> SEARCH["찾기 결과<br/>(본문·절 제목·요구사항·설계·시험)"]
+  SEARCH -- "결과 열기 →" --> EDITOR
+  SEARCH -- "결과 열기 →" --> TRACE
 
-  H4 -- "요구사항 열기 →" --> TRACE["요구사항<br/>/projects/:id/requirements<br/>(단계 탭·추적표·관리)"]
+  H4 -- "요구사항 열기 →" --> TRACE["요구사항<br/>/projects/:id/requirements"]
   TRACE -- "홈 링크" --> HOME
-  subgraph TRACEDLG["관리 창 (목록·추가·수정·삭제)"]
+  subgraph TRACETABS["요구사항 화면의 탭"]
     direction TB
-    T1["요구사항 식별자"]
-    T2["설계 식별자"]
-    T3["시험 식별자"]
-    T4["추적 연결"]
-    T5["식별자 규칙<br/>(규칙·점검·일괄 재부여)"]
+    T0["개요"]
+    T1["체계 요구사항 (SRR·SFR)<br/>SW 요구사항 (SSR)<br/>설계 결정·할당 (PDR·CDR)<br/>시험 (TRR)"]
+    T2["추적표 (갭)"]
+    T3["관리<br/>(식별자 규칙·엑셀·기준선·한글 표 읽기)"]
   end
-  TRACE --- TRACEDLG
+  TRACE --- TRACETABS
 
-  H5 -- "편집기 열기 →" --> EDITOR
-  H0 -- "점검 오류 문서 열기 →" --> EDITOR["문서 편집기<br/>/projects/:id/documents/:docId"]
+  H5 -- "편집기 열기 →" --> EDITOR["문서 편집기<br/>/projects/:id/documents/:docId"]
+  H0 -- "점검 오류 문서 보기 →" --> H5
   EDITOR -- "홈 링크" --> HOME
   subgraph EDITORDLG["편집기의 창·패널"]
     direction TB
-    E1["블록 편집<br/>(텍스트·표·이미지·도식, AI 초안)"]
-    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word·PPTX<br/>(확정 전 작성 중 문서 포함)"]
-    E3["제개정·검토 관리<br/>점검·버전 확정·승인"]
-    E4["작성자·검토자·승인자 관리<br/>서명"]
+    E1["블록 편집<br/>(텍스트·표·이미지·도식)"]
+    E2["미리보기·내보내기<br/>HTML·PDF·한글·Word<br/>(확정 전 작성 중 문서 포함)"]
+    E3["제개정 관리<br/>(작성 규칙 점검·버전 확정·개정이력)"]
+    E4["작성자·검토자·승인자 관리"]
+    E5["이 문서에서 찾기"]
   end
   EDITOR --- EDITORDLG
   H8 -- "편집기에서 보기 →" --> EDITOR
 
+  AI(["AI 도우미 (선택, 기능마다 켜고 끔)<br/>요구사항 검토·작성 도우미·문서 도우미"]) -.- TRACE
+  AI -.- EDITOR
+
+  LIST -. "나의 메뉴" .-> ME["내 정보 수정 창<br/>(프로필·비밀번호)"]
   LIST -. "관리자만: 관리 메뉴" .-> USERS["사용자 관리<br/>/admin/users"]
   LIST -. "관리자만: 관리 메뉴" .-> AUDIT["감사 로그<br/>/admin/audit"]
+  LIST -. "관리자만: 관리 메뉴" .-> LLM["LLM 설정<br/>/admin/llm<br/>(서버·모델·키, AI 전체 허용)"]
   HELP(["도움말 패널<br/>(모든 화면)"]) -.- LIST

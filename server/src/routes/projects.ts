@@ -14,11 +14,12 @@ import { DEFAULT_MANUAL_VERSION, MANUAL_VERSION_CODES } from "../services/manual
 export const projectsRouter = Router({ caseSensitive: true });
 
 const ProjectCreate = z.object({
-  name: z.string().min(1),
-  modelNo: z.string().optional(),
-  managingOrg: z.string().optional(),
-  deviceAbbr: z.string().optional(),
-  systemVersion: z.string().optional(),
+  // 길이 한도는 고칠 때(ProjectUpdate)와 같다.
+  name: z.string().min(1).max(200),
+  modelNo: z.string().max(100).optional(),
+  managingOrg: z.string().max(200).optional(),
+  deviceAbbr: z.string().max(100).optional(),
+  systemVersion: z.string().max(100).optional(),
   // 사업 유형과 절차 적용 수준은 만들 때만 정한다. 수준을 생략하면 유형의 기본값, 기본값과 다르면 사유가 필요하다.
   programType: z.enum(PROGRAM_TYPE_CODES).optional(),
   controlLevel: z.enum(CONTROL_LEVELS).optional(),
@@ -135,7 +136,7 @@ projectsRouter.patch("/:projectId", asyncHandler(async (req, res) => {
 // 버전/CR/추적성/베이스라인/CSCI별 문서는 새 프로젝트에서 처음부터 새로 시작하므로 복제하지 않는다.
 // 사업 유형·수준은 복제할 때 다시 고를 수 있다(생략하면 원본과 같게). 적용 규정은 원본과 같다(서식이 규정마다 달라 문서 선택·절 기록을 옮길 수 없다).
 const ProjectClone = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).max(200),
   programType: z.enum(PROGRAM_TYPE_CODES).optional(),
   controlLevel: z.enum(CONTROL_LEVELS).optional(),
   controlLevelReason: z.string().max(2000).optional(),
