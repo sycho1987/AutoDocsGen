@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-09, 버전 0.15.2.
+> 기준일 2026-12-20, 버전 0.15.3.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -75,7 +75,7 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 585 · SQLite 579(DB 전용 시험 포함) | `cd server && npm test` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 607 · SQLite 601(DB 전용 시험 포함) | `cd server && npm test` |
 | e2e(Playwright) | 37 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 

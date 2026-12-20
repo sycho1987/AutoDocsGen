@@ -50,8 +50,10 @@ describe("프로젝트", () => {
     await api.get(`/projects/${created.id}`).expect(404);
   });
 
-  it("이름이 비면 422, 수정할 필드가 없으면 422, 없는 프로젝트는 404", async () => {
+  it("이름이 비거나 길이 한도를 넘으면 422, 수정할 필드가 없으면 422, 없는 프로젝트는 404", async () => {
     await api.post("/projects", { name: "" }).expect(422);
+    await api.post("/projects", { name: "가".repeat(201) }).expect(422); // 만들 때도 고칠 때와 같은 길이 한도
+    await api.post("/projects", { name: uniq("P"), deviceAbbr: "A".repeat(101) }).expect(422);
     const p = (await api.post("/projects", { name: uniq("P") }).expect(201)).body;
     await api.patch(`/projects/${p.id}`, {}).expect(422);
     await api.get("/projects/00000000-0000-0000-0000-000000000000").expect(404);

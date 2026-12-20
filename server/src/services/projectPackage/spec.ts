@@ -128,6 +128,8 @@ export const IGNORE_DIFF = new Set(["created_at", "updated_at"]);
 
 export const PROJECT_COLS = ["name", "model_no", "manual_version", "managing_org", "device_abbr", "system_version", "id_rules", "program_type", "control_level", "control_level_reason", "skipped_milestones"] as const;
 /** 프로젝트를 만들 때만 정하는 열(services/programType.ts). 새 프로젝트로 가져올 때는 쓰고, 합치기에서는 바꾸지 않는다. */
+/** 프로젝트 글자 열의 길이 한도(화면·API의 routes/projects.ts와 같다). 이전 파일의 값도 이 한도와 형식(글자)을 지켜야 한다. */
+export const PROJECT_TEXT_LIMITS: Record<string, number> = { name: 200, model_no: 100, managing_org: 200, device_abbr: 100, system_version: 100, control_level_reason: 2000 };
 export const PROJECT_FIXED_COLS = new Set<string>(["program_type", "control_level", "control_level_reason", "manual_version"]);
 
 // 이 형식의 제한(가져오기 검증). 파일이 외부에서 오므로 크기와 개수를 막는다.

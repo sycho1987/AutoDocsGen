@@ -2,7 +2,7 @@ import crypto from "crypto";
 import JSZip from "jszip";
 import { unprocessable } from "../../http";
 import { sniffImage } from "../uploads";
-import { FORMAT_NAME, FORMAT_VERSION, LIMITS, Row } from "./spec";
+import { FORMAT_NAME, FORMAT_VERSION, LIMITS, PROJECT_TEXT_LIMITS, Row } from "./spec";
 import type { ParsedPackage } from "./types";
 
 // 이전 파일(zip)을 읽고 구조·크기·무결성을 검증한다. 파일 내용은 신뢰하지 않는다.
@@ -71,6 +71,10 @@ export async function parsePackage(buffer: Buffer): Promise<ParsedPackage> {
     throw bad("data.json이 올바르지 않습니다.");
   }
   if (!isObj(data) || !isObj(data.project) || typeof data.project.id !== "string" || !data.project.id || data.project.id.length > LIMITS.maxIdLength) throw bad("프로젝트 정보가 올바르지 않습니다.");
+  for (const [col, max] of Object.entries(PROJECT_TEXT_LIMITS)) {
+    const v = data.project[col];
+    if (v != null && (typeof v !== "string" || v.length > max)) throw bad(`프로젝트 정보(${col})가 글자가 아니거나 ${max}자를 넘습니다.`);
+  }
   if (!isObj(data.tables)) throw bad("데이터 표가 없습니다.");
   data.users = Array.isArray(data.users) ? data.users.filter((u) => isObj(u) && typeof u.id === "string" && typeof u.email === "string") : [];
   data.organizations = Array.isArray(data.organizations) ? data.organizations.filter((o) => isObj(o) && typeof o.id === "string" && typeof o.name === "string") : [];

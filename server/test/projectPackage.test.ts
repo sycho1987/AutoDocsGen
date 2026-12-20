@@ -393,6 +393,16 @@ describe("이전 파일 검증", () => {
     const r = await importReq("/project-imports/preview", unknownType, { mode: "new" }).expect(422);
     expect(r.body.detail).toMatch(/서버에 없는 문서 종류/);
 
+    // 프로젝트 글자 열은 화면과 같은 길이 한도·형식을 지켜야 한다(표지·머리말에 들어간다).
+    const longName = await rewrite(pkg, (d) => {
+      d.project.name = "가".repeat(201);
+    });
+    expect((await importReq("/project-imports/preview", longName, { mode: "new" }).expect(422)).body.detail).toMatch(/name/);
+    const objAbbr = await rewrite(pkg, (d) => {
+      d.project.device_abbr = { x: 1 };
+    });
+    expect((await importReq("/project-imports/preview", objAbbr, { mode: "new" }).expect(422)).body.detail).toMatch(/device_abbr/);
+
     const ghost = await rewrite(pkg, (d) => {
       d.users.push({ id: "ghost", email: "ghost@nowhere.example", name: "유령" });
       d.tables.project_members.push({ user_id: "ghost", role: "AUTHOR", is_owner: false, added_at: null });

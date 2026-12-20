@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { pool } from "../src/db";
 import { CHROME_PATH } from "../src/services/chrome";
-import { createDemoProject, demoCscis, demoProjectName, DEMO_USER_PASSWORD, DEMO_USERS, DEMO_VERSIONS, DemoApi, fillPlaceholders } from "../src/demo/demoProject";
+import { createDemoProject, demoCscis, demoProjectName, DEMO_USER_PASSWORD, DEMO_USERS, DEMO_VERSIONS, DemoApi, fillPlaceholders, fillTableCell } from "../src/demo/demoProject";
 import { MANUAL_2022 } from "../src/services/manualVersions";
 import { loginClient } from "./helpers";
 
@@ -13,6 +13,15 @@ describe("양식 예시 채우기 (순수 함수)", () => {
     expect(fillPlaceholders("참고문헌 [1] 과 [링크](http://x)")).toBe("참고문헌 [1] 과 [링크](http://x)");
     expect(fillPlaceholders("처음 보는 [알수없는항목]")).toBe("처음 보는 알수없는항목"); // 모르면 대괄호만 벗긴다
     expect(fillPlaceholders("[CSC-01 명칭]")).toBe("표적 처리 CSC");
+  });
+
+  it("표 칸의 양식 예시: 숫자 대괄호는 숫자로, 식별자 예시의 기능구분(XXX)은 SFR로, CSU명은 첫 CSU로", () => {
+    expect(fillTableCell("[3]")).toBe("3");
+    expect(fillTableCell("[1] 참고")).toBe("[1] 참고"); // 칸 전체가 숫자 대괄호일 때만
+    expect(fillTableCell("D-CSS-XXX-001")).toBe("D-CSS-SFR-001");
+    expect(fillTableCell("T–CSS–XXX-00x")).toBe("T–CSS–SFR-00x");
+    expect(fillTableCell("방위사업청 훈령 [xxx호]")).toBe("방위사업청 훈령 제0000호");
+    expect(fillTableCell("[CSU명]")).toBe("센서 자료 수신 CSU");
   });
 });
 

@@ -7,7 +7,7 @@ import { MANUAL_2022 } from "../manualVersions";
 
 // 기술문서 샘플(별첨1-3~1-16 .hwpx)에서 떼어 둔 앞부분(표지·경고·이력서·목차)과 본문 첫 쪽 설정을 프로젝트 값으로 채운다.
 // 조각은 server/scripts/build_hwpx_templates.py 가 만들어 assets/hwpx/<문서코드>/(2024-6호), assets/hwpx/2022/<문서코드>/(2022-6호) 에 둔다. 조각의 서식은 샘플 그대로이고,
-// 바뀌는 것은 자리표시자(AAA체계, YYYY.MM.DD, AAASDP …)·서명란·이력서 행·목차 항목·표지 그림뿐이다.
+// 바뀌는 것은 자리표시자(AAA체계, YYYY.MM.DD, AAASDP …)·서명란·이력서 행·목차 항목·표지 그림과, 표·그림 번호를 세지 않게 하는 표시뿐이다.
 
 const ASSET_ROOT = path.join(__dirname, "..", "..", "..", "assets", "hwpx");
 const HP = "hp:";
@@ -156,6 +156,15 @@ function allParagraphs(root: El): El[] {
   return descendants(root, HP + "p");
 }
 
+/**
+ * 서식 조각의 표·그림·선이 표·그림 번호를 세지 않게 한다.
+ * 한글은 캡션이 없어도 번호 종류(numberingType)가 있는 개체를 표·그림 번호에 세므로, 그대로 두면 표지·경고·이력서의 표와 표지 그림이
+ * 표 차례·그림 차례에 "표 1"·"그림 1"로 끼어들거나(SRS·SDD 서식은 본문 첫머리에서 번호를 1로 되돌린다) 본문 번호가 밀린다.
+ */
+function stopNumbering(root: El): void {
+  for (const el of descendants(root, "*")) if (el.getAttribute("numberingType")) el.setAttribute("numberingType", "NONE");
+}
+
 function fragment(doc: Document, xml: string, nsDecl: string): El[] {
   const wrapper = new DOMParser().parseFromString(`<w ${nsDecl}>${xml}</w>`, "text/xml");
   return childEls(rootOf(wrapper)).map((e) => doc.importNode(e, true) as El);
@@ -188,7 +197,10 @@ export interface TemplateContext {
 export function replacePlaceholders(text: string, c: TemplateContext): string {
   let t = text;
   t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), () => c.code);
-  t = t.replace(/AAA체계(\s*\(?\s*AAC-601K\s*\)?)?/g, () => c.system);
+  // 체계명(+모델번호) 뒤에 문서 이름이 오면 한 칸 띄운다(견본은 "AAA체계 AAC-601K 소프트웨어…", 공통 양식은 "AAA체계(AAC-601K)소프트웨어…").
+  t = t.replace(/AAA체계(\s*\(\s*AAC-601K\s*\)|\s+AAC-601K)?([ \t]*)(?=(\S?))/g, (_m, model: string | undefined, ws: string, next: string) =>
+    next && (model || ws) ? `${c.system} ` : c.system + ws
+  );
   t = t.replace("장비명 또는 구성품명", () => c.system);
   t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", () => `${c.nameKr}(${c.vShort})`);
   t = t.replace(/\(v\d+(?:\.\d+)*\)/g, () => `(${c.vShort})`);
@@ -381,6 +393,8 @@ export function fillTemplate(
     }
   }
 
+  stopNumbering(root);
+
   // 4) 목차
   const tocDoc = parse(tpl.tocXml);
   const samples = new Map<number, El>();
@@ -438,6 +452,7 @@ export function fillTemplate(
   // 6) 본문 쪽 설정
   const leadDoc = parse(tpl.leadXml);
   for (const p of allParagraphs(rootOf(leadDoc))) rewrite(p, (t) => replacePlaceholders(t, ctx));
+  stopNumbering(rootOf(leadDoc)); // 머리말·꼬리말의 선
   const bodyLeadRun = `<hp:run charPrIDRef="0">${childEls(rootOf(leadDoc)).map(serialize).join("")}</hp:run>`;
 
   return { frontSections: sections.map(wrap), bodyLeadRun, nsDecl };

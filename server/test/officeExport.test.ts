@@ -6,7 +6,9 @@ import { testServer } from "./server";
 import { CHROME_PATH } from "../src/services/chrome";
 import { closeDiagramRenderer } from "../src/services/diagramRender";
 import { buildHwpx } from "../src/services/docExport/hwpx";
-import { buildExportDoc, markdownBlocks } from "../src/services/docExport/model";
+import { replacePlaceholders, TemplateContext } from "../src/services/docExport/hwpxTemplate";
+import { buildExportDoc, ExportImage, markdownBlocks } from "../src/services/docExport/model";
+import { MANUAL_2022, MANUAL_2024 } from "../src/services/manualVersions";
 import { VersionData } from "../src/render/data";
 import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
 
@@ -111,8 +113,8 @@ describe.skipIf(!CHROME_PATH)("Word·한글 내려받기 (API)", () => {
 
 describe("한글 서식(샘플 기반) — 문서 11종", () => {
   const CODES = ["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SIP", "SIG", "SVD", "SPS", "SCS"];
-  const sample = (code: string): VersionData => ({
-    version: { id: "v1", projectDocumentId: "d", versionNo: "Ver 1.2", changeSummary: "개정", revisionDate: "2026-03-05", relatedBasis: null, projectId: "p", documentTypeCode: code, nameKr: "시험문서", nameEn: "Test Document", projectName: "시험체계", modelNo: "TS-1", managingOrg: "시험기관", deviceName: null },
+  const sample = (code: string, manualVersion = MANUAL_2024): VersionData => ({
+    version: { id: "v1", projectDocumentId: "d", versionNo: "Ver 1.2", changeSummary: "개정", revisionDate: "2026-03-05", relatedBasis: null, projectId: "p", documentTypeCode: code, nameKr: "시험문서", nameEn: "Test Document", projectName: "시험체계", modelNo: "TS-1", managingOrg: "시험기관", deviceName: null, manualVersion },
     history: [
       { id: "v0", versionNo: "Ver 1.0", revisionDate: "2026-01-02", changeSummary: "신규 제정", relatedBasis: null },
       { id: "v1", versionNo: "Ver 1.2", revisionDate: "2026-03-05", changeSummary: "개정", relatedBasis: "ROC" },
@@ -147,3 +149,69 @@ describe("한글 서식(샘플 기반) — 문서 11종", () => {
     expect(head).toContain(`<hh:numbering id="${outline}"`); // 본문이 쓰는 개요 번호 모양이 서식에 있다
   });
 });
+
+describe("한글 서식 — 표 폭·표/그림 번호·머리말 띄어쓰기", () => {
+  const ctx: TemplateContext = { system: "시험체계 TS-1", nameKr: "", nameEn: "", versionNo: "", vShort: "v1.0", code: "SDD", firstDate: "", revisionDate: "", publishDate: "", org: "" };
+
+  it("체계명 뒤에 문서 이름이 오면 한 칸 띄우고, 그 밖에는 띄어쓰기를 바꾸지 않는다", () => {
+    expect(replacePlaceholders("AAA체계 AAC-601K 인터페이스설계기술서(v1.0)", ctx)).toBe("시험체계 TS-1 인터페이스설계기술서(v1.0)");
+    expect(replacePlaceholders("AAA체계(AAC-601K)소프트웨어설계기술서(v1.0)", ctx)).toBe("시험체계 TS-1 소프트웨어설계기술서(v1.0)");
+    expect(replacePlaceholders("AAA체계 AAC-601K  소프트웨어개발계획서(v1.0)", ctx)).toBe("시험체계 TS-1 소프트웨어개발계획서(v1.0)");
+    expect(replacePlaceholders("AAA체계 AAC-601K", ctx)).toBe("시험체계 TS-1");
+    expect(replacePlaceholders("AAA체계의 운용", ctx)).toBe("시험체계 TS-1의 운용");
+  });
+
+  // 개별 서식 11종 + 공통 양식(SSRS) + 표·그림 번호를 본문 앞에서 1로 되돌리는 2022 서식(SRS·SDD)
+  const CASES: [string, string][] = [
+    ...["SDP", "SRS", "SDD", "IDD", "DBDD", "STD", "SIP", "SIG", "SVD", "SPS", "SCS", "SSRS"].map((c): [string, string] => [c, MANUAL_2024]),
+    ["SRS", MANUAL_2022],
+    ["SDD", MANUAL_2022],
+  ];
+  const wideImage: ExportImage = { ext: "png", png: Buffer.from("89504e470d0a1a0a", "hex"), width: 4000, height: 1000 };
+  const data = (code: string, manualVersion: string): VersionData => ({
+    version: { id: "v1", projectDocumentId: "d", versionNo: "Ver 1.0", changeSummary: "신규 제정", revisionDate: "2026-03-05", relatedBasis: null, projectId: "p", documentTypeCode: code, nameKr: "시험문서", nameEn: "Test Document", projectName: "시험체계", modelNo: "TS-1", managingOrg: "시험기관", deviceName: null, manualVersion },
+    history: [{ id: "v1", versionNo: "Ver 1.0", revisionDate: "2026-03-05", changeSummary: "신규 제정", relatedBasis: null }],
+    signers: [],
+    conceptImageUrl: undefined,
+    snapshot: [
+      { chapterNo: "1.1", sectionTitle: "적용범위", payload: { caption: "첫 표", columns: ["가", "나"], rows: [["1", "2"]] } },
+      { chapterNo: "1.1", sectionTitle: "적용범위", payload: { caption: "둘째 표", columns: ["가", "나", "다"], rows: [["1", "2", "3"]] } },
+    ],
+    sections: [{ chapterNo: "1", title: "개요" }, { chapterNo: "1.1", title: "적용범위" }],
+  });
+
+  it.each(CASES)("%s(%s): 표·그림이 본문 폭 안에 있고, 캡션이 있는 것만 번호를 센다", async (code, manualVersion) => {
+    const doc = await buildExportDoc(data(code, manualVersion), [code]);
+    doc.cover.image = wideImage; // 표지 그림(캡션 없음)
+    doc.chapters[0].sections.at(-1)!.blocks.push({ kind: "image", caption: "그림 1. 넓은 그림", capNo: 1, capTitle: "넓은 그림", image: wideImage });
+    doc.figures = [{ no: 1, title: "넓은 그림" }];
+    const zip = await JSZip.loadAsync(await buildHwpx(doc));
+    const names = Object.keys(zip.files).filter((f) => /^Contents\/section\d+\.xml$/.test(f)).sort();
+    const xmls = await Promise.all(names.map((n) => zip.file(n)!.async("string")));
+    const docs = xmls.map((x) => new DOMParser().parseFromString(x, "text/xml"));
+
+    // 1) 본문 폭 = 쪽 폭 - 좌우 여백 - 제본 여백. 본문의 표·그림은 이 폭을 넘지 않는다.
+    const margin = docs.flatMap((d) => Array.from(d.getElementsByTagName("hp:margin")))[0];
+    const pagePr = docs.flatMap((d) => Array.from(d.getElementsByTagName("hp:pagePr")))[0];
+    const bodyW = Number(pagePr.getAttribute("width")) - Number(margin.getAttribute("left")) - Number(margin.getAttribute("right")) - Number(margin.getAttribute("gutter"));
+    const body = docs.at(-1)!;
+    const objects = [...Array.from(body.getElementsByTagName("hp:tbl")), ...Array.from(body.getElementsByTagName("hp:pic"))].filter((el) => el.getElementsByTagName("hp:caption").length > 0);
+    expect(objects).toHaveLength(3);
+    for (const el of objects) {
+      const sz = Array.from(el.childNodes).find((n) => n.nodeName === "hp:sz") as Element;
+      expect(Number(sz.getAttribute("width"))).toBeLessThanOrEqual(bodyW);
+    }
+
+    // 2) 표·그림 번호: 번호 종류가 있는 개체는 캡션이 있는 본문 개체뿐이고, 번호는 1부터 차례로 붙는다.
+    const numbered = docs.flatMap((d) => Array.from(d.getElementsByTagName("*"))).filter((el) => /^(TABLE|PICTURE|EQUATION)$/.test(el.getAttribute("numberingType") ?? ""));
+    for (const el of numbered) expect(Array.from(el.childNodes).some((n) => n.nodeName === "hp:caption")).toBe(true);
+    const nums = (type: string) => docs.flatMap((d) => Array.from(d.getElementsByTagName("hp:autoNum"))).filter((el) => el.getAttribute("numType") === type).map((el) => Number(el.getAttribute("num")));
+    expect(nums("TABLE")).toEqual([1, 2]);
+    expect(nums("PICTURE")).toEqual([1]);
+
+    // 3) 머리말·표지의 "체계명 모델번호"는 문서 이름과 붙지 않는다.
+    const runs = docs.flatMap((d) => Array.from(d.getElementsByTagName("hp:t"))).map((t) => t.textContent ?? "");
+    for (const t of runs.filter((r) => r.includes("TS-1"))) expect(t).not.toMatch(/TS-1[^\s)]/);
+  });
+});
+

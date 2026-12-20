@@ -1,4 +1,5 @@
 import { QueryableClient } from "../db";
+import { systemToken } from "./identifiers";
 
 type SampleBlockSpec = { type: "text" | "table" | "diagram"; [key: string]: unknown };
 
@@ -10,11 +11,23 @@ const TOKEN_FALLBACK_LABEL: Record<string, string> = {
   SYSTEM_VERSION: "버전번호",
 };
 
+/**
+ * 토큰 자리(`{{KEY}}` 또는 `[라벨]`)에 넣을 값. 장비약어는 적용범위식별 표의 표기("SS1(Sample System 1)")라서,
+ * 식별자 예시 안(앞뒤가 - 또는 –, 예: D-{{DEVICE_ABBR}}-XXX-001)에는 실제 식별자와 같은 장비명(systemToken, "SS1")을 넣는다.
+ */
+function tokenValue(key: string, value: string, whole: string, at: number, length: number): string {
+  const inIdentifier = /[-–]/.test(whole[at - 1] ?? "") || /[-–]/.test(whole[at + length] ?? "");
+  return key === "DEVICE_ABBR" && inIdentifier ? systemToken(value) : value;
+}
+
 // section_templates.sample_content 안의 {{TOKEN}}들을 모든 문자열 필드(표 셀 포함)에서 재귀적으로 치환한다.
-// 프로젝트에 값이 없는 토큰은 원본 서식과 동일한 방식으로 [대괄호] placeholder로 대체한다.
-function substituteProjectTokens(value: unknown, tokens: Record<string, string | null>): unknown {
+// 프로젝트에 값이 없는 토큰은 원본 서식과 동일한 방식으로 [대괄호] placeholder로 대체한다(값이 생기면 refreshProjectPlaceholders가 채운다).
+export function substituteProjectTokens(value: unknown, tokens: Record<string, string | null>): unknown {
   if (typeof value === "string") {
-    return value.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => tokens[key] ?? `[${TOKEN_FALLBACK_LABEL[key] ?? key}]`);
+    return value.replace(/\{\{(\w+)\}\}/g, (match, key: string, at: number, whole: string) => {
+      const v = tokens[key];
+      return v == null ? `[${TOKEN_FALLBACK_LABEL[key] ?? key}]` : tokenValue(key, v, whole, at, match.length);
+    });
   }
   if (Array.isArray(value)) return value.map((v) => substituteProjectTokens(v, tokens));
   if (value && typeof value === "object") {
@@ -196,17 +209,26 @@ export async function restoreSectionSamples(client: QueryableClient, projectId: 
  */
 export async function refreshProjectPlaceholders(client: QueryableClient, projectId: string, authorId: string | null): Promise<number> {
   const tokens = await getSubstitutionTokens(client, projectId); // [체계명]은 시딩과 같은 "이름(모델번호)"
-  const replacements: [string, string][] = [];
+  const replacements: [string, string, string][] = []; // [자리표시자, 토큰 이름, 값]
   for (const [key, label] of Object.entries(TOKEN_FALLBACK_LABEL)) {
     const value = tokens[key];
-    if (value) replacements.push([`[${label}]`, value]);
+    if (value) replacements.push([`[${label}]`, key, value]);
   }
   if (!replacements.length) return 0;
   // 도식의 그림(svg)·코드(mermaidSource)·렌더러 표시는 서버가 Mermaid로 그린 결과라 글자를 직접 바꾸지 않는다
   // (이스케이프 없이 HTML이 들어가고 코드와 그림이 어긋난다). 캡션 등 나머지 글자만 바꾼다.
   const RENDERED = new Set(["svg", "mermaidSource", "renderer"]);
   const replaceIn = (v: unknown): unknown => {
-    if (typeof v === "string") return replacements.reduce((s, [from, to]) => s.split(from).join(to), v);
+    if (typeof v === "string")
+      return replacements.reduce((s, [from, key, value]) => {
+        let out = "";
+        let i = 0;
+        for (let at = s.indexOf(from); at >= 0; at = s.indexOf(from, i)) {
+          out += s.slice(i, at) + tokenValue(key, value, s, at, from.length);
+          i = at + from.length;
+        }
+        return out + s.slice(i);
+      }, v);
     if (Array.isArray(v)) return v.map(replaceIn);
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, RENDERED.has(k) ? x : replaceIn(x)]));
     return v;
