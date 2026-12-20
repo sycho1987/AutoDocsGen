@@ -27,6 +27,7 @@ erDiagram
   external_libraries {
     uuid id PK
     uuid project_id FK
+    string device_id FK
     string code
     string name
     library_type library_type
@@ -120,6 +121,7 @@ erDiagram
   projects ||--o{ external_libraries : "project_id"
   external_libraries ||--o{ external_library_devices : "library_id"
   devices ||--o{ external_library_devices : "device_id"
+  devices ||--o{ external_libraries : "device_id"
   devices ||--o{ artifact_files : "device_id"
   projects ||--o{ requirement_items : "project_id"
   requirement_items ||--o{ requirement_items : "parent_requirement_id"

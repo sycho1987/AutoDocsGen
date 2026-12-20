@@ -9,6 +9,8 @@ erDiagram
     string name
     string email
     user_role role
+    boolean active
+    string ai_features
   }
   projects {
     uuid id PK
@@ -21,8 +23,34 @@ erDiagram
   }
   audit_logs {
     uuid id PK
+    uuid actor_id
+    uuid project_id
     string action
+    string target_type
+  }
+  llm_settings {
+    int id PK
+    string base_url
+    string model
+    string api_key_enc
+    boolean allow_remote
+    boolean ai_enabled
+  }
+  content_block_revisions {
+    uuid id PK
+    uuid author_id FK
+  }
+  section_tailoring_records {
+    uuid id PK
+    uuid actor_id FK
+  }
+  requirement_baselines {
+    uuid id PK
+    uuid created_by FK
   }
   organizations ||--o{ users : "org_id"
   projects ||--o{ project_members : "project_id"
   users ||--o{ project_members : "user_id"
+  users ||--o{ content_block_revisions : "author_id"
+  users ||--o{ section_tailoring_records : "actor_id"
+  users ||--o{ requirement_baselines : "created_by"

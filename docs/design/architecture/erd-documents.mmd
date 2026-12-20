@@ -3,6 +3,8 @@ erDiagram
     uuid id PK
     string name
     string manual_version
+    string program_type
+    string control_level
   }
   document_type_templates {
     string code PK
@@ -20,6 +22,7 @@ erDiagram
     uuid id PK
     uuid project_id FK
     string document_type_code FK
+    string device_id FK
     project_document_status status
     uuid merged_into_document_id FK
   }
