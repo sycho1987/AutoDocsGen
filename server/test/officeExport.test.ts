@@ -7,7 +7,7 @@ import { CHROME_PATH } from "../src/services/chrome";
 import { closeDiagramRenderer } from "../src/services/diagramRender";
 import { buildHwpx } from "../src/services/docExport/hwpx";
 import { replacePlaceholders, TemplateContext } from "../src/services/docExport/hwpxTemplate";
-import { buildExportDoc, ExportImage, markdownBlocks } from "../src/services/docExport/model";
+import { buildExportDoc, columnShares, ExportImage, markdownBlocks } from "../src/services/docExport/model";
 import { MANUAL_2022, MANUAL_2024 } from "../src/services/manualVersions";
 import { VersionData } from "../src/render/data";
 import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
@@ -151,6 +151,16 @@ describe("한글 서식(샘플 기반) — 문서 11종", () => {
 });
 
 describe("한글 서식 — 표 폭·표/그림 번호·머리말 띄어쓰기", () => {
+  it("표 칸 너비는 내용 길이에 비례하고(짧은 칸도 최소 폭), 합은 1이다", () => {
+    const shares = columnShares(["순번", "내용"], [["1", "본 문서가 적용되는 체계와 소프트웨어를 식별하여 기술한다."]]);
+    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect(shares[0]).toBeCloseTo(7.4 / 47.4); // "순번"(4×1.1+여백 3), 긴 칸은 40에서 자른다
+    const [id, name] = columnShares(["식별자", "연동기능"], [["CSS-IEIR-001", "표적정보 수신"]]);
+    expect(id).toBeGreaterThan(name * 0.95); // 영문·숫자 식별자도 한 줄에 들어갈 만큼
+    expect(columnShares(["가", "나", "다"], [])).toEqual([1 / 3, 1 / 3, 1 / 3]);
+    expect(columnShares([], [["a", "b"], ["c"]])).toHaveLength(2);
+  });
+
   const ctx: TemplateContext = { system: "시험체계 TS-1", nameKr: "", nameEn: "", versionNo: "", vShort: "v1.0", code: "SDD", firstDate: "", revisionDate: "", publishDate: "", org: "" };
 
   it("체계명 뒤에 문서 이름이 오면 한 칸 띄우고, 그 밖에는 띄어쓰기를 바꾸지 않는다", () => {
@@ -159,6 +169,14 @@ describe("한글 서식 — 표 폭·표/그림 번호·머리말 띄어쓰기",
     expect(replacePlaceholders("AAA체계 AAC-601K  소프트웨어개발계획서(v1.0)", ctx)).toBe("시험체계 TS-1 소프트웨어개발계획서(v1.0)");
     expect(replacePlaceholders("AAA체계 AAC-601K", ctx)).toBe("시험체계 TS-1");
     expect(replacePlaceholders("AAA체계의 운용", ctx)).toBe("시험체계 TS-1의 운용");
+  });
+
+  it("견본 문서번호 뒤의 빈칸(꼬리말의 쪽 번호 자리)은 번호 길이가 달라져도 전체 길이를 지킨다", () => {
+    const footer = "89050000IDD                          - ";
+    expect(replacePlaceholders(footer, ctx)).toHaveLength(footer.length);
+    expect(replacePlaceholders(footer, ctx)).toMatch(/^SDD {34}- $/);
+    expect(replacePlaceholders(footer, { ...ctx, code: "X".repeat(60) })).toBe(`${"X".repeat(60)} - `);
+    expect(replacePlaceholders("문서번호 : 89050000IDD", ctx)).toBe("문서번호 : SDD");
   });
 
   // 개별 서식 11종 + 공통 양식(SSRS) + 표·그림 번호를 본문 앞에서 1로 되돌리는 2022 서식(SRS·SDD)

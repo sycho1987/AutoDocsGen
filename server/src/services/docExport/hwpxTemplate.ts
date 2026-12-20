@@ -196,7 +196,10 @@ export interface TemplateContext {
 /** 자리표시자 → 프로젝트 값. 문단 하나의 글자를 받아 새 글자를 돌려준다. 값은 함수로 넣는다(값에 든 `$&`·`$1`이 치환 문법으로 해석되지 않게). */
 export function replacePlaceholders(text: string, c: TemplateContext): string {
   let t = text;
-  t = t.replace(new RegExp(`(?:AAA|\\d{8})(${CODES})\\b`, "g"), () => c.code);
+  // 견본 문서번호 뒤의 빈칸은 꼬리말에서 쪽 번호 자리를 맞추는 것이라(IDD "89050000IDD      - 1 -"), 번호 길이가 달라져도 전체 길이를 지킨다.
+  t = t.replace(new RegExp(`(?:AAA|\\d{8})(?:${CODES})\\b( *)`, "g"), (m: string, ws: string) =>
+    ws ? c.code + " ".repeat(Math.max(1, m.length - c.code.length)) : c.code
+  );
   // 체계명(+모델번호) 뒤에 문서 이름이 오면 한 칸 띄운다(견본은 "AAA체계 AAC-601K 소프트웨어…", 공통 양식은 "AAA체계(AAC-601K)소프트웨어…").
   t = t.replace(/AAA체계(\s*\(\s*AAC-601K\s*\)|\s+AAC-601K)?([ \t]*)(?=(\S?))/g, (_m, model: string | undefined, ws: string, next: string) =>
     next && (model || ws) ? `${c.system} ` : c.system + ws
@@ -389,6 +392,9 @@ export function fillTemplate(
       if (p) {
         for (const run of childEls(p, HP + "run")) p.removeChild(run);
         for (const el of fragment(frontDoc, xml, nsDecl)) p.appendChild(el);
+        // 개념도는 흔히 가로로 길어 폭에 맞추면 상자 위쪽에 붙는다: 견본이 상자를 채우려고 둔 빈 문단을 지우고 가운데에 둔다(상자 높이는 칸 크기로 정해져 있다).
+        for (const extra of cellParagraphs(tc).slice(1)) if (!textOf(extra).trim()) extra.parentNode?.removeChild(extra);
+        descendants(tc, HP + "subList")[0]?.setAttribute("vertAlign", "CENTER");
       }
     }
   }
@@ -407,8 +413,10 @@ export function fillTemplate(
     const src = samples.get(Math.min(lv, maxLevel)) ?? samples.get([...samples.keys()].filter((k) => k <= lv).pop() ?? 1)!;
     const p = frontDoc.importNode(src, true) as El;
     // 견본의 "제목 …… 쪽번호" 중 제목만 우리 것으로, 쪽번호 칸은 비운다(한글이 열 때 쪽이 정해진다).
+    // 견본이 앞 빈칸으로 수준을 들여 쓴 것("  1.1 적용범위")은 그 빈칸을 남긴다.
     const nodes = ownTextNodes(p);
-    nodes.forEach((n, i) => (n.nodeValue = i === 0 ? label : ""));
+    const indent = /^[ \u3000]*/.exec(nodes[0]?.nodeValue ?? "")![0];
+    nodes.forEach((n, i) => (n.nodeValue = i === 0 ? indent + label : ""));
     if (!nodes.length) setText(p, label);
     return p;
   };

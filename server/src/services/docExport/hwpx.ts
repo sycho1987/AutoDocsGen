@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { fillTemplate, loadHwpxTemplate, TemplateContext } from "./hwpxTemplate";
-import { DocBlock, ExportDoc, ExportImage, Run } from "./model";
+import { columnShares, DocBlock, ExportDoc, ExportImage, Run } from "./model";
 
 // 한글(HWPX, KS X 6101/OWPML) 생성기. HWPX는 zip 안의 XML 묶음이다.
 //  mimetype → version.xml → META-INF/* → Contents/{content.hpf, header.xml, section0…n.xml} → BinData/*
@@ -245,10 +245,10 @@ class SectionWriter {
     );
   }
 
-  /** 칸 너비는 본문 폭(TEXT_W)을 똑같이 나눈다. 캡션이 없는 표는 표 번호를 세지 않는다. */
+  /** 칸 너비는 본문 폭(TEXT_W)을 내용 길이에 비례해 나눈다(columnShares). 캡션이 없는 표는 표 번호를 세지 않는다. */
   table(columns: string[], rows: string[][], caption?: Cap): string {
-    const n = Math.max(columns.length, ...rows.map((r) => r.length), 1);
-    const colW = Array.from({ length: n }, () => Math.floor(TEXT_W / n));
+    const colW = columnShares(columns, rows).map((f) => Math.floor(TEXT_W * f));
+    const n = colW.length;
     const all = [...(columns.length ? [columns] : []), ...rows];
     const rowH = 1800;
     const trs = all

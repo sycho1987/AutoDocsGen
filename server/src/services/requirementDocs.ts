@@ -289,6 +289,16 @@ const RESULT_LABEL: Record<string, string> = { PASS: "양호", FAIL: "불량", "
 const orTbd = (v: string | null | undefined) => (v ?? "").trim() || TBD;
 const orNone = (v: string | null | undefined) => (v ?? "").trim() || NONE;
 
+/**
+ * 시험 하나에 딸린 표·그림의 캡션: 시험 이름 + 뒷말("시험절차", "시험 결과" …).
+ * 시험 이름은 흔히 "…시험"으로 끝나므로 뒷말이 "시험"으로 시작하면 겹쳐 쓰지 않는다("상황도 표시 시험" + "시험절차" → "상황도 표시 시험절차").
+ */
+export function testCaption(t: { id: string; name?: string | null }, tail: string): string {
+  const name = (t.name ?? "").trim() || t.id;
+  const base = tail.startsWith("시험") && /시험$/.test(name) ? name.slice(0, -2).trimEnd() : name;
+  return base ? `${base} ${tail}` : tail;
+}
+
 function desiredTestSections(tests: TestRow[], layout: TestLayout | null): DesiredSection[] {
   const out: DesiredSection[] = [];
   if (!layout) return out;
@@ -300,7 +310,7 @@ function desiredTestSections(tests: TestRow[], layout: TestLayout | null): Desir
       out.push({
         key: keyOf(kind, t.id), kind, unitId: null, itemKey: t.id, chapterNo, title: title || testTitle(t), parentChapterNo: parent,
         // 구성도는 사람이 그린다: 처음 만들 때 빈 도식을 하나 넣어 둔다.
-        blocks: kind === "test-pre-fig" ? [{ blockType: "DIAGRAM", payload: { diagramType: "flowchart", mermaidSource: stubMermaidFor("flowchart", "시험 구성"), caption: `${(t.name ?? "").trim() || t.id} 시험 하드웨어/소프트웨어 구성도` } }] : [],
+        blocks: kind === "test-pre-fig" ? [{ blockType: "DIAGRAM", payload: { diagramType: "flowchart", mermaidSource: stubMermaidFor("flowchart", "시험 구성"), caption: testCaption(t, "시험 하드웨어/소프트웨어 구성도") } }] : [],
       });
     }
   });
@@ -325,6 +335,7 @@ function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<stri
   for (const t of tests.filter(hasSections)) {
     const at = (kind: string) => chapters.get(keyOf(kind, t.id));
     const label = (t.name ?? "").trim() || t.id;
+    const caption = (tail: string) => testCaption(t, tail);
     const s = t.spec;
     text(at("test-case"), "test-purpose", orTbd(t.purpose));
     const reqs = (testReqs.get(t.id) ?? []).map((id) => reqById.get(id)).filter((r): r is Req => !!r);
@@ -335,14 +346,14 @@ function stdPlan(tests: TestRow[], reqById: Map<string, Req>, testReqs: Map<stri
     table(at("test-expected"), "test-expected", "시험예상 결과", ["구분", "예상 결과"], EXPECTED_ROWS.map((l, i) => [l, orTbd(s.expected[i])]));
     table(at("test-criteria"), "test-criteria", "결과 평가를 위한 기준", ["구분", "기준내용"], CRITERIA_ROWS.map((l, i) => [l, orTbd(s.criteria[i])]));
     const numbers = stepNumbers(s.steps);
-    table(at("test-proc-steps"), "test-steps", `${label} 시험절차`, ["순번", "시험절차", "예상결과"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, st.expected]) : [[TBD, "", ""]]);
+    table(at("test-proc-steps"), "test-steps", caption("시험절차"), ["순번", "시험절차", "예상결과"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, st.expected]) : [[TBD, "", ""]]);
     const halt = s.haltActions.split("\n").map((l) => l.trim().replace(/^\d+[.)]\s*/, "")).filter(Boolean);
     text(at("test-proc-halt"), "test-halt", halt.length ? halt.map((l, i) => `${i + 1}. ${l}`).join("\n") : TBD);
     text(at("test-assume"), "test-assume", orNone(t.assumptions));
     const result = at("test-result");
     text(result, "test-result-summary", (t.resultSummary ?? "").trim() || "시험 전");
-    table(result, "test-result-info", `${label} 시험 수행 정보`, ["시험일시", "시험장소", "시험수행자", "시험입회자"], [[orTbd(t.testDate), orTbd(t.testPlace), orTbd(t.tester), orTbd(t.witness)]]);
-    table(result, "test-result-steps", `${label} 시험 결과`, ["순번", "시험 항목", "결과", "비고"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, RESULT_LABEL[st.result], st.note]) : [[TBD, "", "시험 전", ""]]);
+    table(result, "test-result-info", caption("시험 수행 정보"), ["시험일시", "시험장소", "시험수행자", "시험입회자"], [[orTbd(t.testDate), orTbd(t.testPlace), orTbd(t.tester), orTbd(t.witness)]]);
+    table(result, "test-result-steps", caption("시험 결과"), ["순번", "시험 항목", "결과", "비고"], s.steps.length ? s.steps.map((st, i) => [numbers[i], st.procedure, RESULT_LABEL[st.result], st.note]) : [[TBD, "", "시험 전", ""]]);
     text(at("test-problem"), "test-problem", orNone(t.problems));
     // 편차(2022 STR에만 있는 절)는 따로 입력하는 칸이 없다: 모든 단계가 양호면 "해당 사항 없음", 아니면 "추후결정"을 넣고 편차가 있으면 사람이 이 절을 고쳐 쓴다.
     text(at("test-deviation"), "test-deviation", statusFromSteps(s.steps) === "PASS" ? NONE : TBD);

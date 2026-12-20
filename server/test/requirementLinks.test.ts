@@ -5,9 +5,21 @@ import { pool } from "../src/db";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
 import { normalizeSpec, statusFromSteps, stepNumbers } from "../src/services/testSpec";
 import { subcategoryOf, subcategoryProblem } from "../src/services/requirementSections";
+import { testCaption } from "../src/services/requirementDocs";
 
 // 요구사항 연계의 자료: 요구사항 명세(제목·출처·세부 구분)와 설계 결정사항, 시험 명세(STD 7장의 고정 표·절차).
 describe("요구사항 연계: 규칙", () => {
+  it("시험의 표·그림 캡션은 이름 끝의 '시험'을 겹쳐 쓰지 않는다", () => {
+    const t = { id: "T-1", name: "상황도 표시 시험" };
+    expect(testCaption(t, "시험 하드웨어/소프트웨어 구성도")).toBe("상황도 표시 시험 하드웨어/소프트웨어 구성도");
+    expect(testCaption(t, "시험절차")).toBe("상황도 표시 시험절차");
+    expect(testCaption(t, "시험 결과")).toBe("상황도 표시 시험 결과");
+    expect(testCaption(t, "관련 요구사항")).toBe("상황도 표시 시험 관련 요구사항");
+    expect(testCaption({ id: "T-1", name: "경보 표시" }, "시험절차")).toBe("경보 표시 시험절차");
+    expect(testCaption({ id: "T-1", name: " " }, "시험 결과")).toBe("T-1 시험 결과");
+    expect(testCaption({ id: "T-1", name: "시험" }, "시험절차")).toBe("시험절차");
+  });
+
   it("세부 구분은 기능구분에 딸려 있고, 비우면 그 기능구분의 기본 절로 간다", () => {
     expect(subcategoryOf("SFR", null).srs).toBe("2.2");
     expect(subcategoryOf("SFR", "STATE_MODE").srs).toBe("2.1");

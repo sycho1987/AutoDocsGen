@@ -9,6 +9,21 @@ import { assetNameOf, readAsset } from "../uploads";
 // 문서 버전 → 형식 중립 문서 모델. DOCX·HWPX 생성기가 같은 모델을 그리므로 두 파일의 내용이 어긋나지 않는다.
 // 쪽 나눔·목차 쪽번호는 Word/한글이 다시 조판하므로 모델에는 담지 않는다(목차는 필드/제목 목록으로 둔다).
 
+/**
+ * 표의 칸 너비 비율(합 1). PDF(브라우저가 내용으로 정한다)와 비슷하게, 칸마다 가장 긴 줄의 글자 폭에 비례하게 나눈다.
+ * 글자 폭은 한글·전각 2, 영문 대문자·숫자·기호 1.3, 소문자 1.1, 빈칸 0.8로 어림하고(한글 내보내기 서체에서 잰 비율), 머리글은 굵은 글자라 1.1배,
+ * 칸 여백 몫으로 3을 더한다. 짧은 칸도 6, 긴 칸이 다른 칸을 밀어내지 않게 40에서 자른다.
+ */
+export function columnShares(columns: string[], rows: string[][]): number[] {
+  const n = Math.max(columns.length, ...rows.map((r) => r.length), 1);
+  const charW = (ch: string) => (/[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 2 : ch === " " ? 0.8 : /[a-z]/.test(ch) ? 1.1 : 1.3);
+  const width = (s: string) => Math.max(0, ...s.split("\n").map((line) => Array.from(line).reduce((a, ch) => a + charW(ch), 0)));
+  const need = (i: number) => Math.max(width(String(columns[i] ?? "")) * 1.1, ...rows.map((r) => width(String(r[i] ?? "")))) + 3;
+  const weights = Array.from({ length: n }, (_, i) => Math.min(40, Math.max(6, need(i))));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => w / sum);
+}
+
 export interface Run {
   text: string;
   bold?: boolean;
