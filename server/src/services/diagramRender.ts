@@ -15,28 +15,46 @@ export const MERMAID_VERSION: string = JSON.parse(
 ).version;
 const MERMAID_BUNDLE = path.join(path.dirname(require.resolve("mermaid/package.json")), "dist", "mermaid.min.js");
 
-const IDLE_CLOSE_MS = 10_000;
+const IDLE_CLOSE_MS = Number(process.env.DIAGRAM_RENDER_IDLE_MS) || 10_000;
 let browserPromise: Promise<Browser> | null = null;
 let idleTimer: NodeJS.Timeout | null = null;
+/** 지금 열려 있는(또는 열고 있는) 렌더링 페이지 수 — 0일 때만 쉬는 브라우저를 닫는다 */
+let activePages = 0;
 
 async function getBrowser(): Promise<Browser> {
   if (!CHROME_PATH) throw new Error("로컬 Chrome을 찾을 수 없어 다이어그램을 렌더링할 수 없습니다.");
   if (!browserPromise) {
-    browserPromise = puppeteer.launch({ executablePath: CHROME_PATH, headless: true });
-    browserPromise.then((b) => b.on("disconnected", () => (browserPromise = null))).catch(() => (browserPromise = null));
+    const launching = puppeteer.launch({ executablePath: CHROME_PATH, headless: true });
+    browserPromise = launching;
+    // 예전 브라우저가 늦게 끊겨도 새로 띄운 것을 잊지 않게, 자기 자신일 때만 비운다.
+    const forget = () => {
+      if (browserPromise === launching) browserPromise = null;
+    };
+    launching.then((b) => b.on("disconnected", forget)).catch(forget);
   }
   return browserPromise;
 }
 
-function scheduleIdleClose() {
+function cancelIdleClose() {
   if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => void closeDiagramRenderer(), IDLE_CLOSE_MS);
+  idleTimer = null;
+}
+
+// 마지막 페이지가 닫히고 IDLE_CLOSE_MS 동안 새 렌더링이 없으면 브라우저를 닫는다.
+// 렌더링이 시작되면 타이머를 취소하고, 타이머가 돌 때도 열린 페이지가 있으면 닫지 않는다(그리는 중에 닫혀 500이 나지 않게).
+function scheduleIdleClose() {
+  cancelIdleClose();
+  if (activePages > 0) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (activePages === 0) void closeDiagramRenderer();
+  }, IDLE_CLOSE_MS);
   idleTimer.unref();
 }
 
 /** 렌더러 브라우저를 닫는다(테스트 종료 시 등). 이후 요청이 오면 다시 뜬다. */
 export async function closeDiagramRenderer(): Promise<void> {
-  if (idleTimer) clearTimeout(idleTimer);
+  cancelIdleClose();
   const pending = browserPromise;
   browserPromise = null;
   if (pending) await (await pending.catch(() => null))?.close().catch(() => {});
@@ -54,6 +72,8 @@ const withRenderSlot = createSlots(RENDER_CONCURRENCY);
 async function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
   return withRenderSlot(async () => {
     let page: Page | null = null;
+    activePages++;
+    cancelIdleClose();
     try {
       const browser = await getBrowser();
       page = await browser.newPage();
@@ -66,6 +86,7 @@ async function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
       return await fn(page);
     } finally {
       await page?.close().catch(() => {});
+      activePages--;
       scheduleIdleClose();
     }
   });
