@@ -42,10 +42,13 @@ step() {
 }
 
 step "서버 타입 검사" server npx tsc --noEmit -p .
-step "웹 타입 검사" web npx tsc --noEmit -p .
+# 웹 tsconfig.json은 참조만 있어 -p .로는 아무것도 검사하지 않는다 — 빌드와 같은 tsc -b를 쓴다.
+step "웹 타입 검사" web npx tsc -b
+step "API 타입 최신" web npm run check:api --silent
 step "서버 lint" server npm run lint --silent
 step "웹 lint" web npm run lint --silent
 step "KRDS 점검" web npm run check:krds --silent
+step "웹 단위 시험" web npm test --silent
 step "서버 시험(PostgreSQL)" server npm run test:pg
 step "서버 시험(SQLite)" server npm run test:sqlite
 if [ "$QUICK" = 0 ]; then

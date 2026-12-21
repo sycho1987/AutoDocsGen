@@ -63,10 +63,13 @@ export function systemToken(deviceAbbr: string | null | undefined): string {
   const head = String(deviceAbbr ?? "").split("(")[0].replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
   return head || "SYS";
 }
-/** CSCI 장비명: 지정한 약어, 없으면 장비 식별자의 첫 마디("VAL-HW-001" → "VAL"). */
+/** 약어를 정하지 않았을 때의 CSCI 장비명: 장비 식별자의 첫 마디("VAL-HW-001" → "VAL"). */
+export function autoDeviceToken(deviceId: string): string {
+  return deviceId.split(/[^A-Za-z0-9]+/).find(Boolean)?.toUpperCase().slice(0, 10) || "DEV";
+}
+/** CSCI 장비명: 지정한 약어, 없으면 장비 식별자의 첫 마디. 화면은 장비 응답의 code·autoCode로 받는다(규칙은 여기 하나). */
 export function deviceToken(dev: { id: string; idCode?: string | null }): string {
-  if (dev.idCode) return dev.idCode;
-  return dev.id.split(/[^A-Za-z0-9]+/).find(Boolean)?.toUpperCase().slice(0, 10) || "DEV";
+  return dev.idCode || autoDeviceToken(dev.id);
 }
 
 export const formatId = (rules: IdRules, kind: Kind, token: string, category: string, n: number) =>

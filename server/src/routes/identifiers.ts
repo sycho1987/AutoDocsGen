@@ -6,7 +6,7 @@ import { asyncHandler, parseBody, withTransaction } from "../http";
 import { auditReq } from "../services/audit";
 import { refreshIdRuleBlocks } from "../services/generators";
 import {
-  applyRenumber, checkIdentifiers, deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, KIND_LABELS, loadRules, nextId, normalizeRules, planRenumber, validateRules,
+  applyRenumber, autoDeviceToken, checkIdentifiers, deviceToken, FUNCTION_CODE_LIST, FUNCTION_CODES, KIND_LABELS, loadRules, nextId, normalizeRules, planRenumber, validateRules,
 } from "../services/identifiers";
 
 // 식별자 부여 규칙(프로젝트 설정), 다음 식별자 추천, 규칙 점검, 일괄 재부여, CSCI별 현황. 규칙과 번호 체계는 services/identifiers.ts.
@@ -20,7 +20,7 @@ async function rulesPayload(projectId: string) {
     rules,
     systemToken: system,
     functionCodes: FUNCTION_CODES,
-    devices: devices.map((d) => ({ deviceId: d.id, name: d.name, idCode: d.idCode, effectiveCode: deviceToken(d) })),
+    devices: devices.map((d) => ({ deviceId: d.id, name: d.name, idCode: d.idCode, effectiveCode: deviceToken(d), autoCode: autoDeviceToken(d.id) })),
   };
 }
 

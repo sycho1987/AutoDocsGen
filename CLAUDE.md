@@ -68,7 +68,7 @@
 - 시험·e2e·매뉴얼 캡처는 임시 DB와 임시 업로드 폴더(`UPLOAD_DIR`)를 써서 개발 DB·`server/uploads`를 건드리지 않는다.
 - 테스트의 HTTP 요청은 `test/server.ts`의 단일 서버(127.0.0.1)를 쓴다.
   `request(app)`처럼 app을 직접 넘기면 요청마다 임시 서버가 뜨고, macOS에서 Chrome 디버깅 포트와 번호가 겹치면 "본문 없는 404"가 간헐적으로 난다.
-- 웹 (`web/`): `npm run test:e2e` — Playwright.
+- 웹 (`web/`): `npm test` — 순수 함수 단위 시험(Vitest, `src/**/*.test.ts`), `npm run test:e2e` — Playwright.
   웹·서버를 먼저 빌드한 뒤 임시 DB로 서버를 두 개(PostgreSQL 3101, SQLite 3103) 띄워 같은 화면 흐름을 프로젝트 `pg`·`sqlite`로 한 번씩 확인한다(하나만: `npx playwright test --project=pg`).
 - 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `PW_CHANNEL=`(빈 값)으로 실행한다.
@@ -261,6 +261,7 @@
 - 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다.
   새 라우트를 추가하면 RULES에 넣어야 한다(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사).
   새 라우터 파일은 `server/src/routes/index.ts`의 `API_ROUTERS`에 등록하고(앱과 시험이 같은 목록을 쓴다), `api/openapi.yaml`에도 경로를 추가한다(`test/owasp.test.ts`가 명세와 라우트의 불일치를 검사).
+  화면의 API 타입은 명세의 `components.schemas`에서 만든다(`cd web && npm run gen:api` → `web/src/api/schema.gen.ts`, 손으로 고치지 않는다, `check:api`가 verify·CI에서 검사). 응답 모양을 바꾸면 스키마를 고치고, `test/apiSchemas.test.ts`가 응답 스키마가 있는 GET을 실제 응답과 대조한다.
   역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(ADMIN), 능력은 READ·EDIT·CREATE_PROJECT뿐이다. 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
   계정 역할과 문서의 작성자·검토자·승인자 명단은 별개다.
 - 프로젝트는 `project_members`에 있는 사람만(전체 관리자 제외) 보고, 참여자별로 프로젝트 안의 역할을 따로 줄 수 있다.
@@ -291,6 +292,7 @@
   사람이 정하는 식별자는 `schemas.ts`의 `idSchema`, 장절번호는 `chapterNoSchema`로 받고, 화면은 주소에 넣을 때 `encodeURIComponent`를 쓴다.
   UPDATE의 SET 절은 `http.ts`의 `updateSet`, 내려받기 파일 이름은 `attachment`, 동시 실행 제한은 `services/concurrency.ts`를 쓴다.
   5xx 응답에는 원문 오류를 싣지 않는다.
+  서버 로그는 `console.*` 대신 `logger.ts`의 `log`(JSON 한 줄, 요청 id `X-Request-Id`, 비밀 이름의 필드는 가림)를 쓰고, 오류는 `errField(err)`로 넣는다. 명령줄 도구는 `setLogFormat("text")`.
   올린 글·코드를 훑는 일은 `services/readerThread.ts`의 `runReader`(시간·메모리 제한 스레드)로, 외부 프로그램은 `services/toolProcess.ts`의 `runTool`로 한다(서버 프로세스에서 하면 조작한 입력 하나로 전체가 멈춘다). 스레드에서 돌 함수는 `readerTasks.ts`에 넣고 DB·HTTP 모듈을 부르지 않는다.
   multer에는 `uploadLimits`를 쓰고, 큰 파일은 사용자별 동시 실행 확인(`createExclusive`) 안에서 `receive`로 받는다(`services/uploads.ts`).
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.

@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../../api/client";
 
-import { deviceCode } from "../../lib/identifiers";
 import { type Common, Dialog } from "./dialogParts";
 
 // 식별자 부여 규칙(접두어·구분 기호), CSCI 약어, 규칙 점검, 일괄 재부여. 규칙은 SRS·SDD·STD의 "식별자 형식" 표에 자동으로 반영된다.
 interface RulesPayload {
   rules: { prefixes: { requirement: string; design: string; test: string }; separator: "-" | "_" };
   systemToken: string;
-  devices: { deviceId: string; name: string; idCode: string | null; effectiveCode: string }[];
+  devices: { deviceId: string; name: string; idCode: string | null; effectiveCode: string; autoCode: string }[];
 }
 interface CheckPayload {
   total: number;
@@ -119,7 +118,7 @@ export function IdRulesDialog({ projectId, busy, run, onClose, onChanged }: Comm
                   {d.deviceId} · {d.name}
                 </td>
                 <td>
-                  <input className="input" aria-label={`${d.deviceId} 식별자 약어`} placeholder={deviceCode({ id: d.deviceId, idCode: null })} maxLength={10} value={codes[d.deviceId] ?? ""} onChange={(e) => setCodes({ ...codes, [d.deviceId]: e.target.value.toUpperCase() })} />
+                  <input className="input" aria-label={`${d.deviceId} 식별자 약어`} placeholder={d.autoCode} maxLength={10} value={codes[d.deviceId] ?? ""} onChange={(e) => setCodes({ ...codes, [d.deviceId]: e.target.value.toUpperCase() })} />
                 </td>
                 <td>{d.effectiveCode}</td>
                 <td>

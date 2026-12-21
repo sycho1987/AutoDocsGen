@@ -1,7 +1,7 @@
 # 식별자 규칙과 구성(CSCI·CSC·CSU) 연결
 
 요구사항(SRS)·설계(SDD)·시험(STD) 식별자를 하나의 규칙으로 부여하고, 소프트웨어 구성(CSCI → CSC → CSU)과 연결해 체계적으로 관리한다.
-구현은 `server/src/services/identifiers.ts`(규칙·번호 부여·점검·재부여), `services/idRuleTables.ts`(문서의 규칙 표 자동 생성), `routes/identifiers.ts`, 화면은 `web/src/pages/traceability/`(`AssignFields`, `IdRulesDialog`).
+구현은 `server/src/services/identifiers.ts`(규칙·번호 부여·점검·재부여), `services/idRuleTables.ts`(문서의 규칙 표 자동 생성), `routes/identifiers.ts`, 화면은 `web/src/pages/traceability/`(`AssignFields`, `IdRulesDialog`)이고, 화면의 약어·기능구분은 서버가 내려 준다(장비 응답의 `code`·`autoCode`, `requirement-meta`의 `functionCodes`).
 사용법은 매뉴얼 6장.
 
 ## 1. 원칙 (사용자 결정)
@@ -77,4 +77,4 @@ SRS 1.2.3.1·1.2.3.1.1, SDD 1.2.3.1·1.2.3.1.1, STD 1.2.3.1·1.2.3.1.1의 "식�
   인터페이스·데이터베이스 설계는 담당 CSCI·CSC/CSU를 직접 고른다.
 - 구성 순서를 바꿔도 이미 붙은 식별자는 그대로다(재부여로 맞춘다).
   CSC 번호는 한 CSCI에서 9개까지 백자리로 구분된다.
-- 시험: `server/test/identifiers.test.ts`(12개), 데모 검증 `demo.test.ts`, 화면 `web/e2e/flows.spec.ts`("요구사항·설계·시험을 등록해 …").
+- 시험: `server/test/identifiers.test.ts`(13개), 데모 검증 `demo.test.ts`, 화면 `web/e2e/flows.spec.ts`("요구사항·설계·시험을 등록해 …").

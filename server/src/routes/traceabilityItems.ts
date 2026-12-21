@@ -4,7 +4,7 @@ import { idSchema } from "../schemas";
 import { deviceInProject, requirementInProject } from "../services/ownership";
 import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
-import { assigningIds, FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
+import { assigningIds, FUNCTION_CODE_LIST, FUNCTION_CODES, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 import { refreshRequirementDocs } from "../services/requirementDocs";
 import { loadParents, setParents } from "../services/requirementParents";
 import { dropForeignAllocations, loadAllocations, loadAllocationsOf, setAllocations } from "../services/requirementAllocations";
@@ -111,6 +111,7 @@ async function idFor(kind: Kind, projectId: string, given: string | undefined, c
 // 화면이 쓰는 고정 목록: 세부 구분(→ SRS·SSRS 절), 설계 결정사항 절, 시험 명세 고정 표의 행 이름.
 traceabilityItemsRouter.get("/projects/:projectId/requirement-meta", asyncHandler(async (_req, res) => {
   res.json({
+    functionCodes: FUNCTION_CODES.map(({ code, label }) => ({ code, label })),
     subcategories: SUBCATEGORIES,
     decisionSections: DECISION_SECTIONS,
     verificationMethods: VERIFICATION_METHODS,

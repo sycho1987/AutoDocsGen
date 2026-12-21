@@ -75,10 +75,11 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 618 · SQLite 612(DB 전용 시험 포함) | `cd server && npm test` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 625 · SQLite 619(DB 전용 시험 포함) | `cd server && npm test` |
+| 웹 단위(Vitest) | 12 | `cd web && npm test` |
 | e2e(Playwright) | 37 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
-| CI(GitHub Actions) | 타입 검사·lint·KRDS·서버 시험 두 DB | `.github/workflows/ci.yml`(main 푸시·PR, e2e는 Run workflow·매주) |
+| CI(GitHub Actions) | 타입 검사·API 타입·lint·KRDS·웹 단위·서버 시험 두 DB | `.github/workflows/ci.yml`(main 푸시·PR, e2e는 Run workflow·매주) |
 
 시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
 PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_URL`).
@@ -120,7 +121,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`·`projectPackage/import.ts`는 한 가지 일을 하는 파일이고, `requirementExcel.ts`는 시트·열 규칙을 한곳에 두려는 것이라 나누지 않는다.
-- 개선 지시문에서 미룬 것: 웹 식별자 규칙·API 타입을 서버와 합치기(`web/src/lib/identifiers.ts`, `api/types.ts` 손 작성 — 먼저 `openapi.yaml`이 응답 모양을 담는지 확인), 구조화 로그(수준·요청 id, 비밀값을 싣지 않는 시험), 웹 단위 시험(Vitest)·e2e 파일 나누기·axe 접근성 검사·느린 서버 시험 줄이기, 서버 TypeScript 6·`tsx`·Express 5. PDF 글꼴 내장은 Linux 서버 운영이 정해지면 한다(지금은 운영 PC에 글꼴이 있고 CI는 `fonts-noto-cjk`).
+- 개선 지시문에서 미룬 것: 웹 단위 시험(Vitest)·e2e 파일 나누기·axe 접근성 검사·느린 서버 시험 줄이기, 서버 TypeScript 6·`tsx`·Express 5. PDF 글꼴 내장은 Linux 서버 운영이 정해지면 한다(지금은 운영 PC에 글꼴이 있고 CI는 `fonts-noto-cjk`).
 - 운영 의존성의 남은 취약점: `exceljs → archiver → glob`(보통)은 exceljs의 새 판이 필요하다(`security-review.md` 3장). `overrides`(image-size·unzipper·uuid)는 상위 패키지가 고친 판을 쓰면 뺀다.
 
 

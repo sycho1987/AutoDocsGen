@@ -3,7 +3,6 @@ import type { Device, SoftwareUnit, SoftwareUnitLevel } from "../../api/types";
 import { MermaidDiagram } from "../../components/MermaidDiagram";
 import { buildWbsMermaidSource } from "../../lib/wbs";
 import { EditFooter } from "../../components/EditCard";
-import { deviceCode } from "../../lib/identifiers";
 import { SoftwareUnitTree } from "./SoftwareUnitTree";
 import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
@@ -87,14 +86,14 @@ export function DeviceManager({
                         <input className="input" aria-label={`${d.id} 이름 수정`} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                       </td>
                       <td>
-                        <input className="input" aria-label={`${d.id} 식별자 약어 수정`} placeholder={deviceCode({ id: d.id, idCode: null })} value={editing.idCode} maxLength={10} onChange={(e) => setEditing({ ...editing, idCode: e.target.value.toUpperCase() })} />
+                        <input className="input" aria-label={`${d.id} 식별자 약어 수정`} placeholder={d.autoCode} value={editing.idCode} maxLength={10} onChange={(e) => setEditing({ ...editing, idCode: e.target.value.toUpperCase() })} />
                       </td>
                     </>
                   ) : (
                     <>
                       <td>{d.id}</td>
                       <td>{d.name}</td>
-                      <td>{d.idCode ?? <span className="hint">{deviceCode(d)}(자동)</span>}</td>
+                      <td>{d.idCode ?? <span className="hint">{d.code}(자동)</span>}</td>
                     </>
                   )}
                   <td>
