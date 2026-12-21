@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from "react";
-import mermaid from "mermaid";
 
-let initialized = false;
-function ensureInitialized() {
-  if (initialized) return;
-  mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict" });
-  initialized = true;
+// Mermaid는 크므로(첫 화면 묶음의 절반 이상) 도식을 처음 그릴 때 불러온다.
+let loading: Promise<typeof import("mermaid").default> | null = null;
+function loadMermaid() {
+  loading ??= import("mermaid").then(({ default: mermaid }) => {
+    mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict" });
+    return mermaid;
+  });
+  return loading;
 }
 
 type RenderResult = { source: string; svg?: string; error?: string };
@@ -16,10 +18,9 @@ export function MermaidDiagram({ source }: { source: string }) {
   const [result, setResult] = useState<RenderResult | null>(null);
 
   useEffect(() => {
-    ensureInitialized();
     let cancelled = false;
-    mermaid
-      .render(`mermaid-${id}`, source)
+    loadMermaid()
+      .then((mermaid) => mermaid.render(`mermaid-${id}`, source))
       .then(({ svg }) => {
         if (!cancelled) setResult({ source, svg });
       })
