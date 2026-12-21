@@ -1,6 +1,7 @@
 import { QueryableClient } from "../db";
 import { prepareRevisionPayload } from "./revisionPayload";
 import { chapterIn, ManualVersion, manualVersionOf } from "./manualVersions";
+import { log, errField } from "../logger";
 
 // 문서 안의 표·도식 중 "다른 데이터에서 자동으로 만든" 블록을 다루는 공통 규칙.
 //  - 자동 생성한 리비전에는 payload.generator = { kind, ... } 표시를 남긴다.
@@ -126,7 +127,7 @@ export async function upsertGeneratedBlock(
       payload = (await prepareRevisionPayload(payload)) as Record<string, unknown>;
     } catch (err) {
       // SVG는 내보낼 때 다시 렌더링하므로 실패해도 저장은 계속한다.
-      console.warn(`[generated] ${doc.documentTypeCode} ${def.chapterNo} SVG 렌더링 실패:`, err instanceof Error ? err.message : err);
+      log.warn(`[generated] ${doc.documentTypeCode} ${def.chapterNo} SVG 렌더링 실패`, errField(err));
     }
   }
 

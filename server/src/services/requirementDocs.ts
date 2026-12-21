@@ -8,6 +8,7 @@ import { stubMermaidFor } from "./diagram";
 import { loadParents } from "./requirementParents";
 import { methodLabels } from "./verification";
 import { CRITERIA_ROWS, EXPECTED_ROWS, INPUT_ROWS, normalizeSpec, PRECONDITION_ROWS, statusFromSteps, stepNumbers, TestSpec } from "./testSpec";
+import { log, errField } from "../logger";
 
 // 요구사항 자료(명세·설계 결정사항·시험·추적 연결)를 문서의 해당 장절에 반영한다.
 //   SRS  2장 머리 "요구사항 목록", 2.1·2.3~2.12 절별 요구사항 표, 2.2.n 기능 요구사항마다 하위 절, 3장 추적성 표
@@ -532,7 +533,7 @@ async function syncProjectDocs(projectId: string): Promise<void> {
       )
     ).rows as GeneratedDoc[];
   } catch (err) {
-    console.warn("[requirements] 반영할 문서 목록을 읽지 못함:", err instanceof Error ? err.message : err);
+    log.warn("[requirements] 반영할 문서 목록을 읽지 못함", errField(err));
     return;
   }
   const failed = syncFailures.get(projectId) ?? new Map<string, RequirementSyncFailure>();
@@ -541,7 +542,7 @@ async function syncProjectDocs(projectId: string): Promise<void> {
       await withTransaction((client) => syncRequirementDocs(client, doc));
       failed.delete(doc.id);
     } catch (err) {
-      console.warn(`[requirements] ${doc.documentTypeCode}(${doc.id}) 반영 실패:`, err instanceof Error ? err.message : err);
+      log.warn(`[requirements] ${doc.documentTypeCode}(${doc.id}) 반영 실패`, errField(err));
       failed.set(doc.id, { documentId: doc.id, documentTypeCode: doc.documentTypeCode, at: new Date().toISOString() });
     }
   }

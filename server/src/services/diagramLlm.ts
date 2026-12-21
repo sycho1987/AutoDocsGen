@@ -3,6 +3,7 @@ import { DIAGRAM_TYPES } from "./diagram";
 import { renderMermaid } from "./diagramRender";
 import { ChatFn, ChatMessage, parseJsonReply } from "./llmClient";
 import { isSpecType, SPEC_JSON_SCHEMAS, SpecType, specToMermaid } from "./diagramSpec";
+import { log, errField } from "../logger";
 
 // 설명(프롬프트) → LLM이 "구조(JSON)"를 만들고 → 서버가 Mermaid 코드로 바꿔 검증·렌더링한다(docs/design/diagrams-guide.md 4.2).
 //  - 어느 LLM을 쓰는지(관리 화면의 OpenAI 호환 설정 또는 기본 로컬 Ollama)는 llmSettings.ts, 호출은 llmClient.ts가 맡는다.
@@ -97,7 +98,7 @@ export async function generateDiagramDraft(
       raw = await chat(messages, SPEC_JSON_SCHEMAS[diagramType]);
     } catch (err) {
       if (err instanceof HttpError) throw err;
-      console.warn("[ai] 도식 초안 LLM 호출 실패:", err instanceof Error ? err.message : err);
+      log.warn("[ai] 도식 초안 LLM 호출 실패", errField(err));
       throw new DiagramLlmError(`LLM에 연결하지 못했습니다. LLM 서버가 실행 중이고 모델(${model})을 쓸 수 있는지 확인하세요(관리자: 관리 > LLM 설정).`, 503);
     }
     try {

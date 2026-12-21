@@ -67,7 +67,7 @@ describe("요구사항 자료의 문서 반영", () => {
     const sysTitle = uniq("바뀐체계");
     await pool.query(`UPDATE requirement_items SET title = $1 WHERE id = $2`, [swTitle, sw.id]);
     await pool.query(`UPDATE requirement_items SET title = $1 WHERE id = $2`, [sysTitle, sys.id]);
-    const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const quiet = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     // pg의 pool.query도 안에서 connect(콜백)를 부르므로, 트랜잭션을 여는 첫 connect()(인자 없음)만 실패시킨다
     const connect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
     let refused = false;

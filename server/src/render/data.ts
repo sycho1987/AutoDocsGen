@@ -1,6 +1,7 @@
 import { asManualVersion, docTypeMeta } from "../services/manualVersions";
 import { pool } from "../db";
 import { renderMermaid } from "../services/diagramRender";
+import { log, errField } from "../logger";
 
 export interface VersionMeta {
   id: string;
@@ -78,7 +79,7 @@ async function fillMissingDiagramSvgs(rows: SnapshotRow[]): Promise<void> {
       try {
         row.payload = { ...p, ...(await renderMermaid(p.mermaidSource)) };
       } catch (err) {
-        console.warn(`[render] ${row.chapterNo} 다이어그램 렌더링 실패:`, err instanceof Error ? err.message : err);
+        log.warn(`[render] ${row.chapterNo} 다이어그램 렌더링 실패`, errField(err));
       }
     }
   }

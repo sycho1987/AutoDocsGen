@@ -1,4 +1,5 @@
 import { Queryable } from "./generatedBlocks";
+import { log } from "../logger";
 
 // 다른 자료(CSC/CSU 구성, 요구사항, 시험 케이스)에서 문서 목차의 절을 자동으로 만드는 공통 규칙.
 // 자동 생성한 절은 document_sections.generated_kind가 표시되고(목차에서 직접 고칠 수 없다), 대상은
@@ -120,7 +121,7 @@ export async function syncSections(db: Queryable, docId: string, allDesired: Des
       const holderWillMove = holder?.kind && !removable.some((r) => r.id === holder.id) && desiredKeys.has(keyOf(holder.kind, holder.unitId ?? holder.itemKey));
       if (holder && holder.id !== existing?.id && !holderWillMove && !removable.some((r) => r.id === holder.id)) {
         // 직접 추가한 절이 이 번호를 쓰고 있으면 건너뛴다(사용자 내용을 옮기지 않는다).
-        console.warn(`[sections] ${chapterNo}는 직접 추가한 절이 쓰고 있어 건너뜁니다.`);
+        log.warn(`[sections] ${chapterNo}는 직접 추가한 절이 쓰고 있어 건너뜁니다.`);
         continue;
       }
     }

@@ -154,7 +154,7 @@ describe("응답 헤더·오류·접근 제한", () => {
   it("/health는 DB에 닿지 못하면 503과 원문 없는 상태만 돌려준다", async () => {
     expect((await request(testServer).get("/health").expect(200)).body).toEqual({ status: "ok" });
     const spy = vi.spyOn(pool, "query").mockRejectedValueOnce(new Error("connect ECONNREFUSED 10.0.0.9:5432"));
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const quiet = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       const res = await request(testServer).get("/health").expect(503);
       expect(res.body).toEqual({ status: "unavailable" });

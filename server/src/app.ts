@@ -10,12 +10,14 @@ import { auditTrail } from "./services/auditTrail";
 import { invalidateOnWrite } from "./services/checksCache";
 import { pool } from "./db";
 import { checkMigrations } from "./migrations";
+import { log, errField, requestId } from "./logger";
 
 const app = express();
 // 경로의 대소문자를 구분한다. 접근 통제(access.ts RULES)와 감사 기록(auditTrail)은 경로를 대소문자 그대로 분류하므로,
 // 라우터가 /projects/:id/Package 같은 변형을 받아 주면 전용 규칙(소유자 전용 등)을 지나쳐 일반 규칙으로 통과한다.
 // 라우터마다 Router({ caseSensitive: true })로 만들고(test/access.test.ts가 검사), 앱 자체의 라우터도 같은 설정을 쓴다.
 app.set("case sensitive routing", true);
+app.use(requestId);
 app.use(
   cors({
     origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
@@ -54,7 +56,7 @@ app.get("/health", async (_req, res) => {
     ]);
     res.json({ status: "ok" });
   } catch (err) {
-    console.error("[health] DB 확인 실패:", err instanceof Error ? err.message : err);
+    log.error("[health] DB 확인 실패", errField(err));
     res.status(503).json({ status: "unavailable" });
   } finally {
     clearTimeout(timer);
@@ -109,13 +111,13 @@ const UPLOAD_ERRORS: Record<string, [number, string]> = {
   LIMIT_UNEXPECTED_FILE: [422, "올바르지 않은 파일 항목입니다."],
 };
 
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   const upload = typeof err?.code === "string" ? UPLOAD_ERRORS[err.code] : undefined;
   if (upload) {
     err = Object.assign(new Error(upload[1]), { status: upload[0] });
   }
   const status = err.status ?? 500;
-  if (status >= 500) console.error(err);
+  if (status >= 500) log.error("요청 처리 중 오류", { method: req.method, path: req.path, status, ...errField(err) });
   res.status(status).json({
     title: err.title ?? STATUS_TITLES[status] ?? "Internal Server Error",
     status,
@@ -131,29 +133,29 @@ export { app };
 if (require.main === module) {
   // 처리하지 못한 Promise 거부는 기록하고 계속 동작한다(요청 하나의 실수로 서버 전체가 내려가지 않게).
   // 잡히지 않은 예외는 프로세스 상태를 믿을 수 없으므로 기록하고 끝낸다 — 서비스 관리자가 다시 띄운다(docs/manual/operations.md).
-  process.on("unhandledRejection", (reason) => console.error(`[${new Date().toISOString()}] 처리되지 않은 Promise 거부:`, reason));
+  process.on("unhandledRejection", (reason) => log.error("처리되지 않은 Promise 거부", errField(reason)));
   process.on("uncaughtException", (err) => {
-    console.error(`[${new Date().toISOString()}] 잡히지 않은 예외로 서버를 끝냅니다:`, err);
+    log.error("잡히지 않은 예외로 서버를 끝냅니다", errField(err));
     process.exit(1);
   });
 
   const port = Number(process.env.PORT) || 3001;
   // HOST를 지정하면 그 주소에서만 받는다(예: 127.0.0.1 — 이 컴퓨터에서만). 지정하지 않으면 모든 네트워크 인터페이스.
   const host = process.env.HOST;
-  const onReady = () => console.log(`AutoDocsGen API listening on ${host ?? ""}:${port}`);
+  const onReady = () => log.info(`AutoDocsGen API listening on ${host ?? ""}:${port}`, { host: host ?? null, port });
   // PostgreSQL은 마이그레이션이 모두 적용됐는지 확인하고, 아니면 띄우지 않는다(적용은 npm run migrate, SQLite는 열 때 스스로 맞춘다).
   const ready = process.env.DB_DRIVER === "sqlite" ? Promise.resolve(null) : checkMigrations(pool);
   ready
     .then((problem) => {
       if (problem) {
-        console.error(`서버를 시작하지 않습니다: ${problem}`);
+        log.error(`서버를 시작하지 않습니다: ${problem}`);
         process.exit(1);
       }
       if (host) app.listen(port, host, onReady);
       else app.listen(port, onReady);
     })
     .catch((err) => {
-      console.error("마이그레이션 상태를 확인하지 못해 서버를 시작하지 않습니다(DB 연결·schema_migrations 권한·db/migrations 폴더를 확인하세요):", err instanceof Error ? err.message : err);
+      log.error("마이그레이션 상태를 확인하지 못해 서버를 시작하지 않습니다(DB 연결·schema_migrations 권한·db/migrations 폴더를 확인하세요)", errField(err));
       process.exit(1);
     });
 }

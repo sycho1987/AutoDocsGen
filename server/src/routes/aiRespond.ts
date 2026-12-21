@@ -3,6 +3,7 @@ import { conflict, HttpError } from "../http";
 import { createHeavyLimiter } from "../loginRateLimit";
 import { ChatFn, queueLlm } from "../services/llmClient";
 import { activeLlm } from "../services/llmSettings";
+import { log, errField } from "../logger";
 
 // AI 도우미 라우트(ai.ts, hwpImport.ts)가 함께 쓰는 요청 한도와 응답.
 
@@ -51,7 +52,7 @@ export async function respond(res: Response, job: (chat: ChatFn) => Promise<obje
     if (result !== null && !res.destroyed) res.json(result);
   } catch (err) {
     if (err instanceof HttpError) throw err;
-    console.warn("[ai] LLM 호출 실패:", err instanceof Error ? err.message : err);
+    log.warn("[ai] LLM 호출 실패", errField(err));
     res.status(503).json({ title: "Service Unavailable", status: 503, detail: "LLM에 연결하지 못했습니다. AI 없이 계속 작성할 수 있습니다(관리자: 관리 > LLM 설정에서 연결 시험)." });
   }
 }

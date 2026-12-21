@@ -7,6 +7,10 @@ import sectionRules from "./seed-data/section-rules.json";
 import sectionLocks from "./seed-data/section-locks.json";
 import { withTransaction } from "./http";
 import { upgradeChangedTemplates } from "./services/templateUpgrade";
+import { errField, log, setLogFormat } from "./logger";
+
+// 사람이 읽는 명령줄 도구라 JSON이 아니라 글로 찍는다.
+setLogFormat("text");
 
 type SampleBlockSeed =
   | { type: "text"; markdown: string }
@@ -91,7 +95,7 @@ async function main() {
      ON CONFLICT (email) DO NOTHING`,
     [orgId, passwordHash]
   );
-  console.log("Seed user: dev@autodocsgen.local / dev1234");
+  log.info("Seed user: dev@autodocsgen.local / dev1234");
 
   // mergeable_into는 대상 문서가 먼저 있어야 하므로, 참조 없는 것부터 두 패스로 넣는다.
   // 문서 종류는 모든 규정의 코드를 넣는다(외래 키용). 규정별 이름·필수 규격화 여부·기본 선택은 services/manualVersions.ts가 정한다
@@ -112,11 +116,11 @@ async function main() {
       await pool.query(`UPDATE document_type_templates SET mergeable_into = $1 WHERE code = $2`, [meta.mergeableInto, meta.code]);
     }
   }
-  console.log(`Seed document_type_templates: ${ALL_DOC_TYPES.length}종`);
+  log.info(`Seed document_type_templates: ${ALL_DOC_TYPES.length}종`);
 
   const sections2024 = await seedTemplates(MANUAL_2024, formatSections as DocTypeSeed[]);
   const sections2022 = await seedTemplates(MANUAL_2022, formatSections2022 as DocTypeSeed[]);
-  console.log(`Seed section_templates: 2024-6호 ${sections2024}개 절, 2022-6호 ${sections2022}개 절`);
+  log.info(`Seed section_templates: 2024-6호 ${sections2024}개 절, 2022-6호 ${sections2022}개 절`);
 
 
   // 절 단위 작성 규칙(필수/조건부/생략 가능, 해당없음·첨삭 허용). 규칙 파일에 없는 절은 기본값(REQUIRED)이므로 먼저 모두 초기화한 뒤 적용한다.
@@ -140,14 +144,14 @@ async function main() {
     );
     ruleCount++;
   }
-  console.log(`Seed section rules: ${ruleCount}개 절`);
+  log.info(`Seed section rules: ${ruleCount}개 절`);
 
   // 절별 내용 제한(구분용 삽입 금지·표준 문안/고정 형식). 파일에 없는 절은 NONE(자유).
   await pool.query(`UPDATE section_templates SET content_lock = 'NONE'`);
   for (const l of sectionLocks.sections as { doc: string; chapterNo: string; lock: string }[]) {
     await pool.query(`UPDATE section_templates SET content_lock = $1 WHERE manual_version = $4 AND document_type_code = $2 AND chapter_no = $3`, [l.lock, l.doc, l.chapterNo, MANUAL_2024]);
   }
-  console.log(`Seed content locks: ${sectionLocks.sections.length}개 절`);
+  log.info(`Seed content locks: ${sectionLocks.sections.length}개 절`);
 
   // 2022-6호 서식: 2024 절에서 옮긴 절은 원본 절의 작성 규칙·내용 제한을 그대로 따르고, 2022 전용 절은 서식 데이터의 제한(없으면 자유)을 쓴다.
   let copied = 0;
@@ -170,20 +174,20 @@ async function main() {
       }
     }
   }
-  console.log(`Seed 2022-6호 규칙: ${copied}개 절(2024 절에서 옮김)`);
+  log.info(`Seed 2022-6호 규칙: ${copied}개 절(2024 절에서 옮김)`);
 
   // 목차를 고친 문서의 기존 절 정리(services/templateUpgrade.ts)
   const chapters = (version: string, code: string) => ((version === MANUAL_2022 ? formatSections2022 : formatSections) as DocTypeSeed[]).find((d) => d.code === code)?.sections.map((s) => s.chapterNo) ?? [];
   const upgraded = await withTransaction((client) => upgradeChangedTemplates(client, chapters));
   if (upgraded.rebuilt + upgraded.detachedDocs + upgraded.addedSections > 0) {
-    console.log(`목차를 고친 문서: 새 목차로 다시 만듦 ${upgraded.rebuilt}, 내용이 있어 그대로 둠(맞지 않는 절은 직접 추가한 절로) ${upgraded.detachedDocs}, 더한 절 ${upgraded.addedSections}`);
+    log.info(`목차를 고친 문서: 새 목차로 다시 만듦 ${upgraded.rebuilt}, 내용이 있어 그대로 둠(맞지 않는 절은 직접 추가한 절로) ${upgraded.detachedDocs}, 더한 절 ${upgraded.addedSections}`);
   }
 
-  console.log("Seed complete.");
+  log.info("Seed complete.");
   await pool.end();
 }
 
 main().catch((err) => {
-  console.error(err);
+  log.error("실패", errField(err));
   process.exit(1);
 });

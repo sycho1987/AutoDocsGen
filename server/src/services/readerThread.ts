@@ -3,6 +3,7 @@ import { Worker } from "worker_threads";
 import { unprocessable } from "../http";
 import { createSlots } from "./concurrency";
 import type { ReaderTasks } from "./readerTasks";
+import { log } from "../logger";
 
 // 올린 글·코드를 훑는 일은 서버의 이벤트 루프가 아니라 따로 띄운 스레드에서 한다.
 // 조작한 입력으로 정규식이나 반복이 끝없이 돌면 서버 전체가 멈추므로, 시간과 메모리를 넘기면 그 스레드만 끝낸다.
@@ -26,7 +27,7 @@ export function runReader<K extends keyof ReaderTasks>(task: K, message: string,
         const ts = __filename.endsWith(".ts") ? path.resolve(__dirname, "..", "..", "tsconfig.json") : null;
         const worker = new Worker(BOOT, { eval: true, env: {}, execArgv: [], workerData: { ts, module: path.join(__dirname, "readerTasks"), task, args }, resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB } });
         const fail = (why: unknown) => {
-          console.warn(`[reader] ${task} 실패:`, why instanceof Error ? why.name : why);
+          log.warn(`[reader] ${task} 실패`, { errName: why instanceof Error ? why.name : String(why) }); // 메시지에 올린 글이 섞일 수 있어 이름만
           reject(unprocessable(message));
         };
         const timer = setTimeout(() => {

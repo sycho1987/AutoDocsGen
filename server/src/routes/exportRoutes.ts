@@ -14,6 +14,7 @@ import { pool } from "../db";
 import { audit } from "../services/audit";
 import { cleanupExports, EXPORT_DIR } from "../services/uploads";
 import { DocRef } from "../render/data";
+import { log, errField } from "../logger";
 
 export const exportRouter = Router({ caseSensitive: true });
 
@@ -84,7 +85,7 @@ for (const base of BASES) {
     } catch (err) {
       job.status = "FAILED";
       job.error = "PDF를 만들지 못했습니다.";
-      console.error(err);
+      log.error("[export] PDF 생성 실패", { jobId, ...errField(err) });
     }
   });
 }

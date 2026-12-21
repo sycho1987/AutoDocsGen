@@ -9,6 +9,7 @@
 import Database from "better-sqlite3";
 import crypto from "crypto";
 import { upgradeSqliteSchema } from "./sqliteUpgrade";
+import { log } from "./logger";
 
 type Row = Record<string, unknown>;
 
@@ -144,7 +145,7 @@ export class SqlitePool implements SqliteQueryable {
     // SQLite의 기본 LOWER는 ASCII만 바꾼다. PostgreSQL처럼 유니코드 글자도 소문자로 바꾼다(찾기의 대소문자 무시가 두 DB에서 같게).
     this.db.function("lower", { deterministic: true }, (v: unknown) => (v == null ? null : String(v).toLowerCase()));
     const changes = upgradeSqliteSchema(this.db);
-    if (changes.length) console.log(`SQLite 스키마 보강(${changes.length}): ${changes.join(", ")}`);
+    if (changes.length) log.info(`SQLite 스키마 보강(${changes.length})`, { changes });
   }
 
   private runRaw = (text: string, params: unknown[]): QueryResult => {

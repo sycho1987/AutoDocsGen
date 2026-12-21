@@ -2,6 +2,7 @@ import PptxGenJS from "pptxgenjs";
 import { VersionData } from "../render/data";
 import { measureImage, svgToPng } from "./diagramRender";
 import { assetNameOf, readAsset } from "./uploads";
+import { log, errField } from "../logger";
 
 // 문서(확정 버전 또는 작성 중인 내용)를 발표자료 슬라이드로 옮기는 규칙과 .pptx 그리기.
 // 검토회의 발표자료(services/reviewSlides.ts)가 쓴다 — 문서별 발표자료 내보내기는 검토회의 쪽으로 옮겼다.
@@ -180,7 +181,7 @@ async function figureImage(plan: Extract<SlidePlan, { kind: "figure" }>): Promis
       return { data: `${asset.type.mime};base64,${asset.data.toString("base64")}`, ...size };
     }
   } catch (err) {
-    console.warn("[slides] 그림 변환 실패:", err instanceof Error ? err.message : err);
+    log.warn("[slides] 그림 변환 실패", errField(err));
   }
   return null;
 }

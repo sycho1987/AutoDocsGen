@@ -3,6 +3,7 @@ import { pool } from "../../db";
 import { buildDocx } from "./docx";
 import { buildHwpx } from "./hwpx";
 import { loadExportDoc } from "./model";
+import { log, errField } from "../../logger";
 
 export type OfficeFormat = "hwpx" | "docx";
 const BUILD = { hwpx: buildHwpx, docx: buildDocx } as const;
@@ -39,7 +40,7 @@ export async function buildDocumentsZip(projectId: string, projectName: string, 
       zip.file(name, await BUILD[format](doc));
       count++;
     } catch (err) {
-      console.error(`[documents-export] ${d.code}(${d.id}) 실패:`, err instanceof Error ? err.message : err);
+      log.error(`[documents-export] ${d.code}(${d.id}) 실패`, errField(err));
       failed.push(d.code);
     }
   }
