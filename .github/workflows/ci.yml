@@ -31,19 +31,10 @@ env:
 
 jobs:
   check:
-    name: 검사·서버 시험
+    name: 타입 검사·lint·KRDS
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,8 +44,6 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             web/package-lock.json
-      - name: 한글 글꼴(PDF 시험)
-        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
       - run: npm ci
         working-directory: server
       - run: npm ci
@@ -74,12 +63,47 @@ jobs:
       - name: KRDS 점검
         run: npm run check:krds
         working-directory: web
-      - name: 서버 시험(PostgreSQL)
-        run: npm run test:pg
+
+  # 두 DB를 나란히 돌린다(CI에서는 한 DB에 20분 남짓 걸린다).
+  test:
+    name: 서버 시험(${{ matrix.db }})
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [pg, sqlite]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: 한글 글꼴(PDF 시험)
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      # 백업·복구 시험의 pg_dump/pg_restore는 서버(postgres:17)와 같은 판이어야 한다(러너 기본 판은 다르다).
+      - name: PostgreSQL 17 클라이언트
+        if: matrix.db == 'pg'
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: npm ci
         working-directory: server
-      - name: 서버 시험(SQLite)
-        if: success() || failure()
-        run: npm run test:sqlite
+      - name: 서버 시험
+        run: npm run test:${{ matrix.db }}
         working-directory: server
 
   e2e:
@@ -89,7 +113,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

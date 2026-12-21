@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import type { MilestoneReadiness } from "../../api/traceability-types";
 import type { DocumentCheckSummary, ProjectDocument, ProjectProgress } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
+import { docLabel, useRequirementSync } from "../../lib/useRequirementSync";
 
 export interface OverviewProps {
   projectId: string;
@@ -29,6 +30,7 @@ export function OverviewTab({ projectId, documents, progress, deviceCount, requi
   const [checks, setChecks] = useState<DocumentCheckSummary[] | null>(null);
   const [checkError, setCheckError] = useState(false);
   const [milestones, setMilestones] = useState<MilestoneReadiness[] | null>(null);
+  const { failures: syncFailures } = useRequirementSync(projectId, refreshKey);
 
   useEffect(() => {
     let alive = true;
@@ -132,6 +134,16 @@ export function OverviewTab({ projectId, documents, progress, deviceCount, requi
               )}
             </dd>
           </div>
+          {syncFailures.length > 0 && (
+            <div>
+              <dt>자료 반영 실패</dt>
+              <dd>
+                <button type="button" className="btn btn-ghost text-danger" onClick={() => onGoTab("docs")} aria-label={`요구사항 자료를 반영하지 못한 문서 ${syncFailures.length}개(${syncFailures.map((f) => docLabel(f, documents)).join(", ")}) — 문서 탭에서 다시 반영`}>
+                  {syncFailures.length}개 문서
+                </button>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>요구사항 · 추적 갭</dt>
             <dd>

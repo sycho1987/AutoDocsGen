@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.15.5"
+  version: "0.15.6"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -2174,6 +2174,17 @@ paths:
           multipart/form-data:
             schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string }, mappings: { type: string, description: "표의 열 맞춤 목록(JSON): [{ header, kind: units|pairs|requirements, columns }]" } }, required: [file] }
       responses: { "201": { description: 반영 결과(added) }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
+
+  /projects/{projectId}/requirement-sync:
+    parameters: [{ $ref: "#/components/parameters/projectId" }]
+    get:
+      tags: [Traceability]
+      summary: 요구사항 자료를 문서에 반영하지 못한 문서(서버 메모리, 다시 켜면 사라진다)
+      responses: { "200": { description: "{ failures: [{ documentId, documentTypeCode, at }] }" } }
+    post:
+      tags: [Traceability]
+      summary: 요구사항 자료를 관련 문서에 다시 반영하고 남은 실패를 돌려준다(편집 권한)
+      responses: { "200": { description: "{ failures: [{ documentId, documentTypeCode, at }] }" } }
 
   /projects/{projectId}/checks-summary:
     parameters: [{ $ref: "#/components/parameters/projectId" }]

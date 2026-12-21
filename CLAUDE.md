@@ -73,7 +73,7 @@
 - 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `PW_CHANNEL=`(빈 값)으로 실행한다.
 - lint는 서버·웹 모두 oxlint이고 경고도 실패로 본다(`npm run lint`, 서버 설정 `server/.oxlintrc.json`에 끈 규칙과 이유).
-- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·lint·KRDS·서버 시험(PostgreSQL 16·SQLite), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
+- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·lint·KRDS·서버 시험(PostgreSQL 17·SQLite, 나란히), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
@@ -138,6 +138,7 @@
   세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장, SSRS 3장·5장).
   상위 요구사항은 여러 개이며 `services/requirementParents.ts`(`setParents`)로만 바꾼다 — `parent_requirement_id` 열은 첫 상위 요구사항으로 맞춰 두는 호환용이다.
   **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
+  반영은 프로젝트마다 한 번에 하나(도는 동안 온 요청은 끝난 뒤 한 번으로 합친다)이고 문서마다 한 트랜잭션이다. 실패한 문서는 서버 메모리에 남아 문서 탭·개요 현황에 보이고 `POST /projects/:id/requirement-sync`로 다시 반영한다.
 - 엑셀 내려받기·올리기는 `services/requirementExcel.ts`(검토회의 단계별 시트: 체계 요구사항 / SW 요구사항 / 설계 / 시험 항목 + 절차·고정표·Use Case, 읽기 전용 추적 매트릭스. 시트·열 이름과 반영 규칙이 한곳에 있다, 화면은 `pages/traceability/ExcelCard.tsx`).
   요구사항·시험에 새 칸을 만들면 엑셀의 열에도 넣는다.
 - 문서의 손글 표를 자료로 읽어 들이는 것은 `services/requirementHarvest.ts`(읽는 절과 머리글 규칙이 한곳에 있다, 화면은 `pages/traceability/HarvestDialog.tsx`).

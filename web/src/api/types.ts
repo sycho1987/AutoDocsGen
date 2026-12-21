@@ -397,6 +397,13 @@ export interface ProjectProgress {
   confirmedCount: number;
 }
 
+/** 요구사항 자료를 문서에 반영하지 못한 문서(서버 메모리, GET/POST /projects/:id/requirement-sync) */
+export interface RequirementSyncFailure {
+  documentId: string;
+  documentTypeCode: string;
+  at: string;
+}
+
 /** 프로젝트 홈 개요: 문서별 작성 규칙 점검 건수 */
 export interface DocumentCheckSummary {
   documentId: string;

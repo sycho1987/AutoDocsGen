@@ -1,4 +1,5 @@
 import { pool } from "../db";
+import { withTransaction } from "../http";
 import { defChapter, docChapter, GeneratedDoc, GeneratorDef, Queryable, upsertGeneratedBlock, versionOfDoc } from "./generatedBlocks";
 import { allDocsFor, canonicalDocOf, ManualVersion, MANUAL_2022 } from "./manualVersions";
 import { DesiredSection, keyOf, syncSections } from "./generatedSections";
@@ -458,12 +459,9 @@ async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: bool
 /** 문서 하나를 요구사항 자료에 맞춘다(절을 맞추고 표를 갱신한다). 쓴 표의 수를 돌려준다. */
 export async function syncRequirementDocs(db: Queryable, doc: GeneratedDoc): Promise<number> {
   let written = 0;
+  // 표 하나가 실패하면 문서 전체를 실패로 본다(부르는 쪽이 문서 단위 트랜잭션으로 되돌린다 — PostgreSQL은 실패한 질의 뒤로 같은 트랜잭션을 쓸 수 없다).
   for (const p of await plan(db, doc, { syncSections: true })) {
-    try {
-      if (await upsertGeneratedBlock(db, doc, p.def, { onlyAuto: p.emptyOnly })) written += 1;
-    } catch (err) {
-      console.warn(`[requirements] ${doc.documentTypeCode} ${p.def.chapterNo} (${p.def.kind}) 실패:`, err instanceof Error ? err.message : err);
-    }
+    if (await upsertGeneratedBlock(db, doc, p.def, { onlyAuto: p.emptyOnly })) written += 1;
   }
   return written;
 }
@@ -492,18 +490,66 @@ export async function convertToGenerated(db: Queryable, doc: GeneratedDoc, block
   return upsertGeneratedBlock(db, doc, defs[0].def, { force: true, blockId });
 }
 
-/** 요구사항·설계·시험·추적 연결이 바뀌었을 때 프로젝트의 관련 문서를 맞춘다. 실패해도 호출한 요청은 막지 않는다. */
-export async function refreshRequirementDocs(projectId: string): Promise<void> {
+/** 자료를 문서에 반영하지 못한 문서(서버 메모리, 다시 켜면 사라진다). 다음 반영에서 성공하면 지운다. */
+export type RequirementSyncFailure = { documentId: string; documentTypeCode: string; at: string };
+const syncFailures = new Map<string, Map<string, RequirementSyncFailure>>();
+
+export const requirementSyncFailures = (projectId: string): RequirementSyncFailure[] => [...(syncFailures.get(projectId)?.values() ?? [])];
+
+/** 프로젝트의 관련 문서를 지금 자료에 맞춘다. 문서마다 한 트랜잭션이고, 한 문서가 실패해도 나머지는 계속한다. */
+async function syncProjectDocs(projectId: string): Promise<void> {
+  let docs: GeneratedDoc[];
   try {
-    const docs = (
+    docs = (
       await pool.query(
         `SELECT pd.id, pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode", pd.device_id AS "deviceId" FROM project_documents pd
          WHERE pd.project_id = $1 AND pd.status <> 'TAILORED_OUT' AND pd.document_type_code IN (${allDocsFor(DOC_TYPES).map((_, i) => `$${i + 2}`).join(",")})`,
         [projectId, ...allDocsFor(DOC_TYPES)]
       )
     ).rows as GeneratedDoc[];
-    for (const doc of docs) await syncRequirementDocs(pool, doc);
   } catch (err) {
-    console.warn("[requirements] 문서 반영 실패:", err instanceof Error ? err.message : err);
+    console.warn("[requirements] 반영할 문서 목록을 읽지 못함:", err instanceof Error ? err.message : err);
+    return;
   }
+  const failed = syncFailures.get(projectId) ?? new Map<string, RequirementSyncFailure>();
+  for (const doc of docs) {
+    try {
+      await withTransaction((client) => syncRequirementDocs(client, doc));
+      failed.delete(doc.id);
+    } catch (err) {
+      console.warn(`[requirements] ${doc.documentTypeCode}(${doc.id}) 반영 실패:`, err instanceof Error ? err.message : err);
+      failed.set(doc.id, { documentId: doc.id, documentTypeCode: doc.documentTypeCode, at: new Date().toISOString() });
+    }
+  }
+  for (const id of failed.keys()) if (!docs.some((d) => d.id === id)) failed.delete(id); // 지웠거나 제외한 문서
+  if (failed.size > 0) syncFailures.set(projectId, failed);
+  else syncFailures.delete(projectId);
+}
+
+// 프로젝트마다 한 번에 하나만 반영한다. 반영이 도는 동안 온 요청은 끝난 뒤의 한 번으로 합친다
+// (그 반영은 시작할 때 자료를 읽으므로, 먼저 저장을 마친 요청의 변경이 모두 들어간다).
+const syncSlots = new Map<string, { waiting: Promise<void> | null; tail: Promise<void> }>();
+
+/**
+ * 요구사항·설계·시험·추적 연결이 바뀌었을 때 프로젝트의 관련 문서를 맞춘다. 자기 변경이 반영될 때까지 기다린다.
+ * 실패해도 호출한 요청은 막지 않고, 실패한 문서는 requirementSyncFailures로 화면에 알린다.
+ */
+export function refreshRequirementDocs(projectId: string): Promise<void> {
+  const slot = syncSlots.get(projectId) ?? { waiting: null, tail: Promise.resolve() };
+  if (slot.waiting) return slot.waiting;
+  const run = slot.tail.then(() => {
+    slot.waiting = null; // 시작했으니 이제부터 온 요청은 다음 반영으로
+    return syncProjectDocs(projectId);
+  });
+  const tail = run.then(
+    () => {},
+    () => {}
+  );
+  slot.waiting = run;
+  slot.tail = tail;
+  syncSlots.set(projectId, slot);
+  void tail.then(() => {
+    if (slot.tail === tail) syncSlots.delete(projectId);
+  });
+  return run;
 }
