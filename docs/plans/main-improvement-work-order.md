@@ -1,6 +1,6 @@
 # main 개선 작업 지시문 (기준: main `6d10bb1`, 0.15.4)
 
-> 진행 상태: 작업 1~3·4-1·4-3 완료(0.15.5~0.15.6), 4-2 보류, 작업 5와 남은 일은 0.16에서 진행. 결과는 `status/history.md` 2026-12-21.
+> 진행 상태: 작업 1~3·4-1·4-3·5 완료(0.15.5~0.16), 4-2 보류. 결과는 `status/history.md` 2026-12-21.
 
 > 맥북의 Claude Code에서 `main` 브랜치에 반영할 작업이다.
 > 이 파일을 통째로 붙여 넣고 "작업 1부터 진행해 줘"처럼 한 묶음씩 맡긴다.
@@ -125,7 +125,6 @@
 ## 작업 5. 다음으로 미뤄도 되는 것 (지금은 progress.md에 남은 일로만 적는다)
 
 - A-7 규칙·타입 중복: `web/src/lib/identifiers.ts`가 서버의 `deviceCode`·`FUNCTION_CODES`를 그대로 베껴 두었고, `web/src/api/types.ts`(472줄)를 손으로 쓴다. — 처리함: 식별자 규칙은 서버가 내려 주고, API 타입은 `api/openapi.yaml`에서 만든다(`npm run gen:api`, 실제 응답 대조 `test/apiSchemas.test.ts`).
-  할 일: 식별자 규칙은 서버가 내려 주거나 공용 파일로 합치고, 타입은 `api/openapi.yaml`에서 만든다(openapi-typescript 등). 그 전에 명세가 응답 모양까지 담고 있는지부터 확인한다.
 - A-9 나머지(로그): `console.*`를 수준·요청 id가 있는 구조화 로그(JSON 한 줄)로 바꾼다. 비밀값·토큰을 로그에 싣지 않는 시험을 함께 둔다. — 처리함(`server/src/logger.ts`).
 - A-10 시험 보강: 웹 단위 시험(Vitest + Testing Library)을 `lib/` 순수 함수부터 시작한다. 1,628줄짜리 e2e 파일을 화면별로 나누고, 주요 화면에 axe 접근성 검사를 넣는다. 오래 걸리는 서버 시험(전체 약 17분)의 상위 10개를 재서 줄인다. — 웹 단위 시험·e2e 나누기·axe·느린 서버 시험 줄이기 모두 처리함(`web/src/lib/lib.test.ts`, `web/e2e/01-start`~`06-a11y`, 데모 시험 224초 → 112초).
 - A-11 도구 버전: 서버의 TypeScript 5.5를 웹과 같은 6.0으로, `ts-node-dev`를 `tsx`로, Express 4 → 5는 별도 작업으로(라우트 경로 문법·오류 처리가 바뀐다). — 모두 처리함(ts-node를 모두 tsx로, `moduleResolution`은 `bundler`, Express 5).
