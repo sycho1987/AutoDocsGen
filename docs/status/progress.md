@@ -78,6 +78,7 @@
 | 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 611 · SQLite 605(DB 전용 시험 포함) | `cd server && npm test` |
 | e2e(Playwright) | 37 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
+| CI(GitHub Actions) | 타입 검사·lint·KRDS·서버 시험 두 DB | `.github/workflows/ci.yml`(main 푸시·PR, e2e는 Run workflow·매주) |
 
 시험은 실행마다 임시 DB(PostgreSQL·SQLite)와 임시 업로드 폴더를 만들어 써서 개발 DB와 `server/uploads`를 건드리지 않는다.
 PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_URL`).

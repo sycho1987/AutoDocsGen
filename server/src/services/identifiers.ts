@@ -36,7 +36,7 @@ export const DEFAULT_RULES: IdRules = { prefixes: { requirement: "R", design: "D
 export function normalizeRules(raw: unknown): IdRules {
   const r = (typeof raw === "string" ? safeJson(raw) : raw) as Partial<IdRules> | null | undefined;
   return {
-    prefixes: { ...DEFAULT_RULES.prefixes, ...(r?.prefixes ?? {}) },
+    prefixes: { ...DEFAULT_RULES.prefixes, ...r?.prefixes },
     separator: r?.separator === "_" ? "_" : "-",
   };
 }

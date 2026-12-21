@@ -140,7 +140,7 @@ function classToMermaid(spec: z.infer<typeof ClassSpec>): string {
   const lines = ["classDiagram"];
   for (const c of spec.classes) {
     lines.push(`  class ${ids.of(c.name)}["${cleanLabel(c.name)}"] {`);
-    for (const m of c.members ?? []) lines.push(`    ${cleanLabel(m).replace(/[\[\]]/g, "")}`);
+    for (const m of c.members ?? []) lines.push(`    ${cleanLabel(m).replace(/[[\]]/g, "")}`);
     lines.push("  }");
   }
   const arrow = { inherit: "<|--", compose: "*--", aggregate: "o--", assoc: "-->", dep: "..>" } as const;

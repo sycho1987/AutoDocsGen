@@ -64,7 +64,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
   try {
     const row = (await pool.query(`SELECT id, role, active, token_version AS tv FROM users WHERE id = $1`, [payload.id])).rows[0];
-    if (!row || !Boolean(row.active)) {
+    if (!row || !row.active) {
       return res.status(401).json({ title: "Unauthorized", status: 401, detail: "비활성화되었거나 존재하지 않는 계정입니다." });
     }
     if ((payload.tv ?? 0) !== Number(row.tv ?? 0)) {

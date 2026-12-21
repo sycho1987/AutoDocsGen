@@ -19,7 +19,7 @@ export function findRhwp(): string | null {
   if (process.env.RHWP_BIN) candidates.push(process.env.RHWP_BIN);
   const toolsDir = path.resolve(__dirname, "..", "..", "tools");
   try {
-    for (const d of fs.readdirSync(toolsDir).filter((n) => /^rhwp-/.test(n)).sort().reverse()) candidates.push(path.join(toolsDir, d, "rhwp", exe));
+    for (const d of fs.readdirSync(toolsDir).filter((n) => n.startsWith("rhwp-")).sort().reverse()) candidates.push(path.join(toolsDir, d, "rhwp", exe));
   } catch {
     // tools 폴더 없음
   }

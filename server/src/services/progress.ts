@@ -25,7 +25,7 @@ export function blockState(payload: Record<string, unknown> | null, edited: bool
 
 /** 절의 상태. 블록이 없거나 모두 양식 예시면 미작성, 모두 작성됨이면 작성됨, 그 사이는 작성 중. */
 export function sectionState(blocks: BlockState[]): Exclude<SectionState, "EXCLUDED"> {
-  if (blocks.length === 0 || blocks.every((b) => b === "SAMPLE")) return "NOT_STARTED";
+  if (blocks.every((b) => b === "SAMPLE")) return "NOT_STARTED"; // 블록이 없어도 참
   return blocks.every((b) => b === "DONE") ? "DONE" : "IN_PROGRESS";
 }
 

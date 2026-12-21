@@ -71,7 +71,9 @@
 - 웹 (`web/`): `npm run test:e2e` — Playwright.
   웹·서버를 먼저 빌드한 뒤 임시 DB로 서버를 두 개(PostgreSQL 3101, SQLite 3103) 띄워 같은 화면 흐름을 프로젝트 `pg`·`sqlite`로 한 번씩 확인한다(하나만: `npx playwright test --project=pg`).
 - 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
-  설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `playwright.config.ts`의 `channel` 줄을 지운다.
+  설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `PW_CHANNEL=`(빈 값)으로 실행한다.
+- lint는 서버·웹 모두 oxlint이고 경고도 실패로 본다(`npm run lint`, 서버 설정 `server/.oxlintrc.json`에 끈 규칙과 이유).
+- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·lint·KRDS·서버 시험(PostgreSQL 16·SQLite), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.

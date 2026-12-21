@@ -295,7 +295,7 @@ const orNone = (v: string | null | undefined) => (v ?? "").trim() || NONE;
  */
 export function testCaption(t: { id: string; name?: string | null }, tail: string): string {
   const name = (t.name ?? "").trim() || t.id;
-  const base = tail.startsWith("시험") && /시험$/.test(name) ? name.slice(0, -2).trimEnd() : name;
+  const base = tail.startsWith("시험") && name.endsWith("시험") ? name.slice(0, -2).trimEnd() : name;
   return base ? `${base} ${tail}` : tail;
 }
 

@@ -228,7 +228,7 @@ describe("새 프로젝트로 가져오기", () => {
     const dup = (await importReq("/project-imports", pkg, { mode: "new", newName: uniq("겹침사본") }).expect(201)).body.report as { project: { id: string }; warnings: string[] };
     expect(dup.warnings.join("\n")).toMatch(/겹쳐 뒤에 -2/);
     const dupReqs = (await api.get(`/projects/${dup.project.id}/requirements`).expect(200)).body as { id: string; parentRequirementId: string | null }[];
-    expect(dupReqs.map((r) => r.id).every((id) => /-2$/.test(id))).toBe(true);
+    expect(dupReqs.map((r) => r.id).every((id) => id.endsWith("-2"))).toBe(true);
     expect(dupReqs.find((r) => r.parentRequirementId)?.parentRequirementId).toMatch(/-2$/); // 상위 참조도 새 식별자
     const dupLinks = (await api.get(`/projects/${dup.project.id}/traceability-links`).expect(200)).body as { requirementId: string; designId: string; testId: string }[];
     expect(dupLinks).toHaveLength(1);
@@ -243,7 +243,7 @@ describe("새 프로젝트로 가져오기", () => {
     // 사본을 다시 내보내면 처음 만든 곳의 식별자로 나간다(식별자를 바꿔 가져온 것도 같은 항목으로 이어진다)
     const reExport = await JSZip.loadAsync(((await exportPkg(dup.project.id).expect(200)).body as Buffer));
     const reData = JSON.parse(await reExport.file("data.json")!.async("string"));
-    expect(reData.tables.requirement_items.map((r: { id: string }) => r.id).every((id: string) => !/-2$/.test(id))).toBe(true);
+    expect(reData.tables.requirement_items.map((r: { id: string }) => r.id).every((id: string) => !id.endsWith("-2"))).toBe(true);
     await api.delete(`/projects/${dup.project.id}`).expect(204);
 
     await api.delete(`/projects/${src.id}`).expect(204);

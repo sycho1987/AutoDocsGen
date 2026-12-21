@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 커밋 전 검사를 한 번에 돌리고 결과를 한 표로 보여 준다.
-#   ./verify.sh            타입 검사(서버·웹) → 웹 lint → KRDS 점검 → 서버 시험(PostgreSQL·SQLite) → e2e
+#   ./verify.sh            타입 검사(서버·웹) → lint(서버·웹) → KRDS 점검 → 서버 시험(PostgreSQL·SQLite) → e2e
 #   ./verify.sh --quick    e2e를 뺀다(약 4분 단축, 화면을 건드리지 않았을 때)
 # 하나가 실패해도 나머지를 계속 돌리고, 끝에 실패한 단계와 그 로그 위치를 알려 준다(종료 코드 1).
 # 시험은 각자 임시 DB·업로드 폴더를 쓰므로 개발 DB를 건드리지 않는다(CLAUDE.md "테스트").
@@ -43,6 +43,7 @@ step() {
 
 step "서버 타입 검사" server npx tsc --noEmit -p .
 step "웹 타입 검사" web npx tsc --noEmit -p .
+step "서버 lint" server npm run lint --silent
 step "웹 lint" web npm run lint --silent
 step "KRDS 점검" web npm run check:krds --silent
 step "서버 시험(PostgreSQL)" server npm run test:pg

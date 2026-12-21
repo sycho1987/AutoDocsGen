@@ -79,7 +79,7 @@ export async function draftTest(projectId: string, testId: string, form: { descr
     z.object({ purpose: z.string().trim().min(1), steps: z.array(z.object({ procedure: z.string().trim().min(1), expected: z.string() })).min(1).max(50), preconditions: z.array(Row).max(50), inputs: z.array(Row).max(50), expected: z.array(Row).min(1).max(50), criteria: z.array(Row).max(50) })
   );
   // 뜻 없는 〔〕뿐인 칸과 행 이름을 되풀이한 칸은 버린다.
-  const value = (t: string) => { const v = clean(t, known); return /^[\s〔〕.\-]*$/.test(v) ? "" : v; };
+  const value = (t: string) => { const v = clean(t, known); return /^[\s〔〕.-]*$/.test(v) ? "" : v; };
   const same = (a: string, b: string) => a.replace(/[^\p{L}]/gu, "") === b.replace(/[^\p{L}]/gu, "");
   const pick = (list: z.infer<typeof Row>[], prefix: string, names: readonly string[]) => {
     const seen = new Set<number>();

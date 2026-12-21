@@ -114,7 +114,7 @@ describe.skipIf(!rhwpAvailable())("한글 문서 가져오기(rhwp 설치됨)", 
     expect(units.map((u) => u.name).sort()).toEqual(["한글가져오기 CSC가", "한글가져오기 CSC나", "한글가져오기 CSU다"]);
     const csu = units.find((u) => u.level === "CSU")!;
     expect(units.find((u) => u.id === csu.parentUnitId)?.name).toBe("한글가져오기 CSC가");
-    expect(units.every((u) => /^D-/.test(u.designIdentifier))).toBe(true); // 이 프로젝트의 규칙대로 설계식별자 부여
+    expect(units.every((u) => u.designIdentifier.startsWith("D-"))).toBe(true); // 이 프로젝트의 규칙대로 설계식별자 부여
 
     // 같은 파일을 다시: 새로 생기는 것이 없다
     const again = (await upload(`/projects/${dst.project.id}/hwp-import`, file, { deviceId: target.id }).expect(201)).body as { added: { units: number } };

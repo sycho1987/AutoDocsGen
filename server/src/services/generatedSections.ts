@@ -89,6 +89,7 @@ export async function syncSections(db: Queryable, docId: string, allDesired: Des
   // 사람이 고쳤거나 확정본에 든 절은 지우지 않는다. 그 절의 부모(구성에서 만든 묶음 절)도 함께 남긴다 — 부모를 지우면 하위 절이 따라 지워진다.
   const protectedIds = new Set(obsolete.filter((s) => s.touched || s.snapshotted).map((s) => s.id));
   const byId = new Map(sections.map((s) => [s.id, s]));
+  // oxlint-disable-next-line unicorn/no-useless-spread -- 도는 동안 같은 Set에 부모를 더하므로 처음 목록을 복사해서 돈다
   for (const id of [...protectedIds]) {
     for (let p = byId.get(id)?.parentId; p; p = byId.get(p)?.parentId ?? null) protectedIds.add(p);
   }
