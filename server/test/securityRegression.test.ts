@@ -56,12 +56,8 @@ beforeAll(async () => {
 
 describe("경로 대소문자", () => {
   it("모든 라우터가 대소문자를 구분한다(새 라우터는 Router({ caseSensitive: true })로 만든다)", () => {
-    const loose: string[] = [];
-    for (const router of [authRouter, ...API_ROUTERS.map((r) => r.router)]) {
-      for (const layer of (router as unknown as { stack: { route?: { path: string }; regexp: RegExp }[] }).stack) {
-        if (layer.route && layer.regexp.flags.includes("i")) loose.push(String(layer.route.path));
-      }
-    }
+    const routers = [{ prefix: "/auth", router: authRouter }, ...API_ROUTERS];
+    const loose = routers.filter(({ router }) => !(router as unknown as { caseSensitive?: boolean }).caseSensitive).map((r) => r.prefix);
     expect(loose).toEqual([]);
   });
 

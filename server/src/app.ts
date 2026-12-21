@@ -32,6 +32,11 @@ if (process.env.TRUST_PROXY) {
 }
 app.use(securityHeaders);
 app.use(express.json());
+// 본문이 없는 요청(GET·DELETE 등)도 라우트가 req.body를 빈 객체로 읽게 한다(Express 5는 undefined로 둔다).
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 // NUL 문자(\u0000)는 PostgreSQL 글자 칸에 저장할 수 없어(오류 → 500) 주소·본문 어디에 있든 요청 오류로 막는다.
 // SQLite는 그대로 저장하므로 두 DB의 동작을 같게 하려고 DB에 닿기 전에 거른다.
 const hasNul = (v: unknown): boolean =>

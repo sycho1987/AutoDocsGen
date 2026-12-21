@@ -3,7 +3,7 @@ import { Request, Response, Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { pool } from "../db";
-import { asyncHandler, conflictOnUnique, HttpError, parseBody, unprocessable, withTransaction } from "../http";
+import { ApiRequest, asyncHandler, conflictOnUnique, HttpError, parseBody, unprocessable, withTransaction } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
 import { auditReq } from "../services/audit";
 import { createExclusive } from "../services/concurrency";
@@ -70,7 +70,7 @@ async function uploaded(req: Request, res: Response): Promise<{ buffer: Buffer; 
   return { buffer: req.file.buffer, format };
 }
 
-async function readUpload(req: Request, res: Response): Promise<{ extraction: Extraction; format: "hwp" | "hwpx"; pages: number | null; deviceId: string | null }> {
+async function readUpload(req: ApiRequest, res: Response): Promise<{ extraction: Extraction; format: "hwp" | "hwpx"; pages: number | null; deviceId: string | null }> {
   const { buffer, format } = await uploaded(req, res);
   const { deviceId, mappings } = parseBody(Fields, { deviceId: req.body?.deviceId || undefined, mappings: jsonField(req.body?.mappings) });
   if (deviceId) {

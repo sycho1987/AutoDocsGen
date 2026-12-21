@@ -26,12 +26,15 @@ export function parseBody<S extends ZodTypeAny>(schema: S, body: unknown): z.inf
   return parsed.data;
 }
 
-// Express 4는 async 핸들러의 reject를 자동으로 next()에 넘기지 않으므로 여기서 대신 넘긴다.
+// 오류를 공통 처리기로 넘긴다(Express 5도 넘기지만, 요청의 경로 매개변수 타입을 글자로 정하는 자리이기도 하다).
+/** 경로 매개변수는 늘 글자다(와일드카드 `*이름` 경로를 쓰지 않으므로 Express 5의 배열 값이 생기지 않는다). */
+export type ApiRequest = Request<Record<string, string>>;
+
 export function asyncHandler(
-  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>
+  fn: (req: ApiRequest, res: Response, next: NextFunction) => Promise<unknown>
 ): RequestHandler {
   return (req, res, next) => {
-    fn(req, res, next).catch(next);
+    fn(req as ApiRequest, res, next).catch(next);
   };
 }
 

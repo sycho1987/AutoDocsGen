@@ -121,7 +121,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`·`projectPackage/import.ts`는 한 가지 일을 하는 파일이고, `requirementExcel.ts`는 시트·열 규칙을 한곳에 두려는 것이라 나누지 않는다.
-- 개선 지시문에서 미룬 것: Express 5. PDF 글꼴 내장은 Linux 서버 운영이 정해지면 한다(지금은 운영 PC에 글꼴이 있고 CI는 `fonts-noto-cjk`).
+- PDF 글꼴 내장은 Linux 서버 운영이 정해지면 한다(지금은 운영 PC에 글꼴이 있고 CI는 `fonts-noto-cjk`).
 - 운영 의존성의 남은 취약점: `exceljs → archiver → glob`(보통)은 exceljs의 새 판이 필요하다(`security-review.md` 3장). `overrides`(image-size·unzipper·uuid)는 상위 패키지가 고친 판을 쓰면 뺀다.
 
 

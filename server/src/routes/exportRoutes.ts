@@ -1,5 +1,5 @@
-import { Request, Router } from "express";
-import { asyncHandler, attachment, HttpError, notFound, unprocessable } from "../http";
+import { Router } from "express";
+import { ApiRequest, asyncHandler, attachment, HttpError, notFound, unprocessable } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
 import { createExclusive, createSlots } from "../services/concurrency";
 import crypto from "crypto";
@@ -21,8 +21,8 @@ export const exportRouter = Router({ caseSensitive: true });
 // 내보내기 대상은 확정 버전(/document-versions/:versionId/…) 또는 문서의 작성 중인 현재 내용(/documents/:documentId/…)이다.
 // 작성 중인 내용은 확정·검토·승인 없이도 미리보기·내보내기를 할 수 있다(읽기 권한).
 const BASES = ["/document-versions/:versionId", "/documents/:documentId"] as const;
-const refOf = (req: Request): DocRef => (req.params.versionId ? req.params.versionId : { documentId: req.params.documentId });
-const targetIdOf = (req: Request): string => req.params.versionId ?? req.params.documentId;
+const refOf = (req: ApiRequest): DocRef => (req.params.versionId ? req.params.versionId : { documentId: req.params.documentId });
+const targetIdOf = (req: ApiRequest): string => req.params.versionId ?? req.params.documentId;
 
 interface ExportJob {
   id: string;
@@ -62,7 +62,7 @@ const jobFor = (req: { params: { jobId: string }; user?: { id: string; role: str
 for (const base of BASES) {
   exportRouter.post(`${base}/exports`, heavyLimiter, async (req, res) => {
     const jobId = crypto.randomUUID();
-    const job: StoredJob = { id: jobId, documentVersionId: targetIdOf(req), draft: !req.params.versionId, status: "QUEUED", downloadUrl: null, userId: req.user!.id, createdAt: Date.now() };
+    const job: StoredJob = { id: jobId, documentVersionId: targetIdOf(req as ApiRequest), draft: !req.params.versionId, status: "QUEUED", downloadUrl: null, userId: req.user!.id, createdAt: Date.now() };
     jobs.set(jobId, job);
     res.status(202).json(publicJob(job));
     cleanupExports();
@@ -71,7 +71,7 @@ for (const base of BASES) {
     try {
       const pdf = await withPdfSlot(() => {
         job.status = "RENDERING";
-        return renderVersionPdf(refOf(req));
+        return renderVersionPdf(refOf(req as ApiRequest));
       });
       if (!pdf) {
         job.status = "FAILED";
