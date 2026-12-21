@@ -1,6 +1,6 @@
 # main 개선 작업 지시문 (기준: main `6d10bb1`, 0.15.4)
 
-> **진행 상태**: 작업 1~3·4-1·4-3 완료(0.15.5~0.15.6), 4-2 보류, 작업 5와 남은 일은 0.16에서 진행. 결과는 `status/history.md` 2026-12-21.
+> 진행 상태: 작업 1~3·4-1·4-3 완료(0.15.5~0.15.6), 4-2 보류, 작업 5와 남은 일은 0.16에서 진행. 결과는 `status/history.md` 2026-12-21.
 
 > 맥북의 Claude Code에서 `main` 브랜치에 반영할 작업이다.
 > 이 파일을 통째로 붙여 넣고 "작업 1부터 진행해 줘"처럼 한 묶음씩 맡긴다.
@@ -37,7 +37,7 @@
 ## 작업 1. 바로 끝나는 정리 (0.15.5)
 
 ### 1-1. 오래된 표현 고치기 (A-12)
-- 지금 Windows판은 "포터블 데모"가 아니라 **설치판**(Inno Setup 설치 파일, GitHub Release 배포)이다.
+- 지금 Windows판은 "포터블 데모"가 아니라 설치판(Inno Setup 설치 파일, GitHub Release 배포)이다.
 - 고칠 곳: `CLAUDE.md:25`("SQLite는 Windows 포터블 데모용" → "Windows 설치판용"), `docs/status/progress.md:72`("Windows 포터블 데모" → "Windows 설치판"), 그 밖에 `git grep -n 포터블 -- '*.md'`로 찾은 README.md·docs/README.md·docs/manual/manual.md·docs/sharing/claude-code-workflow.md.
 - `docs/status/history.md`와 `docs/plans/windows-standalone.md`(지난 계획)는 기록이므로 고치지 않는다.
 - 매뉴얼 본문을 고쳤으면 매뉴얼 PDF도 다시 만든다.
@@ -51,7 +51,7 @@
 
 ### 1-3. `/health`가 DB를 확인하게 (A-9 일부)
 - `server/src/app.ts:45`의 `/health`가 DB에 `SELECT 1`을 해 보고, 실패하면 503과 `{ status: "unavailable" }`를 돌려준다(원문 오류는 싣지 않는다, 로그에만).
-- **성공 응답은 지금처럼 200 + `{ status: "ok" }`를 유지한다.** Windows 런처·설치 확인(`launcher.js`, `smoke.mjs`, `build.mjs`)과 `web/playwright.config.ts`, `manual-screenshots.mjs`가 이 응답을 기다린다.
+- 성공 응답은 지금처럼 200 + `{ status: "ok" }`를 유지한다. Windows 런처·설치 확인(`launcher.js`, `smoke.mjs`, `build.mjs`)과 `web/playwright.config.ts`, `manual-screenshots.mjs`가 이 응답을 기다린다.
 - 시험: `server/test/security.test.ts:143`의 `/health` 시험에 더해 DB 연결이 실패하면 503을 주는 시험을 넣는다(두 DB 모두).
 
 ---
@@ -72,7 +72,7 @@
   4. 서버 시험: `services: postgres`(16)를 띄우고 `TEST_PG_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres`로 `cd server && npm test`(PostgreSQL·SQLite 모두).
      `pdf.test.ts`가 한글 글꼴을 쓰므로 `sudo apt-get install -y fonts-noto-cjk`를 먼저 한다(작업 4의 글꼴 내장이 끝나면 이 줄을 뺀다).
   5. e2e: `npx playwright install --with-deps chromium` 후 `cd web && npm run test:e2e`. `playwright.config.ts`의 `channel`(설치된 Chrome)이 CI에서 문제가 되면 환경 변수로 끌 수 있게 고친다.
-- Artifacts는 **실패했을 때만** Playwright 보고서를 `retention-days: 3`으로 올린다(계정의 Artifacts 저장 한도를 이미 한 번 넘겼다).
+- Artifacts는 실패했을 때만 Playwright 보고서를 `retention-days: 3`으로 올린다(계정의 Artifacts 저장 한도를 이미 한 번 넘겼다).
 - 끝나면 `CLAUDE.md`의 "테스트"와 `docs/sharing/claude-code-workflow.md`에 CI가 무엇을 돌리는지 한 줄씩 적는다.
 
 ---
@@ -86,7 +86,7 @@
   - `document_version_snapshots(block_id)`, `document_version_snapshots(block_revision_id)` — PK가 `(document_version_id, section_id, block_id)`.
   - `project_members(user_id)` — "내 프로젝트 목록". PK가 `(project_id, user_id)`.
 - 나머지: 외래 키 63개 중 35개가 앞자리 인덱스가 없다.
-  카탈로그 질의로 목록을 뽑고(`pg_constraint` contype='f'와 `pg_index`를 비교), **WHERE·JOIN에 쓰이거나 부모 행 삭제(ON DELETE CASCADE/SET NULL)로 훑이는 것만** 더한다. 넣지 않은 것은 이유를 마이그레이션 머리 주석에 적는다.
+  카탈로그 질의로 목록을 뽑고(`pg_constraint` contype='f'와 `pg_index`를 비교), WHERE·JOIN에 쓰이거나 부모 행 삭제(ON DELETE CASCADE/SET NULL)로 훑이는 것만 더한다. 넣지 않은 것은 이유를 마이그레이션 머리 주석에 적는다.
 - 이름은 기존 규칙 `idx_<표>_<칸>`을 따른다.
 - 시험: `test/schemaParity.test.ts`가 두 스키마의 인덱스 일치를 보는지 확인하고, 안 보면 인덱스도 비교하게 한다.
 - 확인: 데모 프로젝트(`npm run seed:demo`)에서 `EXPLAIN`으로 위 세 질의가 인덱스를 타는지 보고 history에 적는다.
@@ -124,11 +124,11 @@
 
 ## 작업 5. 다음으로 미뤄도 되는 것 (지금은 progress.md에 남은 일로만 적는다)
 
-- **A-7 규칙·타입 중복**: `web/src/lib/identifiers.ts`가 서버의 `deviceCode`·`FUNCTION_CODES`를 그대로 베껴 두었고, `web/src/api/types.ts`(472줄)를 손으로 쓴다.
+- A-7 규칙·타입 중복: `web/src/lib/identifiers.ts`가 서버의 `deviceCode`·`FUNCTION_CODES`를 그대로 베껴 두었고, `web/src/api/types.ts`(472줄)를 손으로 쓴다.
   할 일: 식별자 규칙은 서버가 내려 주거나 공용 파일로 합치고, 타입은 `api/openapi.yaml`에서 만든다(openapi-typescript 등). 그 전에 명세가 응답 모양까지 담고 있는지부터 확인한다.
-- **A-9 나머지(로그)**: `console.*`를 수준·요청 id가 있는 구조화 로그(JSON 한 줄)로 바꾼다. 비밀값·토큰을 로그에 싣지 않는 시험을 함께 둔다.
-- **A-10 시험 보강**: 웹 단위 시험(Vitest + Testing Library)을 `lib/` 순수 함수부터 시작한다. 1,628줄짜리 e2e 파일을 화면별로 나누고, 주요 화면에 axe 접근성 검사를 넣는다. 오래 걸리는 서버 시험(전체 약 17분)의 상위 10개를 재서 줄인다.
-- **A-11 도구 버전**: 서버의 TypeScript 5.5를 웹과 같은 6.0으로, `ts-node-dev`를 `tsx`로, Express 4 → 5는 별도 작업으로(라우트 경로 문법·오류 처리가 바뀐다).
+- A-9 나머지(로그): `console.*`를 수준·요청 id가 있는 구조화 로그(JSON 한 줄)로 바꾼다. 비밀값·토큰을 로그에 싣지 않는 시험을 함께 둔다.
+- A-10 시험 보강: 웹 단위 시험(Vitest + Testing Library)을 `lib/` 순수 함수부터 시작한다. 1,628줄짜리 e2e 파일을 화면별로 나누고, 주요 화면에 axe 접근성 검사를 넣는다. 오래 걸리는 서버 시험(전체 약 17분)의 상위 10개를 재서 줄인다.
+- A-11 도구 버전: 서버의 TypeScript 5.5를 웹과 같은 6.0으로, `ts-node-dev`를 `tsx`로, Express 4 → 5는 별도 작업으로(라우트 경로 문법·오류 처리가 바뀐다).
 
 ---
 

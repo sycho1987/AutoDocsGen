@@ -3,7 +3,7 @@
 빠른 시작: `./start.sh`(또는 `./run-dev.sh`) → 브라우저 `http://localhost:3001` → `dev@autodocsgen.local` / `dev1234` → 데모가 필요하면 `cd server && npm run seed:demo`("해안감시체계 시연(2024-6호)"·"(2022-6호)" 프로젝트, 매뉴얼 부록 C).
 
 문서는 종류별 폴더에 둔다.
-**지난 일·바뀐 결정·해결한 이슈는 `status/history.md`(버전별 요약은 `status/release-notes.md`)에만 적고, 나머지 문서에는 지금 상태만 적는다.**
+지난 일·바뀐 결정·해결한 이슈는 `status/history.md`(버전별 요약은 `status/release-notes.md`)에만 적고, 나머지 문서에는 지금 상태만 적는다.
 
 | 폴더 | 종류 |
 |---|---|
@@ -53,7 +53,7 @@
 ## security — 보안
 | 문서 | 내용 |
 |---|---|
-| [security/security-review.md](security/security-review.md) | 지금의 보안 통제, **남은 위험과 운영 전 권고**, 다시 점검하는 방법 |
+| [security/security-review.md](security/security-review.md) | 지금의 보안 통제, 남은 위험과 운영 전 권고, 다시 점검하는 방법 |
 | [security/owasp-review.md](security/owasp-review.md) | OWASP Top 10:2025·API Top 10:2023 항목별 통제·시험·상태 |
 
 ## plans — 계획 · 인계

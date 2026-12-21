@@ -14,15 +14,15 @@
 - 기능이 끝나면 남은 일을 `docs/status/progress.md`(지금 상태만)에, 날짜별 변경·바뀐 결정·해결한 이슈를 `docs/status/history.md`에 적고 새 대화로 넘어간다(긴 대화는 요약되어 결정의 이유가 사라진다).
 
 ## 문서 작성 규칙
-- md 파일은 **한 문장을 한 줄**로 쓴다(표·코드 블록·제목은 그대로). diff가 문장 단위로 보이고 렌더링은 같다.
+- md 파일은 한 문장을 한 줄로 쓴다(표·코드 블록·제목은 그대로). diff가 문장 단위로 보이고 렌더링은 같다.
   스크립트가 만드는 `docs/rules/standard-toc-review.md`·`docs/rules/section-classification.csv`는 직접 고치지 않는다.
 - `docs/`는 종류별 폴더다(`manual/` 매뉴얼, `status/` 현황·이력, `rules/` 양식 규칙·분석, `design/` 설계·기능별 기술 문서, `security/` 보안, `plans/` 계획·인계, `sharing/` 발표·공유 자료). 목록은 `docs/README.md`.
-  **지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다**("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
+  지난 일·바뀐 결정·해결한 이슈는 `docs/status/history.md`(버전 요약은 `release-notes.md`)에만 쓰고, 다른 문서에는 지금 상태만 쓴다("예전에는 …", "…을 없앴다", 줄 그은 해결 항목을 남기지 않는다).
 
 ## 실행
 - PostgreSQL의 DATE 칸은 `'YYYY-MM-DD'` 문자열로 받는다(`db.ts`의 타입 변환, SQLite와 같다).
   Date로 받으면 한국 시각에서 JSON으로 하루 앞당겨진다.
-- **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 설치판용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
+- DB는 PostgreSQL이 메인이다. SQLite는 Windows 설치판용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
   스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/NNN_이름.postgres.sql`)을 함께 고친다.
   새 외래 키 칸으로 찾거나(WHERE·JOIN) 부모 삭제가 그 칸을 훑으면 인덱스(`idx_<표>_<칸>`)도 만든다(고르는 기준은 `020_fk_indexes`의 머리 주석).
 - PostgreSQL 마이그레이션은 `cd server && npm run migrate`로 적용한다(적용 전 백업, 파일마다 한 트랜잭션, 기록은 `schema_migrations`, 구현 `src/migrations.ts`·`src/migrate.ts`).
@@ -59,7 +59,7 @@
 - 다이어그램을 넣을 경우, 프롬프트를 입력하면 로컬 LLM이 원하는 다이어그램 (예. 유스케이스 다이어그램, 시퀀스 다이어그램, 클래스 다이어그램 등)을 생성하여 넣을 수 있으면 좋겠음.
 
 ## 테스트
-- 서버 (`server/`): `npm test` — Vitest를 **PostgreSQL(`--mode pg`)과 SQLite(`--mode sqlite`)에서 차례로** 돌린다(하나만: `npm run test:pg`·`test:sqlite`).
+- 서버 (`server/`): `npm test` — Vitest를 PostgreSQL(`--mode pg`)과 SQLite(`--mode sqlite`)에서 차례로 돌린다(하나만: `npm run test:pg`·`test:sqlite`).
   실행마다 임시 DB를 만들고 지운다(`scripts/test_db.js`). 강제 종료로 남은 임시 DB·파일·업로드 폴더(이름 끝의 프로세스 번호가 끝난 것)는 다음 실행이 시작할 때 `sweep`으로 지운다. PostgreSQL 임시 DB는 관리자 연결(`TEST_PG_ADMIN_URL`, 기본 `postgres://localhost:5432/postgres`)로 만든다(앱 계정에는 DB 생성 권한이 없다).
   시험의 SQL은 두 DB에서 같게 쓴다: 불리언은 파라미터(`active = $1`, `[true]`)로, `COUNT(*)`는 `Number()`로 감싼다(PostgreSQL은 문자열로 준다), 정렬이 NULL에 따라 달라지면 `NULLS FIRST/LAST`를 적는다.
   감사 기록은 응답을 보낸 뒤에 쓰이므로(`auditTrail`) 바로 조회하는 시험은 `expect.poll`로 기다린다.
@@ -90,25 +90,25 @@
   2022-6호는 시험 문서가 STP·STD(절차서)·STR 3종이고 모든 문서에 1.2 체계개요·2장 관련문서가 있어 장 번호가 다르다.
 - 절 템플릿은 규정마다 있다(`section_templates.manual_version`, 마이그레이션 `017_manual_version`).
   2022 서식(`seed-data/format-sections-2022.json`)과 변환 규칙(`manual-2022-map.json`)은 `python3 -I server/scripts/build_manual_2022.py`가 2024 서식에서 만든다 — 직접 고치지 말고 스크립트를 고친다(이어서 `npm run seed`).
-- **자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다.** `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
+- 자동 생성 규칙(표·도식·자동 절)은 2024 서식의 (문서, 장절번호)로 적는다. `generatedBlocks.ts`의 `docChapter`·`defChapter`가 프로젝트의 규정에 맞게 바꾸고(2024 STD의 것은 2022 STP·STD·STR로 나뉜다), 이미 그 문서의 번호인 것은 `local`로 표시한다.
   문서 종류를 SQL로 고를 때는 `allDocsFor`로 STP·STR까지 넓힌다.
-- **이미 있는 절의 번호·제목의 뜻을 바꾸거나 절을 더하면** `services/templateUpgrade.ts`의 `RESTRUCTURED`·`ADDED`에 넣는다: `npm run seed`가 기존 문서를 정리한다(손대지 않은 문서는 다시 만들고, 손댄 문서는 내용을 두고 맞지 않는 절만 직접 추가한 절로).
+- 이미 있는 절의 번호·제목의 뜻을 바꾸거나 절을 더하면 `services/templateUpgrade.ts`의 `RESTRUCTURED`·`ADDED`에 넣는다: `npm run seed`가 기존 문서를 정리한다(손대지 않은 문서는 다시 만들고, 손댄 문서는 내용을 두고 맞지 않는 절만 직접 추가한 절로).
 - 한글 서식 조각은 2022-6호가 `server/assets/hwpx/2022/<코드>/`.
 
 ## 사업 유형 · 절차 적용 수준 (엄격/유연)
 - 프로젝트는 만들 때 사업 유형(`program_type`)과 절차 적용 수준(`control_level`: STRICT/FLEXIBLE)을 정하고 바꿀 수 없다(바꾸려면 복제).
   유형별 기본 수준과 유연일 때 필수 문서는 `server/src/services/programType.ts`(체계개발·성능개량=엄격, 기술연구 성격의 사업=유연, 근거 매뉴얼 1장 3.나·5.라).
   기본과 다른 수준은 사유(`control_level_reason`)를 남긴다.
-- **필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고 작성 여부는 사용자가 정한다**: 빼거나 포함할 때 사유만 받는다(`services/tailoring.ts`), 점검은 정보로만 알린다.
+- 필수 규격화 대상(유연이면 필수 문서)은 규정상 표시이고 작성 여부는 사용자가 정한다: 빼거나 포함할 때 사유만 받는다(`services/tailoring.ts`), 점검은 정보로만 알린다.
 - 유연이면: SRS·SDD·STD(2022-6호는 SRS·SDD·STP·STD·STR)만 필수 문서(`effectiveDocRule`, 테일러링·점검이 이 규칙을 쓴다), 검토회의 준비도의 오류를 경고로 낮추고 열지 않는 회의(`skipped_milestones`)를 뺀다.
-  **절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.**
+  절차의 엄격함이 다른 새 규칙을 만들면 `loadProjectControl`로 수준을 읽어 나눈다.
   마이그레이션 `013_program_type`.
 
 ## 승인 절차 없음 · 문서별 작성자 명단
-- 도구의 목적(산출문서를 쉽게 쓰기)을 위해 **승인·서명·형상관리(기준선·변경요청·심의회) 절차를 두지 않는다**(규정의 절차는 도구 밖에서 한다).
+- 도구의 목적(산출문서를 쉽게 쓰기)을 위해 승인·서명·형상관리(기준선·변경요청·심의회) 절차를 두지 않는다(규정의 절차는 도구 밖에서 한다).
   문서 상태는 제외·계획·작성중(`TAILORED_OUT`/`PLANNED`/`DRAFTING`)뿐이고, 확정 여부는 버전(`document_versions`)으로 본다.
   작성 규칙 점검은 알려 주기만 하고 확정을 막지 않는다.
-- 작성자·검토자·승인자 명단은 **문서마다**(`document_signers`, `routes/signers.ts`: `/documents/:id/signers`, `/document-signers/:id`) 두고, 버전을 확정하면 `document_version_signers`로 복사해 그 버전에 고정한다(`services/documentVersions.ts`).
+- 작성자·검토자·승인자 명단은 문서마다(`document_signers`, `routes/signers.ts`: `/documents/:id/signers`, `/document-signers/:id`) 두고, 버전을 확정하면 `document_version_signers`로 복사해 그 버전에 고정한다(`services/documentVersions.ts`).
   서명란의 일자 칸은 비운다. 작성 중인 내용을 내보내면 문서의 지금 명단을 쓴다(`render/data.ts`).
 - 마이그레이션 `014_simplify_approval`(명단 옮기기, 승인 상태·옛 역할을 바꾸고 형상관리 표를 지운다). SQLite는 `sqliteUpgrade.ts`의 `TABLE_BACKFILL`이 같은 일을 한다.
 
@@ -129,7 +129,7 @@
 - 형식 `{R|D|T}-{CSCI 약어}-{기능구분}-{NNN}`, 일련번호는 CSCI별 세 자리(백자리=CSC, 십·일자리=일련).
   규칙·번호 부여·점검·일괄 재부여는 `server/src/services/identifiers.ts`, SRS·SDD·STD의 식별자 형식 표는 `services/idRuleTables.ts`가 규칙에서 만든다.
   상세는 `docs/rules/identifier-rules.md`.
-- **요구사항·설계·시험 항목을 새로 만드는 코드는 `id`를 생략할 수 있어야 하고(`nextId`, 번호 고르기~INSERT는 `assigningIds` 안에서 — 프로젝트마다 하나씩이라 동시에 만들어도 겹치지 않는다), 식별자를 바꿀 때는 `renameItem`(연결·하위 참조를 함께 옮긴다)을 쓴다.**
+- 요구사항·설계·시험 항목을 새로 만드는 코드는 `id`를 생략할 수 있어야 하고(`nextId`, 번호 고르기~INSERT는 `assigningIds` 안에서 — 프로젝트마다 하나씩이라 동시에 만들어도 겹치지 않는다), 식별자를 바꿀 때는 `renameItem`(연결·하위 참조를 함께 옮긴다)을 쓴다.
   이 항목들을 가리키는 새 테이블이 생기면 `renameItem`의 참조 갱신에 넣는다.
   새 마이그레이션 `010_identifier_rules`.
 
@@ -137,7 +137,7 @@
 - 요구사항(제목·본문·출처·세부 구분·설계 결정사항)과 시험(시험 명세 `test_spec`)의 자료에서 문서의 장절을 만든다.
   세부 구분과 절 번호는 `server/src/services/requirementSections.ts`, 시험 명세의 고정 표·절차·상태 규칙은 `services/testSpec.ts`, 문서 반영은 `services/requirementDocs.ts`(`refreshRequirementDocs`, SRS 2장·3장, SDD 2.7.x·5장, STD 4.2·7장·9장, SSRS 3장·5장).
   상위 요구사항은 여러 개이며 `services/requirementParents.ts`(`setParents`)로만 바꾼다 — `parent_requirement_id` 열은 첫 상위 요구사항으로 맞춰 두는 호환용이다.
-  **요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.**
+  요구사항·설계·시험·추적 연결을 바꾸는 라우트는 끝에 `refreshRequirementDocs(projectId)`를 부른다.
   반영은 프로젝트마다 한 번에 하나(도는 동안 온 요청은 끝난 뒤 한 번으로 합친다)이고 문서마다 한 트랜잭션이다. 실패한 문서는 서버 메모리에 남아 문서 탭·개요 현황에 보이고 `POST /projects/:id/requirement-sync`로 다시 반영한다.
 - 엑셀 내려받기·올리기는 `services/requirementExcel.ts`(검토회의 단계별 시트: 체계 요구사항 / SW 요구사항 / 설계 / 시험 항목 + 절차·고정표·Use Case, 읽기 전용 추적 매트릭스. 시트·열 이름과 반영 규칙이 한곳에 있다, 화면은 `pages/traceability/ExcelCard.tsx`).
   요구사항·시험에 새 칸을 만들면 엑셀의 열에도 넣는다.
@@ -148,7 +148,7 @@
   요구사항의 `software_unit_id`(담당 CSC/CSU)는 식별자 번호를 정하는 담당이고 할당과 다르다.
 - 요구사항 기준선(검토회의 시점 스냅숏, `requirement_baselines`)은 `services/requirementBaselines.ts`·`/projects/:id/requirement-baselines`.
   기준선은 기록이라 고치거나 지우지 않는다.
-- 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). **요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.**
+- 요구사항 화면은 하나다: `web/src/pages/RequirementsPage.tsx`(`/projects/:id/requirements?tab=overview|system|software|design|test|trace|manage`, 자료 읽기 `pages/requirements/useRequirementsData.ts`, 단계 탭 `StageTabs.tsx`, 추적표·관리 탭 `TraceAndManage.tsx`). 요구사항 관련 새 카드는 이 화면의 알맞은 탭에 넣는다.
 - 발표자료(PPTX)는 문서가 아니라 검토회의 단위다: `services/reviewSlides.ts`(`GET /projects/:id/milestones/:code/slides`, 화면은 `ReadinessCard`의 발표자료 초안). 슬라이드 규칙·그리기는 `services/slides.ts`(문서 내용 요약은 `contentSlides`).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR)별 준비도는 `services/milestoneReadiness.ts`: 항목은 매뉴얼 2장 "산출물 검토시 고려할 사항"에서 자료로 판단할 수 있는 것만, 항목마다 근거 조항을 단다(근거 없는 규칙을 만들지 않는다).
 - 마일스톤(SRR·SFR·SSR·PDR·CDR·TRR) 중심의 요구사항 공학(0.9, 도구 화면이 중심, 엑셀은 수단). 사용자 확인 전이다.
@@ -159,13 +159,13 @@
 - 여러 기관·업체의 설치 사이에서 프로젝트를 파일(zip)로 옮긴다.
   구현은 `server/src/services/projectPackage/`(`spec.ts` 표 목록 `SPECS`, `export.ts`, `import.ts`)와 `routes/projectPackages.ts`, 화면은 `ProjectImportDialog`·`pages/project-home/TransferCard.tsx`.
   형식·합치기 규칙·한계는 `docs/design/project-transfer.md`.
-- **프로젝트에 속한 새 테이블을 만들면 `spec.ts`의 `SPECS`(또는 import.ts의 별도 처리)에 넣어야 이전에 포함된다.**
+- 프로젝트에 속한 새 테이블을 만들면 `spec.ts`의 `SPECS`(또는 import.ts의 별도 처리)에 넣어야 이전에 포함된다.
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
 ## 프로젝트 홈 (탭)
 - 프로젝트 홈(`web/src/pages/ProjectHomePage.tsx`)은 탭 6개(개요 / 일정 / 문서 / 구성·요구사항 / 도식 / 설정)다(`components/Tabs.tsx`, 선택은 `?tab=overview|schedule|docs|config|diagrams|settings`). 일정 탭에 검토회의 준비도, 문서 탭에 테일러링 결과, 구성·요구사항 탭에 CSCI 구성·탑재 SW 목록·요구사항 바로 가기·한글 가져오기가 있다.
-  **새 카드는 알맞은 탭에 넣는다.** 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
+  새 카드는 알맞은 탭에 넣는다. 선택한 탭의 패널만 그리므로 e2e·캡처에서는 먼저 탭을 열거나 `?tab=` 주소로 간다.
 - 개요 탭(`project-home/OverviewTab.tsx`)은 현황(진도·점검 오류 문서 수·다음 검토회의) → 프로젝트 개요(프로젝트 정보·개념도·용어, 모든 문서 1장에 공통으로 들어가는 것)다.
   문서별 점검 오류·경고는 문서 탭(`DocumentsCard.tsx`, `?tab=docs&issues=1`이면 그 문서만)에서 본다.
   설정 탭에는 참여자·이전만 둔다.
@@ -176,7 +176,7 @@
   화면은 프로젝트 홈 머리의 찾기 창(`components/ProjectSearch.tsx`·`SearchResults.tsx`)과 편집기 목차 위의 "이 문서에서 찾기".
 - 찾은 글자 강조는 `lib/findHighlight.ts`(CSS Custom Highlight `::highlight(find-hit)`, DOM을 바꾸지 않는다).
   주소의 `?find=`나 `setFindTerm`이 정하고 `AppShell`이 본문에 칠한다.
-  **요구사항·설계·시험에 새 글자 칸을 만들면 `services/search.ts`의 찾는 칸에도 넣는다.**
+  요구사항·설계·시험에 새 글자 칸을 만들면 `services/search.ts`의 찾는 칸에도 넣는다.
 
 ## 프로젝트 일정 (간트·마일스톤)
 - 프로젝트 홈 "프로젝트 일정" 카드(`web/src/pages/project-home/ScheduleCard.tsx`)에서 작업(기간)과 마일스톤 회의(이름·날짜)를 입력한다.
@@ -199,18 +199,18 @@
   CHECK 조건·칸 형식 변경은 보강하지 못하므로 그런 변경은 파일을 새로 만든다.
 
 ## 도식 AI 초안 (LLM)
-- 설명 → LLM이 도식 **구조(JSON)** 를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
+- 설명 → LLM이 도식 구조(JSON)를 만들고 서버가 Mermaid로 변환·검증한다(`services/diagramLlm.ts`, `diagramSpec.ts`, `diagramContext.ts`; 라우트 `POST /blocks/:id/diagram-generate`).
   저장 전 초안이며 payload의 `ai` 표시(`reviewed`)가 거짓이면 작성 규칙 점검이 경고한다(`AI_DRAFT_UNREVIEWED`).
 - 어느 LLM을 쓰는지는 관리 화면 LLM 설정(`/admin/llm`, `routes/llmSettings.ts`, `services/llmSettings.ts`, 표 `llm_settings` — 마이그레이션 `018_llm_settings`)의 OpenAI 호환 주소·API 키·모델이고, 없으면 환경 변수의 로컬 Ollama다.
-  **LLM을 쓰는 새 기능은 `activeLlm()`으로 부르고**, 내용이 다른 컴퓨터로 가면(`remoteHost`) 화면에 알린다.
+  LLM을 쓰는 새 기능은 `activeLlm()`으로 부르고, 내용이 다른 컴퓨터로 가면(`remoteHost`) 화면에 알린다.
   키는 암호화해 저장하고 응답·로그에 싣지 않으며, 저장할 때의 서버로만 보낸다.
 - 환경 변수(설정이 없을 때): `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
   모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
   자세한 내용은 `docs/design/diagrams-guide.md` 4.2.
 
 ## AI 도우미 (모두 선택 기능)
-- **AI 기능은 필수가 아니라 도움을 주는 기능이다**: 사용자가 누를 때만 부르고, 제안만 하고 저장하지 않으며, 하나씩 적용해 평소의 저장 경로를 거친다. 준비도·작성 규칙 점검·진도·저장이 LLM에 기대지 않는다.
-  **기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다**(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
+- AI 기능은 필수가 아니라 도움을 주는 기능이다: 사용자가 누를 때만 부르고, 제안만 하고 저장하지 않으며, 하나씩 적용해 평소의 저장 경로를 거친다. 준비도·작성 규칙 점검·진도·저장이 LLM에 기대지 않는다.
+  기능마다 사용자가 켜고 끄며 처음에는 모두 꺼져 있다(`services/aiFeatures.ts`, `users.ai_features`, 마이그레이션 `019_ai_features`, 화면은 `components/AiFeature.tsx`로 감싼다). 관리자의 전체 허용(`llm_settings.ai_enabled`)을 끄면 스위치도 보이지 않는다. 원칙과 설계는 `docs/design/ai-assist.md`.
 - 요구사항 AI 검토: 명세 창의 `pages/traceability/RequirementAiPanel.tsx`, `POST /projects/:id/requirements/:id/ai-review`, 규칙 `services/requirementAi.ts`(후보 밖의 것·원문에 없는 인용·새 수치를 거른다). 품질은 `scripts/eval_requirement_ai.ts`로 잰다.
 - 문서·검토회의 도우미(본문 초안·절 점검·변경 요약·변경 영향·예상 질문·문서 간 모순): `services/documentAi.ts`, 공통 부분 `services/aiCommon.ts`(문서의 글 읽기는 `documentText.ts`), 라우트는 요구사항 검토와 함께 `routes/ai.ts`.
 - 작성 도우미(시험 명세 초안·원문에서 요구사항 뽑기·SW 요구사항 도출·함수 설명·머리글 맞추기·문서에 묻기·캡션·사유·용어): `services/requirementDraftAi.ts`(요구사항·시험 자료), `askDocumentsAi.ts`(묻기), `authoringAi.ts`(나머지). 원문(한글·PDF·붙여넣기)과 소스 코드는 AI 없이 `services/sourceText.ts`·`codeReader/`가 읽고 저장하지 않는다(`routes/sourceText.ts`).
@@ -251,7 +251,7 @@
 - 구현: `server/src/demo/demoProject.ts`(HTTP API로 만들어 서버 규칙을 그대로 거침, 회의별 자료는 같은 파일의 `SYSTEM_REQUIREMENTS`·`SW_REQUIREMENTS`·`SCHEDULE`·`tailoringOf`, 장절번호는 2024 서식 기준을 `chapterIn`으로 바꾼다), 테스트 `server/test/demo.test.ts`(두 판 모두, 전체 `npm test`에 포함). 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 2024-6호 데모로 찍는다.
   양식 예시의 [자리표시자] 값은 같은 파일의 `LABEL_VALUES`에서 고친다.
   탑재 SW 자료(디바이스 정보·외부 라이브러리)는 같은 파일의 `DEVICE_INFO`·`EXTERNAL_LIBRARIES`.
-  **서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.**
+  서버 기능을 바꿔 데모 시험이 깨지면 데모 자료(준비도·기준선 기대값)도 함께 맞춘다.
 
 ## 사용자 · 권한
 - 사용자 관리(`/users`, 화면 `/admin/users`)는 관리자 전용이고, 계정은 삭제 대신 비활성화한다.
@@ -259,7 +259,7 @@
 - `requireAuth`는 매 요청마다 DB에서 활성 여부와 현재 역할을 확인한다(비활성화·역할 변경이 기존 토큰에 즉시 적용).
   관리자 전용 라우트는 `requireAdmin`을 쓴다.
 - 접근 통제: 모든 `/api/v1` 요청은 `server/src/access.ts`의 `RULES`(경로 → 프로젝트·필요한 능력)로 분류되고 `authorize`가 검사한다.
-  **새 라우트를 추가하면 RULES에 넣어야 한다**(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사).
+  새 라우트를 추가하면 RULES에 넣어야 한다(없으면 403, `test/access.test.ts`가 등록된 모든 라우트의 분류 여부를 검사).
   새 라우터 파일은 `server/src/routes/index.ts`의 `API_ROUTERS`에 등록하고(앱과 시험이 같은 목록을 쓴다), `api/openapi.yaml`에도 경로를 추가한다(`test/owasp.test.ts`가 명세와 라우트의 불일치를 검사).
   역할은 작성(AUTHOR)·보기(REVIEWER)·관리자(ADMIN), 능력은 READ·EDIT·CREATE_PROJECT뿐이다. 권한표는 `server/src/permissions.ts`(화면은 `GET /permissions`와 `GET /projects/:id/access`로 읽는다).
   계정 역할과 문서의 작성자·검토자·승인자 명단은 별개다.
@@ -268,14 +268,14 @@
 - 로그인 보안: 연속 5회 실패 시 15분 잠금, 비밀번호 변경·초기화 시 `token_version`을 올려 기존 토큰 무효화.
 
 ## 화면 디자인 (KRDS)
-- 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 **공식 소스 그대로** 따른다.
+- 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 공식 소스 그대로 따른다.
   현황·확장·미대조 항목은 `docs/design/krds-compliance.md`.
 - 공식 토큰은 `web/src/styles/krds-tokens.css`(원본, 고치지 않는다).
   앱 색 변수 `--color-*`는 `krds-semantic.css`(자동 생성: `python3 -I web/scripts/build-krds-semantic.py`, 라이트+공식 고대비), 크기·간격·글자는 `tokens.css`(`--space-*`, `--fs-*`, `--font-*`, `--control-*`), 컴포넌트 규격은 `base.css`·`krds.css`.
-  **16진수·rgb·글자 크기 숫자·원시 팔레트를 CSS/TSX에 직접 쓰지 않는다** — `cd web && npm run check:krds`가 검사한다.
+  16진수·rgb·글자 크기 숫자·원시 팔레트를 CSS/TSX에 직접 쓰지 않는다 — `cd web && npm run check:krds`가 검사한다.
 - 글자 크기·굵기는 KRDS 규격 그대로.
   서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다.
-  **외부 CDN은 쓰지 않는다**(폐쇄망).
+  외부 CDN은 쓰지 않는다(폐쇄망).
   공식 아이콘은 `web/public/krds-icons`.
 - 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-text`(텍스트형)/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
   머리는 공식 헤더 구성(로고·`btn-navi` 동작 버튼 / 주 메뉴, 로그인 사용자는 나의 메뉴 드롭다운 `AccountMenu`), 드롭다운은 `lib/useDropdown.ts` + `krds-drop-wrap`.
@@ -291,7 +291,7 @@
   사람이 정하는 식별자는 `schemas.ts`의 `idSchema`, 장절번호는 `chapterNoSchema`로 받고, 화면은 주소에 넣을 때 `encodeURIComponent`를 쓴다.
   UPDATE의 SET 절은 `http.ts`의 `updateSet`, 내려받기 파일 이름은 `attachment`, 동시 실행 제한은 `services/concurrency.ts`를 쓴다.
   5xx 응답에는 원문 오류를 싣지 않는다.
-  **올린 글·코드를 훑는 일은 `services/readerThread.ts`의 `runReader`(시간·메모리 제한 스레드)로, 외부 프로그램은 `services/toolProcess.ts`의 `runTool`로 한다**(서버 프로세스에서 하면 조작한 입력 하나로 전체가 멈춘다). 스레드에서 돌 함수는 `readerTasks.ts`에 넣고 DB·HTTP 모듈을 부르지 않는다.
+  올린 글·코드를 훑는 일은 `services/readerThread.ts`의 `runReader`(시간·메모리 제한 스레드)로, 외부 프로그램은 `services/toolProcess.ts`의 `runTool`로 한다(서버 프로세스에서 하면 조작한 입력 하나로 전체가 멈춘다). 스레드에서 돌 함수는 `readerTasks.ts`에 넣고 DB·HTTP 모듈을 부르지 않는다.
   multer에는 `uploadLimits`를 쓰고, 큰 파일은 사용자별 동시 실행 확인(`createExclusive`) 안에서 `receive`로 받는다(`services/uploads.ts`).
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).

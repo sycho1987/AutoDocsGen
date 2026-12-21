@@ -1,6 +1,6 @@
 # 참고 자료 (reference/)
 
-이 폴더의 자료는 보안 규정에 따라 **저장소에 올리지 않는다**(`.gitignore`, 이 README만 포함).
+이 폴더의 자료는 보안 규정에 따라 저장소에 올리지 않는다(`.gitignore`, 이 README만 포함).
 새 PC에서는 기관에서 받은 원본을 아래 위치에 둔다.
 서버 실행에는 필요 없다(양식 구조는 `server/src/seed-data`, 한글 서식 조각은 `server/assets/hwpx`에 반영되어 있다).
 
