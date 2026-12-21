@@ -19,7 +19,7 @@ npm run build && npm start
   이때 마이그레이션은 앱 계정 권한으로 바꿔(`SET ROLE`) 적용하고 복구는 `pg_restore --role`로 되살려, 새로 생긴 표도 앱 계정 소유가 된다.
   `MIGRATE_DATABASE_URL`과 `DATABASE_URL`은 같은 DB를 가리켜야 한다(다르면 명령이 거절한다).
   명령은 시작할 때 대상(`사용자@호스트:포트/DB`)을 보여 준다.
-- SQLite(Windows 데모)는 마이그레이션을 쓰지 않는다.
+- SQLite(Windows 설치판)는 마이그레이션을 쓰지 않는다.
   서버가 파일을 열 때 빠진 표·칸을 스스로 더한다.
 
 ## 2. 새 버전으로 올리기

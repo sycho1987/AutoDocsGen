@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 
-// PostgreSQL(db/schema.sql, 메인)과 SQLite(db/schema.sqlite.sql, Windows 데모용)의 구조가 같은지 확인한다.
+// PostgreSQL(db/schema.sql, 메인)과 SQLite(db/schema.sqlite.sql, Windows 설치판용)의 구조가 같은지 확인한다.
 // 표·칸·인덱스·트리거 이름과, PostgreSQL 열거형(ENUM)과 SQLite CHECK (… IN (…))의 허용 값을 비교한다.
 // 한쪽에만 칸을 더하면 이 시험이 실패한다. 칸 형식(UUID↔TEXT 등)은 DB마다 달라서 비교하지 않는다.
 const read = (f: string) => fs.readFileSync(path.join(__dirname, "..", "..", "db", f), "utf-8").replace(/--[^\n]*/g, "");

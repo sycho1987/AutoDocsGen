@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// E2E는 같은 시험을 PostgreSQL(메인, 포트 3101)과 SQLite(Windows 데모용, 포트 3103) 서버에서 한 번씩 돌린다.
+// E2E는 같은 시험을 PostgreSQL(메인, 포트 3101)과 SQLite(Windows 설치판용, 포트 3103) 서버에서 한 번씩 돌린다.
 // 서버마다 실행할 때 새로 만드는 임시 DB를 쓴다(server/scripts/test_db.js, 개발 서버·개발 DB와 섞이지 않는다).
 // PostgreSQL 임시 DB는 관리자 연결(TEST_PG_ADMIN_URL, 기본 postgres://localhost:5432/postgres)로 만든다. 하나만 돌리려면 --project=pg 또는 --project=sqlite.
 // 웹 빌드(web/dist)와 서버 빌드(server/dist)가 필요하다 — `npm run test:e2e`가 먼저 빌드한다.

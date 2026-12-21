@@ -1,4 +1,4 @@
-// PostgreSQL 없이도(포터블 데모용) 같은 라우트 코드를 그대로 돌리기 위한 호환 계층.
+// PostgreSQL 없이도(Windows 설치판용) 같은 라우트 코드를 그대로 돌리기 위한 호환 계층.
 // server/src/routes/*.ts는 전부 `pool.query(text, params)` / `pool.connect()` 형태의 pg Pool API만 쓰므로,
 // 그 인터페이스를 그대로 흉내내면서 내부적으로 better-sqlite3에 맞게 SQL을 번역한다.
 //
@@ -127,7 +127,7 @@ class SqliteClient implements SqliteQueryable {
 // better-sqlite3는 동기 API라 실제 "동시 접속"이 없다. 쿼리 하나하나는 큐로 직렬화하고,
 // 트랜잭션(connect → BEGIN … COMMIT → release)은 한 번에 하나만 열리도록 connect()가 앞 트랜잭션의 release를 기다린다.
 // 그러지 않으면 다른 요청의 BEGIN이 열린 트랜잭션 안에서 실패하고(중첩 트랜잭션), 그 요청의 ROLLBACK이 앞 요청의 작업까지 되돌린다.
-// 트랜잭션 밖의 pool.query()는 기다리지 않으므로 열린 트랜잭션 사이에 끼어들 수 있다(포터블 데모는 단일 사용자 전제).
+// 트랜잭션 밖의 pool.query()는 기다리지 않으므로 열린 트랜잭션 사이에 끼어들 수 있다(Windows 설치판은 한 PC·소수 사용자 전제).
 export class SqlitePool implements SqliteQueryable {
   readonly db: Database.Database;
   private queue: Promise<unknown> = Promise.resolve();

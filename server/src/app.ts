@@ -42,7 +42,24 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+// 서버가 뜨고 DB에 닿는지. 성공 응답(200, { status: "ok" })은 Windows 런처·설치 확인·e2e가 기다리므로 모양을 바꾸지 않는다.
+// 실패하면 503만 알리고 원문 오류는 로그에만 남긴다.
+const HEALTH_DB_TIMEOUT_MS = 3000;
+app.get("/health", async (_req, res) => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      pool.query("SELECT 1"),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("DB 응답 시간 초과")), HEALTH_DB_TIMEOUT_MS); }),
+    ]);
+    res.json({ status: "ok" });
+  } catch (err) {
+    console.error("[health] DB 확인 실패:", err instanceof Error ? err.message : err);
+    res.status(503).json({ status: "unavailable" });
+  } finally {
+    clearTimeout(timer);
+  }
+});
 
 // /auth/login은 공개, /auth/me는 자체적으로 requireAuth를 적용한다.
 app.use("/api/v1/auth", authRouter);
@@ -56,7 +73,7 @@ app.use("/api/v1", invalidateOnWrite); // 개요 점검 요약 캐시(services/c
 
 for (const { prefix, router } of API_ROUTERS) app.use(`/api/v1${prefix}`, router);
 
-// 단일 프로세스로 API+프론트를 같은 포트에서 서빙할 때(포터블 데모, run-dev.sh)만 쓴다 — 평소 개발(Vite dev server 별도 실행)에는
+// 단일 프로세스로 API+프론트를 같은 포트에서 서빙할 때(Windows 설치판, run-dev.sh)만 쓴다 — 평소 개발(Vite dev server 별도 실행)에는
 // WEB_DIST_DIR을 설정하지 않으므로 이 블록은 아무 영향이 없다. 웹은 상대 경로로 API를 호출하므로 어떤 호스트명으로 접속해도 된다.
 if (process.env.WEB_DIST_DIR) {
   const webDistDir = path.resolve(process.env.WEB_DIST_DIR);

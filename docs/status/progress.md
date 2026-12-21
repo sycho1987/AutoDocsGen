@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-20, 버전 0.15.4.
+> 기준일 2026-12-21, 버전 0.15.5.
 > **지금 무엇이 되고 무엇이 남았는지**만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -66,16 +66,16 @@
 |---|---|---|
 | 사용자 매뉴얼(Markdown + PDF) | ✅ | 재생성은 매뉴얼 부록 B |
 | 데모 "해안감시체계 시연" | ✅ | `npm run seed:demo`, 매뉴얼 부록 C |
-| DB | ✅ | PostgreSQL(메인), SQLite(Windows 데모용, 같은 구조를 시험이 확인, 빠진 표·칸 자동 보강) |
+| DB | ✅ | PostgreSQL(메인), SQLite(Windows 설치판용, 같은 구조를 시험이 확인, 빠진 표·칸 자동 보강) |
 | 운영 | ✅ | 마이그레이션 적용 기록·`npm run migrate`(서버는 미적용이면 시작 안 함), 백업·복구(`npm run backup`·`restore`), 오류 처리기. `manual/operations.md` |
 | 저장하지 않은 입력 보호 | ✅ | 고친 채 화면·탭·절을 옮기거나 창을 닫으면 확인 |
-| Windows 포터블 데모 | ✅ | `windows` 브랜치. 다시 패키징은 3.1 |
+| Windows 설치판 | ✅ | `windows` 브랜치(Inno Setup, GitHub Actions에서 빌드·설치 확인, GitHub Release 배포). `plans/windows-standalone.md` |
 
 ## 2. 품질 현황
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 610 · SQLite 604(DB 전용 시험 포함) | `cd server && npm test` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 611 · SQLite 605(DB 전용 시험 포함) | `cd server && npm test` |
 | e2e(Playwright) | 37 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 
@@ -93,7 +93,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 | 1 | AI 도우미 사용자 확인 | 실제 요구사항과 문서로 써 보고 제안이 쓸 만한지 본다(쓴 기능, 요구사항 제안의 적용·넘김은 감사 로그에 남는다). 문서·검토회의·작성 도우미는 품질을 재는 자료가 아직 없다(데모로 눌러 본 기록은 `history.md` 5.4). 실제 제안요청서(한글·PDF)와 실제 소스 코드로는 확인하지 않았다 |
 | 2 | 한글 내보내기를 한글에서 확인 | 서식·차례 재생성 확인(표·그림 차례 비트 값 2·4는 추정). 어긋나면 문서 종류별로 조정. `export-office.md` 3장 |
 | 3 | 한글 문서 가져오기 보강 | 구성·식별자 가져오기는 되어 있다(`design/rhwp.md`). 서식이 다른 실제 기관 문서로 써 보고 머리글 규칙과 AI 머리글 맞추기가 맞는지 보고, 본문 전체 가져오기 여부를 판단한다 |
-| 4 | Windows 데모 갱신 | `main`을 `windows` 브랜치로 가져와 다시 패키징하고 Windows PC에서 확인한다. `plans/windows-standalone.md` 3장 |
+| 4 | Windows 설치판 갱신·실제 PC 확인 | `main`을 `windows`로 가져와 설치 파일을 다시 빌드하고, 실제 PC에서 설치·시작 메뉴·내려받기·한글 문서 가져오기·제거를 확인한다. `plans/windows-standalone.md` 3장 |
 | 5 | 테일러링·절 분류 판단 반영 | `tailoring-rules.md` 3장과 `section-classification.md`의 "확인이 필요한 판단"을 사업관리부서 협의·사용자 결정 후 반영 |
 | 6 | 기관 PPT 양식 적용 | 마스터 슬라이드·로고·글꼴. 양식 파일 필요. LLM 기반 요약도 후보 |
 | 7 | 삽화(장비형상·개념도) 이미지 생성 | 로컬 확산 모델 도입 여부 결정 필요. 글자·선이 정확해야 하는 도식에는 쓰지 않는다(`diagrams-guide.md` 3장) |
@@ -119,7 +119,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`·`projectPackage/import.ts`는 한 가지 일을 하는 파일이고, `requirementExcel.ts`는 시트·열 규칙을 한곳에 두려는 것이라 나누지 않는다.
-- 운영 의존성의 남은 취약점: `pptxgenjs → image-size`·`exceljs → unzipper·uuid·glob`은 상위 패키지의 새 판이 필요하다(`security-review.md` 3장).
+- 운영 의존성의 남은 취약점: `exceljs → archiver → glob`(보통)은 exceljs의 새 판이 필요하다(`security-review.md` 3장). `overrides`(image-size·unzipper·uuid)는 상위 패키지가 고친 판을 쓰면 뺀다.
 
 
 ### 3.5 중장기: 여러 사람이 함께 쓰기 (정식 배포 때)

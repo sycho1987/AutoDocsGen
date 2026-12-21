@@ -1,6 +1,7 @@
 import fs from "fs";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { pool } from "../src/db";
 import { createLoginLimiter } from "../src/loginRateLimit";
 import { CHROME_PATH } from "../src/services/chrome";
 import { ASSET_DIR, assetNameOf, sniffImage } from "../src/services/uploads";
@@ -148,6 +149,21 @@ describe("응답 헤더·오류·접근 제한", () => {
     expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
     const api = await request(testServer).get("/api/v1/projects");
     expect(api.headers["content-security-policy"]).toBeUndefined(); // CSP는 화면(HTML)에만
+  });
+
+  it("/health는 DB에 닿지 못하면 503과 원문 없는 상태만 돌려준다", async () => {
+    expect((await request(testServer).get("/health").expect(200)).body).toEqual({ status: "ok" });
+    const spy = vi.spyOn(pool, "query").mockRejectedValueOnce(new Error("connect ECONNREFUSED 10.0.0.9:5432"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await request(testServer).get("/health").expect(503);
+      expect(res.body).toEqual({ status: "unavailable" });
+      expect(res.text).not.toContain("ECONNREFUSED");
+    } finally {
+      spy.mockRestore();
+      quiet.mockRestore();
+    }
+    await request(testServer).get("/health").expect(200);
   });
 
   it("IP별 로그인 시도 제한이 있다(초과하면 429와 Retry-After)", async () => {

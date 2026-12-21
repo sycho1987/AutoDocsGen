@@ -28,14 +28,14 @@
 
 ## 기술 스택
 
-Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL(SQLite는 Windows 포터블 데모용) · Mermaid 12.2.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
+Express 4 + TypeScript(서버) · React 19 + Vite(웹) · PostgreSQL(SQLite는 Windows 설치판용) · Mermaid 12.2.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
 
 ## 빠른 시작
 
 이미 DB를 준비했다면 한 줄로 실행합니다(의존성 설치·빌드는 필요할 때만 자동으로 합니다).
 
 ```bash
-./start.sh                # PostgreSQL / Windows 데모와 같은 SQLite로: DB=sqlite ./start.sh
+./start.sh                # PostgreSQL / Windows 설치판과 같은 SQLite로: DB=sqlite ./start.sh
 ```
 
 처음부터 설정하는 순서는 아래와 같습니다.

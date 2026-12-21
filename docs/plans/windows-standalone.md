@@ -1,39 +1,32 @@
-# Windows standalone 데모
+# Windows 설치판
 
-> Windows 포터블 데모는 `windows` 브랜치에서 관리한다.
-> 이 문서는 `main`에서 본 현재 상태와 남은 일만 적는다.
-> 패키지 구성·검증 결과·Windows에서 찾은 문제는 `windows` 브랜치의 `docs/windows-standalone.md`에 있다.
+> Windows 설치판은 `windows` 브랜치에서 관리한다.
+> 이 문서는 `main`에서 작업할 때 알아 둘 것과 남은 일만 적는다.
+> 구성·빌드·한계는 `windows` 브랜치의 `docs/design/windows-installer.md`, 사용자 안내는 같은 브랜치의 `docs/manual/windows-install.md`에 있다.
 
-## 1. 목표
-- Windows PC(삼성 갤럭시북3 프로)에서 **설치 없이** 더블클릭으로 서비스를 띄워 시연한다.
-- 대상 PC는 완전 폐쇄망(설치 단계도 인터넷 없음)으로 가정한다.
-  Chrome 또는 Edge만 설치되어 있으면 된다(도식·PDF·PPTX, `services/chrome.ts`가 표준 설치 경로를 찾는다).
+## 1. 지금 형태
+- Windows PC에 설치 파일 하나(Inno Setup, 현재 사용자 설치, 관리자 권한 불필요)로 설치해 쓴다.
+  Node·PostgreSQL·Python이 없어도 되고, 인터넷 없이 동작한다(폐쇄망 전제).
+- DB는 SQLite 파일이고(`db/schema.sqlite.sql`), 데이터 폴더는 `%LOCALAPPDATA%\AutoDocsGen`이다.
+  서버가 이전 버전의 SQLite 파일을 열면 빠진 표·칸·인덱스를 스스로 더한다(`server/src/sqliteUpgrade.ts`).
+- PDF·도식은 Windows에 있는 Edge(또는 Chrome)를 쓴다(`services/chrome.ts`가 표준 설치 경로를 찾는다).
+- 설치 파일은 GitHub Actions(`windows` 브랜치의 `.github/workflows/windows-installer.yml`)가 빌드하고, 조용히 설치해 기능 확인(`packaging/windows/smoke.mjs`)까지 한 뒤 GitHub Release(태그 `windows-v<버전>`)에 올린다.
+- 설치할 때 그 버전의 데모 프로젝트 두 개(2024-6호·2022-6호)가 들어간다.
 
 ## 2. 브랜치 운영
-- 메인 DB는 PostgreSQL이고, 데모는 같은 구조의 SQLite(`db/schema.sqlite.sql`)를 쓴다.
-  두 스키마가 같은지는 `main`의 시험(`schemaParity.test.ts`)이 확인한다.
-- `windows` 브랜치는 `main`에 합치지 않는다.
-  `main`의 변경을 `windows`로 가져오는 방향만 쓴다.
-- `windows`에만 있는 것: `scripts/package-windows.ps1`(PowerShell 7+, 빌드 PC는 인터넷 필요), `scripts/windows-demo-templates/`(`run-demo.bat`·`reset-demo.bat`·`README.txt`·`tools/`), `start.ps1`·`run-dev.ps1`.
-- 패키지(`AutoDocsGen-Demo.zip`)에는 포터블 Node·Python, 빌드한 서버·웹, 기본 시드와 데모 프로젝트를 미리 채운 SQLite 파일(`autodocsgen.sqlite3`, 복원용 `autodocsgen.seed.sqlite3`)이 들어 있다.
-  `db/schema.sqlite.sql`도 들어 있어, 서버가 이전 버전의 SQLite 파일을 열면 빠진 표·칸을 스스로 더한다(`server/src/sqliteUpgrade.ts`).
+- `main`의 변경을 `windows`로 가져오는 방향만 쓰고, `windows`를 `main`에 합치지 않는다.
+- `windows`에만 있는 것: `packaging/windows/`(빌드·설치 스크립트·런처·설치 확인), 설치판 워크플로, `start.ps1`·`run-dev.ps1`, Windows 문서.
+- `main`에서 아래를 바꾸면 `windows` 쪽도 맞춰야 한다.
+  - `/health` 응답: 런처(`launcher.js`)·설치 확인(`smoke.mjs`)·빌드(`build.mjs`)가 상태 코드 200을 서버가 뜬 표시로 본다(DB를 열지 못하면 503이므로 런처는 "뜨지 않음"으로 본다).
+  - 서버가 실행할 때 읽는 파일·폴더(예: `server/assets/` 아래 새 폴더): 빌드 스크립트의 복사 목록에 넣어야 설치판에 들어간다.
+  - SQLite에서 칸 형식·CHECK 조건이 바뀌는 스키마 변경: 자동 보강이 못 하므로 업데이트 안내가 필요하다.
 
 ## 3. 남은 일
-1. `main`을 `windows`로 가져온다(`main`이 앞서 있다).
-   `main`의 문서는 `docs/` 아래 종류별 폴더에 있으므로, `windows`의 `docs/windows-standalone.md`는 내용을 이 문서(`docs/plans/windows-standalone.md`)로 옮긴다.
-2. 데모 "해안감시체계 시연"으로 패키지를 다시 만든다.
-   패키징 스크립트는 `server/scripts/seed_demo_project.ts`를 그대로 실행하므로, 안내 문구의 "검증용 프로젝트"만 고친다.
-3. Windows PC에서 패키지를 만들고 `run-demo.bat`을 실제로 더블클릭해 확인한다(`/health`, 로그인, 데모 프로젝트, PDF 내보내기, `tools/smoke-test.bat`).
-4. 서버 시험을 Windows에서 돌려 경로·줄바꿈·Chrome 경로 차이로 인한 실패가 없는지 본다.
-   PostgreSQL이 없는 PC이므로 `cd server && npm run test:sqlite`(데모가 쓰는 SQLite로 같은 시험)를 쓴다.
+1. `main`의 새 버전을 `windows`로 가져와 설치 파일을 다시 빌드한다.
+2. 실제 PC(갤럭시북 등)에서 설치·시작 메뉴·브라우저 열림·한글 파일 이름 내려받기·한글 문서 가져오기·제거를 확인한다(Actions의 설치 시험은 화면 없이 API로만 확인한다).
+3. 코드 서명이 없어 SmartScreen 경고가 뜬다. 기관 배포라면 서명 인증서를 정한다.
 
 ## 4. 주의
-- 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 개발·시연 전용이다.
-- `JWT_SECRET`은 실행할 때마다 새로 만든다(고정 비밀값을 zip에 넣지 않는다).
-- `reference/format/`, `reference/guide/`, 기관 로고 원본, `server/.env`, `server/uploads`는 저장소와 패키지에 넣지 않는다.
-
-## 5. 새 세션 시작 방법
-1. Windows PC에서 저장소를 받고 `windows` 브랜치로 바꾼다.
-   `CLAUDE.md`가 자동으로 로드된다.
-2. 이 문서, `windows` 브랜치의 Windows 문서, `docs/status/progress.md`를 읽는다.
-3. 3장의 순서대로 진행하고, 범위가 바뀌면 먼저 사용자에게 묻는다.
+- 개발 계정 `dev@autodocsgen.local` / `dev1234`, 데모 사용자 비밀번호 `demo-pass-1234`는 개발·시연 전용이다. 실제 사용이면 처음 로그인 후 바꾼다.
+- `JWT_SECRET`은 설치마다 런처가 새로 만든다(설치 파일에 고정 비밀값을 넣지 않는다).
+- `reference/`, `server/.env`, `server/uploads`는 저장소와 설치 파일에 넣지 않는다.

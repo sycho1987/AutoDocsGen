@@ -46,7 +46,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 | rhwp·PDF 읽기 격리 | 운영체제 수준 격리 없이 서버 계정으로 실행된다 | 운영에서는 전용 계정으로 실행 |
 | 도식의 외부 이미지 주소 | Mermaid 이미지 노드의 http 주소가 저장된 SVG에 남는다. 화면·PDF·서버 렌더링·내려받는 SVG에서는 막힌다 | 필요하면 저장할 때 거부 |
 | `unsafe-inline` 스타일 | CSP가 인라인 스타일을 허용한다. 저장된 도식 SVG(Mermaid가 넣는 `<style>`)를 화면에 그대로 넣고, 문서 미리보기(`srcdoc`)가 부모 화면의 CSP를 물려받은 채 `<style>`로 그려지기 때문이다(React의 `style` 속성은 CSP가 막지 않아 상관없다) | 스크립트는 막혀 영향이 낮다. 없애려면 도식을 `<img>`(SVG 파일)로 보여 주고 미리보기를 별도 주소(자체 CSP)로 내려야 한다 |
-| 의존성 | `npm audit`: 서버 운영 의존성 2종(2026-12-09) — `pptxgenjs → image-size`(JXL/HEIF/ICNS 파서), `exceljs → unzipper`(압축 풀 때 경로 벗어남)·`uuid`(버퍼 인자)·`glob`. 웹은 0건 | 이미지 4종만 허용한다. `unzipper`는 exceljs의 스트림 읽기에서만 쓰이는데 이 도구는 그 기능을 쓰지 않는다. uuid 버퍼 인자도 쓰지 않는다. 상위 패키지의 새 판이 나오면 갱신 |
+| 의존성 | `npm audit --omit=dev`: 서버 보통 5건(모두 `exceljs → archiver → archiver-utils·zip-stream → glob` 한 경로, `ignore` 패턴이 중괄호가 든 경로에서 무시됨), 높음 0건. 웹은 0건. `pptxgenjs → image-size`, `exceljs → unzipper·uuid`는 `server/package.json`의 `overrides`로 고친 판을 쓴다 | `glob`은 archiver가 폴더를 묶을 때만 쓰는데 exceljs는 메모리의 내용만 zip으로 쓰고 이 도구는 `ignore` 패턴을 주지 않는다. glob 10 이상은 함수 모양이 달라 덮어쓸 수 없다. 상위 패키지(exceljs)의 새 판이 나오면 갱신 |
 | 공급망 | CI·SBOM·빌드 서명 없음 | 배포 전 SBOM |
 | 성능 | 개요 탭의 점검 요약은 프로젝트에 쓰기가 있은 뒤 처음 열 때(또는 5분이 지나면) 전 문서의 작성 규칙 점검을 다시 돌린다(`services/checksCache.ts`, 서버 한 대 전제). 이미지를 내려줄 때 쓰는 프로젝트를 찾느라 모든 리비전을 훑는다(`projectsUsingAsset`) | 문서가 많아지면 이미지 ↔ 프로젝트 관계 표 |
 

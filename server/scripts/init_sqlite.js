@@ -1,4 +1,4 @@
-// 포터블 데모용 SQLite 파일을 db/schema.sqlite.sql로 초기화한다.
+// Windows 설치판용 SQLite 파일을 db/schema.sqlite.sql로 초기화한다.
 // 사용법: node scripts/init_sqlite.js [sqlite 파일 경로]  (기본값: ./autodocsgen.sqlite3)
 const fs = require("fs");
 const path = require("path");

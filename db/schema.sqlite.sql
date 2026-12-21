@@ -1,4 +1,4 @@
--- AutoDocsGen 데이터 모델 — SQLite DDL (포터블 데모 전용)
+-- AutoDocsGen 데이터 모델 — SQLite DDL (Windows 설치판용)
 -- db/schema.sql(PostgreSQL 원본)의 1:1 대응 버전. ENUM 타입/트리거/함수만 SQLite 문법으로 바꾸고
 -- 테이블·컬럼·제약조건 구조는 그대로 유지한다 — 새 컬럼/기능을 추가할 때는 두 파일을 함께 수정할 것.
 --

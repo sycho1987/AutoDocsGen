@@ -9,7 +9,7 @@
 
 ### 1.1 실행과 로그인
 1. 터미널에서 프로젝트 폴더의 `./start.sh`를 실행합니다(필요하면 설치·빌드를 자동으로 하고 서버를 띄우며, 이미 실행 중이면 안내만 합니다).
-   빌드 없이 바로 띄우려면 `./run-dev.sh`, PostgreSQL 없이 띄우려면 `DB=sqlite ./run-dev.sh`(Windows 데모와 같은 SQLite 파일)입니다.
+   빌드 없이 바로 띄우려면 `./run-dev.sh`, PostgreSQL 없이 띄우려면 `DB=sqlite ./run-dev.sh`(Windows 설치판과 같은 SQLite 파일)입니다.
    브라우저가 `http://localhost:3001`로 열립니다.
 2. 개발용 계정(`dev@autodocsgen.local` / `dev1234`)으로 로그인합니다.
    운영 환경에서는 반드시 계정과 비밀번호를 바꿉니다.
@@ -1130,7 +1130,7 @@ SVG는 확대가 필요한 발표자료나 그림 편집용입니다(2.6).
 관리자가 사용자 관리에서 계정을 만들고(9.3), 프로젝트 소유자가 참여자로 등록합니다(9.2).
 
 **Q. 데이터는 어디에 저장되나요?**
-PostgreSQL(Windows 포터블 데모는 SQLite 파일).
+PostgreSQL(Windows 설치판은 SQLite 파일).
 외부 서비스로 내용을 보내지 않습니다.
 
 ## 부록 A. 용어

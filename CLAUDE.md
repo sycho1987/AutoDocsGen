@@ -22,7 +22,7 @@
 ## 실행
 - PostgreSQL의 DATE 칸은 `'YYYY-MM-DD'` 문자열로 받는다(`db.ts`의 타입 변환, SQLite와 같다).
   Date로 받으면 한국 시각에서 JSON으로 하루 앞당겨진다.
-- **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 포터블 데모용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
+- **DB는 PostgreSQL이 메인이다.** SQLite는 Windows 설치판용이고 PostgreSQL과 같은 구조·동작을 유지한다(`db/schema.sql` ↔ `db/schema.sqlite.sql`, 시험 `test/schemaParity.test.ts`).
   스키마를 바꾸면 두 파일과 PostgreSQL 마이그레이션(`db/migrations/NNN_이름.postgres.sql`)을 함께 고친다.
 - PostgreSQL 마이그레이션은 `cd server && npm run migrate`로 적용한다(적용 전 백업, 파일마다 한 트랜잭션, 기록은 `schema_migrations`, 구현 `src/migrations.ts`·`src/migrate.ts`).
   마이그레이션 파일에 `BEGIN`/`COMMIT`을 쓰지 않는다(시험이 검사).

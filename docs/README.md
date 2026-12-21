@@ -59,7 +59,7 @@
 ## plans — 계획 · 인계
 | 문서 | 내용 |
 |---|---|
-| [plans/windows-standalone.md](plans/windows-standalone.md) | Windows 포터블 데모(`windows` 브랜치)의 현재 상태와 남은 일 |
+| [plans/windows-standalone.md](plans/windows-standalone.md) | Windows 설치판(`windows` 브랜치)을 `main`에서 볼 때 알아 둘 것과 남은 일 |
 
 ## sharing — 개발 방법 · 공유 자료
 | 문서 | 내용 |
