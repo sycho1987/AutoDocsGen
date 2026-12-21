@@ -129,7 +129,7 @@
 - 형식 `{R|D|T}-{CSCI 약어}-{기능구분}-{NNN}`, 일련번호는 CSCI별 세 자리(백자리=CSC, 십·일자리=일련).
   규칙·번호 부여·점검·일괄 재부여는 `server/src/services/identifiers.ts`, SRS·SDD·STD의 식별자 형식 표는 `services/idRuleTables.ts`가 규칙에서 만든다.
   상세는 `docs/rules/identifier-rules.md`.
-- **요구사항·설계·시험 항목을 새로 만드는 코드는 `id`를 생략할 수 있어야 하고(`nextId`), 식별자를 바꿀 때는 `renameItem`(연결·하위 참조를 함께 옮긴다)을 쓴다.**
+- **요구사항·설계·시험 항목을 새로 만드는 코드는 `id`를 생략할 수 있어야 하고(`nextId`, 번호 고르기~INSERT는 `assigningIds` 안에서 — 프로젝트마다 하나씩이라 동시에 만들어도 겹치지 않는다), 식별자를 바꿀 때는 `renameItem`(연결·하위 참조를 함께 옮긴다)을 쓴다.**
   이 항목들을 가리키는 새 테이블이 생기면 `renameItem`의 참조 갱신에 넣는다.
   새 마이그레이션 `010_identifier_rules`.
 

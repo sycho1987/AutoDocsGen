@@ -42,12 +42,19 @@ describe("요구사항 자료의 문서 반영", () => {
 
   it("동시에 저장한 요구사항이 모두 문서에 들어간다", async () => {
     const [x, y] = await Promise.all([
-      // 식별자를 비우고 동시에 만들면 같은 번호가 나와 하나가 실패한다(nextId, 따로 고칠 일) — 여기서는 식별자를 준다
-      api.post(`/projects/${pid}/requirements`, { id: uniq("R-SYNCA"), category: "SFR", deviceId: dev, title: uniq("동시저장가"), description: "가" }).expect(201),
-      api.post(`/projects/${pid}/requirements`, { id: uniq("R-SYNCB"), category: "SFR", deviceId: dev, title: uniq("동시저장나"), description: "나" }).expect(201),
+      api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: uniq("동시저장가"), description: "가" }).expect(201),
+      api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: uniq("동시저장나"), description: "나" }).expect(201),
     ]);
     expect(await docsWith(x.body.title)).toContain(srsId);
     expect(await docsWith(y.body.title)).toContain(srsId);
+  });
+
+  it("식별자를 비우고 동시에 만들어도 번호가 겹치지 않는다(요구사항·설계·시험)", async () => {
+    const many = <T>(n: number, make: (i: number) => Promise<T>) => Promise.all(Array.from({ length: n }, (_, i) => make(i)));
+    const reqs = await many(5, (i) => api.post(`/projects/${pid}/requirements`, { category: "SFR", deviceId: dev, title: `동시 ${i}` }).expect(201));
+    const designs = await many(3, (i) => api.post(`/projects/${pid}/design-items`, { type: "STRUCTURE", deviceId: dev, description: `동시 설계 ${i}` }).expect(201));
+    const tests = await many(3, (i) => api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: `동시 시험 ${i}` }).expect(201));
+    for (const list of [reqs, designs, tests]) expect(new Set(list.map((r) => r.body.id)).size).toBe(list.length);
   });
 
   it("한 문서의 반영이 실패해도 나머지는 반영하고, 실패한 문서를 알리며 다시 반영하면 사라진다", async () => {

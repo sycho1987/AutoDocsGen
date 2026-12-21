@@ -1,5 +1,6 @@
 import { QueryableClient } from "../db";
 import { conflict, unprocessable } from "../http";
+import { createSerial } from "./concurrency";
 
 // 요구사항·설계·시험 식별자의 부여 규칙(SRS 1.2.3.1, SDD 1.2.3.1, STD 1.2.3.1의 "식별자 형식")을 한곳에 둔다.
 //
@@ -154,6 +155,12 @@ export interface Assignment {
 }
 
 /** 다음 식별자(저장하지 않는다). */
+// 번호를 고르고 행을 넣기까지를 프로젝트마다 하나씩 한다(동시에 만들면 같은 번호를 고른다). 서버 한 대 전제.
+const serialByProject = createSerial();
+/** 새 식별자를 매기는 일(nextId → INSERT)을 이 안에서 한다. 식별자를 받은 요청(given)은 기다리지 않는다. */
+export const assigningIds = <T>(projectId: string, given: string | undefined | null, fn: () => Promise<T>): Promise<T> =>
+  given ? fn() : serialByProject(projectId, fn);
+
 export async function nextId(db: Db, projectId: string, kind: Kind, a: Assignment): Promise<string> {
   const { rules, system } = await loadRules(db, projectId);
   const category = a.category || DEFAULT_CATEGORY;

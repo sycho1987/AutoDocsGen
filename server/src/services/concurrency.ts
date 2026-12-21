@@ -33,3 +33,20 @@ export function createExclusive(busyError: () => Error): <T>(key: string, fn: ()
     }
   };
 }
+
+/** 같은 키는 차례로 실행한다(앞의 것이 끝나야 다음이 시작한다). 실패해도 다음 것은 돈다. */
+export function createSerial(): <T>(key: string, fn: () => Promise<T>) => Promise<T> {
+  const tails = new Map<string, Promise<void>>();
+  return (key, fn) => {
+    const run = (tails.get(key) ?? Promise.resolve()).then(fn);
+    const settled = run.then(
+      () => {},
+      () => {}
+    );
+    tails.set(key, settled);
+    void settled.then(() => {
+      if (tails.get(key) === settled) tails.delete(key);
+    });
+    return run;
+  };
+}

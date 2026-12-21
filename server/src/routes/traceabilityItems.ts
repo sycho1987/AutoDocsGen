@@ -4,7 +4,7 @@ import { idSchema } from "../schemas";
 import { deviceInProject, requirementInProject } from "../services/ownership";
 import { pool } from "../db";
 import { asyncHandler, conflict, notFound, parseBody, unprocessable, withTransaction } from "../http";
-import { FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
+import { assigningIds, FUNCTION_CODE_LIST, Kind, nextId, renameItem, TABLES } from "../services/identifiers";
 import { refreshRequirementDocs } from "../services/requirementDocs";
 import { loadParents, setParents } from "../services/requirementParents";
 import { dropForeignAllocations, loadAllocations, loadAllocationsOf, setAllocations } from "../services/requirementAllocations";
@@ -136,8 +136,9 @@ traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(a
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
   const problem = subcategoryProblem(body.category, body.subcategory, Boolean(a.deviceId));
   if (problem) throw unprocessable(problem);
-  const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
-  const created = await withTransaction(async (client) => {
+  const created = await assigningIds(req.params.projectId, body.id, async () => {
+    const id = await idFor("requirement", req.params.projectId, body.id, body.category, a);
+    return withTransaction(async (client) => {
     const cols = ["id", "project_id", "category", "description", "parent_requirement_id", "device_id", "software_unit_id", ...Object.values(REQ_FIELDS), "verification_methods"];
     const { rows } = await client.query(
       `INSERT INTO requirement_items (${cols.join(", ")}) VALUES (${cols.map((_c, i) => `$${i + 1}`).join(",")}) RETURNING ${REQ_COLUMNS}`,
@@ -147,6 +148,7 @@ traceabilityItemsRouter.post("/projects/:projectId/requirements", asyncHandler(a
     if (body.useCaseIds?.length) await setUseCases(client, req.params.projectId, id, body.useCaseIds);
     if (body.allocatedUnitIds?.length) await setAllocations(client, req.params.projectId, id, body.allocatedUnitIds);
     return { ...withMethods(rows[0]), allocatedUnitIds: await loadAllocationsOf(client, id) };
+    });
   });
   await refreshRequirementDocs(req.params.projectId);
   res.status(201).json({ ...created, parentRequirementId: parentIds.slice().sort()[0] ?? null, parentRequirementIds: [...new Set(parentIds)].sort(), useCaseIds: [...new Set(body.useCaseIds ?? [])] });
@@ -159,11 +161,13 @@ traceabilityItemsRouter.get("/projects/:projectId/design-items", asyncHandler(as
 traceabilityItemsRouter.post("/projects/:projectId/design-items", asyncHandler(async (req, res) => {
   const body = parseBody(DesignItemCreate, req.body);
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
-  const id = await idFor("design", req.params.projectId, body.id, body.category, a);
-  const { rows } = await pool.query(
-    `INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${DESIGN_COLUMNS}`,
-    [id, req.params.projectId, body.type, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
-  );
+  const { rows } = await assigningIds(req.params.projectId, body.id, async () => {
+    const id = await idFor("design", req.params.projectId, body.id, body.category, a);
+    return pool.query(
+      `INSERT INTO design_items (id, project_id, type, description, category, device_id, software_unit_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${DESIGN_COLUMNS}`,
+      [id, req.params.projectId, body.type, body.description ?? null, body.category ?? null, a.deviceId, a.unitId]
+    );
+  });
   await refreshRequirementDocs(req.params.projectId);
   res.status(201).json(rows[0]);
 }));
@@ -175,14 +179,16 @@ traceabilityItemsRouter.get("/projects/:projectId/test-cases", asyncHandler(asyn
 traceabilityItemsRouter.post("/projects/:projectId/test-cases", asyncHandler(async (req, res) => {
   const body = parseBody(TestCaseCreate, req.body);
   const a = await resolveAssignment(req.params.projectId, body.deviceId, body.softwareUnitId);
-  const id = await idFor("test", req.params.projectId, body.id, body.category, a);
   const spec = specToStore(body.spec);
-  const { rows } = await pool.query(
+  const { rows } = await assigningIds(req.params.projectId, body.id, async () => {
+    const id = await idFor("test", req.params.projectId, body.id, body.category, a);
+    return pool.query(
     `INSERT INTO test_cases (id, project_id, description, category, device_id, software_unit_id, status, test_spec, ${Object.values(TEST_FIELDS).join(", ")})
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING ${TEST_COLUMNS}`,
     [id, req.params.projectId, body.description ?? null, body.category ?? null, a.deviceId, a.unitId, body.status ?? statusFromSteps(spec?.steps ?? []), spec,
       ...Object.keys(TEST_FIELDS).map((k) => blank((body as Record<string, unknown>)[k]))]
-  );
+    );
+  });
   await refreshRequirementDocs(req.params.projectId);
   res.status(201).json(withSpec(rows[0]));
 }));

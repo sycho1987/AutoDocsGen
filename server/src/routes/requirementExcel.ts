@@ -5,6 +5,7 @@ import { MILESTONES } from "../services/milestoneReadiness";
 import { pool } from "../db";
 import { auditReq } from "../services/audit";
 import { refreshRequirementDocs } from "../services/requirementDocs";
+import { assigningIds } from "../services/identifiers";
 import { applyRequirementWorkbook, buildRequirementWorkbook, ExcelImportReport } from "../services/requirementExcel";
 import { sheetUpload, withSpreadsheet } from "../services/uploads";
 
@@ -39,11 +40,14 @@ requirementExcelRouter.post("/projects/:projectId/requirements-excel/import", sh
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath);
     try {
-      return await withTransaction(async (client) => {
-        const r = await applyRequirementWorkbook(client, projectId, workbook);
-        if (dryRun) throw new DryRun(r);
-        return r;
-      });
+      // 식별자가 빈 행에 번호를 매기므로 다른 생성 요청과 겹치지 않게 한다
+      return await assigningIds(projectId, null, () =>
+        withTransaction(async (client) => {
+          const r = await applyRequirementWorkbook(client, projectId, workbook);
+          if (dryRun) throw new DryRun(r);
+          return r;
+        })
+      );
     } catch (err) {
       if (err instanceof DryRun) return err.report;
       throw err;
