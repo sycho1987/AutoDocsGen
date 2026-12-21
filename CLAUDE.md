@@ -206,7 +206,7 @@
   LLM을 쓰는 새 기능은 `activeLlm()`으로 부르고, 내용이 다른 컴퓨터로 가면(`remoteHost`) 화면에 알린다.
   키는 암호화해 저장하고 응답·로그에 싣지 않으며, 저장할 때의 서버로만 보낸다.
 - 환경 변수(설정이 없을 때): `OLLAMA_URL`(기본 `http://127.0.0.1:11434`, 외부 주소는 `OLLAMA_ALLOW_REMOTE=1` 필요), `DIAGRAM_LLM_MODEL`(기본 `gemma4:26b-mlx`), `DIAGRAM_LLM_TIMEOUT_MS`.
-  모델 평가는 `cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
+  모델 평가는 `cd server && npx tsx scripts/eval_diagram_specs.ts "모델1,모델2"`(Ollama 필요).
   자세한 내용은 `docs/design/diagrams-guide.md` 4.2.
 
 ## AI 도우미 (모두 선택 기능)

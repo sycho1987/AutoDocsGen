@@ -1,5 +1,5 @@
 // 요구사항 AI 검토의 품질을 잰다(가상의 데모 자료만 쓴다, DB 없음).
-//   cd server && EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx ts-node --transpile-only scripts/eval_requirement_ai.ts "모델1,모델2"
+//   cd server && EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx tsx scripts/eval_requirement_ai.ts "모델1,모델2"
 //   추적: 데모의 연결(상위 요구사항·CSU·시험)을 가리고 다시 찾게 해 맞힌 것·틀린 것을 센다.
 //   문장: 일부러 모호하게 쓴 문장을 찾는지, 데모의 정상 문장을 잘못 지적하는지 본다.
 import { DEMO_CSCIS, SW_REQUIREMENTS, SYSTEM_REQUIREMENTS } from "../src/demo/demoProject";

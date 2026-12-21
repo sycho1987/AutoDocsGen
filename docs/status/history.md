@@ -7,6 +7,7 @@
 ## 1. 날짜별 이력 (최신순)
 
 ### 2026-12-21
+- 서버를 TypeScript 6.0(웹과 같은 판)으로 올리고 ts-node·ts-node-dev를 tsx로 바꿨다(개발 서버 `tsx watch`, 시드·마이그레이션·백업 명령, 시험 임시 DB 준비, 글 읽기 스레드, 매뉴얼 캡처). 6.0이 옛 `moduleResolution: node`를 막아 `bundler`로 바꿨다(`node16`은 puppeteer-core 타입을 ESM으로 읽어 맞지 않는다).
 - 서버 시험을 줄였다(PostgreSQL 약 480초 → 약 380초): 자동 생성 도식이 원천이 그대로여도 구조가 바뀔 때마다 다시 그리고 리비전을 쌓던 것을 표처럼 같으면 건너뛰게 했다(`generatedBlocks.ts`, 실사용의 쓸데없는 렌더링·리비전도 준다). 데모 시험의 "다시 실행" 확인은 2024 판에서만, 이전 합치기 시험의 1초 기다리기는 newer 정책에서만 한다.
 - e2e 파일(`flows.spec.ts`, 약 1,800줄)을 주제별 6개(`01-start`~`06-a11y`)와 공통 도우미 `common.ts`로 나눴다. 접근성 자동 검사(axe, WCAG 2.1 A·AA)를 더했고, 도식 내려받기 버튼의 이름이 보이는 글자("SVG")를 낱말로 품지 않던 것(label-content-name-mismatch)을 찾아 "SVG 내려받기: 도식 …"으로 고쳤다, 요구사항 시험 탭의 시험 버튼 이름에 보이는 상태 글자를 넣었다.
 - 웹 단위 시험(Vitest)을 더했다: `lib/`의 테일러링·사업 유형·시험 순번·함수설명 표·WBS 같은 순수 함수(`src/lib/lib.test.ts`). verify·CI에 넣었다.

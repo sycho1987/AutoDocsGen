@@ -98,7 +98,7 @@ OpenAI 호환 서버의 답은 흘려받고, 형식을 강제한 모델이 공�
 
 ```
 cd server
-EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx ts-node --transpile-only scripts/eval_requirement_ai.ts "모델1,모델2"
+EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx tsx scripts/eval_requirement_ai.ts "모델1,모델2"
 ```
 
 결과는 [history.md](../status/history.md) 5.4에 있다.

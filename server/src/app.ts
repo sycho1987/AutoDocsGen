@@ -129,7 +129,7 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 export { app };
 
-// 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, ts-node-dev)만 포트를 연다.
+// 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, tsx watch)만 포트를 연다.
 if (require.main === module) {
   // 처리하지 못한 Promise 거부는 기록하고 계속 동작한다(요청 하나의 실수로 서버 전체가 내려가지 않게).
   // 잡히지 않은 예외는 프로세스 상태를 믿을 수 없으므로 기록하고 끝낸다 — 서비스 관리자가 다시 띄운다(docs/manual/operations.md).
