@@ -1,7 +1,7 @@
 import { Request, Router } from "express";
-import { asyncHandler, attachment, notFound } from "../http";
+import { asyncHandler, attachment, HttpError, notFound, unprocessable } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
-import { createSlots } from "../services/concurrency";
+import { createExclusive, createSlots } from "../services/concurrency";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -9,6 +9,9 @@ import { renderVersionPdf } from "../services/pdfExport";
 import { buildDocx } from "../services/docExport/docx";
 import { buildHwpx } from "../services/docExport/hwpx";
 import { loadExportDoc } from "../services/docExport/model";
+import { buildDocumentsZip } from "../services/docExport/bulk";
+import { pool } from "../db";
+import { audit } from "../services/audit";
 import { cleanupExports, EXPORT_DIR } from "../services/uploads";
 import { DocRef } from "../render/data";
 
@@ -121,3 +124,25 @@ for (const [ext, format] of Object.entries(OFFICE_FORMATS)) {
     }));
   }
 }
+
+// 프로젝트의 작성 대상 문서를 한글 또는 Word로 모두 만들어 zip 하나로 내려받는다(작성 중인 내용 기준).
+// 한도는 한 번으로 센다. 사용자마다 한 번에 하나만, 연결이 끊기면 남은 문서는 만들지 않는다.
+const oneDocumentsZipPerUser = createExclusive(() => new HttpError(429, "이미 만들고 있는 문서 묶음이 있습니다. 끝난 뒤에 다시 시도해 주세요."));
+
+exportRouter.get("/projects/:projectId/documents-export", heavyLimiter, asyncHandler(async (req, res) => {
+  const format = req.query.format ?? "hwpx";
+  if (format !== "hwpx" && format !== "docx") throw unprocessable("format은 hwpx 또는 docx입니다.");
+  const projectId = req.params.projectId;
+  const project = (await pool.query(`SELECT name FROM projects WHERE id = $1`, [projectId])).rows[0] as { name: string } | undefined;
+  if (!project) throw notFound();
+  let aborted = false;
+  res.on("close", () => {
+    if (!res.writableEnded) aborted = true;
+  });
+  const zip = await oneDocumentsZipPerUser(req.user!.id, () => buildDocumentsZip(projectId, project.name, format, () => aborted));
+  void audit({ id: req.user?.id, role: req.user?.role }, "DOCUMENTS_EXPORTED", { targetType: "project", targetId: projectId, projectId, detail: { format, count: zip.count, failed: zip.failed } }, req.ip);
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", attachment(zip.filename));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(zip.data);
+}));

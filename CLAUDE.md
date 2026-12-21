@@ -237,7 +237,7 @@
 
 ## 한글(HWPX)·Word 내보내기
 - 구조·검증 상태·미확인 가정은 `docs/design/export-office.md`.
-  문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`.
+  문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`, 문서 모두 내려받기(zip)는 `bulk.ts`(`GET /projects/:id/documents-export?format=`, 한도 1회).
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, 2022-6호는 `2022/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/<판>/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 `reference/format/`의 .hwpx를 갱신한 뒤 재생성한다.
 

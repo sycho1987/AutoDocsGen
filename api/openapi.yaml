@@ -2175,6 +2175,15 @@ paths:
             schema: { type: object, properties: { file: { type: string, format: binary }, deviceId: { type: string }, mappings: { type: string, description: "표의 열 맞춤 목록(JSON): [{ header, kind: units|pairs|requirements, columns }]" } }, required: [file] }
       responses: { "201": { description: 반영 결과(added) }, "422": { description: 한글 문서가 아니거나 읽을 수 없음 }, "503": { description: rhwp 도구가 설치되어 있지 않음 } }
 
+  /projects/{projectId}/documents-export:
+    parameters:
+      - { $ref: "#/components/parameters/projectId" }
+      - { name: format, in: query, required: false, schema: { type: string, enum: [hwpx, docx], default: hwpx } }
+    get:
+      tags: [Export]
+      summary: 작성 대상 문서를 모두 한글 또는 Word로 만들어 zip 하나로(작성 중인 내용, 내보내기 한도 1회, 사용자마다 한 번에 하나)
+      responses: { "200": { description: zip }, "422": { description: format이 잘못됨 }, "429": { description: 한도 초과 또는 이미 만드는 중 } }
+
   /projects/{projectId}/requirement-sync:
     parameters: [{ $ref: "#/components/parameters/projectId" }]
     get:
