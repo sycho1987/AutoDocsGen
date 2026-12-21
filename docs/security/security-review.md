@@ -54,7 +54,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 ```
 cd server && npm test                            # 접근 통제·보안·권한·OWASP 침투성 시험 포함
 cd server && npx vitest run test/owasp.test.ts   # 침투성 시험만
-cd web && npm run test:e2e                       # CSP 위반·이미지·내보내기 등 화면 흐름
+cd web && npm run test:e2e                       # CSP 위반·이미지·내보내기 등 화면 흐름, axe 접근성 검사
 cd server && npm audit --omit=dev                # 의존성
 cd web && npm audit --omit=dev
 ```

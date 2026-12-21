@@ -366,9 +366,11 @@ export function TestTab({ reqs, tests, links, addTest, openTest, manualVersion, 
                       {testIds.length === 0 && needs && <span className="badge badge-danger">시험 없음</span>}
                       {testIds.map((id) => {
                         const t = tests.find((x) => x.id === id);
+                        const text = t ? `${id} · ${TEST_STATUS_LABEL[t.status]}` : id;
                         return c.canEdit ? (
-                          <button key={id} type="button" className="btn btn-ghost" aria-label={`${id} 시험 명세`} onClick={() => openTest(id)}>
-                            {id} {t && `· ${TEST_STATUS_LABEL[t.status]}`}
+                          // 이름은 보이는 글자로 시작해야 음성 명령으로 누를 수 있다(WCAG 2.5.3).
+                          <button key={id} type="button" className="btn btn-ghost" aria-label={`${text} 시험 명세`} onClick={() => openTest(id)}>
+                            {text}
                           </button>
                         ) : (
                           <span key={id}>

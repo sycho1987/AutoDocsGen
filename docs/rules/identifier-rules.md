@@ -77,4 +77,4 @@ SRS 1.2.3.1·1.2.3.1.1, SDD 1.2.3.1·1.2.3.1.1, STD 1.2.3.1·1.2.3.1.1의 "식�
   인터페이스·데이터베이스 설계는 담당 CSCI·CSC/CSU를 직접 고른다.
 - 구성 순서를 바꿔도 이미 붙은 식별자는 그대로다(재부여로 맞춘다).
   CSC 번호는 한 CSCI에서 9개까지 백자리로 구분된다.
-- 시험: `server/test/identifiers.test.ts`(13개), 데모 검증 `demo.test.ts`, 화면 `web/e2e/flows.spec.ts`("요구사항·설계·시험을 등록해 …").
+- 시험: `server/test/identifiers.test.ts`(13개), 데모 검증 `demo.test.ts`, 화면 `web/e2e/03-requirements.spec.ts`("요구사항·설계·시험을 등록해 …").

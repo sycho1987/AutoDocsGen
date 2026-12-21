@@ -74,9 +74,10 @@ cd server && npm run seed:demo
 ## 테스트
 
 ```bash
-./verify.sh                           # 아래 전부(타입 검사·lint·KRDS·서버 시험·e2e)를 한 번에 돌리고 결과 표를 보여 준다(--quick: e2e 제외)
+./verify.sh                           # 아래 전부(타입 검사·API 타입·lint·KRDS·웹 단위·서버 시험·e2e)를 한 번에 돌리고 결과 표를 보여 준다(--quick: e2e 제외)
 cd server && npm test                 # Vitest: 임시 PostgreSQL DB와 임시 SQLite에서 차례로(하나만: npm run test:pg / test:sqlite)
-cd web && npm run test:e2e            # Playwright: PostgreSQL·SQLite 서버에서 같은 화면 흐름(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
+cd web && npm test                    # Vitest: 웹 순수 함수 단위 시험
+cd web && npm run test:e2e            # Playwright: PostgreSQL·SQLite 서버에서 같은 화면 흐름과 axe 접근성 검사(웹·서버를 먼저 빌드, 설치된 Chrome 사용)
 python3 server/scripts/smoke_test.py  # 실행 중인 서버 대상 스모크 테스트
 ```
 

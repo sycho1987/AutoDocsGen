@@ -91,4 +91,4 @@ assets/<이름>    블록이 쓰는 업로드 이미지(<uuid>.<확장자> 또�
 
 ## 8. 시험
 `server/test/projectPackage.test.ts`(12개): 내보내기 구성·권한, 새 프로젝트로 가져오기(내용 동일 비교, 이미지 복원, 소유자), 추적성·CR 포함 이전과 식별자 충돌 거절, 변경 없는 합치기, 양쪽 수정 합치기(newer·local·incoming, 멱등), 계보 불일치(409)·소유자 아님(403/404), 변조·형식 오류·서버에 없는 문서 종류·계정 없는 작성자, SQL 조각이 든 값, JSON 값 비교(PostgreSQL `jsonb`의 키 순서와 무관).
-화면: `web/e2e/flows.spec.ts` "프로젝트 이전".
+화면: `web/e2e/02-documents.spec.ts` "프로젝트 이전".

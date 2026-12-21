@@ -55,8 +55,8 @@
 ```
 
 ### 완료 정의(DoD) 체크리스트
-- [ ] `./verify.sh` 통과(타입 검사·lint(서버·웹)·KRDS·서버 시험 두 DB·e2e, 실패를 숨기지 않고 보고)
-- [ ] 푸시한 뒤 GitHub Actions CI(`ci.yml`: 타입 검사·lint·KRDS·서버 시험 두 DB, e2e는 손으로·매주)가 통과했다
+- [ ] `./verify.sh` 통과(타입 검사·API 타입 최신·lint(서버·웹)·KRDS·웹 단위 시험·서버 시험 두 DB·e2e, 실패를 숨기지 않고 보고)
+- [ ] 푸시한 뒤 GitHub Actions CI(`ci.yml`: 타입 검사·API 타입 최신·lint·KRDS·웹 단위 시험·서버 시험 두 DB, e2e는 손으로·매주)가 통과했다
 - [ ] 화면을 실제로 열어 확인했다(캡처 포함)
 - [ ] 새 라우트는 `access.ts` RULES에 분류, 5xx에 원문 오류 없음
 - [ ] DB 변경은 `db/schema*.sql`과 `db/migrations/` 양쪽에 반영, `CLAUDE.md` 마이그레이션 목록 갱신
@@ -149,7 +149,7 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && (cd server && npx tsc --noEmit -p . 2>&1 | head -5); (cd web && npx tsc --noEmit 2>&1 | head -5)" }
+          { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && (cd server && npx tsc --noEmit -p . 2>&1 | head -5); (cd web && npx tsc -b 2>&1 | head -5)" }
         ]
       }
     ]

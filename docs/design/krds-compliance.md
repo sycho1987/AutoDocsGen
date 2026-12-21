@@ -13,6 +13,7 @@
 | `web/src/styles/base.css`, `krds.css` | 공식 컴포넌트 규격을 앱 클래스에 옮긴 것. 색·크기는 위 변수만 쓴다. |
 | `web/public/krds-icons/` | 공식 아이콘(`ico_error_fill`·`ico_information_fill`·`ico_success_fill`·`ico_warning_fill`·`ico_arrow_dropdown`·`ico_close`·`ico_angle`·`ico_my`·`ico_logout`·`ico_view_mode`·`ico_expand`). `ico_arrow_dropdown_inverse`는 고대비용으로 같은 아이콘의 색만 흰색으로 바꾼 파생본. |
 | `web/scripts/check-krds.mjs` | `npm run check:krds` — 16진수·rgb() 색 직접 사용, 원시 팔레트 직접 사용, 글자 크기 숫자 직접 지정, 정의되지 않은 변수를 검사한다. |
+| `web/e2e/06-a11y.spec.ts` | e2e에서 로그인·프로젝트 목록·새 프로젝트·프로젝트 홈 탭 6개·문서 편집기·요구사항 탭을 axe(WCAG 2.1 A·AA 규칙)로 검사한다. 위반이 하나라도 있으면 실패한다. |
 
 ## 2. 공식 규격대로 맞춘 것
 
@@ -74,6 +75,7 @@
 ```
 python3 -I web/scripts/build-krds-semantic.py   # 공식 토큰을 바꿨을 때 시맨틱 변수 재생성
 cd web && npm run check:krds                    # 토큰 준수 점검
+cd web && npx playwright test --project=pg      # e2e(06-a11y가 axe 접근성 검사, 앞 파일이 만든 자료를 쓴다)
 cd web && MANUAL_OUT_DIR=/tmp/shots node scripts/manual-screenshots.mjs                 # 밝은 화면 캡처(서버·웹 빌드 후)
 cd web && MANUAL_HC=1 MANUAL_OUT_DIR=/tmp/shots-hc node scripts/manual-screenshots.mjs  # 고대비 캡처
 ```

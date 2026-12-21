@@ -4,7 +4,7 @@
 ## 작업 방식 (Claude Code)
 - 기능 하나는 하나의 커밋(가능하면 브랜치)으로.
   커밋·푸시는 요청받았을 때만 한다.
-- 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 검사(`./verify.sh` — 타입 검사·lint·KRDS·서버 시험 두 DB·e2e를 한 번에, `--quick`은 e2e 제외)와 화면 확인을 거친다.
+- 큰 기능은 구현 전에 범위를 질문으로 확정하고(계획 모드), 끝나면 검사(`./verify.sh` — 타입 검사·API 타입 최신·lint·KRDS·웹 단위 시험·서버 시험 두 DB·e2e를 한 번에, `--quick`은 e2e 제외)와 화면 확인을 거친다.
   실패는 숨기지 말고 그대로 보고한다.
 - 완료 정의: 테스트 통과 → 화면 확인 → 문서 동기화(`/docs-sync`) → 새 눈 검토(`/code-review`, `security-reviewer`) → 출시(`/ship`).
 - 버전은 `주.부.수`: 기능 묶음이 끝나면 부, 수정·정리·문서만 쌓이면 수를 올린다(1.0은 운영 전 할 일과 사용자 확인이 끝난 뒤).
@@ -70,10 +70,11 @@
   `request(app)`처럼 app을 직접 넘기면 요청마다 임시 서버가 뜨고, macOS에서 Chrome 디버깅 포트와 번호가 겹치면 "본문 없는 404"가 간헐적으로 난다.
 - 웹 (`web/`): `npm test` — 순수 함수 단위 시험(Vitest, `src/**/*.test.ts`), `npm run test:e2e` — Playwright.
   웹·서버를 먼저 빌드한 뒤 임시 DB로 서버를 두 개(PostgreSQL 3101, SQLite 3103) 띄워 같은 화면 흐름을 프로젝트 `pg`·`sqlite`로 한 번씩 확인한다(하나만: `npx playwright test --project=pg`).
+  시험 파일은 주제별(`web/e2e/01-start`~`06-a11y`)이고 이름 순서로 하나씩 돌며 앞 파일이 만든 프로젝트를 이어 쓴다(공통 도우미 `e2e/common.ts`). `06-a11y`는 주요 화면을 axe(WCAG 2.1 A·AA)로 검사한다.
 - 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `PW_CHANNEL=`(빈 값)으로 실행한다.
 - lint는 서버·웹 모두 oxlint이고 경고도 실패로 본다(`npm run lint`, 서버 설정 `server/.oxlintrc.json`에 끈 규칙과 이유).
-- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·lint·KRDS·서버 시험(PostgreSQL 17·SQLite, 나란히), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
+- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·API 타입 최신·lint·KRDS·웹 단위 시험·서버 시험(PostgreSQL 17·SQLite, 나란히), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.

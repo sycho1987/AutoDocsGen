@@ -24,10 +24,10 @@ export function DiagramDownloadButtons({ blockId, name, compact = false }: { blo
   const cls = compact ? "btn btn-ghost" : "btn btn-tertiary";
   return (
     <span className="row gap-1">
-      <button type="button" className={cls} disabled={busy !== null} aria-label={`${name} SVG로 내려받기`} onClick={() => download("svg")}>
+      <button type="button" className={cls} disabled={busy !== null} aria-label={`SVG 내려받기: ${name}`} onClick={() => download("svg")}>
         {compact ? "SVG" : "SVG 내려받기"}
       </button>
-      <button type="button" className={cls} disabled={busy !== null} aria-label={`${name} PNG로 내려받기`} onClick={() => download("png")}>
+      <button type="button" className={cls} disabled={busy !== null} aria-label={`PNG 내려받기: ${name}`} onClick={() => download("png")}>
         {busy === "png" ? "PNG 만드는 중…" : compact ? "PNG" : "PNG 내려받기"}
       </button>
       {error && (
