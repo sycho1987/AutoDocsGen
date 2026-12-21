@@ -181,6 +181,12 @@ needsChrome("장비 계층·표 기반 자동 생성 (API)", () => {
     expect(link.generator).toMatchObject({ kind: "hw-sw-link" });
     expect(link.mermaidSource).toContain("|포함|");
 
+    // 장비 계층과 무관한 변경(CSU 추가)에는 패밀리 트리를 다시 그리지 않는다(리비전이 그대로).
+    const famRev = (await diagram(p.id, scs.id, "3.1"))[0].latestRevision!.revisionNo;
+    const csc = (await api.get(`/projects/${p.id}/devices/SUB/units`).expect(200)).body.find((u: { level: string }) => u.level === "CSC");
+    await api.post(`/projects/${p.id}/devices/SUB/units`, { level: "CSU", name: "제어 CSU", parentUnitId: csc.id }).expect(201);
+    expect((await diagram(p.id, scs.id, "3.1"))[0].latestRevision!.revisionNo).toBe(famRev);
+
     // 상위를 없애면 SUB가 뿌리 바로 아래로 올라온다.
     await api.patch(`/projects/${p.id}/devices/SUB`, { parentDeviceId: null }).expect(200);
     const after = (await diagram(p.id, scs.id, "3.1"))[0].latestRevision!.payload;

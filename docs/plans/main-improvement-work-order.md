@@ -127,7 +127,7 @@
 - A-7 규칙·타입 중복: `web/src/lib/identifiers.ts`가 서버의 `deviceCode`·`FUNCTION_CODES`를 그대로 베껴 두었고, `web/src/api/types.ts`(472줄)를 손으로 쓴다. — 처리함: 식별자 규칙은 서버가 내려 주고, API 타입은 `api/openapi.yaml`에서 만든다(`npm run gen:api`, 실제 응답 대조 `test/apiSchemas.test.ts`).
   할 일: 식별자 규칙은 서버가 내려 주거나 공용 파일로 합치고, 타입은 `api/openapi.yaml`에서 만든다(openapi-typescript 등). 그 전에 명세가 응답 모양까지 담고 있는지부터 확인한다.
 - A-9 나머지(로그): `console.*`를 수준·요청 id가 있는 구조화 로그(JSON 한 줄)로 바꾼다. 비밀값·토큰을 로그에 싣지 않는 시험을 함께 둔다. — 처리함(`server/src/logger.ts`).
-- A-10 시험 보강: 웹 단위 시험(Vitest + Testing Library)을 `lib/` 순수 함수부터 시작한다. 1,628줄짜리 e2e 파일을 화면별로 나누고, 주요 화면에 axe 접근성 검사를 넣는다. 오래 걸리는 서버 시험(전체 약 17분)의 상위 10개를 재서 줄인다. — 웹 단위 시험·e2e 나누기·axe는 처리함(`web/src/lib/lib.test.ts`, `web/e2e/01-start`~`06-a11y`).
+- A-10 시험 보강: 웹 단위 시험(Vitest + Testing Library)을 `lib/` 순수 함수부터 시작한다. 1,628줄짜리 e2e 파일을 화면별로 나누고, 주요 화면에 axe 접근성 검사를 넣는다. 오래 걸리는 서버 시험(전체 약 17분)의 상위 10개를 재서 줄인다. — 웹 단위 시험·e2e 나누기·axe·느린 서버 시험 줄이기 모두 처리함(`web/src/lib/lib.test.ts`, `web/e2e/01-start`~`06-a11y`, 데모 시험 224초 → 112초).
 - A-11 도구 버전: 서버의 TypeScript 5.5를 웹과 같은 6.0으로, `ts-node-dev`를 `tsx`로, Express 4 → 5는 별도 작업으로(라우트 경로 문법·오류 처리가 바뀐다).
 
 ---

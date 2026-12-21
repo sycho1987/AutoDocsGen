@@ -288,9 +288,11 @@ describe("합치기", () => {
   it("양쪽에서 다르게 고친 블록은 리비전 이력을 합치고 정책대로 현재 내용을 고른다(newer·local·incoming)", async () => {
     for (const policy of ["newer", "local", "incoming"] as const) {
       const { src, copy } = await pair();
-      await sleep(1100);
+      // 수정 시각(초 단위)은 newer만 비교하므로 그때만 기다린다.
+      const tick = () => (policy === "newer" ? sleep(1100) : Promise.resolve());
+      await tick();
       await api.post(`/blocks/${src.textBlockId}/revisions`, { payload: { markdown: "원본에서 고침" } }).expect(201);
-      await sleep(1100);
+      await tick();
       const c = await copyOfBlock(copy, src);
       await api.post(`/blocks/${c.blockId}/revisions`, { payload: { markdown: "사본에서 고침" } }).expect(201);
       // 원본에서만 새 블록, 사본에서만 일정 추가

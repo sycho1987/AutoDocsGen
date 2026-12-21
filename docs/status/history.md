@@ -7,6 +7,7 @@
 ## 1. 날짜별 이력 (최신순)
 
 ### 2026-12-21
+- 서버 시험을 줄였다(PostgreSQL 약 480초 → 약 380초): 자동 생성 도식이 원천이 그대로여도 구조가 바뀔 때마다 다시 그리고 리비전을 쌓던 것을 표처럼 같으면 건너뛰게 했다(`generatedBlocks.ts`, 실사용의 쓸데없는 렌더링·리비전도 준다). 데모 시험의 "다시 실행" 확인은 2024 판에서만, 이전 합치기 시험의 1초 기다리기는 newer 정책에서만 한다.
 - e2e 파일(`flows.spec.ts`, 약 1,800줄)을 주제별 6개(`01-start`~`06-a11y`)와 공통 도우미 `common.ts`로 나눴다. 접근성 자동 검사(axe, WCAG 2.1 A·AA)를 더했고, 도식 내려받기 버튼의 이름이 보이는 글자("SVG")를 낱말로 품지 않던 것(label-content-name-mismatch)을 찾아 "SVG 내려받기: 도식 …"으로 고쳤다, 요구사항 시험 탭의 시험 버튼 이름에 보이는 상태 글자를 넣었다.
 - 웹 단위 시험(Vitest)을 더했다: `lib/`의 테일러링·사업 유형·시험 순번·함수설명 표·WBS 같은 순수 함수(`src/lib/lib.test.ts`). verify·CI에 넣었다.
 - API 타입을 명세에서 만든다: 화면이 손으로 쓰던 응답 타입 74개를 `api/openapi.yaml`의 스키마로 옮기고(기존 스키마 27개는 화면 기준으로 바꿈), `web/scripts/gen-api-types.mjs`가 `web/src/api/schema.gen.ts`를 만든다. openapi-typescript는 TypeScript 6을 받지 않아 쓰는 범위만 직접 옮겼다. 명세와 실제 응답을 대조하는 `test/apiSchemas.test.ts`가 PostgreSQL에서 `sharedByCount`가 글자로 가던 것을 찾아 고쳤다. 명세에 같은 경로(`/exports/{jobId}`)가 두 번 있던 것도 정리했다.

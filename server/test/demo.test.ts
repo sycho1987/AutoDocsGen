@@ -173,7 +173,8 @@ describe.skipIf(!CHROME_PATH).each(DEMO_VERSIONS)("시연용 샘플 프로젝트
     await get(author, `/projects/${result.projectId}/access`).expect(200).then((r) => expect(r.body.capabilities).toContain("EDIT"));
   });
 
-  it("다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다(중복 없음, 데모 사용자는 재사용)", async () => {
+  // 지우고 다시 만드는 길은 판과 무관해 한 판(판을 나누기 전 이름도 지우는 2024)에서만 확인한다(데모 하나를 더 만드는 데 시간이 든다).
+  it.skipIf(v2022)("다시 실행하면 같은 이름의 프로젝트를 지우고 새로 만든다(중복 없음, 데모 사용자는 재사용)", async () => {
     const again = await createDemoProject(demoApi, { manualVersion: version });
     expect(again.createdUsers).toBe(0);
     expect(again.projectId).not.toBe(result.projectId);
