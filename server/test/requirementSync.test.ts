@@ -100,3 +100,34 @@ describe("요구사항 자료의 문서 반영", () => {
     expect(await docsWith(sysTitle)).toContain(ssrsId);
   });
 });
+
+describe("예전 시험 구성도 캡션 고치기", () => {
+  it("처음 넣은 그대로인 구성도의 '시험 시험' 캡션만 다음 반영 때 고친다", async () => {
+    const api = await loginClient();
+    const { project, doc } = await createProjectWithDoc(api, "STD", { name: "캡션정리체계" });
+    const pid = project.id as string;
+    const dev = uniq("CAP-HW");
+    await api.post(`/projects/${pid}/devices`, { id: dev, name: "캡션 CSCI", idCode: uniq("C").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 10) }).expect(201);
+    const spec = { steps: [{ procedure: "실행한다.", expected: "표시" }] };
+    await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "경보 표시 시험", spec }).expect(201);
+    await api.post(`/projects/${pid}/test-cases`, { category: "SFR", deviceId: dev, description: "상황도 시험", spec }).expect(201);
+    const figures = async () =>
+      (
+        await pool.query(
+          `SELECT r.id, r.block_id AS "blockId", r.payload FROM document_sections ds JOIN section_block_bindings sbb ON sbb.section_id = ds.id
+           JOIN content_block_revisions r ON r.block_id = sbb.block_id WHERE ds.project_document_id = $1 AND ds.generated_kind = 'test-pre-fig' ORDER BY ds.chapter_no, r.revision_no`,
+          [doc.id]
+        )
+      ).rows as { id: string; blockId: string; payload: { caption: string } }[];
+    const [a, b] = await figures();
+    expect(a.payload.caption).toBe("경보 표시 시험 하드웨어/소프트웨어 구성도");
+    // 0.15.4 전의 캡션으로 되돌려 두고, 둘째 도식은 사람이 고친 것으로 만든다
+    for (const f of [a, b]) await pool.query(`UPDATE content_block_revisions SET payload = $1 WHERE id = $2`, [{ ...f.payload, caption: f.payload.caption.replace("시험 하드웨어", "시험 시험 하드웨어") }, f.id]);
+    await api.post(`/blocks/${b.blockId}/revisions`, { payload: { ...b.payload, caption: "상황도 시험 시험 하드웨어/소프트웨어 구성도" } }).expect(201);
+
+    await api.post(`/projects/${pid}/requirement-sync`).expect(200);
+    const after = await figures();
+    expect(after.find((f) => f.id === a.id)!.payload.caption).toBe("경보 표시 시험 하드웨어/소프트웨어 구성도");
+    expect(after.filter((f) => f.blockId === b.blockId).at(-1)!.payload.caption).toBe("상황도 시험 시험 하드웨어/소프트웨어 구성도"); // 사람이 고친 것은 그대로
+  });
+});

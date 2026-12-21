@@ -456,6 +456,29 @@ async function plan(db: Queryable, doc: GeneratedDoc, opts: { syncSections: bool
   return srsPlan(reqs, await loadLinks(db, doc.projectId), await loadParents(db, doc.projectId), itemChapters, await loadUseCases(db, doc.projectId), doc.deviceId, version);
 }
 
+/**
+ * 0.15.4 전에 만든 시험 구성도 캡션("… 시험 시험 하드웨어/소프트웨어 구성도")을 고친다.
+ * 처음 넣은 그대로인 도식만(리비전 1개, 작성자 없음, 확정본에 없음) 그 리비전을 바로 고친다 — 새 리비전을 쌓으면 사람이 고친 절로 보인다.
+ */
+async function fixOldTestFigureCaptions(db: Queryable, documentId: string): Promise<void> {
+  const rows = (
+    await db.query(
+      `SELECT r.id, r.payload FROM document_sections ds
+       JOIN section_block_bindings sbb ON sbb.section_id = ds.id
+       JOIN content_block_revisions r ON r.block_id = sbb.block_id
+       WHERE ds.project_document_id = $1 AND ds.generated_kind = 'test-pre-fig' AND r.revision_no = 1 AND r.author_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM content_block_revisions r2 WHERE r2.block_id = r.block_id AND r2.revision_no > 1)
+         AND NOT EXISTS (SELECT 1 FROM document_version_snapshots s WHERE s.block_revision_id = r.id)`,
+      [documentId]
+    )
+  ).rows as { id: string; payload: { caption?: unknown } | null }[];
+  for (const r of rows) {
+    const caption = typeof r.payload?.caption === "string" ? r.payload.caption : "";
+    const fixed = caption.replace(/시험\s+시험 하드웨어\/소프트웨어 구성도$/, "시험 하드웨어/소프트웨어 구성도");
+    if (fixed !== caption) await db.query(`UPDATE content_block_revisions SET payload = $1 WHERE id = $2`, [{ ...r.payload, caption: fixed }, r.id]);
+  }
+}
+
 /** 문서 하나를 요구사항 자료에 맞춘다(절을 맞추고 표를 갱신한다). 쓴 표의 수를 돌려준다. */
 export async function syncRequirementDocs(db: Queryable, doc: GeneratedDoc): Promise<number> {
   let written = 0;
@@ -463,6 +486,7 @@ export async function syncRequirementDocs(db: Queryable, doc: GeneratedDoc): Pro
   for (const p of await plan(db, doc, { syncSections: true })) {
     if (await upsertGeneratedBlock(db, doc, p.def, { onlyAuto: p.emptyOnly })) written += 1;
   }
+  await fixOldTestFigureCaptions(db, doc.id);
   return written;
 }
 
