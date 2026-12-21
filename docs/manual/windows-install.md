@@ -17,7 +17,7 @@ Node.js, PostgreSQL, 한글 프로그램을 따로 설치하지 않아도 됩니
 ## 2. 설치 파일 받기
 - 담당자에게 받은 `AutoDocsGen-Setup-<버전>.exe`를 씁니다.
 - GitHub에서 직접 받을 때는 저장소의 **Releases**에서 "AutoDocsGen Windows 설치판 <버전>" 중 가장 최근 것을 열고 `AutoDocsGen-Setup-<버전>.exe`를 내려받습니다(저장소 권한이 있는 계정으로 로그인).
-- 시험용 빌드는 **Actions → "Windows 설치 파일"** 실행의 **Artifacts**에도 있습니다(`AutoDocsGen-Setup` zip, 14일 보관).
+- 시험용 빌드는 **Actions → "Windows 설치 파일"** 실행의 **Artifacts**에도 있습니다(`AutoDocsGen-Setup` zip, 3일 보관).
 
 ## 3. 설치
 1. `AutoDocsGen-Setup-<버전>.exe`를 두 번 누릅니다.

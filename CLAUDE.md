@@ -179,7 +179,7 @@
 ## Windows 설치판
 - **브랜치 운영**: `main`은 기능 개발의 기준(맥북의 Claude Code에서 작업)이다. `windows` 브랜치 작업에서는 `main`을 고치거나 푸시하지 않고, `main`을 `windows`로 합쳐 온 뒤 Windows 실행 환경에 필요한 것만 `windows`에서 고친다(`windows`는 `main`에 합치지 않는다).
 - `packaging/windows/`의 `build.mjs`(빌드 → 데모 DB → 스테이징 → 번들 Node·rhwp SHA-256 확인 → Inno Setup), `AutoDocsGen.iss`, `launcher/launcher.js`(start·stop·reset-demo·status), `smoke.mjs`(설치 후 기능 확인).
-  빌드는 GitHub Actions `.github/workflows/windows-installer.yml`(windows-latest)에서 하고, 설치 → smoke → 제거까지 확인한 뒤 설치 파일을 Artifacts로 올린다.
+  빌드는 GitHub Actions `.github/workflows/windows-installer.yml`(windows-latest)에서 하고, 설치 → smoke → 제거까지 확인한 뒤 설치 파일을 Artifacts로 올린다(3일 보관, 배포판은 Release에 먼저 올리고 Artifacts 용량 한도에 막히지 않는다).
   패키징 파일이 바뀐 푸시에서만 자동으로 돌므로 앱 기능만 바뀌면 Actions에서 Run workflow로 다시 빌드한다.
   배포판은 Run workflow에서 **release**를 켜서 빌드하면 GitHub Release(태그 `windows-v<설치 파일 버전>`)에 올라간다.
   상세는 `docs/design/windows-installer.md`, 사용자 안내는 `docs/manual/windows-install.md`(PDF는 `node server/scripts/build_manual.js windows-install.md AutoDocsGen-Windows-설치사용안내.pdf`).

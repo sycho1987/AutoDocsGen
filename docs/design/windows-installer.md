@@ -26,7 +26,7 @@
 | `packaging/windows/launcher/launcher.js` | 설치된 `node\node.exe`로 실행: `start`·`stop`·`reset-demo`·`status` |
 | `packaging/windows/smoke.mjs` | 설치한 프로그램을 띄워 아이콘·데모 프로젝트·내보내기(한글·Word·PDF)·검토회의 발표자료·한글 문서 가져오기(rhwp) 미리보기·원문 읽기(PDF)·소스 코드 읽기(별도 스레드)·도식 PNG/zip·관리자 자기 비밀번호 초기화 거부·종료·데모 되돌리기를 확인 |
 | `packaging/windows/make_icon.py`, `assets/AutoDocsGen.ico` | 바로 가기·설치 파일·제거 목록의 아이콘. 국방과학연구소 엠블럼(`web/public/favicon.png`) 안쪽에 흰 원을 깔아 여러 크기(16~256px)의 .ico로 만든다(`python3 -I packaging/windows/make_icon.py`, Pillow 필요). 엠블럼이 바뀌면 다시 만든다 |
-| `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → 설치 파일을 Artifacts로 올림(14일) |
+| `.github/workflows/windows-installer.yml` | 위 순서로 빌드 → 조용히 설치 → `smoke.mjs` → 제거 확인 → (배포판이면 GitHub Release에 올림) → 설치 파일을 Artifacts로 올림(3일, 배포판일 때는 용량 한도로 실패해도 빌드는 성공) |
 
 설치 폴더와 데이터 폴더는 나눈다.
 
@@ -40,13 +40,14 @@
 
 ## 3. 빌드와 설치
 - **빌드**: GitHub의 Actions → "Windows 설치 파일" → Run workflow(브랜치 `windows`)(또는 `v`로 시작하는 태그를 올림).
-  끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup.zip`(안에 `AutoDocsGen-Setup-<버전>.exe`)을 받는다(GitHub에 로그인한 저장소 권한자만, 14일 보관).
+  끝나면 실행 화면의 Artifacts에서 `AutoDocsGen-Setup.zip`(안에 `AutoDocsGen-Setup-<버전>.exe`)을 받는다(GitHub에 로그인한 저장소 권한자만, 3일 보관).
+  Artifacts는 저장소의 Actions 저장 용량 한도를 쓰고, 지운 뒤에도 사용량은 6~12시간 이상 지나야 다시 계산된다. 한도에 걸리면 시험용 빌드는 실패하지만 배포판은 Release에 먼저 올리므로 막히지 않는다.
   오래 보관하거나 권한 없는 사람에게 주려면 아래 배포판(GitHub Release)으로 올리거나 기관 배포 경로로 옮긴다.
   버전은 `server/package.json`의 버전 + 실행 번호(예: `0.9.0.12`).
   워크플로는 패키징 파일(`packaging/windows/**`)이나 워크플로 파일이 바뀐 푸시에서만 자동으로 돈다. 앱 기능만 바뀌면 **Run workflow**로 다시 빌드해야 새 기능이 설치 파일에 들어간다.
 - **배포판(GitHub Release)**: Actions → "Windows 설치 파일" → Run workflow에서 **release**를 켜고 돌리면, 설치·기능 확인을 통과한 설치 파일을 GitHub Release에 올린다.
   태그와 릴리스 이름은 설치 파일 버전이다(태그 `windows-v<버전>`, 예: `windows-v0.13.1.11`, main의 `v<버전>` 태그와 겹치지 않게 `windows-`를 붙인다). 태그는 그 빌드의 `windows` 커밋에 달린다.
-  Release는 Artifacts(14일)와 달리 지워지지 않으므로, 쓰는 사람에게 주는 설치 파일은 Release의 것을 쓴다.
+  Release는 Artifacts(3일)와 달리 지워지지 않으므로, 쓰는 사람에게 주는 설치 파일은 Release의 것을 쓴다.
 - **설치**: 설치 파일 실행 → 다음 → 설치.
   코드 서명이 없어서 처음에 "Windows의 PC 보호"가 뜨면 "추가 정보 → 실행"을 누른다.
 - **처음 로그인**: `dev@autodocsgen.local` / `dev1234`(로그인 후 비밀번호를 바꾼다), 역할별 데모 사용자(`css.*@example.com`)는 비밀번호 `demo-pass-1234`(매뉴얼 부록 C).

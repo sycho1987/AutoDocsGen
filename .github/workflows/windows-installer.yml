@@ -74,13 +74,6 @@ jobs:
           Start-Process -FilePath "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           if (Test-Path "$app\server") { throw "제거 후에도 프로그램 파일이 남았습니다." }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AutoDocsGen-Setup
-          path: packaging/windows/out/AutoDocsGen-Setup-*.exe
-          retention-days: 14
-          if-no-files-found: error
-
       # 배포판: 설치·기능 확인을 통과한 설치 파일만 올린다. 태그는 이 빌드의 커밋에 단다(main의 v<버전> 태그와 겹치지 않게 windows- 접두).
       - name: GitHub Release에 올리기
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
@@ -98,3 +91,12 @@ jobs:
           빌드 기록: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
           "@
           gh release create $tag $setup.FullName --target $env:GITHUB_SHA --title "AutoDocsGen Windows 설치판 $ver" --notes $notes
+
+      # Actions 보관함(Artifacts)은 시험용이다. 배포판을 낼 때는 Release에 먼저 올리고, 보관함 용량 한도로 실패해도 빌드를 실패로 치지 않는다.
+      - uses: actions/upload-artifact@v4
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        with:
+          name: AutoDocsGen-Setup
+          path: packaging/windows/out/AutoDocsGen-Setup-*.exe
+          retention-days: 3
+          if-no-files-found: error
