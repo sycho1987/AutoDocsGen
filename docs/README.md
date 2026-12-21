@@ -59,6 +59,7 @@
 ## plans — 계획 · 인계
 | 문서 | 내용 |
 |---|---|
+| [plans/main-improvement-work-order.md](plans/main-improvement-work-order.md) | 2026-12-20 검토의 개선 지시문(A-1~A-12)과 수용 판단 |
 | [plans/windows-standalone.md](plans/windows-standalone.md) | Windows 설치판(`windows` 브랜치)을 `main`에서 볼 때 알아 둘 것과 남은 일 |
 
 ## sharing — 개발 방법 · 공유 자료
