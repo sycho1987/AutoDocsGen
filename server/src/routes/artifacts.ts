@@ -57,7 +57,7 @@ const libraryRow = async (id: string) => {
 
 async function setDevices(client: { query: typeof pool.query }, libraryId: string, deviceIds: string[]) {
   await client.query(`DELETE FROM external_library_devices WHERE library_id = $1`, [libraryId]);
-  for (const d of [...new Set(deviceIds)]) await client.query(`INSERT INTO external_library_devices (library_id, device_id) VALUES ($1,$2)`, [libraryId, d]);
+  for (const d of new Set(deviceIds)) await client.query(`INSERT INTO external_library_devices (library_id, device_id) VALUES ($1,$2)`, [libraryId, d]);
 }
 
 artifactsRouter.get("/projects/:projectId/external-libraries", asyncHandler(async (req, res) => {

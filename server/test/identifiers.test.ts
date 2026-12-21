@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { pool } from "../src/db";
-import { DEFAULT_RULES, deviceToken, formatId, normalizeRules, parseId, pickNumber, systemToken, validateRules } from "../src/services/identifiers";
+import { DEFAULT_RULES, deviceToken, formatId, FUNCTION_CODES, normalizeRules, parseId, pickNumber, systemToken, validateRules } from "../src/services/identifiers";
 import { Api, loginClient, uniq } from "./helpers";
 
 describe("식별자 규칙 (순수 함수)", () => {
@@ -63,6 +63,17 @@ describe("식별자 규칙 API", () => {
     expect(rules.functionCodes.map((f: { code: string }) => f.code)).toEqual(["SFR", "IEIR", "IDR", "SSR", "ECRR", "SQR", "ETR"]);
     expect(rules.devices.find((d: { deviceId: string }) => d.deviceId === D1).effectiveCode).toBe(SRV);
     expect(rules.systemToken).toBe(`T${suffix}`);
+  });
+
+  it("화면이 쓰는 약어(code·autoCode)와 기능구분 목록을 서버가 내려 준다(규칙은 서버 하나)", async () => {
+    const auto = (await api.post(`/projects/${pid}/devices`, { id: `ab-${suffix.toLowerCase()}-01`, name: "약어 없음" }).expect(201)).body;
+    expect(auto).toMatchObject({ idCode: null, code: `AB`, autoCode: "AB" });
+    const devices = (await api.get(`/projects/${pid}/devices`).expect(200)).body as { id: string; code: string; autoCode: string }[];
+    expect(devices.find((d) => d.id === D1)).toMatchObject({ code: SRV, autoCode: deviceToken({ id: D1 }) });
+    const renamed = (await api.patch(`/projects/${pid}/devices/${auto.id}`, { idCode: `N${suffix}` }).expect(200)).body;
+    expect(renamed).toMatchObject({ code: `N${suffix}`, autoCode: "AB" });
+    const meta = (await api.get(`/projects/${pid}/requirement-meta`).expect(200)).body;
+    expect(meta.functionCodes).toEqual(FUNCTION_CODES.map(({ code, label }) => ({ code, label })));
   });
 
   it("CSC/CSU를 만들면 설계식별자가 백자리=CSC·일자리=CSU로 자동 부여되고 설계 항목이 생긴다", async () => {

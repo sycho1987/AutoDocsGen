@@ -138,7 +138,7 @@ describe("탑재 SW 목록 API와 자동 생성 표", () => {
   });
 
   it("디바이스 이름·식별자를 바꾸면 탑재 SW 표가 따라가고, 산출 파일이 있는 디바이스는 확인 후에 지운다", async () => {
-    const { pid, a, b, sps, scs } = await setup();
+    const { pid, b, sps, scs } = await setup();
     await api.post(`/projects/${pid}/external-libraries`, { name: "RTOS", libraryType: "COMMERCIAL", deviceIds: [b] }).expect(201);
     await api.post(`/projects/${pid}/artifact-files`, { deviceId: b, kind: "EXECUTABLE", filename: "console.exe" }).expect(201);
     await api.patch(`/projects/${pid}/devices/${encodeURIComponent(b)}`, { name: "상황 콘솔" }).expect(200);

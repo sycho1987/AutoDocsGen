@@ -169,7 +169,7 @@ describe.skipIf(!CHROME_PATH)("도식 내보내기 (API)", () => {
     expect(decodeURIComponent(res.headers["content-disposition"])).toMatch(/도식내보내기체계_도식_\d{8}\.zip/);
     const zip = await JSZip.loadAsync(res.body as Buffer);
     const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
-    expect(names.filter((n) => /\.svg$/.test(n))).toHaveLength(1);
+    expect(names.filter((n) => n.endsWith(".svg"))).toHaveLength(1);
     expect(names).toContain(names.find((n) => n.endsWith("/SDD/3.2_수신_처리 흐름.png")));
     const listing = await zip.file(/목록\.txt$/)[0].async("string");
     expect(listing).toContain("수신/처리 흐름");

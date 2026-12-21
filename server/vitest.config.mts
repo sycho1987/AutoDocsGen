@@ -3,7 +3,7 @@ import path from "path";
 import { defineConfig } from "vitest/config";
 
 // 시험은 실행마다 새로 만드는 임시 DB에서 돈다(globalSetup이 scripts/test_db.js로 스키마 적용 + 시드, 끝나면 지운다).
-// `vitest run --mode pg`(기본, 메인 DB)와 `--mode sqlite`(Windows 데모용)를 고른다. `npm test`는 둘 다 돌린다.
+// `vitest run --mode pg`(기본, 메인 DB)와 `--mode sqlite`(Windows 설치판용)를 고른다. `npm test`는 둘 다 돌린다.
 export default defineConfig(({ mode }) => {
   const kind = mode === "sqlite" ? "sqlite" : "pg";
   const name = `autodocsgen_test_${kind}_${process.pid}`;

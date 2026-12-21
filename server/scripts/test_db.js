@@ -65,7 +65,7 @@ async function admin(sql) {
 }
 
 function seed(env) {
-  const r = spawnSync("node", ["-r", "ts-node/register/transpile-only", "src/seed.ts"], { cwd: serverDir, env: { ...process.env, ...env }, encoding: "utf-8" });
+  const r = spawnSync("node", ["--require", "tsx/cjs", "src/seed.ts"], { cwd: serverDir, env: { ...process.env, ...env }, encoding: "utf-8" });
   if (r.status !== 0) throw new Error(`시드 실패:\n${r.stdout}\n${r.stderr}`);
 }
 
@@ -87,7 +87,7 @@ async function main() {
   const env = { DB_DRIVER: "pg", DATABASE_URL: dbUrl() };
   // 운영과 같은 길로 만든다: 빈 DB에 스키마를 넣고 마이그레이션을 모두 적용한 것으로 적는다(src/migrate.ts).
   // MIGRATE_DATABASE_URL도 임시 DB로 덮어 .env의 값이 개발 DB를 가리켜도 건드리지 않는다.
-  const m = spawnSync("node", ["-r", "ts-node/register/transpile-only", "src/migrate.ts"], { cwd: serverDir, env: { ...process.env, ...env, MIGRATE_DATABASE_URL: dbUrl() }, encoding: "utf-8" });
+  const m = spawnSync("node", ["--require", "tsx/cjs", "src/migrate.ts"], { cwd: serverDir, env: { ...process.env, ...env, MIGRATE_DATABASE_URL: dbUrl() }, encoding: "utf-8" });
   if (m.status !== 0) throw new Error(`스키마 만들기 실패:\n${m.stdout}\n${m.stderr}`);
   seed(env);
   console.log(JSON.stringify(env));

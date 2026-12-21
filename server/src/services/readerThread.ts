@@ -3,6 +3,7 @@ import { Worker } from "worker_threads";
 import { unprocessable } from "../http";
 import { createSlots } from "./concurrency";
 import type { ReaderTasks } from "./readerTasks";
+import { log } from "../logger";
 
 // 올린 글·코드를 훑는 일은 서버의 이벤트 루프가 아니라 따로 띄운 스레드에서 한다.
 // 조작한 입력으로 정규식이나 반복이 끝없이 돌면 서버 전체가 멈추므로, 시간과 메모리를 넘기면 그 스레드만 끝낸다.
@@ -12,7 +13,7 @@ const slots = createSlots(2);
 
 const BOOT = `
 const { parentPort, workerData } = require("worker_threads");
-if (workerData.ts) require("ts-node").register({ transpileOnly: true, project: workerData.ts });
+if (workerData.ts) require("tsx/cjs");
 const { READER_TASKS } = require(workerData.module);
 parentPort.postMessage(READER_TASKS[workerData.task](...workerData.args));
 `;
@@ -22,11 +23,11 @@ export function runReader<K extends keyof ReaderTasks>(task: K, message: string,
   return slots(
     () =>
       new Promise((resolve, reject) => {
-        // 빌드하지 않고 돌릴 때(시험, 개발 서버)는 스레드도 ts-node로 읽는다.
-        const ts = __filename.endsWith(".ts") ? path.resolve(__dirname, "..", "..", "tsconfig.json") : null;
+        // 빌드하지 않고 돌릴 때(시험, 개발 서버)는 스레드도 tsx로 읽는다.
+        const ts = __filename.endsWith(".ts");
         const worker = new Worker(BOOT, { eval: true, env: {}, execArgv: [], workerData: { ts, module: path.join(__dirname, "readerTasks"), task, args }, resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB } });
         const fail = (why: unknown) => {
-          console.warn(`[reader] ${task} 실패:`, why instanceof Error ? why.name : why);
+          log.warn(`[reader] ${task} 실패`, { errName: why instanceof Error ? why.name : String(why) }); // 메시지에 올린 글이 섞일 수 있어 이름만
           reject(unprocessable(message));
         };
         const timer = setTimeout(() => {

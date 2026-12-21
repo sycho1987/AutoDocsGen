@@ -1,4 +1,4 @@
--- AutoDocsGen 데이터 모델 — SQLite DDL (포터블 데모 전용)
+-- AutoDocsGen 데이터 모델 — SQLite DDL (Windows 설치판용)
 -- db/schema.sql(PostgreSQL 원본)의 1:1 대응 버전. ENUM 타입/트리거/함수만 SQLite 문법으로 바꾸고
 -- 테이블·컬럼·제약조건 구조는 그대로 유지한다 — 새 컬럼/기능을 추가할 때는 두 파일을 함께 수정할 것.
 --
@@ -496,3 +496,19 @@ CREATE TABLE llm_settings (
   ai_enabled   BOOLEAN NOT NULL DEFAULT 1, -- AI 기능(모두 선택 기능)을 보일지
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT (now())
 );
+
+-- 외래 키 칸(접근 검사·조회·부모 삭제가 훑는 것만, 고른 이유는 migrations/020_fk_indexes.postgres.sql)
+CREATE INDEX idx_section_block_bindings_block ON section_block_bindings(block_id);
+CREATE INDEX idx_document_version_snapshots_block ON document_version_snapshots(block_id);
+CREATE INDEX idx_document_version_snapshots_block_revision ON document_version_snapshots(block_revision_id);
+CREATE INDEX idx_document_version_snapshots_section ON document_version_snapshots(section_id);
+CREATE INDEX idx_project_members_user ON project_members(user_id);
+CREATE INDEX idx_software_units_device ON software_units(device_id);
+CREATE INDEX idx_software_units_parent_unit ON software_units(parent_unit_id);
+CREATE INDEX idx_project_documents_device ON project_documents(device_id);
+CREATE INDEX idx_document_sections_parent_section ON document_sections(parent_section_id);
+CREATE INDEX idx_document_sections_generated_unit ON document_sections(generated_unit_id);
+CREATE INDEX idx_document_sections_template_section ON document_sections(template_section_id);
+CREATE INDEX idx_requirement_items_parent_requirement ON requirement_items(parent_requirement_id);
+CREATE INDEX idx_requirement_parents_parent_requirement ON requirement_parents(parent_requirement_id);
+CREATE INDEX idx_external_library_devices_device ON external_library_devices(device_id);

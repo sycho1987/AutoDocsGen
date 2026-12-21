@@ -1,7 +1,7 @@
-import { Request, Router } from "express";
-import { asyncHandler, attachment, notFound } from "../http";
+import { Router } from "express";
+import { ApiRequest, asyncHandler, attachment, HttpError, notFound, unprocessable } from "../http";
 import { heavyLimiter } from "../loginRateLimit";
-import { createSlots } from "../services/concurrency";
+import { createExclusive, createSlots } from "../services/concurrency";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -9,16 +9,20 @@ import { renderVersionPdf } from "../services/pdfExport";
 import { buildDocx } from "../services/docExport/docx";
 import { buildHwpx } from "../services/docExport/hwpx";
 import { loadExportDoc } from "../services/docExport/model";
+import { buildDocumentsZip } from "../services/docExport/bulk";
+import { pool } from "../db";
+import { audit } from "../services/audit";
 import { cleanupExports, EXPORT_DIR } from "../services/uploads";
 import { DocRef } from "../render/data";
+import { log, errField } from "../logger";
 
 export const exportRouter = Router({ caseSensitive: true });
 
 // 내보내기 대상은 확정 버전(/document-versions/:versionId/…) 또는 문서의 작성 중인 현재 내용(/documents/:documentId/…)이다.
 // 작성 중인 내용은 확정·검토·승인 없이도 미리보기·내보내기를 할 수 있다(읽기 권한).
 const BASES = ["/document-versions/:versionId", "/documents/:documentId"] as const;
-const refOf = (req: Request): DocRef => (req.params.versionId ? req.params.versionId : { documentId: req.params.documentId });
-const targetIdOf = (req: Request): string => req.params.versionId ?? req.params.documentId;
+const refOf = (req: ApiRequest): DocRef => (req.params.versionId ? req.params.versionId : { documentId: req.params.documentId });
+const targetIdOf = (req: ApiRequest): string => req.params.versionId ?? req.params.documentId;
 
 interface ExportJob {
   id: string;
@@ -58,7 +62,7 @@ const jobFor = (req: { params: { jobId: string }; user?: { id: string; role: str
 for (const base of BASES) {
   exportRouter.post(`${base}/exports`, heavyLimiter, async (req, res) => {
     const jobId = crypto.randomUUID();
-    const job: StoredJob = { id: jobId, documentVersionId: targetIdOf(req), draft: !req.params.versionId, status: "QUEUED", downloadUrl: null, userId: req.user!.id, createdAt: Date.now() };
+    const job: StoredJob = { id: jobId, documentVersionId: targetIdOf(req as ApiRequest), draft: !req.params.versionId, status: "QUEUED", downloadUrl: null, userId: req.user!.id, createdAt: Date.now() };
     jobs.set(jobId, job);
     res.status(202).json(publicJob(job));
     cleanupExports();
@@ -67,7 +71,7 @@ for (const base of BASES) {
     try {
       const pdf = await withPdfSlot(() => {
         job.status = "RENDERING";
-        return renderVersionPdf(refOf(req));
+        return renderVersionPdf(refOf(req as ApiRequest));
       });
       if (!pdf) {
         job.status = "FAILED";
@@ -81,7 +85,7 @@ for (const base of BASES) {
     } catch (err) {
       job.status = "FAILED";
       job.error = "PDF를 만들지 못했습니다.";
-      console.error(err);
+      log.error("[export] PDF 생성 실패", { jobId, ...errField(err) });
     }
   });
 }
@@ -121,3 +125,25 @@ for (const [ext, format] of Object.entries(OFFICE_FORMATS)) {
     }));
   }
 }
+
+// 프로젝트의 작성 대상 문서를 한글 또는 Word로 모두 만들어 zip 하나로 내려받는다(작성 중인 내용 기준).
+// 한도는 한 번으로 센다. 사용자마다 한 번에 하나만, 연결이 끊기면 남은 문서는 만들지 않는다.
+const oneDocumentsZipPerUser = createExclusive(() => new HttpError(429, "이미 만들고 있는 문서 묶음이 있습니다. 끝난 뒤에 다시 시도해 주세요."));
+
+exportRouter.get("/projects/:projectId/documents-export", heavyLimiter, asyncHandler(async (req, res) => {
+  const format = req.query.format ?? "hwpx";
+  if (format !== "hwpx" && format !== "docx") throw unprocessable("format은 hwpx 또는 docx입니다.");
+  const projectId = req.params.projectId;
+  const project = (await pool.query(`SELECT name FROM projects WHERE id = $1`, [projectId])).rows[0] as { name: string } | undefined;
+  if (!project) throw notFound();
+  let aborted = false;
+  res.on("close", () => {
+    if (!res.writableEnded) aborted = true;
+  });
+  const zip = await oneDocumentsZipPerUser(req.user!.id, () => buildDocumentsZip(projectId, project.name, format, () => aborted));
+  void audit({ id: req.user?.id, role: req.user?.role }, "DOCUMENTS_EXPORTED", { targetType: "project", targetId: projectId, projectId, detail: { format, count: zip.count, failed: zip.failed } }, req.ip);
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", attachment(zip.filename));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(zip.data);
+}));

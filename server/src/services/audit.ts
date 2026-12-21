@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { pool } from "../db";
+import { log, errField } from "../logger";
 
 // 감사 로그: 누가 언제 무엇을 했는지 남긴다. 기록 실패가 본 작업을 막지 않도록 오류는 삼키고 로그만 남긴다.
 // detail에는 비밀번호·토큰 같은 비밀을 넣지 않는다.
@@ -31,7 +32,7 @@ export async function audit(actor: Actor | undefined, action: string, opts: Audi
       [actor?.id ?? null, name ?? null, role ?? null, action, opts.targetType ?? null, opts.targetId ?? null, opts.projectId ?? null, opts.detail ?? null, ip ?? null]
     );
   } catch (err) {
-    console.warn("[audit] 기록 실패:", action, err instanceof Error ? err.message : err);
+    log.warn("[audit] 기록 실패", { action, ...errField(err) });
   }
 }
 

@@ -103,7 +103,7 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
     return unauthorized();
   }
   // 비밀번호가 맞은 뒤에만 비활성화 여부를 알려 준다(계정 존재 여부를 추측하지 못하게).
-  if (!Boolean(user.active)) {
+  if (!user.active) {
     return res.status(403).json({ title: "Forbidden", status: 403, detail: "비활성화된 계정입니다. 관리자에게 문의하세요." });
   }
   await pool.query(`UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = $1`, [user.id]);

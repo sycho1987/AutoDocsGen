@@ -58,7 +58,7 @@ membersRouter.post("/projects/:projectId/members", asyncHandler(async (req, res)
   const { projectId } = req.params;
   const user = (await pool.query(`SELECT id, name, active FROM users WHERE id = $1`, [d.userId])).rows[0];
   if (!user) throw notFound("사용자를 찾을 수 없습니다.");
-  if (!Boolean(user.active)) throw unprocessable("비활성화된 사용자는 참여자로 추가할 수 없습니다.");
+  if (!user.active) throw unprocessable("비활성화된 사용자는 참여자로 추가할 수 없습니다.");
   const exists = (await pool.query(`SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2`, [projectId, d.userId])).rows[0];
   if (exists) throw conflict("이미 참여자입니다.");
   await pool.query(`INSERT INTO project_members (project_id, user_id, role, is_owner) VALUES ($1,$2,$3,$4)`, [projectId, d.userId, d.role ?? null, d.isOwner ?? false]);
@@ -85,7 +85,7 @@ membersRouter.delete("/projects/:projectId/members/:userId", asyncHandler(async 
   const { projectId, userId } = req.params;
   const current = (await pool.query(`SELECT is_owner AS "isOwner" FROM project_members WHERE project_id = $1 AND user_id = $2`, [projectId, userId])).rows[0];
   if (!current) throw notFound();
-  if (Boolean(current.isOwner)) await assertOwnerRemains(projectId, userId);
+  if (current.isOwner) await assertOwnerRemains(projectId, userId);
   await pool.query(`DELETE FROM project_members WHERE project_id = $1 AND user_id = $2`, [projectId, userId]);
   await auditReq(req, "MEMBER_REMOVED", { targetType: "user", targetId: userId, projectId });
   res.status(204).send();

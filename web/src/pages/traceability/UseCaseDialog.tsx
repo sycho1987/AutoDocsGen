@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import type { UseCase } from "../../api/traceability-types";
-import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
+import { useFunctionCodes } from "../../lib/identifiers";
 import { deleteWithConfirm } from "../../lib/deleteWithConfirm";
 import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
 
@@ -9,6 +9,7 @@ import { type Common, Dialog, RowActions, SaveCancel } from "./dialogParts";
 // 등록(식별자·이름·기능구분·담당 CSCI)과 목록. 요구사항과의 연결은 요구사항의 [명세] 창에서 한다.
 export function UseCaseDialog({ projectId, devices, busy, run, onClose, items }: Common & { items: UseCase[] }) {
   const [add, setAdd] = useState({ category: "SFR", deviceId: "", name: "" });
+  const functionCodes = useFunctionCodes(projectId);
   const [manualCode, setManualCode] = useState<string | null>(null);
   const [nextCode, setNextCode] = useState("");
   const [edit, setEdit] = useState<{ id: string; code: string; name: string } | null>(null);
@@ -26,7 +27,7 @@ export function UseCaseDialog({ projectId, devices, busy, run, onClose, items }:
 
   const deviceLabel = (id: string | null) => {
     const d = devices.find((x) => x.id === id);
-    return d ? deviceCode(d) : "체계";
+    return d ? d.code : "체계";
   };
 
   return (
@@ -34,7 +35,7 @@ export function UseCaseDialog({ projectId, devices, busy, run, onClose, items }:
       <p className="hint">Use Case를 등록하면 SRS의 요구사항 표에 "관련 Use Case" 칸이 생기고 부록A에 Use Case 목록이 들어갑니다. 요구사항과의 연결은 추적표에서 요구사항의 <strong>명세</strong> 창에서 합니다. Use Case 명세와 다이어그램은 문서에서 직접 작성합니다.</p>
       <div className="row">
         <select className="select" aria-label="새 Use Case 기능구분" value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>
-          {FUNCTION_CODES.map((f) => (
+          {functionCodes.map((f) => (
             <option key={f.code} value={f.code}>
               {f.code} {f.label}
             </option>
@@ -44,7 +45,7 @@ export function UseCaseDialog({ projectId, devices, busy, run, onClose, items }:
           <option value="">담당 CSCI 없음(체계)</option>
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
-              {deviceCode(d)} · {d.name}
+              {d.code} · {d.name}
             </option>
           ))}
         </select>

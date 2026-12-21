@@ -15,10 +15,10 @@ describe.skipIf(!CHROME_PATH || process.platform === "win32")("서버 종료", (
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "autodocsgen-shutdown-"));
     const env = { ...process.env, DB_DRIVER: "sqlite", SQLITE_PATH: path.join(dir, "db.sqlite3"), UPLOAD_DIR: path.join(dir, "uploads") };
     expect(spawnSync("node", ["scripts/init_sqlite.js", env.SQLITE_PATH], { cwd: serverDir, env }).status).toBe(0);
-    expect(spawnSync("node", ["-r", "ts-node/register/transpile-only", "src/seed.ts"], { cwd: serverDir, env }).status).toBe(0);
+    expect(spawnSync("node", ["--require", "tsx/cjs", "src/seed.ts"], { cwd: serverDir, env }).status).toBe(0);
     const port = String(3300 + Math.floor(Math.random() * 200));
     const base = `http://127.0.0.1:${port}`;
-    const server = spawn("node", ["-r", "ts-node/register/transpile-only", "src/app.ts"], {
+    const server = spawn("node", ["--require", "tsx/cjs", "src/app.ts"], {
       cwd: serverDir,
       env: { ...env, PORT: port, HOST: "127.0.0.1", JWT_SECRET: "shutdown-test-secret-0123456789abcdef", CORS_ORIGIN: base },
       stdio: "ignore",

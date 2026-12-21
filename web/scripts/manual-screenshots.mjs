@@ -44,7 +44,7 @@ for (let i = 0; i < 60; i++) {
 }
 
 // ---- 데모 프로젝트 생성(서버의 seed:demo 스크립트를 이 임시 서버에 실행) ----
-const seed = spawnSync("node", ["-r", "ts-node/register/transpile-only", "scripts/seed_demo_project.ts"], {
+const seed = spawnSync("node", ["--require", "tsx/cjs", "scripts/seed_demo_project.ts"], {
   cwd: serverDir, env: { ...process.env, API_BASE: BASE }, encoding: "utf-8",
 });
 if (seed.status !== 0) throw new Error(seed.stdout + seed.stderr);

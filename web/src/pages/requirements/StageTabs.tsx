@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { type RequirementItem, type RequirementMeta, requirementName, type TestCase, TEST_STATUS_LABEL, type TraceLink } from "../../api/traceability-types";
 import type { Device, SoftwareUnit } from "../../api/types";
-import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
 import { testDocsLabel } from "../../lib/programType";
 import { CheckList, InlineText, MethodChecks, SubcategorySelect } from "./InlineFields";
 import { useUnsavedChanges } from "../../lib/unsavedChanges";
@@ -37,10 +36,10 @@ function SpecButton({ id, onClick }: { id: string; onClick: () => void }) {
   );
 }
 
-function CategorySelect({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+function CategorySelect({ id, label, value, codes, onChange }: { id: string; label: string; value: string; codes: RequirementMeta["functionCodes"]; onChange: (v: string) => void }) {
   return (
     <select id={id} className="select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {FUNCTION_CODES.map((f) => (
+      {codes.map((f) => (
         <option key={f.code} value={f.code}>
           {f.code} · {f.label}
         </option>
@@ -56,7 +55,7 @@ export function DeviceFilter({ devices, value, onChange }: { devices: Device[]; 
       <option value="">모든 CSCI</option>
       {devices.map((d) => (
         <option key={d.id} value={d.id}>
-          {deviceCode(d)} · {d.name}
+          {d.code} · {d.name}
         </option>
       ))}
     </select>
@@ -124,7 +123,7 @@ export function SystemTab({ reqs, all, create, ...c }: Common & { reqs: Requirem
         >
           <div className="field">
             <label htmlFor="sys-new-category">기능구분</label>
-            <CategorySelect id="sys-new-category" label="새 체계 요구사항 기능구분" value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
+            <CategorySelect id="sys-new-category" label="새 체계 요구사항 기능구분" codes={c.meta?.functionCodes ?? []} value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
           </div>
           <div className="field flex-1">
             <label htmlFor="sys-new-title">제목</label>
@@ -177,7 +176,7 @@ export function SoftwareTab({ reqs, system, devices, create, ...c }: Common & { 
                     {c.canEdit && <SpecButton id={r.id} onClick={() => c.openSpec(r.id)} />}
                     <Mark kind={c.marks.get(r.id)} />
                   </td>
-                  <td>{d ? deviceCode(d) : r.deviceId}</td>
+                  <td>{d ? d.code : r.deviceId}</td>
                   <td><InlineText label={`${r.id} 제목`} value={r.title} disabled={!c.canEdit} onSave={(v) => c.save(r.id, { title: v })} /></td>
                   <td><SubcategorySelect label={`${r.id} 세부 구분`} meta={c.meta} category={r.category} system={false} value={r.subcategory} disabled={!c.canEdit} onSave={(v) => c.save(r.id, { subcategory: v })} /></td>
                   <td>{parents.length ? parents.join(", ") : system.length ? <span className="badge badge-warning">없음</span> : "-"}</td>
@@ -204,14 +203,14 @@ export function SoftwareTab({ reqs, system, devices, create, ...c }: Common & { 
             <select id="sw-new-device" className="select" aria-label="새 SW 요구사항 CSCI" value={deviceId} onChange={(e) => setDraft({ ...draft, deviceId: e.target.value })}>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {deviceCode(d)} · {d.name}
+                  {d.code} · {d.name}
                 </option>
               ))}
             </select>
           </div>
           <div className="field">
             <label htmlFor="sw-new-category">기능구분</label>
-            <CategorySelect id="sw-new-category" label="새 SW 요구사항 기능구분" value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
+            <CategorySelect id="sw-new-category" label="새 SW 요구사항 기능구분" codes={c.meta?.functionCodes ?? []} value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
           </div>
           <div className="field flex-1">
             <label htmlFor="sw-new-title">제목</label>
@@ -367,9 +366,11 @@ export function TestTab({ reqs, tests, links, addTest, openTest, manualVersion, 
                       {testIds.length === 0 && needs && <span className="badge badge-danger">시험 없음</span>}
                       {testIds.map((id) => {
                         const t = tests.find((x) => x.id === id);
+                        const text = t ? `${id} · ${TEST_STATUS_LABEL[t.status]}` : id;
                         return c.canEdit ? (
-                          <button key={id} type="button" className="btn btn-ghost" aria-label={`${id} 시험 명세`} onClick={() => openTest(id)}>
-                            {id} {t && `· ${TEST_STATUS_LABEL[t.status]}`}
+                          // 이름은 보이는 글자로 시작해야 음성 명령으로 누를 수 있다(WCAG 2.5.3).
+                          <button key={id} type="button" className="btn btn-ghost" aria-label={`${text} 시험 명세`} onClick={() => openTest(id)}>
+                            {text}
                           </button>
                         ) : (
                           <span key={id}>

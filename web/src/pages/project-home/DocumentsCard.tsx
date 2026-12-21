@@ -7,6 +7,8 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { DOC_PHASES, phaseOf } from "../../lib/docPhases";
 import { AddCsciDocumentForm } from "./AddCsciDocumentForm";
 import { DocSelectionPanel } from "./DocSelectionPanel";
+import { useRequirementSync } from "../../lib/useRequirementSync";
+import { RequirementSyncNotice } from "./RequirementSync";
 
 const STATUS_LABEL: Record<string, string> = { PLANNED: "계획", DRAFTING: "작성중" };
 
@@ -56,6 +58,8 @@ export function DocumentsCard({
       alive = false;
     };
   }, [projectId, documents]);
+  const sync = useRequirementSync(projectId, documents);
+  const syncFailed = new Set(sync.failures.map((f) => f.documentId));
   // 거르기는 점검 오류(고쳐야 할 것)가 있는 문서만(경고는 거의 모든 문서에 있어 거르는 뜻이 없다). 경고 수는 칸에 그대로 보인다.
   const hasIssue = (id: string) => (checks?.get(id)?.errors ?? 0) > 0;
   const statuses = [...new Set(visible.map((d) => d.status))];
@@ -83,6 +87,7 @@ export function DocumentsCard({
           onCancel={onCancel}
         />
       )}
+      <RequirementSyncNotice sync={sync} documents={documents} canEdit={canEdit} />
       {documents === null && <p>불러오는 중...</p>}
       {documents !== null && visible.length === 0 && (
         <div className="empty-state">테일러링에서 선택된 산출물이 없습니다.</div>
@@ -164,10 +169,12 @@ export function DocumentsCard({
                       <td className="nowrap">
                         {(() => {
                           const c = checks?.get(d.id);
-                          if (!checks) return <span className="hint">…</span>;
-                          if (!c || (c.errors === 0 && c.warnings === 0)) return <span className="hint">-</span>;
+                          const failed = syncFailed.has(d.id) && <span className="badge badge-warning">자료 반영 실패</span>;
+                          if (!checks) return failed || <span className="hint">…</span>;
+                          if (!c || (c.errors === 0 && c.warnings === 0)) return failed || <span className="hint">-</span>;
                           return (
                             <span className="row gap-1 flex-nowrap">
+                              {failed}
                               {c.errors > 0 && <span className="badge badge-danger">오류 {c.errors}</span>}
                               {c.warnings > 0 && <span className="badge badge-warning">경고 {c.warnings}</span>}
                             </span>

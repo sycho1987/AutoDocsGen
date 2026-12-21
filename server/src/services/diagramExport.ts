@@ -4,6 +4,7 @@ import { HttpError, notFound } from "../http";
 import { CHROME_PATH } from "./chrome";
 import { renderMermaid, svgToPrintPng } from "./diagramRender";
 import { blockState } from "./progress";
+import { log, errField } from "../logger";
 
 // 도식을 이미지 파일(SVG·PNG)로 내려받는다. 기준은 각 도식 블록의 최신 저장본이다(버전 확정과 무관).
 //  - PNG: 저장 때 서버가 렌더링해 둔 SVG(화면·PDF와 같은 그림)를 한글 본문 폭(155mm) 이내, 300dpi로 그리고 해상도를 파일에 기록한다.
@@ -180,7 +181,7 @@ function stamp(d: Date): string {
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>, isAborted: () => boolean = () => false): Promise<R[]> {
-  const out: R[] = new Array(items.length);
+  const out: R[] = Array.from({ length: items.length });
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -238,7 +239,7 @@ export async function buildDiagramZip(
     } catch (err) {
       // 사용자에게는 코드 문법 오류(4xx)만 그대로 알리고, 그 밖의 서버 오류 원문은 로그에만 남긴다.
       const known = err instanceof HttpError && err.status < 500;
-      if (!known) console.error("[diagram-export]", r.blockId, err);
+      if (!known) log.error("[diagram-export] 도식 그리기 실패", { blockId: r.blockId, ...errField(err) });
       return { r, svg: null, png: null, error: known ? err.message : "서버 오류" };
     }
   }, opts.isAborted);

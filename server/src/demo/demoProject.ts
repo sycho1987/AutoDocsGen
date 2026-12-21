@@ -275,7 +275,7 @@ function valueFor(label: string): string {
 /** 문자열 안의 [자리표시자]를 채운다. 숫자만 든 대괄호([1])와 실제 마크다운 링크 [텍스트](http…|/…|#…)는 그대로 둔다.
  *  양식의 "[도구명](버전)"처럼 뒤에 괄호가 붙은 자리표시자는 링크가 아니므로 채운다. */
 export function fillPlaceholders(text: string): string {
-  return text.replace(/\[([^\[\]\n]{1,60})\](?!\((?:https?:|\/|#))/g, (m, label: string) => (/^\d+$/.test(label.trim()) ? m : valueFor(label)));
+  return text.replace(/\[([^[\]\n]{1,60})\](?!\((?:https?:|\/|#))/g, (m, label: string) => (/^\d+$/.test(label.trim()) ? m : valueFor(label)));
 }
 
 function fillDeep(value: unknown): unknown {

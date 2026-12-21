@@ -5,7 +5,7 @@ import { pool } from "../db";
 import { readDataRows } from "../services/excel";
 import { sheetUpload, withSpreadsheet } from "../services/uploads";
 import { refreshStructureBlocks } from "../services/generators";
-import { CODE_PATTERN } from "../services/identifiers";
+import { autoDeviceToken, CODE_PATTERN, deviceToken } from "../services/identifiers";
 import { cscInDevice, deviceInProject } from "../services/ownership";
 import { createUnit } from "../services/units";
 import { asyncHandler, conflict, conflictOnUnique, isUniqueViolation, notFound, parseBody, unprocessable, updateSet, withTransaction } from "../http";
@@ -57,12 +57,15 @@ async function assertValidParent(projectId: string, deviceId: string, parentId: 
   }
 }
 
+// 식별자에 쓰는 CSCI 약어(code: 지정한 약어 또는 자동, autoCode: 약어를 비우면 쓰일 값)를 붙여 보낸다. 규칙은 services/identifiers.ts 하나.
+const withCodes = <T extends { id: string; idCode: string | null }>(d: T) => ({ ...d, code: deviceToken(d), autoCode: autoDeviceToken(d.id) });
+
 devicesRouter.get("/projects/:projectId/devices", asyncHandler(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${DEVICE_COLUMNS} FROM devices WHERE project_id = $1 ORDER BY id`,
     [req.params.projectId]
   );
-  res.json(rows);
+  res.json(rows.map(withCodes));
 }));
 
 devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res) => {
@@ -75,7 +78,7 @@ devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res)
     [d.id, req.params.projectId, d.name, d.drawingNo ?? null, d.partNo ?? null, d.purpose ?? null, d.idCode ?? null, d.parentDeviceId ?? null]
   ).catch(conflictOnUnique(`식별자 '${d.id}'은(는) 이미 사용 중입니다.`));
   await refreshStructureBlocks(req.params.projectId);
-  res.status(201).json(rows[0]);
+  res.status(201).json(withCodes(rows[0]));
 }));
 
 // device_id로 장비를 가리키는 테이블들(식별자 변경 시 함께 옮긴다). 새 테이블이 장비를 참조하면 여기에 추가한다.
@@ -111,7 +114,7 @@ devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async
     return (await client.query(`SELECT ${DEVICE_COLUMNS} FROM devices WHERE id = $1`, [currentId])).rows;
   }).catch(conflictOnUnique("같은 식별자의 장비나 문서가 이미 있습니다."));
   await refreshStructureBlocks(projectId);
-  res.json(rows[0]);
+  res.json(withCodes(rows[0]));
 }));
 
 // CSCI/장비 삭제. 딸린 데이터가 있으면(CSC/CSU, 이 CSCI 전용 문서, 하위 장비, 산출 파일 목록, 외부 라이브러리 적용) 먼저 영향을 알려 주고(409),

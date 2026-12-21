@@ -4,6 +4,7 @@ import { syncConceptImage } from "./conceptImage";
 import { refreshFromTable } from "./generators";
 import { prepareRevisionPayload } from "./revisionPayload";
 import { assetNameOf } from "./uploads";
+import { log, errField } from "../logger";
 
 /**
  * 이 이미지를 쓰는 프로젝트들(이미지 접근 권한과 재사용 확인의 기준). "쓴다"는 리비전 payload의 최상위 assetUrl이 그 이미지를 가리키는 것이다 —
@@ -66,7 +67,7 @@ export async function insertRevision(blockId: string, rawPayload: unknown, autho
   // 프로젝트 공유 이미지(개념도)를 올리면 개념도를 쓰는 문서의 그림 자리에 연결한다.
   if (payload && typeof payload === "object" && typeof (payload as { assetUrl?: unknown }).assetUrl === "string") {
     const owner = (await pool.query(`SELECT owner_project_id AS "projectId" FROM content_blocks WHERE id = $1 AND scope = 'SHARED' AND block_type = 'IMAGE'`, [blockId])).rows[0];
-    if (owner?.projectId) await syncConceptImage(pool, owner.projectId).catch((err) => console.warn("[concept] 개념도 연결 실패:", err instanceof Error ? err.message : err));
+    if (owner?.projectId) await syncConceptImage(pool, owner.projectId).catch((err) => log.warn("[concept] 개념도 연결 실패", errField(err)));
   }
   return rows[0];
 }
@@ -141,7 +142,7 @@ export async function listSharedBlocks(projectId: string) {
        FROM content_block_revisions WHERE block_id = $1 ORDER BY revision_no DESC LIMIT 1`,
       [block.id]
     );
-    withRevisions.push({ ...block, latestRevision: rev.rows[0] ?? null });
+    withRevisions.push({ ...block, sharedByCount: Number(block.sharedByCount), latestRevision: rev.rows[0] ?? null }); // PostgreSQL의 count는 글자로 온다
   }
   return withRevisions;
 }

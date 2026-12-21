@@ -10,6 +10,7 @@ import { getSubstitutionTokens, seedDocumentSections } from "../services/documen
 import { tailoringSummary, validateTailoring } from "../services/tailoring";
 import ExcelJS from "exceljs";
 import { asyncHandler, attachment, conflictOnUnique, notFound, parseBody, unprocessable, withTransaction } from "../http";
+import { log, errField } from "../logger";
 
 
 // 프로젝트의 산출문서: 목록·CSCI 전용 문서 추가/삭제·테일러링(PUT)·상세 조회. 절은 documentSections.ts, 버전·점검은 documentVersions.ts.
@@ -190,10 +191,10 @@ documentsRouter.get("/projects/:projectId/documents/:documentId", asyncHandler(a
   // 개념도를 올리기 전에 만든 SDP도 열 때 예시 그림 자리가 개념도로 바뀌게 한다(이미 연결됐거나 직접 바꾼 경우는 그대로).
   await syncConceptImage(pool, req.params.projectId).catch(() => 0); // SDP 1.2(2022-6호는 모든 문서의 1.2)
   // 구성(CSC/CSU)을 등록하기 전에 만든 SDD도 열 때 목차(3.2.2.x·4.1.x)가 구성을 따라가게 한다.
-  if (doc.documentTypeCode === "SDD") await syncUnitSections(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: "SDD", deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[unitSections]", err instanceof Error ? err.message : err));
+  if (doc.documentTypeCode === "SDD") await syncUnitSections(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: "SDD", deviceId: doc.deviceId ?? null }).catch((err) => log.warn("[unitSections]", errField(err)));
 
   // 요구사항을 등록한 뒤에 만든 것이 아닌 문서도 열 때 요구사항 자료를 따라가게 한다(services/requirementDocs.ts).
-  await syncRequirementDocs(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: doc.documentTypeCode, deviceId: doc.deviceId ?? null }).catch((err) => console.warn("[requirements]", err instanceof Error ? err.message : err));
+  await syncRequirementDocs(pool, { id: doc.id, projectId: req.params.projectId, documentTypeCode: doc.documentTypeCode, deviceId: doc.deviceId ?? null }).catch((err) => log.warn("[requirements]", errField(err)));
 
   const sectionsResult = await pool.query(
     `SELECT ds.id, ds.project_document_id AS "projectDocumentId", ds.template_section_id AS "templateSectionId",
@@ -261,7 +262,7 @@ documentsRouter.get("/projects/:projectId/documents/:documentId", asyncHandler(a
          FROM content_block_revisions WHERE block_id = $1 ORDER BY revision_no DESC LIMIT 1`,
         [block.id]
       );
-      blocks.push({ ...block, regenerable: Boolean(block.regenerable), latestRevision: rev.rows[0] ?? null });
+      blocks.push({ ...block, sharedByCount: Number(block.sharedByCount), regenerable: Boolean(block.regenerable), latestRevision: rev.rows[0] ?? null }); // PostgreSQL의 count는 글자로 온다
     }
     sections.push({ ...section, locked, blocks });
   }

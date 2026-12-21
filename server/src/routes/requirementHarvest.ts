@@ -44,7 +44,7 @@ requirementHarvestRouter.post("/projects/:projectId/requirements-harvest/convert
   const projectId = req.params.projectId;
   let converted = 0;
   const notConverted: string[] = [];
-  for (const blockId of [...new Set(blockIds)]) {
+  for (const blockId of new Set(blockIds)) {
     const doc = (
       await pool.query(
         `SELECT pd.id, pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode", pd.device_id AS "deviceId"

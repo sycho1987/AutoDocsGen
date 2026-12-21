@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "unicorn"],
+  "rules": {
+    // 제어 문자 정규식은 일부러 쓴다: XML·HWPX에 넣을 수 없는 제어 문자 지우기(docExport/hwpx.ts), 식별자·장절번호의 금지 문자(schemas.ts),
+    // 원문 줄의 제어 문자 정리(sourceLines.ts), 시험의 ANSI 색 코드 지우기. 규칙을 켜 두면 이 곳마다 예외 주석이 필요해 끈다.
+    "no-control-regex": "off"
+  }
+}

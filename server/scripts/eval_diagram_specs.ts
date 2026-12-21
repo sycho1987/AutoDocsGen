@@ -1,6 +1,6 @@
 // 로컬 LLM의 "구조(JSON) 생성 → Mermaid" 성공률을 잰다(Ollama 실행 필요).
 // OpenAI 호환 서버는 EVAL_LLM_BASE_URL(예: http://127.0.0.1:11434/v1)과 EVAL_LLM_API_KEY(있으면)로 지정한다. 설명은 아래의 가상 예시만 보낸다.
-//   cd server && npx ts-node --transpile-only scripts/eval_diagram_specs.ts "qwen3-coder:30b,gemma4:26b-mlx" [유형,...]
+//   cd server && npx tsx scripts/eval_diagram_specs.ts "qwen3-coder:30b,gemma4:26b-mlx" [유형,...]
 import { DiagramLlmError, generateDiagramDraft } from "../src/services/diagramLlm";
 import { llmConfig, ollamaChat, openAiChat } from "../src/services/llmClient";
 import { closeDiagramRenderer } from "../src/services/diagramRender";

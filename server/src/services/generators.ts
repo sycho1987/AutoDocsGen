@@ -9,6 +9,7 @@ import { structureGenerators } from "./structureDiagrams";
 import { tableGenerators } from "./tableDiagrams";
 import { syncUnitSections } from "./unitSections";
 import { regenerateRequirementBlock } from "./requirementDocs";
+import { log, errField } from "../logger";
 
 // 등록된 모든 자동 생성 규칙과 그것을 실행하는 진입점.
 //  - 문서를 만들 때: 그 문서 종류의 규칙 전부
@@ -35,7 +36,7 @@ export async function runGenerators(
     try {
       if (await upsertGeneratedBlock(db, doc, def, { force: opts.force, blockId: opts.blockId })) written += 1;
     } catch (err) {
-      console.warn(`[generated] ${doc.documentTypeCode} ${def.chapterNo} (${def.kind}) 실패:`, err instanceof Error ? err.message : err);
+      log.warn(`[generated] ${doc.documentTypeCode} ${def.chapterNo} (${def.kind}) 실패`, errField(err));
       if (opts.force) throw err;
     }
   }
@@ -57,13 +58,13 @@ export async function refreshStructureBlocks(projectId: string): Promise<void> {
     ).rows as GeneratedDoc[];
     for (const doc of docs) {
       // SDD는 CSC/CSU마다 반복되는 절(3.2.2.x, 4.1.x)을 먼저 구성에 맞춘다.
-      await syncUnitSections(pool, doc).catch((err) => console.warn("[unitSections] 절 동기화 실패:", err instanceof Error ? err.message : err));
+      await syncUnitSections(pool, doc).catch((err) => log.warn("[unitSections] 절 동기화 실패", errField(err)));
       await runGenerators(pool, doc, { trigger: "structure" });
     }
     await refreshIdRuleBlocks(projectId); // CSCI 목록·약어가 식별자 형식 표에 들어간다
     await refreshSoftwareBlocks(projectId); // 디바이스 이름·식별자와 삭제가 탑재 SW 표(SPS 2.x·SCS 4장)에 들어간다
   } catch (err) {
-    console.warn("[generated] 구성 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+    log.warn("[generated] 구성 기반 자동 생성물 갱신 실패", errField(err));
   }
 }
 
@@ -75,7 +76,7 @@ export async function refreshIdRuleBlocks(projectId: string): Promise<void> {
     ).rows as GeneratedDoc[];
     for (const doc of docs) await runGenerators(pool, doc, { trigger: "idrules" });
   } catch (err) {
-    console.warn("[generated] 식별자 규칙 표 갱신 실패:", err instanceof Error ? err.message : err);
+    log.warn("[generated] 식별자 규칙 표 갱신 실패", errField(err));
   }
 }
 
@@ -87,7 +88,7 @@ export async function refreshSoftwareBlocks(projectId: string): Promise<void> {
     ).rows as GeneratedDoc[];
     for (const doc of docs) await runGenerators(pool, doc, { trigger: "software" });
   } catch (err) {
-    console.warn("[generated] 탑재 SW 표 갱신 실패:", err instanceof Error ? err.message : err);
+    log.warn("[generated] 탑재 SW 표 갱신 실패", errField(err));
   }
 }
 
@@ -99,7 +100,7 @@ export async function refreshScheduleBlocks(projectId: string): Promise<void> {
     ).rows as GeneratedDoc[];
     for (const doc of docs) await runGenerators(pool, doc, { trigger: "schedule" });
   } catch (err) {
-    console.warn("[generated] 일정 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+    log.warn("[generated] 일정 기반 자동 생성물 갱신 실패", errField(err));
   }
 }
 
@@ -122,7 +123,7 @@ export async function refreshFromTable(blockId: string): Promise<void> {
     if (!GENERATORS.some((g) => g.docType === canonical && g.sourceChapterNo && chapterIn(version, row.documentTypeCode, g.docType, g.sourceChapterNo) === row.chapterNo)) return;
     await runGenerators(pool, row, { trigger: "table", sourceChapterNo: row.chapterNo });
   } catch (err) {
-    console.warn("[generated] 표 기반 자동 생성물 갱신 실패:", err instanceof Error ? err.message : err);
+    log.warn("[generated] 표 기반 자동 생성물 갱신 실패", errField(err));
   }
 }
 

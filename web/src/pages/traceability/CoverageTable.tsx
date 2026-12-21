@@ -1,7 +1,6 @@
 import { type RequirementItem, type RequirementMeta, requirementName, type TraceabilityMatrixRow } from "../../api/traceability-types";
 import { sectionLabel } from "./sectionLabel";
 import type { Device } from "../../api/types";
-import { deviceCode } from "../../lib/identifiers";
 import { DESIGN_TYPES } from "./constants";
 
 // 추적표: 요구사항(식별자·종류·요구사항명) → 설계(식별자·종류) → 시험(식별자). 한 요구사항에 여럿이 연결되면 줄을 나눠 보여 준다.
@@ -45,7 +44,7 @@ export function CoverageTable({ matrix, devices, meta, onSpec }: { matrix: Trace
                   <>
                     {(() => {
                       const d = devices.find((x) => x.id === row.requirement.deviceId);
-                      return d ? deviceCode(d) : row.requirement.deviceId;
+                      return d ? d.code : row.requirement.deviceId;
                     })()}
                     {row.requirement.softwareUnitName && <span className="hint block">{row.requirement.softwareUnitName}</span>}
                   </>

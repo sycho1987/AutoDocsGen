@@ -1,5 +1,6 @@
 import { QueryableClient } from "../db";
 import { conflict, unprocessable } from "../http";
+import { createSerial } from "./concurrency";
 
 // 요구사항·설계·시험 식별자의 부여 규칙(SRS 1.2.3.1, SDD 1.2.3.1, STD 1.2.3.1의 "식별자 형식")을 한곳에 둔다.
 //
@@ -36,7 +37,7 @@ export const DEFAULT_RULES: IdRules = { prefixes: { requirement: "R", design: "D
 export function normalizeRules(raw: unknown): IdRules {
   const r = (typeof raw === "string" ? safeJson(raw) : raw) as Partial<IdRules> | null | undefined;
   return {
-    prefixes: { ...DEFAULT_RULES.prefixes, ...(r?.prefixes ?? {}) },
+    prefixes: { ...DEFAULT_RULES.prefixes, ...r?.prefixes },
     separator: r?.separator === "_" ? "_" : "-",
   };
 }
@@ -62,10 +63,13 @@ export function systemToken(deviceAbbr: string | null | undefined): string {
   const head = String(deviceAbbr ?? "").split("(")[0].replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
   return head || "SYS";
 }
-/** CSCI 장비명: 지정한 약어, 없으면 장비 식별자의 첫 마디("VAL-HW-001" → "VAL"). */
+/** 약어를 정하지 않았을 때의 CSCI 장비명: 장비 식별자의 첫 마디("VAL-HW-001" → "VAL"). */
+export function autoDeviceToken(deviceId: string): string {
+  return deviceId.split(/[^A-Za-z0-9]+/).find(Boolean)?.toUpperCase().slice(0, 10) || "DEV";
+}
+/** CSCI 장비명: 지정한 약어, 없으면 장비 식별자의 첫 마디. 화면은 장비 응답의 code·autoCode로 받는다(규칙은 여기 하나). */
 export function deviceToken(dev: { id: string; idCode?: string | null }): string {
-  if (dev.idCode) return dev.idCode;
-  return dev.id.split(/[^A-Za-z0-9]+/).find(Boolean)?.toUpperCase().slice(0, 10) || "DEV";
+  return dev.idCode || autoDeviceToken(dev.id);
 }
 
 export const formatId = (rules: IdRules, kind: Kind, token: string, category: string, n: number) =>
@@ -154,6 +158,12 @@ export interface Assignment {
 }
 
 /** 다음 식별자(저장하지 않는다). */
+// 번호를 고르고 행을 넣기까지를 프로젝트마다 하나씩 한다(동시에 만들면 같은 번호를 고른다). 서버 한 대 전제.
+const serialByProject = createSerial();
+/** 새 식별자를 매기는 일(nextId → INSERT)을 이 안에서 한다. 식별자를 받은 요청(given)은 기다리지 않는다. */
+export const assigningIds = <T>(projectId: string, given: string | undefined | null, fn: () => Promise<T>): Promise<T> =>
+  given ? fn() : serialByProject(projectId, fn);
+
 export async function nextId(db: Db, projectId: string, kind: Kind, a: Assignment): Promise<string> {
   const { rules, system } = await loadRules(db, projectId);
   const category = a.category || DEFAULT_CATEGORY;

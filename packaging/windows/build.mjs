@@ -92,7 +92,7 @@ async function buildDemoData(demoDir) {
   const uploadDir = path.join(demoDir, "uploads");
   const env = { DB_DRIVER: "sqlite", SQLITE_PATH: dbPath, UPLOAD_DIR: uploadDir };
   run("node", ["scripts/init_sqlite.js", dbPath], { cwd: serverDir });
-  run("node", ["-r", "ts-node/register/transpile-only", "src/seed.ts"], { cwd: serverDir, env });
+  run("node", ["--require", "tsx/cjs", "src/seed.ts"], { cwd: serverDir, env });
 
   const port = String(3190 + Math.floor(Math.random() * 20));
   const base = `http://127.0.0.1:${port}`;
@@ -104,7 +104,7 @@ async function buildDemoData(demoDir) {
   });
   try {
     await waitForHealth(`${base}/health`);
-    run("node", ["-r", "ts-node/register/transpile-only", "scripts/seed_demo_project.ts"], { cwd: serverDir, env: { API_BASE: base } });
+    run("node", ["--require", "tsx/cjs", "scripts/seed_demo_project.ts"], { cwd: serverDir, env: { API_BASE: base } });
   } finally {
     server.kill();
     await new Promise((r) => server.once("exit", r));

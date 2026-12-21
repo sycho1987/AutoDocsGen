@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { pool } from "../src/db";
-import { Api, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
+import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
 
 let api: Api;
 beforeAll(async () => {

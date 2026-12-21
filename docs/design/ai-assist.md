@@ -4,7 +4,7 @@ LLM을 쓰는 기능의 공통 원칙과 기능별 설계를 적는다.
 도식 AI 초안은 [diagrams-guide.md](diagrams-guide.md) 4.2, 연결 설정은 매뉴얼 9.5에 있다.
 
 ## 1. 원칙
-AI 기능은 **필수가 아니라 도움을 주는 기능**이다(사용자 결정).
+AI 기능은 필수가 아니라 도움을 주는 기능이다(사용자 결정).
 
 | 원칙 | 지키는 방법 |
 |---|---|
@@ -15,7 +15,7 @@ AI 기능은 **필수가 아니라 도움을 주는 기능**이다(사용자 결
 | 제안이 없을 수 있다 | 확실하지 않으면 비우게 하고, 화면은 "문제가 없다는 보증은 아닙니다"라고 알린다 |
 | 어디로 보내는지 알린다 | 켠 기능마다 무엇을 어느 서버로 보내는지(또는 이 컴퓨터에서 처리하는지) 표시한다 |
 | 기능마다 켜고 끈다 | 기능이 있는 자리의 스위치(`components/AiFeature.tsx`). 처음에는 모두 꺼짐, 계정에 저장(`users.ai_features`, `PUT /llm-status/features`). 스위치는 화면의 것이고 서버는 사용자의 스위치를 검사하지 않는다 |
-| 관리자가 막을 수 있다 | 관리 > LLM 설정의 **이 서버에서 AI 기능 허용**(`llm_settings.ai_enabled`). 끄면 `activeLlm()`이 409로 거절하고 스위치도 사라진다 |
+| 관리자가 막을 수 있다 | 관리 > LLM 설정의 이 서버에서 AI 기능 허용(`llm_settings.ai_enabled`). 끄면 `activeLlm()`이 409로 거절하고 스위치도 사라진다 |
 
 식별자 번호, 추적표 생성, 서식, 준비도 판정은 규칙으로 하고 LLM에 맡기지 않는다.
 성능 수치와 시험 결과는 사람이 적는다.
@@ -98,7 +98,7 @@ OpenAI 호환 서버의 답은 흘려받고, 형식을 강제한 모델이 공�
 
 ```
 cd server
-EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx ts-node --transpile-only scripts/eval_requirement_ai.ts "모델1,모델2"
+EVAL_LLM_BASE_URL=http://127.0.0.1:11434/v1 npx tsx scripts/eval_requirement_ai.ts "모델1,모델2"
 ```
 
 결과는 [history.md](../status/history.md) 5.4에 있다.

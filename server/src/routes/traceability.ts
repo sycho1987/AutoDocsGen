@@ -1,4 +1,4 @@
-import { refreshRequirementDocs } from "../services/requirementDocs";
+import { refreshRequirementDocs, requirementSyncFailures } from "../services/requirementDocs";
 import { parseMethods } from "../services/verification";
 import { loadParents } from "../services/requirementParents";
 import { Router } from "express";
@@ -129,6 +129,16 @@ traceabilityRouter.post("/traceability-links", asyncHandler(async (req, res) => 
   );
   if (projectId) await refreshRequirementDocs(projectId);
   res.status(201).json(rows[0]);
+}));
+
+// 요구사항 자료를 문서에 반영하지 못한 문서(서버 메모리). 다시 반영하면 지금 자료로 관련 문서를 모두 다시 맞추고 남은 실패를 돌려준다.
+traceabilityRouter.get("/projects/:projectId/requirement-sync", asyncHandler(async (req, res) => {
+  res.json({ failures: requirementSyncFailures(req.params.projectId) });
+}));
+
+traceabilityRouter.post("/projects/:projectId/requirement-sync", asyncHandler(async (req, res) => {
+  await refreshRequirementDocs(req.params.projectId);
+  res.json({ failures: requirementSyncFailures(req.params.projectId) });
 }));
 
 traceabilityRouter.delete("/traceability-links/:linkId", asyncHandler(async (req, res) => {

@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { DesignItem, RequirementItem, RequirementMeta, TestCase, TraceabilityMatrixRow, TraceLink, UseCase } from "../../api/traceability-types";
 import type { Device } from "../../api/types";
 import { EditCard } from "../../components/EditCard";
-import { deviceCode } from "../../lib/identifiers";
 import { CoverageTable } from "../traceability/CoverageTable";
 import { DesignDialog } from "../traceability/DesignDialog";
 import { ExcelCard } from "../traceability/ExcelCard";
@@ -47,7 +46,7 @@ export function TraceTab({ matrix, devices, meta, tests, requirements, links, de
               <option value="none">체계 수준(CSCI 미지정)</option>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {deviceCode(d)} · {d.name}
+                  {d.code} · {d.name}
                 </option>
               ))}
             </select>

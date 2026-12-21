@@ -11,12 +11,14 @@ import { invalidateOnWrite } from "./services/checksCache";
 import { pool } from "./db";
 import { checkMigrations } from "./migrations";
 import { closeDiagramRenderer } from "./services/diagramRender";
+import { log, errField, requestId } from "./logger";
 
 const app = express();
 // 경로의 대소문자를 구분한다. 접근 통제(access.ts RULES)와 감사 기록(auditTrail)은 경로를 대소문자 그대로 분류하므로,
 // 라우터가 /projects/:id/Package 같은 변형을 받아 주면 전용 규칙(소유자 전용 등)을 지나쳐 일반 규칙으로 통과한다.
 // 라우터마다 Router({ caseSensitive: true })로 만들고(test/access.test.ts가 검사), 앱 자체의 라우터도 같은 설정을 쓴다.
 app.set("case sensitive routing", true);
+app.use(requestId);
 app.use(
   cors({
     origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
@@ -31,6 +33,11 @@ if (process.env.TRUST_PROXY) {
 }
 app.use(securityHeaders);
 app.use(express.json());
+// 본문이 없는 요청(GET·DELETE 등)도 라우트가 req.body를 빈 객체로 읽게 한다(Express 5는 undefined로 둔다).
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 // NUL 문자(\u0000)는 PostgreSQL 글자 칸에 저장할 수 없어(오류 → 500) 주소·본문 어디에 있든 요청 오류로 막는다.
 // SQLite는 그대로 저장하므로 두 DB의 동작을 같게 하려고 DB에 닿기 전에 거른다.
 const hasNul = (v: unknown): boolean =>
@@ -43,7 +50,24 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+// 서버가 뜨고 DB에 닿는지. 성공 응답(200, { status: "ok" })은 Windows 런처·설치 확인·e2e가 기다리므로 모양을 바꾸지 않는다.
+// 실패하면 503만 알리고 원문 오류는 로그에만 남긴다.
+const HEALTH_DB_TIMEOUT_MS = 3000;
+app.get("/health", async (_req, res) => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      pool.query("SELECT 1"),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("DB 응답 시간 초과")), HEALTH_DB_TIMEOUT_MS); }),
+    ]);
+    res.json({ status: "ok" });
+  } catch (err) {
+    log.error("[health] DB 확인 실패", errField(err));
+    res.status(503).json({ status: "unavailable" });
+  } finally {
+    clearTimeout(timer);
+  }
+});
 
 // /auth/login은 공개, /auth/me는 자체적으로 requireAuth를 적용한다.
 app.use("/api/v1/auth", authRouter);
@@ -57,7 +81,7 @@ app.use("/api/v1", invalidateOnWrite); // 개요 점검 요약 캐시(services/c
 
 for (const { prefix, router } of API_ROUTERS) app.use(`/api/v1${prefix}`, router);
 
-// 단일 프로세스로 API+프론트를 같은 포트에서 서빙할 때(포터블 데모, run-dev.sh)만 쓴다 — 평소 개발(Vite dev server 별도 실행)에는
+// 단일 프로세스로 API+프론트를 같은 포트에서 서빙할 때(Windows 설치판, run-dev.sh)만 쓴다 — 평소 개발(Vite dev server 별도 실행)에는
 // WEB_DIST_DIR을 설정하지 않으므로 이 블록은 아무 영향이 없다. 웹은 상대 경로로 API를 호출하므로 어떤 호스트명으로 접속해도 된다.
 if (process.env.WEB_DIST_DIR) {
   const webDistDir = path.resolve(process.env.WEB_DIST_DIR);
@@ -93,13 +117,13 @@ const UPLOAD_ERRORS: Record<string, [number, string]> = {
   LIMIT_UNEXPECTED_FILE: [422, "올바르지 않은 파일 항목입니다."],
 };
 
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   const upload = typeof err?.code === "string" ? UPLOAD_ERRORS[err.code] : undefined;
   if (upload) {
     err = Object.assign(new Error(upload[1]), { status: upload[0] });
   }
   const status = err.status ?? 500;
-  if (status >= 500) console.error(err);
+  if (status >= 500) log.error("요청 처리 중 오류", { method: req.method, path: req.path, status, ...errField(err) });
   res.status(status).json({
     title: err.title ?? STATUS_TITLES[status] ?? "Internal Server Error",
     status,
@@ -111,39 +135,39 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 
 export { app };
 
-// 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, ts-node-dev)만 포트를 연다.
+// 테스트에서는 app만 import해서 supertest로 호출하므로, 직접 실행할 때(node dist/app.js, tsx watch)만 포트를 연다.
 if (require.main === module) {
   // 처리하지 못한 Promise 거부는 기록하고 계속 동작한다(요청 하나의 실수로 서버 전체가 내려가지 않게).
   // 잡히지 않은 예외는 프로세스 상태를 믿을 수 없으므로 기록하고 끝낸다 — 서비스 관리자가 다시 띄운다(docs/manual/operations.md).
-  process.on("unhandledRejection", (reason) => console.error(`[${new Date().toISOString()}] 처리되지 않은 Promise 거부:`, reason));
+  process.on("unhandledRejection", (reason) => log.error("처리되지 않은 Promise 거부", errField(reason)));
   process.on("uncaughtException", (err) => {
-    console.error(`[${new Date().toISOString()}] 잡히지 않은 예외로 서버를 끝냅니다:`, err);
+    log.error("잡히지 않은 예외로 서버를 끝냅니다", errField(err));
     process.exit(1);
   });
 
   const port = Number(process.env.PORT) || 3001;
   // HOST를 지정하면 그 주소에서만 받는다(예: 127.0.0.1 — 이 컴퓨터에서만). 지정하지 않으면 모든 네트워크 인터페이스.
   const host = process.env.HOST;
-  const onReady = () => console.log(`AutoDocsGen API listening on ${host ?? ""}:${port}`);
+  const onReady = () => log.info(`AutoDocsGen API listening on ${host ?? ""}:${port}`, { host: host ?? null, port });
   // PostgreSQL은 마이그레이션이 모두 적용됐는지 확인하고, 아니면 띄우지 않는다(적용은 npm run migrate, SQLite는 열 때 스스로 맞춘다).
   const ready = process.env.DB_DRIVER === "sqlite" ? Promise.resolve(null) : checkMigrations(pool);
   ready
     .then((problem) => {
       if (problem) {
-        console.error(`서버를 시작하지 않습니다: ${problem}`);
+        log.error(`서버를 시작하지 않습니다: ${problem}`);
         process.exit(1);
       }
       if (host) app.listen(port, host, onReady);
       else app.listen(port, onReady);
     })
     .catch((err) => {
-      console.error("마이그레이션 상태를 확인하지 못해 서버를 시작하지 않습니다(DB 연결·schema_migrations 권한·db/migrations 폴더를 확인하세요):", err instanceof Error ? err.message : err);
+      log.error("마이그레이션 상태를 확인하지 못해 서버를 시작하지 않습니다(DB 연결·schema_migrations 권한·db/migrations 폴더를 확인하세요)", errField(err));
       process.exit(1);
     });
   // 종료 신호(SIGTERM·SIGINT)를 받으면 렌더링용 Chrome을 닫고 끝낸다. puppeteer가 Chrome을 띄울 때 자기 SIGTERM 처리기를 달아
   // Node의 기본 종료가 막히므로 직접 처리한다(Windows 설치판 런처·서비스 중지). 5초 안에 못 닫으면 그냥 끝낸다.
   const shutdown = (signal: string) => {
-    console.log(`AutoDocsGen API: ${signal} — 종료합니다.`);
+    log.info(`AutoDocsGen API: ${signal} — 종료합니다.`);
     setTimeout(() => process.exit(0), 5000).unref();
     void closeDiagramRenderer().finally(() => process.exit(0));
   };

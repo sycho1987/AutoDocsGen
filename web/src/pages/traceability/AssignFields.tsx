@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import type { Device } from "../../api/types";
 import { useUnits } from "./useUnits";
-import { deviceCode, FUNCTION_CODES } from "../../lib/identifiers";
+import { useFunctionCodes } from "../../lib/identifiers";
 
 // 요구사항·설계·시험 입력의 공통 부품: 기능구분, 담당 CSCI, 담당 CSC/CSU(둘 다 선택 — 지정하지 않으면 체계 수준)와
 // 다음 식별자 추천(식별자 규칙대로 서버가 번호를 붙인다. 직접 입력도 가능).
@@ -26,11 +26,12 @@ export function AssignFields({
   categoryOptional?: boolean;
 }) {
   const units = useUnits(projectId, value.deviceId);
+  const functionCodes = useFunctionCodes(projectId);
   return (
     <>
       <select className="select" aria-label={`${name} 기능구분`} value={value.category} onChange={(e) => onChange({ ...value, category: e.target.value })}>
         {categoryOptional && <option value="">기능구분 없음(SFR)</option>}
-        {FUNCTION_CODES.map((f) => (
+        {functionCodes.map((f) => (
           <option key={f.code} value={f.code}>
             {f.code} {f.label}
           </option>
@@ -40,7 +41,7 @@ export function AssignFields({
         <option value="">담당 CSCI 없음(체계)</option>
         {devices.map((d) => (
           <option key={d.id} value={d.id}>
-            {deviceCode(d)} · {d.name}
+            {d.code} · {d.name}
           </option>
         ))}
       </select>

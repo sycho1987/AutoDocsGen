@@ -92,3 +92,27 @@ describe.skipIf(!CHROME_PATH)("작성 중인 문서의 미리보기·내보내�
     await get(`/documents/00000000-0000-0000-0000-000000000000/preview`).expect(404);
   });
 });
+
+describe.skipIf(!CHROME_PATH)("문서 모두 내려받기(zip)", () => {
+  let api: Api;
+  let projectId: string;
+  beforeAll(async () => {
+    api = await loginClient();
+    const made = await createProjectWithDoc(api, "SDP", { name: "모두내려받기체계" });
+    projectId = made.project.id;
+    await api.put(`/projects/${projectId}/documents`, [{ documentTypeCode: "SDP", status: "PLANNED" }, { documentTypeCode: "SRS", status: "PLANNED" }]).expect(200);
+  });
+  const get = (q: string) => bin(request(testServer).get(`/api/v1/projects/${projectId}/documents-export${q}`).set("Authorization", `Bearer ${api.token}`));
+
+  it("작성 대상 문서마다 한 파일씩 한글·Word zip 하나로 받는다", async () => {
+    for (const ext of ["hwpx", "docx"]) {
+      const res = await get(`?format=${ext}`).expect(200);
+      expect(res.headers["content-type"]).toBe("application/zip");
+      expect(res.headers["content-disposition"]).toContain("attachment");
+      const names = Object.keys((await JSZip.loadAsync(res.body as Buffer)).files);
+      expect(names).toHaveLength(2);
+      expect(names.every((n) => n.endsWith(`.${ext}`))).toBe(true);
+    }
+    await get("?format=pdf").expect(422);
+  });
+});

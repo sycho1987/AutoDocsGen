@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { pool } from "./db";
+import { log } from "./logger";
 
 // 운영(NODE_ENV=production)에서는 반드시 JWT_SECRET을 지정해야 한다. 기본값으로 발급한 토큰은 누구나 위조할 수 있기 때문이다.
 export const MIN_PRODUCTION_SECRET_LENGTH = 32;
@@ -18,7 +19,7 @@ export function resolveJwtSecret(env: { JWT_SECRET?: string; NODE_ENV?: string }
   if (production) {
     throw new Error("JWT_SECRET 환경변수가 필요합니다(운영 환경에서는 기본값을 쓸 수 없습니다).");
   }
-  console.warn("[auth] JWT_SECRET이 없어 개발용 기본 시크릿을 사용합니다. 운영 환경에서는 반드시 지정하세요.");
+  log.warn("[auth] JWT_SECRET이 없어 개발용 기본 시크릿을 사용합니다. 운영 환경에서는 반드시 지정하세요.");
   return "dev-only-secret-change-me";
 }
 
@@ -64,7 +65,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
   try {
     const row = (await pool.query(`SELECT id, role, active, token_version AS tv FROM users WHERE id = $1`, [payload.id])).rows[0];
-    if (!row || !Boolean(row.active)) {
+    if (!row || !row.active) {
       return res.status(401).json({ title: "Unauthorized", status: 401, detail: "비활성화되었거나 존재하지 않는 계정입니다." });
     }
     if ((payload.tv ?? 0) !== Number(row.tv ?? 0)) {
