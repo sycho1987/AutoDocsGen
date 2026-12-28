@@ -205,14 +205,14 @@ const SOFTWARE_UNIT_LEVELS = ["CSC", "CSU"] as const;
 
 const SoftwareUnitCreate = z.object({
   level: z.enum(SOFTWARE_UNIT_LEVELS),
-  name: z.string().min(1),
+  name: z.string().min(1).max(200),
   // 비우면(공백뿐이어도) 규칙대로 자동 부여. 직접 적으면 식별자 규칙(idSchema)을 따른다 — 요구사항을 할당할 때 이 값이 설계 항목의 식별자가 된다.
   designIdentifier: z.union([z.string().regex(/^\s*$/), idSchema]).optional(), // 공백뿐이면 비움(자동 부여·해제)
   parentUnitId: z.string().uuid().optional(),
 });
 
 const SoftwareUnitUpdate = z.object({
-  name: z.string().min(1).optional(),
+  name: z.string().min(1).max(200).optional(),
   designIdentifier: z.union([z.string().regex(/^\s*$/), idSchema]).optional(), // 공백뿐이면 비움(자동 부여·해제)
   orderIndex: z.number().int().optional(),
 });

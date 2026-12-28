@@ -335,7 +335,7 @@ describe("추가 점검(2026-11-15)", () => {
     await admin.post(`${base}/devices`, { id: ok, name: "x" }).expect(201);
     await admin.patch(`${base}/devices/${encodeURIComponent(ok)}`, { id: "../x" }).expect(422);
     await admin.post(`${base}/documents/${A.doc.id}/sections`, { chapterNo: "%", title: "x" }).expect(422);
-    await admin.post(`${base}/documents/${A.doc.id}/sections`, { chapterNo: "97.1", title: "x" }).expect(201);
+    await admin.post(`${base}/documents/${A.doc.id}/sections`, { chapterNo: "부록D", title: "x" }).expect(201);
   });
 
   it("작성자·검토자·승인자 명단의 추가·수정·삭제는 감사 기록에 남고, 다른 프로젝트의 명단은 고칠 수 없다", async () => {

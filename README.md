@@ -20,7 +20,7 @@
 - 제개정·검토: 버전 확정, 문서별 작성자·검토자·승인자 명단, 작성 규칙 점검(알려 주기만 하고 확정을 막지 않음).
 - 계정 관리: 관리자 전용 사용자 관리(추가·역할·비활성화·비밀번호 초기화), 본인 비밀번호 변경.
 - 내보내기: 양식을 따르는 PDF, HTML 미리보기, Word(DOCX), 한글(HWPX), 검토회의 발표자료(PPTX), 프로젝트 이전 파일(zip).
-- 화면: 정부 디자인 시스템(KRDS)을 따르고, 모든 화면에 도움 패널(화면별 도움말·따라하기)과 선명한 화면(고대비) 모드가 있습니다.
+- 화면: 정부 디자인 시스템(KRDS)을 따르고, 모든 화면에 도움 패널(화면별 도움말·따라하기)이 있습니다.
 - 보안: 역할별 권한과 프로젝트 참여자 접근 통제, 로그인 잠금, 감사 로그, 업로드 파일 검증과 인증된 제공.
   점검 결과는 [docs/security/security-review.md](docs/security/security-review.md).
 
@@ -28,7 +28,7 @@
 
 ## 기술 스택
 
-Express 5 + TypeScript 6(서버) · React 19 + Vite(웹) · PostgreSQL(SQLite는 Windows 설치판용) · Mermaid 12.2.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
+Express 5 + TypeScript 7 · React 19 + Vite(웹) · PostgreSQL(SQLite는 Windows 설치판용) · Mermaid 13.0.0 · puppeteer-core(설치된 Chrome/Edge로 PDF·도식 렌더링) · pdf-lib · pptxgenjs · Vitest / Playwright
 
 ## 빠른 시작
 

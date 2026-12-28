@@ -160,8 +160,10 @@
 ## 4. 구현
 
 ### 4.1 서버 렌더링
-- 서버가 `mermaid`(12.2.0, 웹과 같은 정확한 버전으로 고정, 시험이 일치를 확인)를 headless Chrome에 주입해 SVG로 그린다(`services/diagramRender.ts`).
+- 서버가 `mermaid`(13.0.0, 웹과 같은 정확한 버전으로 고정, 시험이 일치를 확인)를 headless Chrome에 주입해 SVG로 그린다(`services/diagramRender.ts`).
   인쇄·미리보기 HTML에는 `<script>`가 없다.
+- 설정은 `MERMAID_CONFIG` 하나다(편집기 미리보기는 `web/src/lib/mermaidConfig.ts`, 시험이 일치를 확인).
+  글자는 SVG 글자, 색은 색 값으로 적어(`output.cssVariables: false`) 한글·PowerPoint에서도 읽을 수 있게 하고, 간트 폭·줄바꿈 폭·상자 여백은 본문 폭에 맞춘다.
 - 도식 리비전을 저장할 때 서버가 검증·렌더링해 `svg`·`renderer`를 payload에 함께 저장한다(`prepareRevisionPayload`).
   화면·미리보기·PDF가 같은 SVG를 쓰므로 렌더러가 바뀌어도 확정 버전의 모양이 그대로다.
   문법 오류는 저장할 때 422다.
@@ -217,7 +219,7 @@
 | 블록 하나 | `GET /blocks/{blockId}/diagram-image?format=svg|png`, 편집기의 SVG·PNG 내려받기. 파일 이름 `문서_장절_캡션` |
 | 프로젝트 일괄 | 프로젝트 홈 "도식" 탭: `GET /projects/{id}/diagrams`(문서·장절·캡션·상태 AUTO/AI_UNREVIEWED/SAMPLE/EDITED) → `…/diagrams/export`(zip: 문서별 폴더 + 목록.txt, 양식 예시는 고를 때만, 최대 300개) |
 | PNG | 저장된 SVG를 본문 폭 155mm 이내, 300dpi로 그리고 pHYs로 해상도를 기록(한글·Word에 실제 크기로 들어감) |
-| SVG | 화면용 SVG의 HTML 글자(foreignObject)는 다른 프로그램에서 보이지 않아, 내보낼 때 `htmlLabels: false`로 다시 그려 SVG 글자로 만든다. 연결선 위 글자의 바탕색 등이 화면과 조금 다를 수 있다 |
+| SVG | 저장된 SVG 그대로(화면·PDF와 같다). 글자가 HTML(foreignObject)인 Mermaid 12까지의 그림만 다른 프로그램에서 보이도록 코드에서 다시 그린다 |
 | 기준 | 최신 저장본(버전 확정과 무관). 내려받은 그림은 원본과 연결되지 않는다 |
 | 시험 | `test/diagramExport.test.ts`, e2e "도식 내보내기" |
 

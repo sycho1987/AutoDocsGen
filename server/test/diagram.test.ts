@@ -7,7 +7,7 @@ import { HttpError } from "../src/http";
 import { renderDocumentVersionHtml } from "../src/render";
 import { CHROME_PATH } from "../src/services/chrome";
 import { DIAGRAM_TYPES, stubMermaidFor } from "../src/services/diagram";
-import { closeDiagramRenderer, MERMAID_VERSION, renderMermaid } from "../src/services/diagramRender";
+import { closeDiagramRenderer, MERMAID_CONFIG, MERMAID_VERSION, renderMermaid } from "../src/services/diagramRender";
 import { renderVersionPdf } from "../src/services/pdfExport";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, pdfStr } from "./helpers";
 
@@ -103,8 +103,10 @@ needsChrome("리비전 저장과 svg", () => {
 
   it("라벨에 넣은 스크립트는 SVG에 남지 않는다(securityLevel strict)", async () => {
     const r = await renderMermaid("flowchart TD\n A[\"<script>alert(1)</script><img src=x onerror=alert(2)>\"] --> B[\"b\"]");
-    expect(r.svg).not.toMatch(/<script/i);
-    expect(r.svg).not.toMatch(/onerror\s*=/i);
+    // 넣은 태그는 글자(&lt;img …&gt;)로만 보인다: 실제 태그와 그 속성에는 없어야 한다.
+    const tags = (r.svg.match(/<[^>]+>/g) ?? []).join("\n");
+    expect(tags).not.toMatch(/<(script|img|foreignObject)\b/i);
+    expect(tags).not.toMatch(/\son\w+\s*=/i);
   });
 });
 
@@ -153,11 +155,9 @@ needsChrome("인쇄·미리보기 출력", () => {
       const page = await browser.newPage();
       await page.setContent(html);
       const overflow = await page.evaluate(() =>
-        [...document.querySelectorAll(".diagram .nodeLabel")].map((n) => {
-          const rg = document.createRange();
-          rg.selectNodeContents(n);
-          const text = rg.getBoundingClientRect().width;
-          const box = n.closest("foreignObject")!.getBoundingClientRect().width;
+        [...document.querySelectorAll(".diagram .node")].map((n) => {
+          const text = n.querySelector("text")!.getBoundingClientRect().width;
+          const box = n.querySelector("rect, path, polygon")!.getBoundingClientRect().width;
           return { label: n.textContent!.trim().slice(0, 12), text, box };
         })
       );
@@ -186,5 +186,10 @@ describe("버전 일치", () => {
     expect(MERMAID_VERSION).toBe(serverPin);
     const webInstalled = path.join(__dirname, "..", "..", "web", "node_modules", "mermaid", "package.json");
     if (fs.existsSync(webInstalled)) expect(JSON.parse(fs.readFileSync(webInstalled, "utf-8")).version).toBe(serverPin);
+  });
+
+  it("서버와 웹의 mermaid 설정이 같다(미리보기와 저장된 도식의 모양이 달라지지 않도록)", async () => {
+    const web = (await import(path.join(__dirname, "..", "..", "web", "src", "lib", "mermaidConfig.ts"))) as { MERMAID_CONFIG: object };
+    expect(web.MERMAID_CONFIG).toEqual(MERMAID_CONFIG);
   });
 });

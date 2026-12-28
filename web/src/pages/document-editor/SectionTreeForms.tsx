@@ -55,7 +55,10 @@ export function AddSectionForm({
 
   return (
     <div className="stack mt-2 p-2 sunken">
-      <input className="input" aria-label="장번호 (예: 9 또는 9.1)" placeholder="장번호 (예: 9 또는 9.1)" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
+      <span className="hint" id="add-section-hint">
+        있는 장 아래의 절(예: 3.5, 3.5.1)이나 새 부록(예: 부록B)을 추가할 수 있습니다. 새 장과 자동 생성 절(🔄) 아래의 절은 추가할 수 없습니다.
+      </span>
+      <input className="input" aria-label="장번호 (예: 3.5 또는 부록B)" aria-describedby="add-section-hint" placeholder="장번호 (예: 3.5 또는 부록B)" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
       <input className="input" aria-label="제목" placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="row">
         <button

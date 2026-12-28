@@ -8,8 +8,8 @@ import { log, errField } from "../logger";
 
 // 도식을 이미지 파일(SVG·PNG)로 내려받는다. 기준은 각 도식 블록의 최신 저장본이다(버전 확정과 무관).
 //  - PNG: 저장 때 서버가 렌더링해 둔 SVG(화면·PDF와 같은 그림)를 한글 본문 폭(155mm) 이내, 300dpi로 그리고 해상도를 파일에 기록한다.
-//  - SVG 파일: 코드에서 글자를 SVG 글자로 다시 그린다. 화면용 SVG는 글자를 HTML(foreignObject)로 넣는데,
-//    PowerPoint·한글 같은 프로그램은 그 글자를 표시하지 못하기 때문이다. 코드가 없거나 다시 그리지 못하면 저장된 SVG를 쓴다.
+//  - SVG 파일: 저장된 SVG 그대로. Mermaid 12까지 저장한 그림은 글자가 HTML(foreignObject)이라 PowerPoint·한글에서 보이지 않으므로
+//    코드에서 다시 그린다. 코드가 없거나 다시 그리지 못하면 저장된 SVG를 쓴다.
 //  - 프로젝트 일괄: 문서별 폴더 + "장절_캡션" 파일 이름으로 zip을 만들고, 목록(목록.txt)에 출처와 상태를 적는다.
 
 export const EXPORT_DPI = 300;
@@ -111,12 +111,13 @@ async function screenSvg(payload: Record<string, unknown>): Promise<string> {
   return (await renderMermaid(String(payload.mermaidSource ?? ""))).svg;
 }
 
-/** 내려받는 SVG 파일: 글자를 SVG 글자로 다시 그리고, 열었을 때 원래 크기로 보이도록 폭·높이를 viewBox 크기로 고정한다. */
+/** 내려받는 SVG 파일: 열었을 때 원래 크기로 보이도록 폭·높이를 viewBox 크기로 고정한다. 글자를 HTML(foreignObject)로 넣은 옛 그림은 SVG 글자로 다시 그린다. */
 export async function diagramSvg(payload: Record<string, unknown>): Promise<string> {
   const source = typeof payload.mermaidSource === "string" ? payload.mermaidSource.trim() : "";
-  if (source && CHROME_PATH) {
+  const stored = typeof payload.svg === "string" ? payload.svg : "";
+  if (source && CHROME_PATH && /<foreignObject/i.test(stored)) {
     try {
-      return standaloneSvg((await renderMermaid(source, { textLabels: true })).svg);
+      return standaloneSvg((await renderMermaid(source)).svg);
     } catch {
       // 다시 그리지 못하면(예: 렌더러 버전이 바뀌어 옛 코드가 깨짐) 저장된 그림을 쓴다.
     }

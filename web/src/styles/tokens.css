@@ -1,7 +1,7 @@
 /*
   KRDS(대한민국 정부 디자인시스템, https://www.krds.go.kr) 공식 디자인 토큰 연결.
   - krds-tokens.css : krds-uiux 저장소(resources/css/token/krds_tokens.css)를 고치지 않고 그대로 둔 공식 토큰(원시 색, 시맨틱 색, 글자 크기 PC/모바일, 간격, 크기, 모서리).
-  - krds-semantic.css : 공식 시맨틱 색 토큰에 앱 변수(--color-*)를 붙인 것(라이트 + 공식 고대비). web/scripts/build-krds-semantic.py로 생성.
+  - krds-semantic.css : 공식 시맨틱 색 토큰에 앱 변수(--color-*)를 붙인 것(라이트). web/scripts/build-krds-semantic.py로 생성.
   - 이 파일: 크기·간격·글자·모서리 변수를 공식 토큰으로 정의한다. 색·크기를 16진수·임의 숫자로 쓰지 않는다.
   글꼴은 KRDS 표준 서체 "Pretendard GOV"(web/public/fonts, @font-face는 krds.css). 외부 CDN은 쓰지 않는다(폐쇄망).
   KRDS 규격을 그대로 따른다(글자 크기·굵기 포함). 예전의 "읽기 쉽게 키운 글자"는 폐기했다.
@@ -148,6 +148,3 @@
   --font-btn-medium: var(--font-label-medium);
   --font-input-medium: var(--font-label-medium);
 }
-
-/* 고대비(공식 high-contrast: 어두운 면): 선택 화살표는 밝은 아이콘 */
-[data-krds-mode="high-contrast"] { --icon-arrow-dropdown: url("/krds-icons/ico_arrow_dropdown_inverse.svg"); }

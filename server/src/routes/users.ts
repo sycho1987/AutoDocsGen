@@ -30,7 +30,7 @@ usersRouter.get("/", asyncHandler(async (_req, res) => {
 
 const UserCreate = z.object({
   ...profileFields,
-  name: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(200),
   email: z.string().trim().email(),
   role: z.enum(USER_ROLES),
   password: passwordSchema,
@@ -60,7 +60,7 @@ usersRouter.post("/", asyncHandler(async (req, res) => {
 
 const UserUpdate = z.object({
   ...profileFields,
-  name: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).max(200).optional(),
   email: z.string().trim().email().optional(),
   role: z.enum(USER_ROLES).optional(),
   active: z.boolean().optional(),

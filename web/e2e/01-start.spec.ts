@@ -36,15 +36,6 @@ test("로그인 화면(KRDS): 빈 입력은 필드별로 안내하고, 비밀번
   await page.getByRole("button", { name: "입력한 비밀번호 가리기" }).click();
   await expect(password).toHaveAttribute("type", "password");
 
-  // 선명한 화면 모드(KRDS 고대비): 켜면 html에 표시되고 새로고침해도 유지된다
-  const toggle = page.getByRole("button", { name: "선명한 화면" });
-  await toggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-krds-mode", "high-contrast");
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-krds-mode", "high-contrast");
-  await page.getByRole("button", { name: "선명한 화면" }).click();
-  await expect(page.locator("html")).not.toHaveAttribute("data-krds-mode", /.+/);
   await page.getByLabel("이메일").fill("");
   await page.getByLabel("비밀번호").fill("secret-value");
 

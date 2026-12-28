@@ -13,6 +13,7 @@ import { lineageOf } from "./export";
 import { isControlLevel, isProgramType } from "../programType";
 import { asManualVersion } from "../manualVersions";
 import { titleMustMatch } from "../templateUpgrade";
+import { restoreStandardSections } from "../sectionStructure";
 import { IGNORE_DIFF, LIMITS, PROJECT_COLS, PROJECT_FIXED_COLS, RefType, Row, Spec, SPECS } from "./spec";
 import type { EntityCount, ImportOptions, ImportReport, ParsedPackage } from "./types";
 import { isEmptySpec, normalizeSpec } from "../testSpec";
@@ -119,6 +120,7 @@ class Importer {
     await backfillParents(this.db, this.projectId); // 예전 형식의 파일은 상위 요구사항이 열에만 있다
     await this.fixRenamedDesignIdentifiers();
     await this.importSnapshots();
+    await restoreStandardSections(this.db, this.projectId); // 표준 목차의 번호·제목은 서식대로(다른 설치에서 바꿔 온 것, 확정본에 든 절은 둔다)
     await this.importMembers();
     await this.importAudit();
     this.checkAssets();

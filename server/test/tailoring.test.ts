@@ -198,8 +198,8 @@ describe("절 단위 규칙 (필수 / 조건부 / 생략 가능 / 해당없음)"
 
   it("직접 추가한 절은 규칙 없이 자유롭게 삭제할 수 있다", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const own = (await api.post(`/projects/${project.id}/documents/${doc.id}/sections`, { chapterNo: "9", title: "추가" }).expect(201)).body;
-    expect(sectionOf(await detailOf(project.id, doc.id), "9").requirementLevel).toBeNull();
+    const own = (await api.post(`/projects/${project.id}/documents/${doc.id}/sections`, { chapterNo: "2.11", title: "추가" }).expect(201)).body;
+    expect(sectionOf(await detailOf(project.id, doc.id), "2.11").requirementLevel).toBeNull();
     await api.delete(sectionUrl(project.id, doc.id, own.id)).expect(204);
   });
 });

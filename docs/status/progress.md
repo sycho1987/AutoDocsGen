@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-22, 버전 0.16.
+> 기준일 2026-12-28, 버전 0.16.
 > 지금 무엇이 되고 무엇이 남았는지만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -14,7 +14,7 @@
 | 프로젝트·공통 1장 개요·복제 | ✅ | 프로젝트 정보가 모든 문서의 표지·1장에 들어감 |
 | 적용 규정(매뉴얼 2024-6호·2022-6호) | ✅ | 만들 때 고르고 바꾸지 않음. 2022는 STP·STD·STR 3종과 2022 서식(장 번호), 자동 생성도 2022 절에. `rules/manual-versions.md` |
 | 기술문서 22종(별첨1-2) | ✅ | 개별 서식 11종 + 표준 목차로 만든 11종. 새 11종은 목차만 있고 기본 선택이 아님. `rules/standard-toc-review.md` |
-| 문서·절 단위 테일러링 | ✅ | 필수 규격화 대상은 병합만, 기본 작성 대상 제외 시 사유, 결과는 SDP 3.2 표. 절 규칙 173건(필수·조건부·선택·해당없음), 삭제·복원과 사유 기록. `rules/tailoring-rules.md` |
+| 문서·절 단위 테일러링 | ✅ | 필수 규격화 대상은 병합만, 기본 작성 대상 제외 시 사유, 결과는 SDP 3.2 표. 절 규칙 173건(필수·조건부·선택·해당없음), 삭제·복원과 사유 기록. 표준 목차의 번호·제목 고정, 절 추가는 있는 장 아래와 새 부록만. `rules/tailoring-rules.md` |
 | 절 분류·내용 제한 | ✅ | 22종 881절 분류, 구분용 삽입 금지·표준 문안·고정 형식을 서버(409)와 편집기가 강제. 근거는 추정이라 협의 필요. `rules/section-classification.md` |
 | 작성 진도(%) | ✅ | 절 단위(작성됨 1·작성 중 0.5·미작성 0), 프로젝트는 작성 대상 문서 평균. `services/progress.ts` |
 | 프로젝트 일정 | ✅ | 작업·마일스톤 회의 → SDP 6장 간트·일정 표 |
@@ -58,7 +58,7 @@
 | 기능 | 상태 | 비고 |
 |---|---|---|
 | KRDS 공식 규격 | ✅ | 공식 토큰 원본, `npm run check:krds`. `design/krds-compliance.md` |
-| 서체·고대비·접근성 | ✅ | Pretendard GOV 로컬, 선명한 화면, 레이블·aria·포커스 |
+| 서체·접근성 | ✅ | Pretendard GOV 로컬, 레이블·aria·포커스 |
 | 도움 패널 | ✅ | 화면별 도움말·따라하기, 편집기는 선택한 절의 작성 가이드 |
 
 ### 1.6 문서 · 데모 · 기반
@@ -75,7 +75,7 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 624 · SQLite 618(DB 전용 시험 포함) | `cd server && npm test` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 633 · SQLite 627(DB 전용 시험 포함) | `cd server && npm test` |
 | 웹 단위(Vitest) | 12 | `cd web && npm test` |
 | e2e(Playwright) | 40 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
@@ -122,7 +122,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
 ### 3.4 코드 · 저장소 정리
 - 서버 `services/slides.ts`·`diagramSpec.ts`·`projectPackage/import.ts`는 한 가지 일을 하는 파일이고, `requirementExcel.ts`는 시트·열 규칙을 한곳에 두려는 것이라 나누지 않는다.
 - PDF 글꼴 내장은 Linux 서버 운영이 정해지면 한다(지금은 운영 PC에 글꼴이 있고 CI는 `fonts-noto-cjk`).
-- 운영 의존성의 남은 취약점: `exceljs → archiver → glob`(보통)은 exceljs의 새 판이 필요하다(`security-review.md` 3장). `overrides`(image-size·unzipper·uuid)는 상위 패키지가 고친 판을 쓰면 뺀다.
+- 운영 의존성: `npm audit`는 0건이다. `overrides`(image-size·unzipper·uuid)는 상위 패키지(pptxgenjs·exceljs)가 고친 판을 쓰면 뺀다(`security-review.md` 3장).
 
 
 ### 3.5 중장기: 여러 사람이 함께 쓰기 (정식 배포 때)
@@ -142,7 +142,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
   렌더러 도입 전 리비전은 내보낼 때마다 현재 렌더러로 다시 그려진다.
 - 한글(HWPX): 쪽 나눔·목차 쪽번호는 한글이 정한다.
   DOCX는 기관 서식 조각을 쓰지 않는다(`export-office.md` 4장).
-- 내려받은 SVG 파일은 다른 프로그램에서도 글자가 보이도록 글자를 SVG 글자로 다시 그려, 연결선 위 글자의 바탕색 등이 화면과 조금 다를 수 있다(PNG는 화면과 같다).
+- Mermaid 12까지 저장한 도식을 SVG로 내려받으면 글자가 다른 프로그램에서도 보이도록 다시 그려, 화면과 모양이 조금 다를 수 있다(PNG는 화면과 같다). 다시 저장하면 같아진다.
   내려받은 그림은 원본과 연결되지 않아 구성이 바뀌면 다시 받아야 한다.
 - 발표자료의 도식은 이미지(편집 불가), 요약은 규칙 기반 초안이다.
   기본 SDD는 양식 샘플 문장이 많아 슬라이드가 많이 나온다.

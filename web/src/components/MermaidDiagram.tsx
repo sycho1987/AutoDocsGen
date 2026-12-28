@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from "react";
+import { MERMAID_CONFIG } from "../lib/mermaidConfig";
 
 // Mermaid는 크므로(첫 화면 묶음의 절반 이상) 도식을 처음 그릴 때 불러온다.
 let loading: Promise<typeof import("mermaid").default> | null = null;
 function loadMermaid() {
   loading ??= import("mermaid").then(({ default: mermaid }) => {
-    mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict" });
+    mermaid.initialize(MERMAID_CONFIG);
     return mermaid;
   });
   return loading;

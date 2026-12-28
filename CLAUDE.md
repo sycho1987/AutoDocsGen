@@ -82,6 +82,8 @@
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
 - 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
+- 목차 구조(`services/sectionStructure.ts`): 표준 목차의 장절번호·제목은 고정(해당 없으면 "해당없음"), 지울 수 있는 것은 서식이 조건부·선택으로 적은 절뿐이다. 사람은 있는 장 아래의 절과 새 부록만 추가하고, 자료에서 만드는 절의 자리(`autoParentChapters`) 아래는 막는다.
+  자동 생성 절의 새 자리를 만들면 `autoParentChapters`에도 넣는다. 바뀐 번호·제목은 `npm run seed`·가져오기가 서식대로 되돌린다(`restoreStandardSections`).
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
 - 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
@@ -236,7 +238,8 @@
   구현 `services/diagramExport.ts`, 라우트 `routes/diagramExport.ts`, 모두 읽기 권한(READ).
   기준은 최신 저장본(버전 확정과 무관).
 - PNG는 저장된 SVG(화면·PDF와 같음)를 `svgToPrintPng`로 본문 폭 155mm·300dpi로 그리고 pHYs로 해상도를 기록한다.
-  SVG 파일은 `renderMermaid(source, { textLabels: true })`로 글자를 SVG 글자로 다시 그린다(화면용 SVG의 foreignObject 글자는 PowerPoint·한글 등에서 안 보인다).
+  SVG 파일은 저장된 SVG 그대로다(글자가 foreignObject인 옛 그림만 다시 그린다 — PowerPoint·한글 등에서 안 보인다).
+  Mermaid 설정은 서버 `MERMAID_CONFIG`(`diagramRender.ts`)와 웹 `lib/mermaidConfig.ts`를 같게 둔다(시험이 확인).
 - 렌더링 페이지는 `diagramRender.ts`의 `withPage`로만 연다: 서버 전체 동시 실행 한도(`DIAGRAM_RENDER_CONCURRENCY`, 기본 3)와 data: 외 네트워크 요청 차단(도식의 http 이미지 주소로 서버가 접속하지 않게).
   일괄 zip은 사용자마다 한 번에 하나, 연결이 끊기면 중단, PNG 세로 10,000px 상한.
 
@@ -287,7 +290,7 @@
 - 전 화면이 KRDS(github.com/KRDS-uiux/krds-uiux)를 공식 소스 그대로 따른다.
   현황·확장·미대조 항목은 `docs/design/krds-compliance.md`.
 - 공식 토큰은 `web/src/styles/krds-tokens.css`(원본, 고치지 않는다).
-  앱 색 변수 `--color-*`는 `krds-semantic.css`(자동 생성: `python3 -I web/scripts/build-krds-semantic.py`, 라이트+공식 고대비), 크기·간격·글자는 `tokens.css`(`--space-*`, `--fs-*`, `--font-*`, `--control-*`), 컴포넌트 규격은 `base.css`·`krds.css`.
+  앱 색 변수 `--color-*`는 `krds-semantic.css`(자동 생성: `python3 -I web/scripts/build-krds-semantic.py`, 라이트), 크기·간격·글자는 `tokens.css`(`--space-*`, `--fs-*`, `--font-*`, `--control-*`), 컴포넌트 규격은 `base.css`·`krds.css`.
   16진수·rgb·글자 크기 숫자·원시 팔레트를 CSS/TSX에 직접 쓰지 않는다 — `cd web && npm run check:krds`가 검사한다.
 - 글자 크기·굵기는 KRDS 규격 그대로.
   서체는 KRDS 표준 서체 Pretendard GOV(`web/public/fonts`, KRDS 이용약관)를 로컬로 쓴다.
@@ -295,8 +298,8 @@
   공식 아이콘은 `web/public/krds-icons`.
 - 버튼 위계: `btn-primary`/`btn-secondary`/`btn-tertiary`/`btn-text`(텍스트형)/`btn-ghost`(링크형)/`btn-danger`(공식에 없는 확장).
   머리는 공식 헤더 구성(로고·`btn-navi` 동작 버튼 / 주 메뉴, 로그인 사용자는 나의 메뉴 드롭다운 `AccountMenu`), 드롭다운은 `lib/useDropdown.ts` + `krds-drop-wrap`.
-  고대비("선명한 화면", `lib/contrast.ts`)는 공식 high-contrast 토큰(어두운 면)으로 전환된다.
-- 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px), 선명한 화면 모드.
+  고대비("선명한 화면") 모드는 두지 않는다(데스크탑에서만 쓰는 도구, 사용자 결정).
+- 접근성 규칙: 입력에는 레이블(placeholder로 대신하지 않음)·`aria-invalid`·`aria-describedby`, 오류 알림은 `role=alert`/안내는 `role=status`, 표 머리글은 `scope="col"`, 모달은 `components/Modal.tsx`(role=dialog, 포커스 이동·복귀, Esc, 오른쪽 위 X 닫기), 화면마다 고유한 제목과 본문 포커스 이동(`AppShell`), 건너뛰기 링크, 공식 포커스(흰 2px + 기본색 4px).
 
 ## 보안 규칙 (시큐어 코딩)
 - 점검 결과와 남은 위험은 `docs/security/security-review.md`.

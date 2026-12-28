@@ -82,13 +82,6 @@
 /* 사용자가 모션 축소를 원하면 전환 효과를 끈다 */
 @media (prefers-reduced-motion: reduce) { :root { --krds-transition-base: 0s; } }
 
-/* ---------- 선명한 화면 모드(KRDS 고대비) ----------
-   html[data-krds-mode="high-contrast"]: 공식 high-contrast 토큰(krds-semantic.css)으로 색이 바뀐다(어두운 면 + 밝은 글자).
-   헤더의 "선명한 화면" 버튼(btn-navi)으로 켜고 끈다(브라우저에 저장). 토큰으로 안 바뀌는 것만 여기서 보정한다. */
-[data-krds-mode="high-contrast"] .block-view a, [data-krds-mode="high-contrast"] .btn-ghost { text-decoration: underline; }
-[data-krds-mode="high-contrast"] .badge { border: 0.1rem solid currentColor; }
-[data-krds-mode="high-contrast"] .mermaid-diagram, [data-krds-mode="high-contrast"] .diagram-view, [data-krds-mode="high-contrast"] .image-frame { background: var(--krds-color-light-gray-0); } /* 서버가 그린 도식 SVG는 흰 바탕을 전제로 한다 */
-[data-krds-mode="high-contrast"] .krds-login-brand img, [data-krds-mode="high-contrast"] .app-header img { background: var(--krds-color-light-gray-0); border-radius: var(--krds-radius-small1); }
 /* ---------- KRDS 도움 패널(help panel) · 탭(_tab.scss: 높이 size-height-7, 글자 heading-xsmall, 선택은 text-secondary + 아래선 action-active) ---------- */
 .krds-help-open {
   position: fixed; right: 0; bottom: 8rem; z-index: 90; display: inline-flex; align-items: center; gap: var(--krds-gap-3);

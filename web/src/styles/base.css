@@ -82,10 +82,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-navi:hover { background: var(--color-action-hover); }
 .btn-navi:active, .btn-navi:focus { background: var(--color-action-pressed); }
 .btn-navi.my::before { -webkit-mask-image: url("/krds-icons/ico_my.svg"); mask-image: url("/krds-icons/ico_my.svg"); }
-.btn-navi.view-mode::before { -webkit-mask-image: url("/krds-icons/ico_view_mode.svg"); mask-image: url("/krds-icons/ico_view_mode.svg"); }
-/* 선명한 화면이 켜져 있음(공식 선택 면 action-secondary-selected + 선택 글자 text-secondary) */
-.btn-navi[aria-pressed="true"] { background: var(--color-action-selected); color: var(--color-text-secondary); }
-.btn-navi[aria-pressed="true"]::before { background-color: var(--color-text-secondary); }
 .btn-navi-label { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 비밀번호를 바꿔야 할 때의 표시(배지 dot: 공식 badge dot 크기 0.6rem, element-danger) */
 .navi-dot { position: absolute; top: var(--krds-padding-2); right: var(--krds-padding-4); width: 0.6rem; height: 0.6rem; border-radius: var(--radius-max); background: var(--color-element-danger); }

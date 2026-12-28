@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { NOTE } from "../schemas";
 import { pool } from "../db";
 import { renderDocumentVersionHtml } from "../render";
 import { createDocumentVersion, DOCUMENT_VERSION_COLUMNS } from "../services/documentVersions";
@@ -11,8 +12,8 @@ import { asyncHandler, notFound, parseBody } from "../http";
 export const documentVersionsRouter = Router({ caseSensitive: true });
 // 작성자·검토자·승인자는 문서마다 관리하고(routes/signers.ts) 확정할 때 그 버전에 고정된다.
 const DocumentVersionCreate = z.object({
-  changeSummary: z.string().min(1),
-  relatedBasis: z.string().optional(),
+  changeSummary: NOTE.min(1),
+  relatedBasis: NOTE.optional(),
 });
 
 documentVersionsRouter.get("/documents/:documentId/versions", asyncHandler(async (req, res) => {

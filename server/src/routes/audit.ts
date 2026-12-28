@@ -35,8 +35,8 @@ auditRouter.get("/", asyncHandler(async (req, res) => {
     params.push(`%${q.q.trim().toLowerCase()}%`);
     where.push(`(LOWER(COALESCE(actor_name,'')) LIKE $${params.length} OR LOWER(COALESCE(target_id,'')) LIKE $${params.length} OR LOWER(action) LIKE $${params.length})`);
   }
-  const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
-  const offset = Math.max(Number(q.offset) || 0, 0);
+  const limit = Math.min(Math.max(Math.trunc(Number(q.limit)) || 50, 1), 200);
+  const offset = Math.min(Math.max(Math.trunc(Number(q.offset)) || 0, 0), Number.MAX_SAFE_INTEGER);
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const total = Number((await pool.query(`SELECT COUNT(*) AS n FROM audit_logs ${clause}`, params)).rows[0].n);
   const { rows } = await pool.query(`SELECT ${COLUMNS} FROM audit_logs ${clause} ORDER BY at DESC, id LIMIT ${limit} OFFSET ${offset}`, params);

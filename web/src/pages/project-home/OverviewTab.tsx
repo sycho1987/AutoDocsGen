@@ -48,7 +48,7 @@ export function OverviewTab({ projectId, documents, progress, deviceCount, requi
     };
   }, [projectId, refreshKey]);
   // 다음 검토회의: 일정에 날짜가 있는 회의 가운데 오늘 이후 가장 가까운 것(없으면 날짜가 없는 첫 미비 회의)
-  const today = new Date().toISOString().slice(0, 10);
+  const [today] = useState(() => new Date().toLocaleDateString("sv-SE")); // 이 컴퓨터 시각의 YYYY-MM-DD
   const next = milestones?.filter((m) => m.date && m.date >= today).sort((a, b) => a.date!.localeCompare(b.date!))[0] ?? milestones?.find((m) => m.status === "blocked") ?? null;
   const STATUS_LABEL = { ready: "준비됨", warnings: "확인", blocked: "미비" } as const;
 

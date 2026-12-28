@@ -12,7 +12,7 @@ setLogFormat("text");
 //   npm run backup -- --list              백업 목록
 //   npm run restore -- <백업 폴더>         무엇을 되살리는지 보여 주기만 한다
 //   npm run restore -- <백업 폴더> --yes   서버를 멈춘 뒤 실제로 되살린다(지금 DB 내용은 백업 시점으로 바뀐다)
-dotenv.config();
+dotenv.config({ quiet: true });
 
 async function main([cmd, ...args]: string[]) {
   if (cmd === "backup") {

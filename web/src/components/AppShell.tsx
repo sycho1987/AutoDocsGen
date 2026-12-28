@@ -5,7 +5,6 @@ import { ChangePasswordModal } from "./ChangePasswordModal";
 import { HelpPanel } from "../help/HelpPanel";
 import { APP_NAME, pageTitle } from "../lib/appName";
 import { AdminMenu } from "./AdminMenu";
-import { ContrastToggle } from "./ContrastToggle";
 import { AccountMenu } from "./AccountMenu";
 import { setFindTerm, useFindHighlight } from "../lib/findHighlight";
 
@@ -85,7 +84,6 @@ export function AppShell() {
               </ul>
             </nav>
             <div className="header-actions">
-              <ContrastToggle />
               <AccountMenu name={displayName} email={user.email} mustChangePassword={!!user.mustChangePassword} onEdit={() => setAccountOpen(true)} onLogout={logout} />
             </div>
           </div>

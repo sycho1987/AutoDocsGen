@@ -130,7 +130,7 @@ describe("작성 돕기 AI: API", () => {
     admin = await loginClient();
     other = (await admin.post("/projects", { name: uniq("다른 사업") }).expect(201)).body.id;
     await admin.post(`/projects/${other}/requirements`, { category: "SFR", title: "다른 사업의 비밀 요구사항", description: "레이더 비밀" }).expect(201);
-    P = (await admin.post("/projects", { name: uniq("작성 AI") }).expect(201)).body.id;
+    P = (await admin.post("/projects", { name: "작성 AI 시험 사업" }).expect(201)).body.id; // 시각이 든 이름(uniq)은 때에 따라 "77"이 들어가 아래의 "근거에 없는 숫자" 시험이 깨진다
     device = uniq("DEV");
     await admin.post(`/projects/${P}/devices`, { id: device, name: "표적처리서버" }).expect(201);
     sysReq = (await admin.post(`/projects/${P}/requirements`, { category: "SFR", title: "표적 표시", description: "표적 정보는 2초 이내에 표시하여야 한다." }).expect(201)).body.id;

@@ -71,7 +71,8 @@ describe("프로젝트 찾기", () => {
 
   it("이름을 바꾼 절은 바뀐 제목으로 찾고, 보기 역할 참여자는 찾을 수 있으며, 참여자가 아니면 404", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const s21 = (await getDocumentDetail(api, project.id, doc.id)).sections.find((x) => x.chapterNo === "2.1")!;
+    // 표준 목차의 제목은 고정이라 직접 추가한 절의 이름을 바꾼다.
+    const s21 = (await api.post(`/projects/${project.id}/documents/${doc.id}/sections`, { chapterNo: "2.11", title: "처음 제목" }).expect(201)).body as { id: string };
     await api.patch(`/projects/${project.id}/documents/${doc.id}/sections/${s21.id}`, { title: "바꾼제목설계정책" }).expect(200);
     expect((await search(project.id, "바꾼제목")).hits).toEqual([expect.objectContaining({ field: "절 제목", sectionId: s21.id, sectionTitle: "바꾼제목설계정책" })]);
 

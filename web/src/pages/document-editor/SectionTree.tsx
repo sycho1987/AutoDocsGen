@@ -186,18 +186,21 @@ export function SectionTreeRow({
 
       {active && panel === null && (
         <div className="row gap-1 pl-3">
-          <button
-            className="btn btn-ghost"
-            title="장번호·제목 수정"
-            disabled={busy}
-            onClick={() => {
-              setChapterNo(section.chapterNo);
-              setTitle(section.title);
-              setPanel("edit");
-            }}
-          >
-            수정
-          </button>
+          {/* 표준 목차의 장절번호·제목은 서식대로 고정이고, 직접 추가한 절만 고친다. */}
+          {isOwn && (
+            <button
+              className="btn btn-ghost"
+              title="장번호·제목 수정"
+              disabled={busy}
+              onClick={() => {
+                setChapterNo(section.chapterNo);
+                setTitle(section.title);
+                setPanel("edit");
+              }}
+            >
+              수정
+            </button>
+          )}
           {!isOwn &&
             (section.notApplicable ? (
               <button className="btn btn-ghost" title="'해당없음' 표시 해제" disabled={busy} onClick={onClearNotApplicable}>
