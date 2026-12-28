@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EditFooter } from "../../components/EditCard";
 import type { AiDiagramDraft, ContentBlock, ContentLock, DiagramPayload, DiagramTypeInfo } from "../../api/types";
+import { BlockHistoryModal } from "./BlockHistoryModal";
 import { BlockView } from "./blocks/BlockView";
 import { TextBlockBody } from "./blocks/TextBlockBody";
 import { TableBlockBody } from "./blocks/TableBlockBody";
@@ -18,6 +19,7 @@ interface BlockActions {
   onSaveCaption: (caption: string) => void;
   onSaveTable: (columns: string[], rows: string[][]) => void;
   onDeleteBlock: () => void;
+  onRestored: (notice: string) => void;
 }
 
 export function BlockEditor({
@@ -36,6 +38,9 @@ export function BlockEditor({
   // 읽기 전용(편집 권한 없음)이면 편집을 시작할 수 없다. 읽기 화면의 내려받기 버튼은 쓸 수 있다.
   const editing = !fixed && !readOnly && editStartedAt !== null && editStartedAt.revisionId === revisionId;
   const setEditing = (on: boolean) => setEditStartedAt(on ? { revisionId } : null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // 저장이 한 번뿐이면 이전 내용이 없다. 편집 중에는 고치던 내용을 잃지 않게 숨긴다.
+  const hasHistory = !editing && (block.latestRevision?.revisionNo ?? 0) > 1;
 
   return (
     <div className={`block-card${editing ? " is-editing" : ""}`}>
@@ -45,6 +50,11 @@ export function BlockEditor({
           {block.scope === "SHARED" ? " · 공유" : ""}
         </span>
         <span className="row">
+          {hasHistory && (
+            <button type="button" className="btn btn-text" disabled={busy} aria-label={`${block.blockType} 블록 이전 내용`} onClick={() => setHistoryOpen(true)}>
+              이전 내용
+            </button>
+          )}
           {editing ? (
             <>
               <span className="badge badge-info">편집 중</span>
@@ -71,6 +81,18 @@ export function BlockEditor({
       )}
 
       {!editing && <BlockView block={block} />}
+      {historyOpen && (
+        <BlockHistoryModal
+          block={block}
+          canRestore={!fixed && !readOnly}
+          blockedReason={readOnly ? "보기 권한이라 되돌릴 수 없습니다." : "표준 문안·고정 형식 절이라 되돌릴 수 없습니다."}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={(notice) => {
+            setHistoryOpen(false);
+            actions.onRestored(notice);
+          }}
+        />
+      )}
 
       {editing && block.blockType === "TEXT" && <TextBlockBody block={block} busy={busy} onSave={actions.onSaveText} />}
       {editing && block.blockType === "TABLE" && (

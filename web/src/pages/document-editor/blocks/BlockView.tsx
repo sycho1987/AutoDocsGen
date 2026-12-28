@@ -3,8 +3,8 @@ import { DiagramDownloadButtons } from "../../../components/DiagramDownloadButto
 import type { AiDraftMeta, ContentBlock } from "../../../api/types";
 import { sourceOf } from "./generatorSource";
 
-/** 읽기 화면: 저장된 내용을 그대로 보여 준다(문서에 들어가는 모양에 가깝게). */
-export function BlockView({ block }: { block: ContentBlock }) {
+/** 읽기 화면: 저장된 내용을 그대로 보여 준다(문서에 들어가는 모양에 가깝게). 내려받기는 최신 저장본만 주므로 이전 내용을 볼 때는 downloads를 끈다. */
+export function BlockView({ block, downloads = true }: { block: ContentBlock; downloads?: boolean }) {
   const p = (block.latestRevision?.payload ?? {}) as Record<string, unknown>;
   const caption = typeof p.caption === "string" && p.caption ? p.caption : "";
   if (block.blockType === "TEXT") {
@@ -74,7 +74,7 @@ export function BlockView({ block }: { block: ContentBlock }) {
       </div>
       {svg ? <div className="diagram-view" dangerouslySetInnerHTML={{ __html: svg }} /> : <span className="hint">(저장된 도식 없음)</span>}
       {caption && <strong className="block-caption">그림 · {caption}</strong>}
-      {svg && <DiagramDownloadButtons blockId={block.id} name={caption ? `도식 "${caption}"` : "도식"} />}
+      {svg && downloads && <DiagramDownloadButtons blockId={block.id} name={caption ? `도식 "${caption}"` : "도식"} />}
     </div>
   );
 }

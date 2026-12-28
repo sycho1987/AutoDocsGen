@@ -4,6 +4,7 @@ export type {
   AiDraftMeta,
   AiFeatureId,
   AuditLogEntry,
+  BlockHistoryEntry,
   BlockScope,
   BlockType,
   Capability,

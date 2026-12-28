@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-28, 버전 0.16.1.
+> 기준일 2026-12-28, 버전 0.17.
 > 지금 무엇이 되고 무엇이 남았는지만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
@@ -28,7 +28,7 @@
 ### 1.2 편집 · 자동 생성 · 도식
 | 기능 | 상태 | 비고 |
 |---|---|---|
-| 블록 편집(텍스트·표·이미지·도식), 엑셀 표 올리기 | ✅ | 저장마다 리비전, 확정 버전은 스냅숏 |
+| 블록 편집(텍스트·표·이미지·도식), 엑셀 표 올리기 | ✅ | 저장마다 리비전, 확정 버전은 스냅숏. 이전 내용을 비교해 보고 되돌린다(삭제한 블록은 제외) |
 | 블록 삭제·양식 예시 되살리기 | ✅ | 확정본·공유 블록은 연결만 해제 |
 | CSCI/CSC/CSU 관리 | ✅ | 식별자·이름을 바꾸면 딸린 자료가 따라가고, 삭제는 영향 안내 후 확인 |
 | SDD 목차 자동 생성(CSC/CSU) | ✅ | 3.2.2.x·4.1.x. `services/unitSections.ts` |
@@ -75,9 +75,9 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 633 · SQLite 627(DB 전용 시험 포함) | `cd server && npm test` |
-| 웹 단위(Vitest) | 12 | `cd web && npm test` |
-| e2e(Playwright) | 40 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 640 · SQLite 634(DB 전용 시험 포함) | `cd server && npm test` |
+| 웹 단위(Vitest) | 18 | `cd web && npm test` |
+| e2e(Playwright) | 41 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
 | CI(GitHub Actions) | 타입 검사·API 타입·lint·KRDS·웹 단위·서버 시험 두 DB | `.github/workflows/ci.yml`(main 푸시·PR, e2e는 Run workflow·매주) |
 
@@ -131,7 +131,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
   저장할 때 리비전 번호를 비교해 알리고 최신 내용을 보여 준다.
 - 로그인 만료 때 편집 내용: 토큰(8시간)이 만료된 뒤 저장하면 로그인 화면으로 이동해 고친 내용을 저장할 수 없다.
   그 자리에서 다시 로그인하거나 초안을 임시 보관한다.
-- 블록 이력 보기·되돌리기: 리비전은 쌓이고 조회 API(`GET /blocks/:id/revisions`)도 있지만 화면이 없어 잘못 저장한 내용을 되돌릴 수 없다.
+
 ## 4. 알려진 한계
 - 내부 인터페이스 구성도: 양식에 출발 CSC 열이 없어 모든 선이 CSCI 중심에서 나간다.
 - 탑재 SW 명칭: 장비별 CSCI 명칭 필드가 없어 "장비명 SW"로 표시한다.

@@ -481,6 +481,24 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 .block-card + .block-card { margin-top: var(--space-3); }
 .block-card .block-type { font: var(--font-body-xsmall-bold); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: var(--krds-typo-letter-spacing-1); }
 
+/* 이전 내용 창: 왼쪽 저장한 때, 오른쪽 비교 */
+.history-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 26rem minmax(0, 1fr); gap: var(--space-4); }
+.history-layout > * { overflow-y: auto; }
+.history-list { list-style: none; margin: 0; padding: 0; }
+.history-item { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-3); border: 0; border-bottom: 0.1rem solid var(--color-divider); background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
+.history-item:hover { background: var(--color-action-hover); }
+.history-item[aria-current] { background: var(--color-action-selected); }
+.history-item[aria-current] .history-time { font: var(--font-label-small-bold); }
+.history-time { font: var(--font-label-small); width: 100%; }
+.history-content { padding: var(--space-3); background: var(--color-bg-surface); border: 0.1rem solid var(--color-border); border-radius: var(--radius-small); }
+.history-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); gap: var(--space-4); }
+.history-pair figure { margin: 0; min-width: 0; }
+.history-pair figcaption { font: var(--font-body-small-bold); }
+.history-footer { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-top: var(--space-4); }
+.diff-add { background: var(--color-surface-success); color: var(--color-text-success); text-decoration: underline; }
+.diff-del { background: var(--color-surface-danger); color: var(--color-text-danger); text-decoration: line-through; }
+@media (max-width: 767px) { .history-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } }
+
 .shared-warning {
   display: flex;
   gap: var(--space-2);
