@@ -1,6 +1,6 @@
 # 진행 현황
 
-> 기준일 2026-12-28, 버전 0.16.
+> 기준일 2026-12-28, 버전 0.16.1.
 > 지금 무엇이 되고 무엇이 남았는지만 적는다.
 > 지난 일은 [history.md](history.md), 버전별 변경은 [release-notes.md](release-notes.md), 사용법은 [매뉴얼](../manual/manual.md), 개발 규칙은 루트 `CLAUDE.md`, 문서 목록은 [README.md](../README.md).
 
