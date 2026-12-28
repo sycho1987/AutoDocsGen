@@ -15,7 +15,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 |---|---|
 | 인증 | bcrypt 해시(비용 10), JWT HS256 고정, 운영은 32자 이상 `JWT_SECRET` 필수. 연속 5회 실패 시 15분 잠금(없는 이메일도 같은 응답), IP별 로그인 한도, 비밀번호 변경 시도 한도. 비밀번호 변경·초기화·비활성화 시 `token_version`으로 기존 토큰 무효화. 역할·활성 여부는 요청마다 DB에서 확인 |
 | 접근 통제 | 모든 `/api/v1` 요청을 `access.ts`의 `RULES`로 분류하고 분류가 없으면 거절. 자원 id에서 프로젝트를 찾아 참여자·역할을 확인. 앱과 라우터 모두 경로 대소문자 구분. 요청으로 받은 id는 같은 프로젝트의 것인지 확인(`services/ownership.ts`). 소유자는 본인 역할을 바꿀 수 없음 |
-| 입력 검증 | 모든 입력을 zod로 검증. 식별자 `idSchema`(/ \ ? # % 제어 문자 `.` `..` 거절), 장절번호 `chapterNoSchema`. 블록 payload 모양 검증(`assertPayloadShape`). 본문 100KB 제한. 프로젝트 정보는 만들기·복제·고치기와 이전 파일(`PROJECT_TEXT_LIMITS`) 모두 같은 길이 한도 |
+| 입력 검증 | 모든 입력을 zod로 검증. 식별자 `idSchema`(/ \ ? # % 제어 문자 `.` `..` 거절), 장절번호 `chapterNoSchema`. 블록 payload 모양 검증(`assertPayloadShape`). 본문 100KB 제한. 프로젝트 정보는 만들기·복제·고치기와 이전 파일(`PROJECT_TEXT_LIMITS`) 모두 같은 길이 한도. 이름 칸 200자, 절 제목 300자, 사유·변경 요약 2,000자(`NOTE`), 설계·시험 설명 20,000자. 절 추가와 번호 바꾸기는 있는 장 아래·새 부록만(`sectionStructure.ts`) |
 | SQL | 파라미터 바인딩만 쓴다. 동적 SQL은 고정 문자열과 검증된 숫자만 결합(`updateSet`) |
 | 파일 | 공개 경로 없음. 이미지는 내용(시그니처)으로 PNG/JPEG/GIF/WEBP만 받아 무작위 이름으로 저장하고 `GET /assets/:name`(그 이미지를 쓰는 프로젝트 참여자)으로만, PDF는 `GET /exports/:id/file`(요청자, 24시간 뒤 삭제)으로만. 엑셀은 실제로 풀어 100MB·2,000항목 한도를 확인하고 처리 즉시 삭제 |
 | 출력 | 마크다운 HTML 비활성, 문서 HTML에 CSP(`default-src 'none'; img-src data:`), 미리보기 iframe `sandbox`, 도식은 서버가 그린 SVG만 저장, 라벨·XML 이스케이프(한글 파일은 XML에 쓸 수 없는 제어 글자도 걸러 냄), Mermaid `securityLevel: strict` |
@@ -46,7 +46,7 @@ OWASP 항목별 점검표는 [owasp-review.md](owasp-review.md), 점검에서 �
 | rhwp·PDF 읽기 격리 | 운영체제 수준 격리 없이 서버 계정으로 실행된다 | 운영에서는 전용 계정으로 실행 |
 | 도식의 외부 이미지 주소 | Mermaid 이미지 노드의 http 주소가 저장된 SVG에 남는다. 화면·PDF·서버 렌더링·내려받는 SVG에서는 막힌다 | 필요하면 저장할 때 거부 |
 | `unsafe-inline` 스타일 | CSP가 인라인 스타일을 허용한다. 저장된 도식 SVG(Mermaid가 넣는 `<style>`)를 화면에 그대로 넣고, 문서 미리보기(`srcdoc`)가 부모 화면의 CSP를 물려받은 채 `<style>`로 그려지기 때문이다(React의 `style` 속성은 CSP가 막지 않아 상관없다) | 스크립트는 막혀 영향이 낮다. 없애려면 도식을 `<img>`(SVG 파일)로 보여 주고 미리보기를 별도 주소(자체 CSP)로 내려야 한다 |
-| 의존성 | `npm audit --omit=dev`: 서버 보통 5건(모두 `exceljs → archiver → archiver-utils·zip-stream → glob` 한 경로, `ignore` 패턴이 중괄호가 든 경로에서 무시됨), 높음 0건. 웹은 0건. `pptxgenjs → image-size`, `exceljs → unzipper·uuid`는 `server/package.json`의 `overrides`로 고친 판을 쓴다 | `glob`은 archiver가 폴더를 묶을 때만 쓰는데 exceljs는 메모리의 내용만 zip으로 쓰고 이 도구는 `ignore` 패턴을 주지 않는다. glob 10 이상은 함수 모양이 달라 덮어쓸 수 없다. 상위 패키지(exceljs)의 새 판이 나오면 갱신 |
+| 의존성 | `npm audit`는 서버·웹 모두 0건이다(2026-12-28). `pptxgenjs → image-size`, `exceljs → unzipper·uuid`는 `server/package.json`의 `overrides`로 고친 판을 쓴다. `exceljs → archiver`는 오래된 `glob` 7을 쓴다 | 새 취약점은 계속 나오므로 배포 전에 다시 확인한다. `overrides`는 상위 패키지가 고친 판을 쓰면 뺀다 |
 | 공급망 | SBOM·빌드 서명 없음(CI `ci.yml`은 타입 검사·lint·시험만 돌린다) | 배포 전 SBOM |
 | 성능 | 개요 탭의 점검 요약은 프로젝트에 쓰기가 있은 뒤 처음 열 때(또는 5분이 지나면) 전 문서의 작성 규칙 점검을 다시 돌린다(`services/checksCache.ts`, 서버 한 대 전제). 이미지를 내려줄 때 쓰는 프로젝트를 찾느라 모든 리비전을 훑는다(`projectsUsingAsset`) | 문서가 많아지면 이미지 ↔ 프로젝트 관계 표 |
 

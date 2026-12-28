@@ -186,10 +186,11 @@ export interface DocumentSection {
   blocks: ContentBlock[];
 }
 
-/** 목차에 절을 직접 추가(템플릿에 없는 절) — 화면흐름의 '+ 목차에 절 추가' */
+/** 목차에 절을 직접 추가(템플릿에 없는 절) — 화면흐름의 '+ 목차에 절 추가'. 있는 장 아래의 절이나 새 부록만 */
 export interface DocumentSectionCreate {
   chapterNo: string;
   title: string;
+  /** 넘기면 장절번호의 상위 절과 같아야 한다 */
   parentSectionId?: string;
 }
 

@@ -2,6 +2,7 @@ import { docTypesOf, manualVersionOf } from "../services/manualVersions";
 import { syncRequirementDocs } from "../services/requirementDocs";
 import { Router } from "express";
 import { z } from "zod";
+import { NOTE } from "../schemas";
 import { pool } from "../db";
 import { syncUnitSections } from "../services/unitSections";
 import { syncConceptImage } from "../services/conceptImage";
@@ -21,11 +22,11 @@ const PROJECT_DOC_STATUS = ["TAILORED_OUT", "PLANNED", "DRAFTING"] as const;
 const TailoringItem = z.object({
   documentTypeCode: z.string(),
   status: z.enum(PROJECT_DOC_STATUS),
-  tailoringNote: z.string().optional(),
-  tailoringSubstitute: z.string().optional(),
+  tailoringNote: NOTE.optional(),
+  tailoringSubstitute: NOTE.optional(),
   mergedIntoDocumentTypeCode: z.string().optional(),
 });
-const TailoringRequest = z.array(TailoringItem);
+const TailoringRequest = z.array(TailoringItem).max(200);
 
 const PROJECT_DOC_COLUMNS = `pd.id, pd.project_id AS "projectId", pd.document_type_code AS "documentTypeCode",
   pd.device_id AS "deviceId", pd.status, pd.tailoring_note AS "tailoringNote",

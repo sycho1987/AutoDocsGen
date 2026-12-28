@@ -7,6 +7,7 @@ import sectionRules from "./seed-data/section-rules.json";
 import sectionLocks from "./seed-data/section-locks.json";
 import { withTransaction } from "./http";
 import { upgradeChangedTemplates } from "./services/templateUpgrade";
+import { restoreStandardSections } from "./services/sectionStructure";
 import { errField, log, setLogFormat } from "./logger";
 
 // 사람이 읽는 명령줄 도구라 JSON이 아니라 글로 찍는다.
@@ -181,6 +182,12 @@ async function main() {
   const upgraded = await withTransaction((client) => upgradeChangedTemplates(client, chapters));
   if (upgraded.rebuilt + upgraded.detachedDocs + upgraded.addedSections > 0) {
     log.info(`목차를 고친 문서: 새 목차로 다시 만듦 ${upgraded.rebuilt}, 내용이 있어 그대로 둠(맞지 않는 절은 직접 추가한 절로) ${upgraded.detachedDocs}, 더한 절 ${upgraded.addedSections}`);
+  }
+
+  // 표준 목차의 장절번호·제목은 고정이다: 사람이 바꿔 둔 것을 서식대로 되돌린다(services/sectionStructure.ts).
+  const restored = await withTransaction((client) => restoreStandardSections(client));
+  if (restored.restored + restored.skipped.length > 0) {
+    log.info(`표준 목차의 번호·제목을 서식대로 되돌림 ${restored.restored}, 그대로 둠 ${restored.skipped.length}`, { skipped: restored.skipped });
   }
 
   log.info("Seed complete.");

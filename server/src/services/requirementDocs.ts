@@ -285,6 +285,8 @@ function testLayout(version: ManualVersion, docCode: string): TestLayout | null 
   if (docCode === "STR") return { parent: "6", base: (i) => `6.${i + 1}`, parts: STR_PARTS };
   return null;
 }
+/** 시험 케이스 절이 들어가는 상위 장(없으면 null). 사람이 이 장 아래에 절을 추가하지 못하게 할 때 쓴다(services/sectionStructure.ts). */
+export const testSectionParent = (version: ManualVersion, docCode: string): string | null => testLayout(version, docCode)?.parent ?? null;
 const hasSections = (t: TestRow) => t.category !== "SQR";
 const testTitle = (t: TestRow) => `${t.id}(${(t.name ?? "").trim() || "시험명"})`;
 const RESULT_LABEL: Record<string, string> = { PASS: "양호", FAIL: "불량", "": "시험 전" };

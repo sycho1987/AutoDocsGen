@@ -20,5 +20,8 @@ export const idSchema = z.string().trim().min(1).max(100).refine(isSafeId, "식�
 /** 장절번호: 하위 절을 찾는 LIKE 검색에 쓰이므로 와일드카드 %와 경로 글자를 받지 않는다. */
 export const chapterNoSchema = z.string().trim().min(1).max(40).regex(/^[^%/\\?#\u0000-\u001f]+$/, "장절번호에 % / \\ ? # 은 쓸 수 없습니다.");
 
+/** 사유·메모·변경 요약처럼 짧은 글 칸의 길이 한도 */
+export const NOTE = z.string().max(2000);
+
 /** 빈 문자열은 "없음(null)"으로 저장한다. undefined는 "바꾸지 않음". */
 export const orNull = (v: string | undefined): string | null | undefined => (v === undefined ? undefined : v.trim() || null);

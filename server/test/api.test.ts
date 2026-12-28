@@ -81,8 +81,8 @@ describe("문서와 절", () => {
   it("같은 장번호의 절을 또 만들면 409, 잠긴 절 수정은 409", async () => {
     const { project, doc } = await createProjectWithDoc(api);
     const base = `/projects/${project.id}/documents/${doc.id}/sections`;
-    await api.post(base, { chapterNo: "9", title: "추가 장" }).expect(201);
-    const dup = await api.post(base, { chapterNo: "9", title: "중복" }).expect(409);
+    await api.post(base, { chapterNo: "부록D", title: "추가 부록" }).expect(201);
+    const dup = await api.post(base, { chapterNo: "부록D", title: "중복" }).expect(409);
     expect(dup.body.title).toBe("Conflict");
 
     const detail = await getDocumentDetail(api, project.id, doc.id);
@@ -91,11 +91,15 @@ describe("문서와 절", () => {
     await api.delete(`${base}/${locked.id}`).expect(409);
   });
 
-  it("절 이름을 바꾸면 표시 제목이 바뀐다", async () => {
+  it("직접 추가한 절은 이름을 바꿀 수 있고, 표준 목차의 절은 번호·제목이 고정(409)", async () => {
     const { project, doc } = await createProjectWithDoc(api);
-    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
-    const res = await api.patch(`/projects/${project.id}/documents/${doc.id}/sections/${sec.id}`, { title: "새 제목" }).expect(200);
+    const base = `/projects/${project.id}/documents/${doc.id}/sections`;
+    const own = (await api.post(base, { chapterNo: "2.11", title: "내가 만든 절" }).expect(201)).body;
+    const res = await api.patch(`${base}/${own.id}`, { title: "새 제목" }).expect(200);
     expect(res.body.title).toBe("새 제목");
+    const sec = (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === "2.1")!;
+    expect((await api.patch(`${base}/${sec.id}`, { title: "새 제목" }).expect(409)).body.detail).toMatch(/서식대로 고정/);
+    await api.patch(`${base}/${sec.id}`, { chapterNo: "2.20" }).expect(409);
   });
 });
 
@@ -319,7 +323,7 @@ describe("양식 예시 다시 가져오기", () => {
 
   it("예시가 없는 절(직접 추가한 절)은 422, 다른 프로젝트의 문서는 404", async () => {
     const { project, doc } = await createProjectWithDoc(api, "SDD");
-    const added = (await api.post(`/projects/${project.id}/documents/${doc.id}/sections`, { chapterNo: "9.9", title: "내가 만든 절" }).expect(201)).body;
+    const added = (await api.post(`/projects/${project.id}/documents/${doc.id}/sections`, { chapterNo: "2.11", title: "내가 만든 절" }).expect(201)).body;
     expect(added.id).toBeTruthy();
     await api.post(`/projects/${project.id}/documents/${doc.id}/sections/${added.id}/restore-samples`).expect(422);
     const other = await createProjectWithDoc(api, "SDD");

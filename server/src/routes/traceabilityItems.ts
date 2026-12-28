@@ -42,13 +42,13 @@ const optional = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fr
 const nullable = <T extends Record<string, z.ZodTypeAny>>(shape: T) => Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.nullable().optional()])) as { [K in keyof T]: z.ZodOptional<z.ZodNullable<T[K]>> };
 
 const RequirementCreate = z.object({ id: idSchema.optional(), category: CATEGORY, description: LONG.optional(), parentRequirementId: z.string().optional(), ...REQ_LISTS, ...optional(REQ_TEXT), ...ASSIGN });
-const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: z.string().optional(), ...ASSIGN });
-const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: z.string().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.optional(), ...optional(TEST_TEXT), ...ASSIGN });
+const DesignItemCreate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES), category: CATEGORY.optional(), description: LONG.optional(), ...ASSIGN });
+const TestCaseCreate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.optional(), ...optional(TEST_TEXT), ...ASSIGN });
 
 // 수정: 식별자(바꾸면 연결도 따라감)·종류·이름·담당 구성. description/parentRequirementId/담당 구성은 null로 비울 수 있다.
 const RequirementUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.optional(), description: LONG.nullable().optional(), parentRequirementId: z.string().nullable().optional(), ...REQ_LISTS, ...nullable(REQ_TEXT), ...ASSIGN_UPDATE });
-const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), ...ASSIGN_UPDATE });
-const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: z.string().nullable().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.nullable().optional(), ...nullable(TEST_TEXT), ...ASSIGN_UPDATE });
+const DesignItemUpdate = z.object({ id: idSchema.optional(), type: z.enum(DESIGN_TYPES).optional(), category: CATEGORY.nullable().optional(), description: LONG.nullable().optional(), ...ASSIGN_UPDATE });
+const TestCaseUpdate = z.object({ id: idSchema.optional(), category: CATEGORY.nullable().optional(), description: LONG.nullable().optional(), status: TEST_STATUS.optional(), spec: TestSpecInput.nullable().optional(), ...nullable(TEST_TEXT), ...ASSIGN_UPDATE });
 
 const ASSIGN_COLUMNS = `device_id AS "deviceId", software_unit_id AS "softwareUnitId"`;
 const REQ_FIELDS = { title: "title", source: "source", sourceRef: "source_ref", subcategory: "subcategory", designOverview: "design_overview", designDecisions: "design_decisions" } as const;
