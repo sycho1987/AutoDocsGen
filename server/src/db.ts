@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import { Pool, types } from "pg";
 import { SqlitePool } from "./db-sqlite";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 // routes/*.ts는 pool.query()/pool.connect()/client.query()/client.release()만 쓰므로, 이 최소 인터페이스로
 // 라우트 코드를 Postgres(pg.Pool)와 SQLite(db-sqlite.ts의 SqlitePool) 양쪽 모두에서 그대로 재사용한다.

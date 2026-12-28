@@ -75,7 +75,7 @@
 
 | 구분 | 수량 | 실행 |
 |---|---|---|
-| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 631 · SQLite 625(DB 전용 시험 포함) | `cd server && npm test` |
+| 서버(단위·API·PDF·PPTX·DOCX/HWPX·도식·요구사항·데모·접근 통제·보안·OWASP·스키마 대조) | PostgreSQL 633 · SQLite 627(DB 전용 시험 포함) | `cd server && npm test` |
 | 웹 단위(Vitest) | 12 | `cd web && npm test` |
 | e2e(Playwright) | 40 × PostgreSQL·SQLite | `cd web && npm run test:e2e` |
 | 스모크 | 1 스크립트 | `python3 server/scripts/smoke_test.py` (서버 실행 중) |
@@ -142,7 +142,7 @@ PostgreSQL 임시 DB는 이 PC의 관리자 연결로 만든다(`TEST_PG_ADMIN_U
   렌더러 도입 전 리비전은 내보낼 때마다 현재 렌더러로 다시 그려진다.
 - 한글(HWPX): 쪽 나눔·목차 쪽번호는 한글이 정한다.
   DOCX는 기관 서식 조각을 쓰지 않는다(`export-office.md` 4장).
-- 내려받은 SVG 파일은 다른 프로그램에서도 글자가 보이도록 글자를 SVG 글자로 다시 그려, 연결선 위 글자의 바탕색 등이 화면과 조금 다를 수 있다(PNG는 화면과 같다).
+- Mermaid 12까지 저장한 도식을 SVG로 내려받으면 글자가 다른 프로그램에서도 보이도록 다시 그려, 화면과 모양이 조금 다를 수 있다(PNG는 화면과 같다). 다시 저장하면 같아진다.
   내려받은 그림은 원본과 연결되지 않아 구성이 바뀌면 다시 받아야 한다.
 - 발표자료의 도식은 이미지(편집 불가), 요약은 규칙 기반 초안이다.
   기본 SDD는 양식 샘플 문장이 많아 슬라이드가 많이 나온다.

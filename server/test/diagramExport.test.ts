@@ -4,7 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHROME_PATH } from "../src/services/chrome";
 import { closeDiagramRenderer, renderMermaid, setPngDpi, svgToPrintPng } from "../src/services/diagramRender";
-import { safeName, standaloneSvg } from "../src/services/diagramExport";
+import { diagramSvg, safeName, standaloneSvg } from "../src/services/diagramExport";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, PNG_1X1, uniq } from "./helpers";
 import { testServer } from "./server";
 
@@ -150,6 +150,13 @@ describe.skipIf(!CHROME_PATH)("도식 내보내기 (API)", () => {
     // 다른 프로그램(PowerPoint·한글 등)에서도 글자가 보이도록 HTML 글자(foreignObject) 없이 SVG 글자로 그린다.
     expect(svg).not.toContain("<foreignObject");
     expect(svg).toMatch(/<text[\s\S]*처리/);
+  });
+
+  it("SVG 한 장: 글자가 HTML인 옛 그림은 SVG 글자로 다시 그리고, 색은 다른 프로그램도 읽는 값으로 적는다", async () => {
+    const old = await diagramSvg({ mermaidSource: 'flowchart LR\n  A["옛 수신"] --> B["옛 처리"]', svg: '<svg viewBox="0 0 10 10"><foreignObject><div>옛 수신</div></foreignObject></svg>' });
+    expect(old).not.toContain("<foreignObject");
+    expect(old).toMatch(/<text[\s\S]*옛 처리/);
+    expect(old).not.toMatch(/var\(--|color-mix\(/);
   });
 
   it("PNG 한 장: 300dpi가 기록되고 폭은 본문 155mm(약 1830px) 이내다", async () => {

@@ -14,7 +14,7 @@ setLogFormat("text");
 //   npm run migrate -- --no-backup        백업을 건너뛴다(직접 백업한 경우)
 // 연결은 MIGRATE_DATABASE_URL(관리자 계정, 없으면 DATABASE_URL). 관리자 계정이면 앱 계정으로 SET ROLE 해서
 // 새로 생기는 표(schema_migrations 포함)가 앱 계정 소유가 되게 한다(서버가 앱 계정으로 읽고 쓸 수 있게).
-dotenv.config();
+dotenv.config({ quiet: true });
 
 async function main(args: string[]) {
   if (process.env.DB_DRIVER === "sqlite") {

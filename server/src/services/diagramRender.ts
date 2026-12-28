@@ -15,6 +15,20 @@ export const MERMAID_VERSION: string = JSON.parse(
 ).version;
 const MERMAID_BUNDLE = path.join(path.dirname(require.resolve("mermaid/package.json")), "dist", "mermaid.min.js");
 
+/** Mermaid 설정. 편집기 미리보기(web/src/lib/mermaidConfig.ts)와 같아야 한다(test/diagram.test.ts가 확인). */
+export const MERMAID_CONFIG = {
+  startOnLoad: false,
+  theme: "neutral",
+  securityLevel: "strict",
+  // 색을 CSS 계산식(var·color-mix)이 아니라 색 값으로 적는다: 내려받은 SVG를 한글·PowerPoint에서 열어도 색이 보인다.
+  output: { cssVariables: false },
+  // 본문 폭(155mm)에 넣었을 때 글자가 작아지지 않는 폭, 식별자(D-CON-SFR-103)가 한 줄에 들어가는 줄바꿈 폭.
+  gantt: { useWidth: 784 },
+  flowchart: { wrappingWidth: 136, padding: 8 },
+  // 간트 막대: neutral 기본값은 흰 바탕에서 흐리다.
+  themeVariables: { taskBkgColor: "dimgray", taskBorderColor: "dimgray", taskTextColor: "white" },
+};
+
 const IDLE_CLOSE_MS = Number(process.env.DIAGRAM_RENDER_IDLE_MS) || 10_000;
 let browserPromise: Promise<Browser> | null = null;
 let idleTimer: NodeJS.Timeout | null = null;
@@ -99,16 +113,15 @@ export interface RenderedDiagram {
 
 /**
  * Mermaid 코드를 검증하고 SVG로 렌더링한다. 문법 오류는 422(HttpError)로 던져 사용자에게 오류 위치를 그대로 보여 준다.
- * securityLevel "strict"라 라벨의 HTML/스크립트는 제거된다.
+ * securityLevel "strict"라 라벨의 HTML/스크립트는 제거된다. 글자는 SVG 글자(<text>)라 다른 프로그램에서도 보인다.
  */
-export async function renderMermaid(source: string, opts: { textLabels?: boolean } = {}): Promise<RenderedDiagram> {
+export async function renderMermaid(source: string): Promise<RenderedDiagram> {
   return withPage(async (page) => {
     await page.setContent("<!doctype html><html><body></body></html>");
     await page.addScriptTag({ path: MERMAID_BUNDLE });
-    const result = await page.evaluate(async (code: string, textLabels: boolean) => {
+    const result = await page.evaluate(async (code: string, config: object) => {
       const m = (globalThis as unknown as { mermaid: { initialize: (c: object) => void; parse: (c: string) => Promise<unknown>; render: (id: string, c: string) => Promise<{ svg: string }> } }).mermaid;
-      // textLabels: 글자를 HTML(foreignObject)이 아니라 SVG 글자로 그린다(한글·PowerPoint 등 다른 프로그램에서 여는 SVG 파일용).
-      m.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict", ...(textLabels ? { htmlLabels: false, flowchart: { htmlLabels: false } } : {}) });
+      m.initialize(config);
       try {
         await m.parse(code);
         const { svg } = await m.render("diagram", code);
@@ -116,7 +129,7 @@ export async function renderMermaid(source: string, opts: { textLabels?: boolean
       } catch (e) {
         return { ok: false as const, error: String((e as Error).message ?? e) };
       }
-    }, source, opts.textLabels === true);
+    }, source, MERMAID_CONFIG);
     if (!result.ok) throw new HttpError(422, `다이어그램 코드에 오류가 있습니다: ${result.error.split("\n").slice(0, 3).join(" ")}`);
     return { svg: result.svg, renderer: `mermaid@${MERMAID_VERSION}` };
   });

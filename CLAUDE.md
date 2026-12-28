@@ -224,7 +224,8 @@
   구현 `services/diagramExport.ts`, 라우트 `routes/diagramExport.ts`, 모두 읽기 권한(READ).
   기준은 최신 저장본(버전 확정과 무관).
 - PNG는 저장된 SVG(화면·PDF와 같음)를 `svgToPrintPng`로 본문 폭 155mm·300dpi로 그리고 pHYs로 해상도를 기록한다.
-  SVG 파일은 `renderMermaid(source, { textLabels: true })`로 글자를 SVG 글자로 다시 그린다(화면용 SVG의 foreignObject 글자는 PowerPoint·한글 등에서 안 보인다).
+  SVG 파일은 저장된 SVG 그대로다(글자가 foreignObject인 옛 그림만 다시 그린다 — PowerPoint·한글 등에서 안 보인다).
+  Mermaid 설정은 서버 `MERMAID_CONFIG`(`diagramRender.ts`)와 웹 `lib/mermaidConfig.ts`를 같게 둔다(시험이 확인).
 - 렌더링 페이지는 `diagramRender.ts`의 `withPage`로만 연다: 서버 전체 동시 실행 한도(`DIAGRAM_RENDER_CONCURRENCY`, 기본 3)와 data: 외 네트워크 요청 차단(도식의 http 이미지 주소로 서버가 접속하지 않게).
   일괄 zip은 사용자마다 한 번에 하나, 연결이 끊기면 중단, PNG 세로 10,000px 상한.
 

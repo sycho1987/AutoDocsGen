@@ -3,6 +3,8 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
+    // 화면을 열 때 자료를 읽는 load()·reload()까지 잡는다(응답을 받은 뒤 상태를 바꾸므로 연달아 그리지 않는다). 이 앱의 자료 읽기 방식이라 끈다.
+    "react/set-state-in-effect": "off",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   }
 }
