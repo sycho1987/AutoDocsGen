@@ -347,7 +347,8 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   await expect(dialog.getByText(/미리보기입니다\(아직 저장하지 않았습니다\)/)).toBeVisible();
   await expect(dialog.getByRole("row", { name: /^문서/ })).toBeVisible();
   await dialog.getByRole("button", { name: "가져오기", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "E2E 이전 사본" })).toBeVisible();
+  // 가져오기·합치기는 저장 전에 도식을 모두 다시 그려, 느린 컴퓨터(CI)에서는 기본 시간(15초)을 넘긴다.
+  await expect(page.getByRole("heading", { name: "E2E 이전 사본" })).toBeVisible({ timeout: 60_000 });
   await openTab(page, "문서");
   await expect(page.locator("#card-docs").getByRole("row", { name: /SDD/ }).first()).toBeVisible();
 
@@ -363,7 +364,7 @@ test("프로젝트 이전: 소유자가 이전 파일을 내려받아 새 프로
   // 사본의 이름("E2E 이전 사본")이 원본과 다르고 사본이 더 나중에 만들어졌으므로, 프로젝트 정보는 이 서버(사본) 내용을 유지한다.
   await expect(mergeDialog.getByRole("row", { name: /프로젝트 정보.*이름.*이 서버 내용/ })).toBeVisible();
   await mergeDialog.getByRole("button", { name: "합치기", exact: true }).click();
-  await expect(page.locator("#card-transfer").getByText("이전 파일을 합쳤습니다.")).toBeVisible();
+  await expect(page.locator("#card-transfer").getByText("이전 파일을 합쳤습니다.")).toBeVisible({ timeout: 60_000 });
 
   // 정리: 사본 삭제
   page.once("dialog", (d) => d.accept());
