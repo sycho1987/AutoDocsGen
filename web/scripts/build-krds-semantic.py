@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""앱 시맨틱 색 변수(--color-*)를 KRDS 공식 토큰에서 만든다(라이트 / 고대비 두 벌).
+"""앱 시맨틱 색 변수(--color-*)를 KRDS 공식 토큰에서 만든다(라이트).
 공식 토큰 파일: src/styles/krds-tokens.css(krds-uiux resources/css/token/krds_tokens.css 그대로).
 실행: python3 -I web/scripts/build-krds-semantic.py  → src/styles/krds-semantic.css
 앱 CSS는 이 파일의 --color-* 만 쓰고 팔레트(--krds-color-*)나 16진수를 직접 쓰지 않는다."""
@@ -62,12 +62,9 @@ def block(mode):
         lines.append(f"  --color-{app}: var({name});")
     return lines, missing
 light, miss_l = block("light")
-dark, miss_d = block("high-contrast")
 out = ["/* 자동 생성: web/scripts/build-krds-semantic.py — 직접 고치지 않는다.",
-       "   KRDS 공식 시맨틱 토큰(krds-tokens.css)을 앱 변수로 이름 붙인 것. 라이트 + 고대비(공식 high-contrast) 두 벌. */",
-       ":root {"] + light + ["}",
-       "", "/* KRDS 고대비 모드(공식 high-contrast 토큰). html[data-krds-mode=\"high-contrast\"]. 공식은 어두운 면 + 밝은 글자다. */",
-       '[data-krds-mode="high-contrast"] {'] + dark + ["}", ""]
+       "   KRDS 공식 시맨틱 토큰(krds-tokens.css)을 앱 변수로 이름 붙인 것(라이트). */",
+       ":root {"] + light + ["}", ""]
 (here / "krds-semantic.css").write_text("\n".join(out))
-print("light", len(light), "high-contrast", len(dark))
-for m in miss_l + miss_d: print("공식에 없음:", m)
+print("light", len(light))
+for m in miss_l: print("공식에 없음:", m)

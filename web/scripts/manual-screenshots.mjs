@@ -11,7 +11,7 @@ import { chromium } from "@playwright/test";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverDir = path.resolve(here, "..", "..", "server");
 const webDist = path.resolve(here, "..", "dist");
-// 점검용: MANUAL_OUT_DIR로 저장 위치를, MANUAL_HC=1로 선명한 화면(고대비) 모드를 지정할 수 있다.
+// 점검용: MANUAL_OUT_DIR로 저장 위치를 지정할 수 있다.
 const outDir = process.env.MANUAL_OUT_DIR ?? path.resolve(here, "..", "..", "docs", "manual", "images");
 const PORT = 3102;
 const BASE = `http://localhost:${PORT}`;
@@ -64,7 +64,6 @@ const docOf = (code, deviceId = null) => docs.find((d) => d.documentTypeCode ===
 // 설치된 Google Chrome을 쓴다. CHROME_PATH가 있으면 그 실행 파일을 쓴다(서버의 PDF·도식 렌더링과 같은 변수).
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1.5, locale: "ko-KR" });
-if (process.env.MANUAL_HC) await ctx.addInitScript(() => localStorage.setItem("autodocsgen_contrast", "high"));
 const page = await ctx.newPage();
 const shot = async (name, opts = {}) => {
   await page.waitForTimeout(500);
@@ -92,13 +91,6 @@ await page.getByLabel("비밀번호").fill("dev1234");
 await page.getByRole("button", { name: "로그인", exact: true }).click();
 await page.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
 await shot("02-project-list");
-if (!process.env.MANUAL_HC) {
-  // 선명한 화면(고대비) 모드 캡처
-  await page.getByRole("button", { name: /선명한 화면/ }).click();
-  await shot("29-high-contrast");
-  await page.getByRole("button", { name: /선명한 화면/ }).click();
-}
-
 await page.getByRole("link", { name: "+ 새 프로젝트" }).click();
 await page.getByLabel("사업명").fill("새 사업 이름");
 await shot("03-new-project");

@@ -33,7 +33,7 @@ for (const f of files) {
     const noUri = noComment.replace(/url\("data:[^"]*"\)/g, "").replace(/url\('data:[^']*'\)/g, "");
     if (/#[0-9a-fA-F]{3,8}\b(?![\w-])/.test(noUri) && /(color|background|border|fill|stroke|shadow)/i.test(noUri) && !/href="#|id="#|\/\/ /.test(noUri)) problems.push(`${rel}:${i + 1} 16진수 색: ${line.trim().slice(0, 100)}`);
     if (/rgba?\(/.test(noUri)) problems.push(`${rel}:${i + 1} rgb() 색: ${line.trim().slice(0, 100)}`);
-    if (rel.endsWith(".css") && /var\(--krds-color-/.test(noUri) && !/high-contrast.*(mermaid|diagram|image-frame|img)|::selection/.test(noUri)) problems.push(`${rel}:${i + 1} 원시 팔레트 직접 사용: ${line.trim().slice(0, 100)}`);
+    if (rel.endsWith(".css") && /var\(--krds-color-/.test(noUri) && !/::selection/.test(noUri)) problems.push(`${rel}:${i + 1} 원시 팔레트 직접 사용: ${line.trim().slice(0, 100)}`);
     if (rel.endsWith(".css") && /font-size:\s*[0-9.]+(rem|px)/.test(noUri)) problems.push(`${rel}:${i + 1} 글자 크기 직접 지정: ${line.trim().slice(0, 100)}`);
   });
 }

@@ -58,7 +58,7 @@
 | 기능 | 상태 | 비고 |
 |---|---|---|
 | KRDS 공식 규격 | ✅ | 공식 토큰 원본, `npm run check:krds`. `design/krds-compliance.md` |
-| 서체·고대비·접근성 | ✅ | Pretendard GOV 로컬, 선명한 화면, 레이블·aria·포커스 |
+| 서체·접근성 | ✅ | Pretendard GOV 로컬, 레이블·aria·포커스 |
 | 도움 패널 | ✅ | 화면별 도움말·따라하기, 편집기는 선택한 절의 작성 가이드 |
 
 ### 1.6 문서 · 데모 · 기반

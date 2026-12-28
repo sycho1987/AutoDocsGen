@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/useAuth";
-import { ContrastToggle } from "../components/ContrastToggle";
 import { KrdsField, KrdsPasswordField } from "../components/KrdsField";
 import { loginHelp } from "../help/content";
 import { HelpPanel } from "../help/HelpPanel";
@@ -124,8 +123,7 @@ export function LoginPage() {
         </div>
       </main>
       <footer className="krds-login-footer">
-        <ContrastToggle />
-        <p style={{ marginTop: "1.2rem" }}>방위사업청 · 국방과학연구소</p>
+        <p>방위사업청 · 국방과학연구소</p>
       </footer>
       <HelpPanel />
     </div>
