@@ -201,6 +201,10 @@
 - 저장하면 `services/scheduleDiagrams.ts`(trigger `schedule`)가 SDP 6장에 간트 도식과 "빌드별 일정 및 활동계획" 표를 자동 생성한다(`refreshScheduleBlocks`).
   일정이 비면 양식 예시 유지, SDP의 표·도식을 직접 고치면 자동 갱신 중지(공통 규칙).
 
+## 블록 이전 내용 · 되돌리기
+- 이력은 저장마다 쌓인 `content_block_revisions` 그대로다: `GET /blocks/:id/history`(내용 없이 목록), `GET /blocks/:id/revisions/:rid`, `POST …/:rid/restore`(그 내용을 새 리비전으로, 자동 생성 표시는 뺀다, 화면이 본 최신과 다르면 409). 구현 `services/blockHistory.ts`, 화면 `pages/document-editor/BlockHistoryModal.tsx`, 비교 `lib/revisionDiff.ts`(방향은 지금 → 이전).
+- 블록에 새 payload 칸이나 새 종류를 만들면 비교 화면(`Comparison`)에도 넣는다.
+
 ## 자동 생성 표·도식
 - 구성(CSCI/CSC/CSU)·장비 계층·원천 표에서 만드는 표·도식은 `server/src/services/generators.ts`에 규칙으로 등록한다(`structureDiagrams.ts`, `hardwareDiagrams.ts`, `tableDiagrams.ts`).
   보호 규칙과 대상 절은 `docs/design/diagrams-guide.md` 4.3 참고.

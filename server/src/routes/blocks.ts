@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { asyncHandler, attachment, notFound, parseBody, unprocessable } from "../http";
+import { blockHistory, getRevision, restoreRevision } from "../services/blockHistory";
 import {
   BLOCK_TYPES,
   bindBlockToSection,
@@ -61,6 +62,23 @@ blocksRouter.post("/blocks/:blockId/revisions", asyncHandler(async (req, res) =>
 
 blocksRouter.get("/blocks/:blockId/revisions", asyncHandler(async (req, res) => {
   res.json(await listRevisions(req.params.blockId));
+}));
+
+// 이전 내용 창: 목록은 내용 없이 가볍게 주고, 고른 것의 내용은 따로 읽는다.
+blocksRouter.get("/blocks/:blockId/history", asyncHandler(async (req, res) => {
+  res.json(await blockHistory(req.params.blockId));
+}));
+
+blocksRouter.get("/blocks/:blockId/revisions/:revisionId", asyncHandler(async (req, res) => {
+  res.json(await getRevision(req.params.blockId, req.params.revisionId));
+}));
+
+const RestoreRevision = z.object({ latestRevisionId: z.string().uuid() });
+
+blocksRouter.post("/blocks/:blockId/revisions/:revisionId/restore", asyncHandler(async (req, res) => {
+  const { latestRevisionId } = parseBody(RestoreRevision, req.body);
+  await assertBlockContent(req.params.blockId, "edit");
+  res.status(201).json(await restoreRevision(req.params.blockId, req.params.revisionId, latestRevisionId, req.user?.id));
 }));
 
 blocksRouter.post(

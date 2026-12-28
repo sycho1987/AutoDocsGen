@@ -200,6 +200,20 @@ await page.getByRole("complementary").waitFor();
 await shot("22-help-panel");
 await page.getByRole("button", { name: /접어두기/ }).click();
 
+// 이전 내용 창: 표를 고쳐 저장한 뒤 바로 앞 내용과 비교하는 화면(임시 DB라 되돌리지 않는다)
+await open(docOf("SDD"), "3.1");
+const tableBlock = (await api(`/projects/${P}/documents/${docOf("SDD").id}`)).sections.find((s) => s.chapterNo === "3.1").blocks.find((b) => b.blockType === "TABLE");
+const table = tableBlock.latestRevision.payload;
+await fetch(`${BASE}/api/v1/blocks/${tableBlock.id}/revisions`, {
+  method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+  body: JSON.stringify({ payload: { ...table, rows: [[table.rows[0][0], "표적 처리", ...table.rows[0].slice(2)], ["CSC-03", "상황 표시 CSC", "표적과 경보를 화면에 표시한다."]] } }),
+});
+await open(docOf("SDD"), "3.1");
+await page.getByRole("button", { name: "TABLE 블록 이전 내용" }).click();
+await page.getByRole("dialog", { name: "이전 내용" }).locator("table").waitFor();
+await shot("29-block-history");
+await page.keyboard.press("Escape");
+
 await open(docOf("SDD"), "1.2");
 await page.getByRole("button", { name: "제개정 관리" }).click();
 await page.locator(".modal-panel").getByText("Ver 1.0").first().waitFor();

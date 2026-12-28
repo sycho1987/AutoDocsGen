@@ -67,6 +67,32 @@ test("저장하지 않은 입력: 고친 채 다른 화면으로 가려 하면 �
   await expect(confirm).toHaveCount(0);
 });
 
+test("이전 내용: 잘못 저장한 글을 지금 내용과 비교해 보고 되돌리면, 되돌리기 전 내용도 이력에 남는다", async () => {
+  const card = page.locator(".block-card", { hasText: "입력한 본문입니다." });
+  await expect(card.getByRole("button", { name: "TEXT 블록 이전 내용" })).toHaveCount(0); // 한 번만 저장한 블록에는 이전 내용이 없다
+  await card.getByRole("button", { name: "TEXT 블록 편집" }).click();
+  await page.locator(".block-card textarea").fill("잘못 입력한 본문입니다.");
+  await page.locator(".block-card", { has: page.locator("textarea") }).getByRole("button", { name: "저장", exact: true }).click();
+  await expect(card).toContainText("잘못 입력한 본문입니다.");
+
+  await card.getByRole("button", { name: "TEXT 블록 이전 내용" }).click();
+  const dialog = page.getByRole("dialog", { name: "이전 내용" });
+  // 바로 앞 내용이 골라져 있고, 되돌리면 생기는 것(ins)과 없어지는 것(del)이 표시된다
+  const content = dialog.getByRole("region", { name: "고른 이전 내용" });
+  await expect(content.locator(".block-view ins")).toHaveText("E2E로");
+  await expect(content.locator(".block-view del")).toHaveText("잘못");
+  await content.getByLabel("지금 내용과 비교").uncheck();
+  await expect(content.locator(".block-view")).toHaveText("E2E로 입력한 본문입니다.");
+  await dialog.getByRole("button", { name: "이 내용으로 되돌리기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/의 내용으로 되돌렸습니다/)).toBeVisible();
+  await expect(card).toContainText("E2E로 입력한 본문입니다.");
+
+  await card.getByRole("button", { name: "TEXT 블록 이전 내용" }).click();
+  await expect(dialog.getByRole("navigation", { name: "저장한 때" }).getByRole("button")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "닫기" }).click();
+});
+
 test("찾기: 프로젝트 홈에서 찾은 곳을 누르면 그 문서의 절로 가서 글자를 칠하고, 편집기에서는 그 문서 안에서 찾는다", async () => {
   await page.locator("a.back-link").click();
   await page.getByRole("button", { name: "찾기", exact: true }).click();

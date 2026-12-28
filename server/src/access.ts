@@ -98,7 +98,7 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx)$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
   // ---- 블록 · 절 · 구성 ----
-  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions|diagram-image)$`), need: "READ", from: "block" },
+  { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions(/[^/]+)?|history|diagram-image)$`), need: "READ", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/blocks/${SEG}/diagram-preview$`), need: "NONE" }, // 저장하지 않는 시작 코드 생성
   { methods: WRITE, re: new RegExp(`^/blocks/${SEG}(/.*)?$`), need: "EDIT", from: "block" },
   { methods: ["POST"], re: new RegExp(`^/sections/${SEG}/ai-check$`), need: "READ", from: "section" },

@@ -220,6 +220,18 @@ export interface ContentBlockRevision {
   createdAt: string;
 }
 
+export interface BlockHistoryEntry {
+  id: string;
+  revisionNo: number;
+  createdAt: string;
+  /** 저장한 사람. 양식 예시나 자동 생성처럼 사람이 저장하지 않은 것은 null */
+  authorName: string | null;
+  /** 자료에서 자동 생성된 내용인지 */
+  auto: boolean;
+  /** 이 내용이 들어 있는 확정 버전 */
+  versions: string[];
+}
+
 export interface TextPayload {
   markdown?: string;
 }

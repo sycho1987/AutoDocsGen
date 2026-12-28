@@ -110,6 +110,13 @@ export function createBlockActions(d: EditorDeps) {
       });
     },
 
+    /** 이전 내용 창에서 되돌린 뒤: 상세를 다시 읽고 알린다. */
+    afterRestore: (notice: string) =>
+      d.run(async () => {
+        await d.reloadDetail();
+        d.setNotice(notice);
+      }),
+
     // 저장하면 서버가 코드를 검증하고 SVG로 렌더링해 함께 저장한다. 문법 오류는 422로 돌아와 notice에 표시된다.
     saveDiagram: (block: ContentBlock, payload: DiagramPayload) => saveRevision(block, payload, "도식을 저장했습니다."),
   };

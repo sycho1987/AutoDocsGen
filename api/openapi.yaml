@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.16.1"
+  version: "0.17.0"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -363,6 +363,17 @@ components:
         payload: {"type": "object", "additionalProperties": {}}
         authorId: {"type": "string", "nullable": true}
         createdAt: {"type": "string"}
+
+    BlockHistoryEntry:
+      type: "object"
+      required: ["id", "revisionNo", "createdAt", "authorName", "auto", "versions"]
+      properties:
+        id: {"type": "string"}
+        revisionNo: {"type": "number"}
+        createdAt: {"type": "string"}
+        authorName: {"type": "string", "nullable": true, "description": "저장한 사람. 양식 예시나 자동 생성처럼 사람이 저장하지 않은 것은 null"}
+        auto: {"type": "boolean", "description": "자료에서 자동 생성된 내용인지"}
+        versions: {"type": "array", "items": {"type": "string"}, "description": "이 내용이 들어 있는 확정 버전"}
 
     TextPayload:
       type: object
@@ -1728,6 +1739,57 @@ paths:
         "201":
           description: Created
           content: { application/json: { schema: { $ref: "#/components/schemas/ContentBlockRevision" } } }
+
+  /blocks/{blockId}/history:
+    parameters: [{ $ref: "#/components/parameters/blockId" }]
+    get:
+      tags: [Content]
+      summary: "블록의 저장 이력(내용 없이, 최신순 최대 200개)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BlockHistoryEntry" } }
+
+  /blocks/{blockId}/revisions/{revisionId}:
+    parameters:
+      - { $ref: "#/components/parameters/blockId" }
+      - { name: revisionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Content]
+      summary: 블록 리비전 하나의 내용
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentBlockRevision" }
+        "404": { description: 이 블록의 리비전이 아님 }
+
+  /blocks/{blockId}/revisions/{revisionId}/restore:
+    parameters:
+      - { $ref: "#/components/parameters/blockId" }
+      - { name: revisionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Content]
+      summary: "이전 리비전의 내용으로 되돌리기 — 그 내용을 새 리비전으로 저장한다(이력은 지우지 않는다). 자동 생성 표시는 빠져 자동 갱신이 멈춘다"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latestRevisionId]
+              properties:
+                latestRevisionId: { type: string, format: uuid, description: "화면에서 본 최신 리비전. 그 사이 새로 저장됐으면 409" }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/ContentBlockRevision" } } }
+        "404": { description: 이 블록의 리비전이 아님 }
+        "409": { description: "그 사이 다른 내용이 저장됐거나, 내용을 고칠 수 없는 절" }
+        "422": { description: "이미 지금 내용이거나 저장할 수 없는 내용(예: 지금 그릴 수 없는 도식 코드)" }
 
   /blocks/{blockId}/revisions/table-import:
     parameters: [{ $ref: "#/components/parameters/blockId" }]

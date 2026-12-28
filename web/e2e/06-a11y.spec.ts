@@ -9,6 +9,8 @@ test.describe.configure({ mode: "serial" });
 const page = sharedPage();
 
 async function expectNoViolations(p: Page, where: string) {
+  // 버튼 색이 바뀌는 중(예: 비활성 → 활성)에 재면 대비가 낮게 나오므로 끝나기를 기다린다.
+  await p.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState === "finished"));
   const result = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const found = result.violations.map((v) => `${v.id}(${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
   expect(found, `${where}의 접근성 위반`).toEqual([]);
@@ -47,6 +49,11 @@ test("접근성(axe): 문서 편집기·요구사항", async () => {
   await expect(page.getByRole("heading", { name: /SDD 문서 편집기/ })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectNoViolations(page, "문서 편집기");
+  await page.locator(".section-tree-item", { hasText: /^2\.1 / }).click();
+  await page.getByRole("button", { name: "TEXT 블록 이전 내용" }).first().click();
+  await expect(page.getByRole("dialog", { name: "이전 내용" }).getByRole("button", { name: "이 내용으로 되돌리기" })).toBeEnabled();
+  await expectNoViolations(page, "이전 내용 창");
+  await page.keyboard.press("Escape");
 
   await openProject(page);
   await openTab(page, "구성·요구사항");

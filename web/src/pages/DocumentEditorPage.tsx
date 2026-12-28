@@ -250,6 +250,7 @@ export function DocumentEditorPage() {
                       onSaveCaption={(caption) => blocks.saveCaption(block, caption)}
                       onSaveTable={(columns, rows) => blocks.saveTableContent(block, columns, rows)}
                       onDeleteBlock={() => blocks.deleteBlock(activeSection, block)}
+                      onRestored={blocks.afterRestore}
                       busy={busy}
                       lock={activeSection.contentLock}
                       readOnly={readOnly}
