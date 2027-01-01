@@ -80,7 +80,7 @@
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
 - 전 절 분류표(필수·조건부·선택·구분용·자동)는 `docs/rules/section-classification.md`·`.csv`, 생성은 `python3 -I server/scripts/section_classification.py`(절별 내용 제한 `server/src/seed-data/section-locks.json`도 이 스크립트가 만든다 — 직접 고치지 말고 스크립트의 분류 규칙을 고친다).
   내용 제한(`content_lock`: NO_CONTENT/FIXED/EDIT_ONLY)은 `services/sectionGuards.ts`가 블록 편집 라우트에서 409로 거부하고 편집기(`BlockEditor`의 `lock`)가 버튼을 숨긴다.
-- 목차 구조(`services/sectionStructure.ts`): 표준 목차의 장절번호·제목은 고정(해당 없으면 "해당없음"), 지울 수 있는 것은 서식이 조건부·선택으로 적은 절뿐이다. 사람은 있는 장 아래의 절과 새 부록만 추가하고, 자료에서 만드는 절의 자리(`autoParentChapters`) 아래는 막는다.
+- 목차 구조(`services/sectionStructure.ts`): 표준 목차의 장절번호·제목은 고정(해당 없으면 "해당없음", 서식의 제목이 자리표시자인 절만 제목을 고친다 — `isPlaceholderTitle`), 지울 수 있는 것은 서식이 조건부·선택으로 적은 절뿐이다. 사람은 있는 장 아래의 절과 새 부록만 추가하고, 자료에서 만드는 절의 자리(`autoParentChapters`) 아래는 막는다.
   자동 생성 절의 새 자리를 만들면 `autoParentChapters`에도 넣는다. 바뀐 번호·제목은 `npm run seed`·가져오기가 서식대로 되돌린다(`restoreStandardSections`).
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
@@ -164,6 +164,7 @@
   형식·합치기 규칙·한계는 `docs/design/project-transfer.md`.
 - 프로젝트에 속한 새 테이블을 만들면 `spec.ts`의 `SPECS`(또는 import.ts의 별도 처리)에 넣어야 이전에 포함된다.
   출처 id는 `entity_origins`(마이그레이션 009)에 기억한다.
+  가져올 때 겹쳐 바꾼 식별자는 글 속에도 반영한다(`renames.ts`). 식별자가 글에 들어가는 새 표는 그 파일의 `TEXT_TABLES`에 넣는다.
   내보내기는 소유자만(`access.ts` OWNER 규칙), 파일은 암호화·서명되지 않는다.
 
 ## 프로젝트 홈 (탭)

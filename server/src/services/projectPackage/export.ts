@@ -4,7 +4,8 @@ import JSZip from "jszip";
 import { pool } from "../../db";
 import { notFound } from "../../http";
 import { assetNameOf, assetPathOf } from "../uploads";
-import { assetNamesIn, normOut, REF_TABLE } from "./common";
+import { assetNamesIn, isPortableRef, normOut, REF_TABLE } from "./common";
+import { textRenamer } from "./renames";
 import { FORMAT_NAME, FORMAT_VERSION, PROJECT_COLS, Row, SPECS } from "./spec";
 
 // 프로젝트 이전 파일(zip) 만들기.
@@ -42,6 +43,13 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
   for (const r of await q(`SELECT entity_type, local_id, origin_id FROM entity_origins WHERE project_id = $1`, [projectId])) origins.set(`${r.entity_type}:${r.local_id}`, String(r.origin_id));
   const gid = (table: string, id: unknown): string | null => (id == null ? null : origins.get(`${table}:${id}`) ?? String(id));
 
+  // 가져오며 식별자를 바꾼 항목은 글 속의 식별자도 처음 만든 곳의 것으로 되돌린다.
+  const portable = SPECS.filter((s) => s.ref && isPortableRef(s.ref)).map((s) => `${s.table}:`);
+  const renamer = textRenamer([...origins].flatMap(([key, origin]) => {
+    const t = portable.find((p) => key.startsWith(p));
+    return t ? [[key.slice(t.length), origin] as [string, string]] : [];
+  }));
+
   const tables: Record<string, Row[]> = {};
   const userIds = new Set<string>();
   const orgIds = new Set<string>();
@@ -63,6 +71,8 @@ export async function buildProjectPackage(projectId: string, opts: PackageOption
           out[c] = normOut(c, v);
         }
       }
+      renamer.row(spec.table, out, spec.cols.filter((c) => !spec.refs[c]));
+      if (spec.table === "content_block_revisions") out.payload = renamer.payload(out.payload);
       if (spec.extra) out.template_chapter_no = r.template_chapter_no ?? null;
       if (spec.table === "content_block_revisions") for (const n of assetNamesIn(out.payload)) assetNames.add(n);
       return out;

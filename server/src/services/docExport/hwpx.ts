@@ -343,6 +343,7 @@ export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
   const m = doc.meta;
   const ctx: TemplateContext = {
     system: doc.cover.system,
+    device: doc.cover.device,
     nameKr: m.nameKr,
     nameEn: m.nameEn,
     versionNo: m.versionNo,

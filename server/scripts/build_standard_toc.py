@@ -163,16 +163,20 @@ def main():
         assert body and body[-1]["title"].startswith("참고사항"), (code, body[-1:] if body else None)
         body = [s for s in body if s["chapterNo"] != tail_no]
         name_kr = re.sub(r"\s*\(.*", "", f["name"]).strip()
+        chapters = ["개요"] + ([] if short else ["관련문서"]) + [s["title"] for s in body if "." not in s["chapterNo"]] + ["참고사항", "부록"]
+        aim = [{"type": "text", "markdown": "본 %s{{PROJECT}}의 소프트웨어 형상항목(CSCI: Computer Software Configuration Item)에 대한 %s 등을 규정한 문서이다." % (name_kr + ("은 " if (ord(name_kr[-1]) - 0xAC00) % 28 else "는 "), ", ".join(chapters))}]
         if short:
             new_secs = copy.deepcopy(ch1_short)
-            chapters = ["개요"] + [s["title"] for s in body if "." not in s["chapterNo"]] + ["참고사항", "부록"]
             for s in new_secs:  # 복사한 설치계획서(SIP)의 문안을 이 문서의 이름·장 구성으로 바꾼다
                 if s["title"] == "문서개요":
                     s["sample"] = [{"type": "text", "markdown": "본 문서는 {{PROJECT}}의 %s로서 [문서의 목적]을 기술함을 목적으로 하며, [보안등급] 등급으로 관리한다." % name_kr}]
                 elif s["title"] == "문서목적":
-                    s["sample"] = [{"type": "text", "markdown": "본 %s는 {{PROJECT}}의 소프트웨어 형상항목(CSCI: Computer Software Configuration Item)에 대한 %s 등을 규정한 문서이다." % (name_kr, ", ".join(chapters))}]
+                    s["sample"] = aim
         else:
             new_secs = copy.deepcopy(ch1) + copy.deepcopy(ch2)
+            for s in new_secs:  # 복사한 개발계획서(SDP)의 문서목적을 이 문서의 이름·장 구성으로 바꾼다
+                if s["title"] == "문서목적":
+                    s["sample"] = aim
         for s in body:
             e = {"chapterNo": s["chapterNo"], "title": s["title"], "guidance": " ".join(s["notes"]) or None}
             new_secs.append(e)

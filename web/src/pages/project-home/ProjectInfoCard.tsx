@@ -98,6 +98,7 @@ function ProjectForm({ project, busy, onSave, onCancel }: { project: Project; bu
         <input id="pe-org" className="input" placeholder="예: 방위사업청 OOO팀" value={managingOrg} onChange={(e) => setManagingOrg(e.target.value)} />
         <span className="hint">문서 표지 하단에 큰 글씨로 표기됩니다. 국방규격서를 작성관리하는 기관명 한 곳만 적으면 됩니다.</span>
       </div>
+      <span className="hint">저장하면 양식에서 온 글의 값은 모든 문서에서 함께 바뀝니다. 직접 쓴 문장에 적은 사업명·약어는 바뀌지 않으니 찾기로 확인하세요.</span>
       <EditFooter busy={busy} saveDisabled={!name.trim()} onSave={() => onSave({ name, modelNo, managingOrg, deviceAbbr, systemVersion })} onCancel={onCancel} />
     </div>
   );

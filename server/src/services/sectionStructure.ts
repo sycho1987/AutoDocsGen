@@ -12,6 +12,9 @@ import { desiredUnitSections } from "./unitSections";
 
 export const FIXED_SECTION_MESSAGE = "표준 목차의 장절번호와 제목은 서식대로 고정입니다. 직접 추가한 절만 바꿀 수 있습니다.";
 
+/** 서식의 제목이 "ooo 기능", "[개발체계] 책임 범위"처럼 사업에 맞게 적으라는 자리인지. 이런 절은 제목만 고칠 수 있다(번호는 고정). */
+export const isPlaceholderTitle = (title: string): boolean => /ooo|\[[^\]]+\]/i.test(title);
+
 /** 새 부록의 장절번호: "부록" + 영문 대문자 하나(부록A~부록Z) */
 export const APPENDIX_CHAPTER = /^부록[A-Z]$/;
 
@@ -67,10 +70,10 @@ export async function placeNewSection(db: Queryable, doc: { id: string; projectI
   return parent.id;
 }
 
-/** 표준 목차의 절이면 409(장절번호·제목 고정). 직접 추가한 절은 통과 */
-export async function assertSectionRenamable(db: Queryable, sectionId: string): Promise<void> {
-  const row = (await db.query(`SELECT template_section_id AS t FROM document_sections WHERE id = $1`, [sectionId])).rows[0] as { t: string | null } | undefined;
-  if (row?.t) throw conflict(FIXED_SECTION_MESSAGE);
+/** 표준 목차의 절이면 409(장절번호·제목 고정). 직접 추가한 절과, 제목이 자리표시자인 절의 제목만 바꾸는 것은 통과 */
+export async function assertSectionRenamable(db: Queryable, sectionId: string, chapterNo?: string): Promise<void> {
+  const row = (await db.query(`SELECT template_section_id AS t, title, chapter_no AS "chapterNo" FROM document_sections WHERE id = $1`, [sectionId])).rows[0] as { t: string | null; title: string; chapterNo: string } | undefined;
+  if (row?.t && !(isPlaceholderTitle(row.title) && (!chapterNo || chapterNo === row.chapterNo))) throw conflict(FIXED_SECTION_MESSAGE);
 }
 
 /**
@@ -103,7 +106,7 @@ export interface RestoreResult {
 export async function restoreStandardSections(db: Queryable, projectId?: string): Promise<RestoreResult> {
   const rows = (
     await db.query(
-      `SELECT ds.id, ds.project_document_id AS "docId", ds.chapter_no AS "chapterNo", st.chapter_no AS "standardNo", ds.title_override AS "override",
+      `SELECT ds.id, ds.project_document_id AS "docId", ds.chapter_no AS "chapterNo", st.chapter_no AS "standardNo", ds.title, ds.title_override AS "override",
               EXISTS (SELECT 1 FROM document_version_snapshots s WHERE s.section_id = ds.id) AS snapshotted
        FROM document_sections ds
        JOIN section_templates st ON st.id = ds.template_section_id
@@ -112,10 +115,13 @@ export async function restoreStandardSections(db: Queryable, projectId?: string)
        ORDER BY ds.project_document_id`,
       projectId ? [projectId] : []
     )
-  ).rows as { id: string; docId: string; chapterNo: string; standardNo: string; override: string | null; snapshotted: boolean | number }[];
+  ).rows as { id: string; docId: string; chapterNo: string; standardNo: string; title: string; override: string | null; snapshotted: boolean | number }[];
   const result: RestoreResult = { restored: 0, skipped: [] };
   const byDoc = new Map<string, typeof rows>();
-  for (const r of rows) (byDoc.get(r.docId) ?? byDoc.set(r.docId, []).get(r.docId)!).push(r);
+  for (const r of rows) {
+    if (isPlaceholderTitle(r.title) && r.chapterNo === r.standardNo) continue; // 사업에 맞게 적은 제목은 둔다
+    (byDoc.get(r.docId) ?? byDoc.set(r.docId, []).get(r.docId)!).push(r);
+  }
   for (const [docId, list] of byDoc) {
     const fix = list.filter((r) => {
       if (!r.snapshotted) return true;
@@ -143,7 +149,7 @@ export async function restoreStandardSections(db: Queryable, projectId?: string)
     // 번호를 서로 바꾼 경우에도 UNIQUE에 걸리지 않게 임시 번호를 거친다.
     for (const r of plan) if (r.chapterNo !== r.standardNo) await db.query(`UPDATE document_sections SET chapter_no = $1 WHERE id = $2`, [`~${r.id}`, r.id]);
     for (const r of plan) {
-      await db.query(`UPDATE document_sections SET chapter_no = $1, title_override = NULL WHERE id = $2`, [r.standardNo, r.id]);
+      await db.query(`UPDATE document_sections SET chapter_no = $1, title_override = $3 WHERE id = $2`, [r.standardNo, r.id, isPlaceholderTitle(r.title) ? r.override : null]);
       result.restored += 1;
     }
   }

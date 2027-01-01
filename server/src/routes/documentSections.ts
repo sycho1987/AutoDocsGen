@@ -73,7 +73,7 @@ documentSectionsRouter.patch("/projects/:projectId/documents/:documentId/section
   }
   if (!(await sectionInDocument(sectionId, documentId))) throw notFound();
   await assertSectionEditable(sectionId);
-  await assertSectionRenamable(pool, sectionId); // 표준 목차의 번호·제목은 고정, 직접 추가한 절만 바꾼다
+  await assertSectionRenamable(pool, sectionId, chapterNo); // 표준 목차의 번호·제목은 고정, 직접 추가한 절만 바꾼다
   // 번호를 바꾸면 추가할 때와 같은 규칙(있는 장 아래·새 부록만)으로 자리를 다시 정한다.
   const parentId = chapterNo ? await placeMovedSection(pool, await docOf(projectId, documentId), sectionId, chapterNo) : undefined;
   // 직접 추가한 절의 제목은 title_override에 저장한다.

@@ -156,7 +156,7 @@ export function SectionTreeRow({
     return (
       <div className="stack gap-1 p-1 sunken">
         <div className="row gap-1">
-          <input className="input w-6rem" aria-label="장번호" value={chapterNo} onChange={(e) => setChapterNo(e.target.value)} />
+          <input className="input w-6rem" aria-label="장번호" value={chapterNo} disabled={!isOwn} onChange={(e) => setChapterNo(e.target.value)} />
           <input className="input flex-1" aria-label="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="row">
@@ -186,11 +186,11 @@ export function SectionTreeRow({
 
       {active && panel === null && (
         <div className="row gap-1 pl-3">
-          {/* 표준 목차의 장절번호·제목은 서식대로 고정이고, 직접 추가한 절만 고친다. */}
-          {isOwn && (
+          {/* 표준 목차의 장절번호·제목은 서식대로 고정이다. 직접 추가한 절과, 서식의 제목이 자리표시자("ooo 운용절차")인 절의 제목만 고친다. */}
+          {(isOwn || section.titleEditable) && (
             <button
               className="btn btn-ghost"
-              title="장번호·제목 수정"
+              title={isOwn ? "장번호·제목 수정" : "제목을 사업에 맞게 적기(장번호는 고정)"}
               disabled={busy}
               onClick={() => {
                 setChapterNo(section.chapterNo);

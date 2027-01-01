@@ -176,6 +176,8 @@ export interface DocumentSection {
   guidance?: string | null;
   locked?: boolean;
   requirementLevel: RequirementLevel | null;
+  /** 서식의 제목이 자리표시자(ooo 운용절차 등)라 제목만 고칠 수 있는 절 */
+  titleEditable: boolean;
   naAllowed: boolean;
   contentFlexible: boolean;
   contentLock?: ContentLock;

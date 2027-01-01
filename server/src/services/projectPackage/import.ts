@@ -10,6 +10,7 @@ import { DiagramCache, prepareImportedPayload } from "../revisionPayload";
 import { chapterNoSchema, isSafeId } from "../../schemas";
 import { assetNamesIn, isPortableRef, normOut, REF_TABLE, sameValue, timeOf } from "./common";
 import { lineageOf } from "./export";
+import { planRenames, renamerOf } from "./renames";
 import { isControlLevel, isProgramType } from "../programType";
 import { asManualVersion } from "../manualVersions";
 import { titleMustMatch } from "../templateUpgrade";
@@ -50,12 +51,13 @@ class Importer {
   private readonly inserted = new Set<string>(); // `${table}:${이 서버 id}` — 이번에 새로 만든 행
   private readonly userMap = new Map<string, string | null>();
   /** 사람이 정한 식별자(요구사항·설계·시험·CR) 중 이 서버의 다른 프로젝트와 겹쳐 바꾼 것: `${종류}:${파일의 식별자}` → 새 식별자 */
-  private readonly textMap = new Map<string, string>();
+  private textMap = new Map<string, string>();
+  /** 글 속의 식별자도 textMap대로 바꾼다 */
+  private renamer = renamerOf(new Map());
   private readonly orgMap = new Map<string, string | null>();
   private readonly docType = new Map<string, string>(); // 문서 출처 id → 문서 종류 코드
   private readonly templateCache = new Map<string, { id: string; title: string; strict: boolean } | null>();
   private readonly sectionLabel = new Map<string, string>();
-  private renamedIds = 0;
 
   constructor(private readonly db: Db, private readonly pkg: ParsedPackage, private readonly opts: ImportOptions, dryRun: boolean, private readonly diagramCache: DiagramCache = new Map()) {
     this.report = {
@@ -106,6 +108,11 @@ class Importer {
     this.report.project.id = this.projectId;
     if (opts.mode === "merge") await this.preload();
 
+    const plan = await planRenames(this.db, this.pkg, { ...opts, targetProjectId: this.projectId });
+    this.textMap = plan.map;
+    this.renamer = renamerOf(plan.map);
+    if (plan.added > 0) this.warn(`요구사항·설계·시험 식별자 ${plan.added}건이 이 서버의 다른 프로젝트와 겹쳐 뒤에 -2, -3…을 붙였습니다(문서 본문의 식별자도 함께 바꿨습니다). 요구사항 추적표의 "식별자 규칙 → 일괄 재부여"로 규칙에 맞게 정리할 수 있습니다.`);
+
     for (const r of this.rows("project_documents")) this.docType.set(String(r.id), String(r.document_type_code));
     for (const r of this.rows("document_sections")) this.sectionLabel.set(String(r.id), `${String(r.chapter_no)} ${String(r.title)}`);
 
@@ -118,7 +125,6 @@ class Importer {
       }
     }
     await backfillParents(this.db, this.projectId); // 예전 형식의 파일은 상위 요구사항이 열에만 있다
-    await this.fixRenamedDesignIdentifiers();
     await this.importSnapshots();
     await restoreStandardSections(this.db, this.projectId); // 표준 목차의 번호·제목은 서식대로(다른 설치에서 바꿔 온 것, 확정본에 든 절은 둔다)
     await this.importMembers();
@@ -291,6 +297,7 @@ class Importer {
           vals[c] = local;
         } else vals[c] = v;
       }
+      this.renamer.row(spec.table, vals, spec.cols.filter((c) => !spec.refs[c]));
       // 예전 파일의 승인·검토·기준선 상태는 작성 중으로 들인다(문서 상태는 제외·계획·작성 중뿐이다).
       if (spec.table === "project_documents" && !["TAILORED_OUT", "PLANNED", "DRAFTING"].includes(String(vals.status))) vals.status = "DRAFTING";
       // 파일의 시험 명세·세부 구분은 믿지 않는다: 정해진 모양으로 맞추고, 모르는 세부 구분은 비운다(기본 절로 간다).
@@ -327,22 +334,9 @@ class Importer {
       // 같은 행 찾기
       let local: string | null = null;
       if (isText) {
-        const remembered = this.originRev.get(`${spec.table}:${gid}`); // 이전에 가져오며 식별자를 바꿔 둔 항목(합치기)
-        if (remembered) this.textMap.set(`${spec.ref}:${gid}`, remembered);
-        const found = (await this.q(`SELECT ${spec.projectCol ? spec.projectCol + " AS p" : "1 AS p"} FROM ${spec.table} WHERE ${spec.pk} = $1`, [remembered ?? gid]))[0];
-        if (found) {
-          if (spec.projectCol && String(found.p) !== this.projectId) {
-            // 식별자는 서버 전체에서 유일하다. 새 프로젝트로 가져올 때는 뒤에 -2, -3…을 붙여 겹치지 않게 하고(식별자 규칙의 일괄 재부여로 정리할 수 있다),
-            // 합치기에서는 다른 프로젝트의 것이므로 거절한다.
-            if (this.opts.mode !== "new")
-              throw unprocessable(`식별자 ${gid}(${spec.table})는 이 서버의 다른 프로젝트에서 이미 사용 중이어서 합칠 수 없습니다.`);
-            let n = 2;
-            let alt = `${gid}-${n}`;
-            while ((await this.q(`SELECT 1 AS x FROM ${spec.table} WHERE ${spec.pk} = $1`, [alt]))[0]) alt = `${gid}-${++n}`;
-            this.textMap.set(`${spec.ref}:${gid}`, alt);
-            this.renamedIds++;
-          } else local = remembered ?? gid;
-        }
+        // 겹치는 식별자는 planRenames가 미리 바꿔 두었다(다른 프로젝트의 것이면 거기서 거절했다).
+        const id = this.textMap.get(`${spec.ref}:${gid}`) ?? gid;
+        if ((await this.q(`SELECT 1 AS x FROM ${spec.table} WHERE ${spec.pk} = $1`, [id]))[0]) local = id;
       } else {
         local = this.byOrigin(spec.table, gid);
         if (!local && spec.natural) local = await this.findNatural(spec, vals);
@@ -441,15 +435,6 @@ class Importer {
     return local ?? this.opts.importer.id;
   }
 
-  /** 겹쳐서 바꾼 설계 식별자를 구성 단위(CSC/CSU)의 설계식별자에도 반영한다. */
-  private async fixRenamedDesignIdentifiers() {
-    for (const [key, alt] of this.textMap) {
-      if (!key.startsWith("design:")) continue;
-      await this.db.query(`UPDATE software_units SET design_identifier = $1 WHERE design_identifier = $2 AND device_id IN (SELECT id FROM devices WHERE project_id = $3)`, [alt, key.slice("design:".length), this.projectId]);
-    }
-    if (this.renamedIds > 0) this.warn(`요구사항·설계·시험·변경요청 식별자 ${this.renamedIds}건이 이 서버의 다른 프로젝트와 겹쳐 뒤에 -2, -3…을 붙였습니다. 요구사항 추적표의 "식별자 규칙 → 일괄 재부여"로 규칙에 맞게 정리할 수 있습니다.`);
-  }
-
   private async importRevisions() {
     await this.assertAssetsOwned();
     const count = this.count("content_block_revisions");
@@ -465,7 +450,7 @@ class Importer {
     let notRendered = 0;
     let repaired = 0;
     const payloadOf = async (r: Row) => {
-      const out = await prepareImportedPayload(r.payload, { render: false, cache: this.diagramCache });
+      const out = await prepareImportedPayload(this.renamer.payload(r.payload), { render: false, cache: this.diagramCache });
       if (!out.rendered && !this.report.dryRun) notRendered++;
       if (out.repaired) repaired++;
       return out.payload;
@@ -691,18 +676,19 @@ function importedDetail(detail: unknown): Record<string, unknown> {
 
 /** 가져오기를 실행한다. dryRun이면 같은 코드를 실행한 뒤 모두 되돌린다(미리보기). */
 /** 그림이 있던 도식을 미리 그려 둔다(가져오기 트랜잭션 밖에서 — Chrome을 기다리는 동안 DB를 잡고 있지 않게). */
-async function prerenderDiagrams(pkg: ParsedPackage): Promise<DiagramCache> {
+async function prerenderDiagrams(pkg: ParsedPackage, opts: ImportOptions): Promise<DiagramCache> {
   const cache: DiagramCache = new Map();
+  const renamer = renamerOf((await planRenames(pool, pkg, opts)).map); // 도식 속의 식별자도 바뀐 뒤의 모습으로 그린다
   const rows = pkg.data.tables.content_block_revisions;
   for (const r of Array.isArray(rows) ? rows : []) {
     // 올바르지 않은 payload는 트랜잭션 안의 같은 검사에서 거절된다.
-    await prepareImportedPayload((r as Row).payload, { render: true, cache }).catch(() => undefined);
+    await prepareImportedPayload(renamer.payload((r as Row).payload), { render: true, cache }).catch(() => undefined);
   }
   return cache;
 }
 
 export async function runImport(pkg: ParsedPackage, opts: ImportOptions, dryRun: boolean): Promise<ImportReport> {
-  const diagramCache = dryRun ? new Map() : await prerenderDiagrams(pkg);
+  const diagramCache = dryRun ? new Map() : await prerenderDiagrams(pkg, opts);
   const client = await pool.connect();
   let report: ImportReport;
   try {

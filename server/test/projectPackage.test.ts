@@ -220,6 +220,10 @@ describe("새 프로젝트로 가져오기", () => {
 
   it("요구사항·설계·시험·추적 연결도 옮겨진다(원본이 없는 서버에 가져오기). 같은 서버에서는 겹치는 식별자에 -2를 붙여 가져온다", async () => {
     const src = await buildSource({ withTrace: true });
+    // 사람이 쓴 글에도 식별자가 있다(더 긴 이름의 일부는 식별자가 아니다)
+    const srcReqs = ((await api.get(`/projects/${src.id}/requirements`).expect(200)).body as { id: string }[]).map((r) => r.id);
+    const prose = `${srcReqs[0]}과 ${srcReqs[1]}을 따른다. UC-${srcReqs[0]}, ${srcReqs[0]}-9`;
+    await api.post(`/blocks/${src.textBlockId}/revisions`, { payload: { markdown: prose } }).expect(201);
     const pkg = (await exportPkg(src.id).expect(200)).body as Buffer;
     const before = await fingerprint(src.id);
     expect((before.requirements as string[]).length).toBe(2);
@@ -234,6 +238,13 @@ describe("새 프로젝트로 가져오기", () => {
     expect(dupLinks).toHaveLength(1);
     expect(dupLinks[0].requirementId).toMatch(/-2$/);
     expect((await api.get(`/projects/${src.id}/requirements`).expect(200)).body.length).toBe(2); // 원본은 그대로
+    // 문서 본문·자동 생성 표·절 제목의 식별자도 함께 바뀐다(본문이 다른 프로젝트의 항목을 가리키지 않게)
+    const dupPrint = await fingerprint(dup.project.id);
+    const dupText = [...(dupPrint.blocks as string[]), ...(dupPrint.sections as string[])].filter((t) => !t.includes("id-rule-format")).join("\n");
+    expect(dupText).toContain(`${srcReqs[0]}-2과 ${srcReqs[1]}-2을 따른다. UC-${srcReqs[0]}, ${srcReqs[0]}-9`);
+    for (const id of srcReqs) expect(dupText.replace(prose.slice(prose.indexOf("UC-")), "")).not.toMatch(new RegExp(`${id}(?!-2)`));
+    const keys = (await pool.query(`SELECT ds.generated_key AS k FROM document_sections ds JOIN project_documents pd ON pd.id = ds.project_document_id WHERE pd.project_id = $1 AND ds.generated_kind LIKE 'req-%'`, [dup.project.id])).rows as { k: string }[];
+    expect(keys.every((r) => r.k.endsWith("-2"))).toBe(true);
     // 식별자를 바꿔 가져온 사본에도 원본의 파일을 합칠 수 있다(처음 만든 곳의 식별자를 기억해 같은 항목으로 알아본다)
     const back = (await importReq("/project-imports", pkg, { mode: "merge", targetProjectId: dup.project.id }).expect(200)).body.report as { counts: Record<string, { added: number }> };
     expect(back.counts.requirement_items.added).toBe(0);
@@ -244,6 +255,8 @@ describe("새 프로젝트로 가져오기", () => {
     const reExport = await JSZip.loadAsync(((await exportPkg(dup.project.id).expect(200)).body as Buffer));
     const reData = JSON.parse(await reExport.file("data.json")!.async("string"));
     expect(reData.tables.requirement_items.map((r: { id: string }) => r.id).every((id: string) => !id.endsWith("-2"))).toBe(true);
+    const reText = reData.tables.content_block_revisions.map((r: { payload: unknown }) => JSON.stringify(r.payload)).join("\n") as string;
+    expect(reText).toContain(prose); // 글 속의 식별자도 처음 것으로
     await api.delete(`/projects/${dup.project.id}`).expect(204);
 
     await api.delete(`/projects/${src.id}`).expect(204);
