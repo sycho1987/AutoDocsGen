@@ -143,7 +143,7 @@ describe.skipIf(!CHROME_PATH)("새 문서의 미리보기와 내보내기", () =
     expect(xml).not.toMatch(/\d{8}SDD|AAC-601K/);
     expect(xml).not.toMatch(/AAA체계|YYYY\.MM\.DD/);
     // 표지 제목은 견본에서 글자 서식이 달라 둘로 나뉘어 있다. 버전 견본(Ver x.x)과 작성 안내도 남지 않는다.
-    expect(xml).not.toMatch(/프트웨어설계기술서|Ver x\.x|규격화시|해당 장절 번호 제목|국방규격서 작성관리기관명|작성자 및 검토자1는|구성품명 기록/);
+    expect(xml).not.toMatch(/프트웨어설계기술서|Ver x\.x|규격화시|해당 장절 번호 제목|국방규격서 작성관리기관명|작성자 및 검토자1는|구성품명 기록|장비형상 표시/);
     expect(xml).toContain(`<hp:t>${NAMES[code]}</hp:t>`);
     expect(xml).toContain("(Ver 1.0)");
   }, 120_000);

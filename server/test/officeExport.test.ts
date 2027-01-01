@@ -10,6 +10,7 @@ import { replacePlaceholders, TemplateContext } from "../src/services/docExport/
 import { buildExportDoc, columnShares, ExportImage, markdownBlocks } from "../src/services/docExport/model";
 import { MANUAL_2022, MANUAL_2024 } from "../src/services/manualVersions";
 import { VersionData } from "../src/render/data";
+import { PNG_1X1 } from "./fixtures";
 import { addTextBlock, Api, createProjectWithDoc, getDocumentDetail, loginClient } from "./helpers";
 
 afterAll(async () => {
@@ -147,6 +148,15 @@ describe("한글 서식(샘플 기반) — 문서 11종", () => {
     const head = await zip.file("Contents/header.xml")!.async("string");
     const outline = /outlineShapeIDRef="(\d+)"/.exec(xml.slice(xml.lastIndexOf("outlineShapeIDRef") - 5))![1];
     expect(head).toContain(`<hh:numbering id="${outline}"`); // 본문이 쓰는 개요 번호 모양이 서식에 있다
+  });
+
+  it.each([["SUM", MANUAL_2024], ["SUM", MANUAL_2022], ["SDD", MANUAL_2024]])("%s(%s): 표지의 그림 칸에 개념도가 들어간다", async (code, manualVersion) => {
+    const doc = await buildExportDoc(sample(code, manualVersion), [code]);
+    doc.cover.image = { data: PNG_1X1, width: 100, height: 50, ext: "png" } as unknown as ExportImage;
+    const zip = await JSZip.loadAsync(await buildHwpx(doc));
+    const front = await zip.file("Contents/section0.xml")!.async("string");
+    expect(front).toContain("<hp:pic ");
+    expect(front).not.toContain("장비형상 표시");
   });
 });
 
