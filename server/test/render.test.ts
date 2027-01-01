@@ -101,6 +101,14 @@ describe("긴 표와 식별자", () => {
     expect(cellHtml(long)).toBe(long);
     expect(cellHtml("<b>A-1</b>")).toContain("&lt;b&gt;");
   });
+
+  it("줄을 바꿀 자리가 없이 33자 이상 이어지는 값에만 줄바꿈 자리를 넣는다", () => {
+    const hash = "0123456789abcdef".repeat(4);
+    expect(cellHtml(hash)).toBe("0123456789abcdef<wbr>".repeat(3) + "0123456789abcdef");
+    expect(cellHtml("a".repeat(32))).toBe("a".repeat(32));
+    expect(cellHtml("server/src/services/projectPackage/renames.ts")).not.toContain("<wbr>"); // 빗금에서 줄이 바뀐다
+    expect(cellHtml("<".repeat(33))).toBe("&lt;".repeat(16) + "<wbr>" + "&lt;".repeat(16) + "<wbr>&lt;"); // 이스케이프한 글자 가운데를 자르지 않는다
+  });
 });
 
 describe("buildBody", () => {

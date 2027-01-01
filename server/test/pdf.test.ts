@@ -128,6 +128,7 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기 서식", () => {
 // 한 쪽을 넘는 표: 머리행 반복, 행 누락/중복/잘림 없음, 앞 내용과 같은 쪽에서 시작(불필요한 빈 공간 없음), 식별자 줄바꿈 없음.
 describe.skipIf(!CHROME_PATH)("PDF 내보내기: 여러 쪽에 걸친 표", () => {
   const ROWS = 80;
+  const HASH = "0123456789abcdef".repeat(4);
   let pages: string[];
   let items: string[][];
   let tablePages: number[];
@@ -143,6 +144,9 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기: 여러 쪽에 걸친 표", () =
       i % 7 === 0 ? "여러 줄로 길게 이어지는 설명입니다. ".repeat(8) : `기능 ${i + 1} 설명`,
     ]);
     await api.post(`/blocks/${block.id}/revisions`, { payload: { columns: ["번호", "식별자", "설명"], rows, caption: "행이 많은 표" } }).expect(201);
+    // 줄을 바꿀 자리가 없는 64자 값이 든 표(뒤 칸이 종이 밖으로 밀리지 않는지 본다)
+    const hashBlock = (await api.post(`/sections/${sec.id}/blocks`, { blockType: "TABLE", scope: "LOCAL", orderIndex: 100 }).expect(201)).body;
+    await api.post(`/blocks/${hashBlock.id}/revisions`, { payload: { columns: ["순번", "파일명", "버전", "크기(Byte)", "첵섬", "수정일", "끝칸"], rows: [["1", "AutoDocsGen-Setup-0.17.2.30.exe", "0.17.2.30", "79,900,699", "3D07EF95", "2027.01.01", `해시 ${HASH}`]], caption: "긴 값이 든 표" } }).expect(201);
     const version = (await api.post(`/documents/${doc.id}/versions`, { changeSummary: "긴 표" }).expect(201)).body;
 
     items = await pageItems((await renderVersionPdf(version.id))!);
@@ -173,6 +177,13 @@ describe.skipIf(!CHROME_PATH)("PDF 내보내기: 여러 쪽에 걸친 표", () =
 
   it("식별자(FUNC-001)가 하이픈에서 줄바꿈되지 않고 한 덩어리로 나온다", () => {
     expect(items.flat().some((s) => s.trim() === "FUNC-001")).toBe(true);
+  });
+
+  it("줄을 바꿀 자리가 없는 긴 값은 칸 안에서 줄이 바뀌고, 마지막 칸까지 종이 안에 나온다", () => {
+    const page = pages.find((t) => squash(t).includes("긴값이든표"));
+    expect(page).toBeDefined();
+    expect(squash(page!)).toContain("끝칸");
+    expect(squash(page!)).toContain(HASH);
   });
 
   it("표가 끝난 뒤 다음 절이 이어지고 쪽번호가 끊기지 않는다", () => {

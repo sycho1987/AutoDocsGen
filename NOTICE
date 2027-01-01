@@ -1,0 +1,14 @@
+AutoDocsGen
+Copyright 2026-2027 AutoDocsGen contributors
+
+이 저장소의 소스 코드와 직접 쓴 문서는 Apache License 2.0(LICENSE)을 따른다.
+
+아래 자료는 이 라이선스의 대상이 아니다.
+각 권리자의 이용 조건을 따르며, 이 저장소가 사용을 허락하지 않는다.
+
+- 기관 로고와 이름: web/public/dapa-logo-horizontal.png(방위사업청), web/public/add-logo-horizontal.png(국방과학연구소),
+  매뉴얼 화면 그림에 나온 로고. 이 도구를 기관이 보증하거나 배포한다는 뜻이 아니다.
+- 국방 기술문서 양식에서 가져온 서식과 문구: server/assets/hwpx/, server/src/seed-data/의 양식 문구, docs/rules/에 옮겨 적은 원문.
+- KRDS(대한민국 정부 디자인 시스템, https://github.com/KRDS-uiux/krds-uiux)의 글꼴·아이콘·디자인 토큰:
+  web/public/fonts/, web/public/krds-icons/, web/src/styles/krds-tokens.css.
+- npm 패키지: 설치할 때 내려받으며 패키지마다 자기 라이선스를 따른다.
