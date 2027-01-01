@@ -14,7 +14,8 @@ export const STYLE_TAG = `<style>
   /* ---- 미리보기(화면): A4 용지 모양으로 보여 준다. PDF는 Chromium 인쇄 여백/머리말/꼬리말을 쓰므로 .print에서는 패딩이 없다. ---- */
   body.screen { background: #e9ecef; padding: 12px 0; }
   body.screen .page { width: 210mm; min-height: 297mm; margin: 0 auto 12px; background: #fff; padding: 36mm 25mm 24mm 30mm; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-  body.print .page { padding: 0; }
+  /* 오른쪽 0.3mm: 폭을 꽉 채운 표·상자의 오른쪽 선이 인쇄 영역 끝에서 잘리지 않게 한다. */
+  body.print .page { padding: 0 0.3mm 0 0; }
   body.print .page.fixed { height: 232mm; overflow: hidden; }
 
   /* ---- 표지 ---- */

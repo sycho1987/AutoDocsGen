@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
 import { loadProjectProgress } from "../services/progress";
-import { getSubstitutionTokens, refreshProjectPlaceholders, seedDocumentSections } from "../services/documentSeeding";
+import { getSubstitutionTokens, refreshProjectPlaceholders, refreshProjectValues, seedDocumentSections } from "../services/documentSeeding";
+import { refreshStructureBlocks } from "../services/generators";
 import { markNotApplicable, removeSection } from "../services/sectionTailoring";
 import { asyncHandler, HttpError, notFound, parseBody, unprocessable, updateSet, withTransaction } from "../http";
 import { auditReq } from "../services/audit";
@@ -119,15 +120,19 @@ projectsRouter.patch("/:projectId", asyncHandler(async (req, res) => {
     skipped_milestones: skippedMilestones ? [...new Set(skippedMilestones)].join(",") || null : undefined,
   });
   if (u.empty) throw unprocessable("수정할 필드가 없습니다.");
-  const { row, placeholdersReplaced } = await withTransaction(async (client) => {
+  const { row, placeholdersReplaced, tokenChanged } = await withTransaction(async (client) => {
     const before = (await client.query(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id = $1`, [req.params.projectId])).rows[0];
     if (!before) throw notFound();
+    const tokensBefore = await getSubstitutionTokens(client, req.params.projectId);
     const after = (await client.query(`UPDATE projects SET ${u.sql} WHERE id = ${u.next()} RETURNING ${PROJECT_COLUMNS}`, [...u.values, req.params.projectId])).rows[0];
-    // 자리표시자에 쓰는 값(사업명·모델번호·장비약어·버전)이 바뀌었으면 이미 만든 절의 [모델번호] 등을 그 값으로 바꾼다(같은 트랜잭션).
+    // 자리표시자에 쓰는 값(사업명·모델번호·장비약어·버전)이 바뀌었으면 이미 만든 절의 옛 값과 [모델번호] 등을 그 값으로 바꾼다(같은 트랜잭션).
     const tokenChanged = (["name", "modelNo", "deviceAbbr", "systemVersion"] as const).some((k) => (before[k] ?? "") !== (after[k] ?? ""));
-    const replaced = tokenChanged ? await refreshProjectPlaceholders(client, req.params.projectId, req.user!.id) : 0;
-    return { row: after, placeholdersReplaced: replaced };
+    const replaced = tokenChanged
+      ? (await refreshProjectValues(client, req.params.projectId, tokensBefore, req.user!.id)) + (await refreshProjectPlaceholders(client, req.params.projectId, req.user!.id))
+      : 0;
+    return { row: after, placeholdersReplaced: replaced, tokenChanged };
   });
+  if (tokenChanged) await refreshStructureBlocks(req.params.projectId); // 구성도·식별자 표에도 사업명·약어가 들어간다
   await auditReq(req, "PROJECT_UPDATED", { targetType: "project", targetId: req.params.projectId, projectId: req.params.projectId, detail: { fields: Object.keys(req.body ?? {}), placeholdersReplaced } });
   res.json(toProject(row));
 }));

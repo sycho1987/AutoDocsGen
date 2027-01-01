@@ -88,6 +88,21 @@ describe("절 추가", () => {
   });
 });
 
+describe("서식의 제목이 자리표시자인 절", () => {
+  it("SCOM 5.3.1(ooo 운용절차)은 제목만 고칠 수 있고, 되돌리기에서도 남는다", async () => {
+    const { project, doc } = await createProjectWithDoc(api, "SCOM");
+    const base = `/projects/${project.id}/documents/${doc.id}/sections`;
+    const find = async (no: string) => (await getDocumentDetail(api, project.id, doc.id)).sections.find((s) => s.chapterNo === no)! as unknown as { id: string; title: string; titleEditable: boolean };
+    const s = await find("5.3.1");
+    expect(s).toMatchObject({ title: "ooo 운용절차", titleEditable: true });
+    expect((await find("5.3")).titleEditable).toBe(false);
+    await api.patch(`${base}/${s.id}`, { chapterNo: "5.3.9", title: "x" }).expect(409); // 번호는 고정
+    await api.patch(`${base}/${s.id}`, { chapterNo: "5.3.1", title: "백업 운용절차" }).expect(200);
+    await restoreStandardSections(pool, project.id);
+    expect((await find("5.3.1")).title).toBe("백업 운용절차");
+  });
+});
+
 describe("표준 목차를 서식대로 되돌리기(npm run seed·가져오기)", () => {
   const rowOf = async (id: string) =>
     (await pool.query(`SELECT chapter_no AS "chapterNo", title_override AS "override" FROM document_sections WHERE id = $1`, [id])).rows[0] as { chapterNo: string; override: string | null };

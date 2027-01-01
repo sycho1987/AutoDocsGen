@@ -1,3 +1,4 @@
+import { pool } from "../src/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Api, createProjectWithDoc, loginClient } from "./helpers";
 
@@ -39,10 +40,12 @@ describe("절별 내용 제한", () => {
     await api.delete(`/sections/${s.id}/blocks/${blockId}`).expect(409);
   });
 
-  it("표준 문안은 프로젝트 정보를 바꾼 뒤 '예시 다시 가져오기'로 새 값에 맞춰 다시 채운다", async () => {
+  it("표준 문안은 프로젝트 정보를 바꾸면 새 값이 되고, 어긋난 문안은 '예시 다시 가져오기'로 다시 채운다", async () => {
     await api.patch(`/projects/${projectId}`, { name: "변경된 프로젝트명" }).expect(200);
     const s = await sec("1.2.1");
-    expect(JSON.stringify(s.blocks[0].latestRevision?.payload)).not.toContain("변경된 프로젝트명");
+    expect(JSON.stringify(s.blocks[0].latestRevision?.payload)).toContain("변경된 프로젝트명");
+    // 서식과 어긋난 옛 문안(서식이 바뀌기 전에 만든 문서)
+    await pool.query(`UPDATE content_block_revisions SET payload = $1 WHERE block_id = $2`, [{ markdown: "옛 문안" }, s.blocks[0].id]);
     await api.post(`/projects/${projectId}/documents/${documentId}/sections/${s.id}/restore-samples`).expect(200);
     const after = await sec("1.2.1");
     expect(JSON.stringify(after.blocks[0].latestRevision?.payload)).toContain("변경된 프로젝트명");

@@ -57,9 +57,7 @@ export function buildCoverHtml(data: VersionData): string {
       개정일자 : ${fmtDate(version.revisionDate)}
     </div>
     <div class="cover-system">${escapeHtml(version.projectName)}${version.modelNo ? ` ${escapeHtml(version.modelNo)}` : ""}</div>
-    <div class="cover-csci-box">${
-      version.deviceName ? escapeHtml(version.deviceName) : "적용 장비명 또는 구성품명 기록(CSCI별)"
-    }</div>
+    <div class="cover-csci-box">${escapeHtml(version.deviceName ?? version.projectName)}</div>
     <div class="cover-doc-title">${escapeHtml(version.nameKr)}</div>
     <div class="cover-doc-title-en">(${escapeHtml(version.nameEn)})</div>
     <div class="cover-version">(${escapeHtml(version.versionNo)})</div>

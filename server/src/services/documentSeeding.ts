@@ -49,9 +49,10 @@ export async function getSubstitutionTokens(client: QueryableClient, projectId: 
   const projectLabel = project ? `${project.name}${project.modelNo ? `(${project.modelNo})` : ""}` : "";
   return {
     PROJECT: projectLabel,
-    MODEL_NO: project?.modelNo ?? null,
-    DEVICE_ABBR: project?.deviceAbbr ?? null,
-    SYSTEM_VERSION: project?.systemVersion ?? null,
+    // 비운 값(빈 글자)은 없는 것과 같이 자리표시자로 둔다.
+    MODEL_NO: project?.modelNo || null,
+    DEVICE_ABBR: project?.deviceAbbr || null,
+    SYSTEM_VERSION: project?.systemVersion || null,
   };
 }
 
@@ -198,6 +199,24 @@ export async function restoreSectionSamples(client: QueryableClient, projectId: 
   return added + refilled;
 }
 
+const RENDERED_KEYS = new Set(["svg", "mermaidSource", "renderer"]);
+
+/** 최신 리비전의 글을 바꿔 저장한다(손대지 않은 예시는 그 자리에서, 사람이 고친 블록은 새 리비전으로, 확정본에 든 예시는 그대로). 바꿨으면 true */
+async function saveReplaced(client: QueryableClient, r: { id: string; blockId: string; revisionNo: number; authorId: string | null; payload: unknown; snapshotted: boolean | number }, next: unknown, authorId: string | null): Promise<boolean> {
+  if (JSON.stringify(next) === JSON.stringify(r.payload)) return false;
+  const untouched = Number(r.revisionNo) === 1 && !r.authorId;
+  if (untouched && r.snapshotted) return false;
+  if (untouched) await client.query(`UPDATE content_block_revisions SET payload = $1 WHERE id = $2`, [next, r.id]);
+  else {
+    await client.query(
+      `INSERT INTO content_block_revisions (block_id, revision_no, payload, author_id)
+       VALUES ($1, (SELECT COALESCE(MAX(revision_no), 0) + 1 FROM content_block_revisions WHERE block_id = $1), $2, $3)`,
+      [r.blockId, next, authorId]
+    );
+  }
+  return true;
+}
+
 /**
  * 프로젝트 정보를 나중에 채웠을 때, 이미 만든 절에 남은 [모델번호]·[장비약어]·[버전번호]·[체계명] 자리표시자를 그 값으로 바꾼다.
  * 값이 생긴 항목만 바꾸고, 각 블록의 최신 내용만 본다.
@@ -217,7 +236,6 @@ export async function refreshProjectPlaceholders(client: QueryableClient, projec
   if (!replacements.length) return 0;
   // 도식의 그림(svg)·코드(mermaidSource)·렌더러 표시는 서버가 Mermaid로 그린 결과라 글자를 직접 바꾸지 않는다
   // (이스케이프 없이 HTML이 들어가고 코드와 그림이 어긋난다). 캡션 등 나머지 글자만 바꾼다.
-  const RENDERED = new Set(["svg", "mermaidSource", "renderer"]);
   const replaceIn = (v: unknown): unknown => {
     if (typeof v === "string")
       return replacements.reduce((s, [from, key, value]) => {
@@ -230,7 +248,7 @@ export async function refreshProjectPlaceholders(client: QueryableClient, projec
         return out + s.slice(i);
       }, v);
     if (Array.isArray(v)) return v.map(replaceIn);
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, RENDERED.has(k) ? x : replaceIn(x)]));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, RENDERED_KEYS.has(k) ? x : replaceIn(x)]));
     return v;
   };
   const like = replacements.map((_, i) => `CAST(r.payload AS TEXT) LIKE $${i + 2}`).join(" OR ");
@@ -252,19 +270,59 @@ export async function refreshProjectPlaceholders(client: QueryableClient, projec
   for (const r of rows) {
     const payload = typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
     const next = replaceIn(payload);
-    if (JSON.stringify(next) === JSON.stringify(payload)) continue;
-    const untouched = Number(r.revisionNo) === 1 && !r.authorId;
-    if (untouched && r.snapshotted) continue;
-    if (untouched) {
-      await client.query(`UPDATE content_block_revisions SET payload = $1 WHERE id = $2`, [next, r.id]);
-    } else {
-      await client.query(
-        `INSERT INTO content_block_revisions (block_id, revision_no, payload, author_id)
-         VALUES ($1, (SELECT COALESCE(MAX(revision_no), 0) + 1 FROM content_block_revisions WHERE block_id = $1), $2, $3)`,
-        [r.blockId, next, authorId]
-      );
-    }
-    changed++;
+    if (await saveReplaced(client, { ...r, payload }, next, authorId)) changed++;
+  }
+  return changed;
+}
+
+/**
+ * 프로젝트 정보(사업명·모델번호·장비약어·버전)를 고쳤을 때, 양식 예시에서 온 글의 옛 값을 새 값으로 바꾼다.
+ * 절의 양식 예시를 옛 값으로 채운 글과 똑같은 칸·줄만 바꾼다 — 사람이 직접 쓴 문장에서 짧은 옛 값(ADG, 1.0)을 찾아 바꾸면 식별자나 다른 수치까지 바뀐다.
+ * 리비전을 다루는 방법은 refreshProjectPlaceholders와 같다. 바꾼 블록 수를 돌려준다.
+ */
+export async function refreshProjectValues(client: QueryableClient, projectId: string, before: Record<string, string | null>, authorId: string | null): Promise<number> {
+  const after = await getSubstitutionTokens(client, projectId);
+  const rows = (
+    await client.query(
+      `SELECT r.id, r.block_id AS "blockId", r.revision_no AS "revisionNo", r.author_id AS "authorId", r.payload, st.sample_content AS "sample",
+              EXISTS (SELECT 1 FROM document_version_snapshots s WHERE s.block_revision_id = r.id) AS "snapshotted"
+         FROM content_block_revisions r
+         JOIN content_blocks cb ON cb.id = r.block_id
+         JOIN document_sections ds ON ds.id = cb.owner_section_id
+         JOIN project_documents pd ON pd.id = ds.project_document_id
+         JOIN section_templates st ON st.id = ds.template_section_id
+        WHERE pd.project_id = $1
+          AND r.revision_no = (SELECT MAX(x.revision_no) FROM content_block_revisions x WHERE x.block_id = r.block_id)
+          AND CAST(st.sample_content AS TEXT) LIKE '%{{%'`,
+      [projectId]
+    )
+  ).rows as { id: string; blockId: string; revisionNo: number; authorId: string | null; payload: unknown; sample: unknown; snapshotted: boolean | number }[];
+  const parsed = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
+  let changed = 0;
+  for (const r of rows) {
+    const swaps = new Map<string, string>();
+    const collect = (v: unknown): void => {
+      if (typeof v === "string") {
+        for (const part of new Set([v, ...v.split("\n")])) {
+          if (!/\{\{\w+\}\}/.test(part)) continue;
+          const from = substituteProjectTokens(part, before) as string;
+          const to = substituteProjectTokens(part, after) as string;
+          if (from !== to) swaps.set(from, to);
+        }
+      } else if (v && typeof v === "object") Object.values(v).forEach(collect);
+    };
+    collect(parsed(r.sample));
+    if (!swaps.size) continue;
+    const payload = parsed(r.payload) as Record<string, unknown>;
+    if (payload?.generator) continue; // 자료에서 만드는 표·도식은 생성 규칙이 다시 만든다
+    const keep = payload?.svg ? RENDERED_KEYS : new Set<string>(); // 아직 그리지 않은 예시 도식은 어긋날 그림이 없어 코드도 바꾼다
+    const replaceIn = (v: unknown): unknown => {
+      if (typeof v === "string") return swaps.get(v) ?? v.split("\n").map((line) => swaps.get(line) ?? line).join("\n");
+      if (Array.isArray(v)) return v.map(replaceIn);
+      if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep.has(k) ? x : replaceIn(x)]));
+      return v;
+    };
+    if (await saveReplaced(client, { ...r, payload }, replaceIn(payload), authorId)) changed++;
   }
   return changed;
 }

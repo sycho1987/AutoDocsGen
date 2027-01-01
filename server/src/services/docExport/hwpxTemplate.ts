@@ -68,12 +68,38 @@ export function loadHwpxTemplate(code: string, names?: { nameKr: string }, manua
   if (!tpl && names) {
     const donor = readTemplate(...sub, DONOR.code) ?? readTemplate(DONOR.code);
     if (donor) {
-      const swap = (xml: string) => xml.split(DONOR.nameKr).join(names.nameKr);
-      tpl = { ...donor, header: swap(donor.header), frontXml: swap(donor.frontXml), leadXml: swap(donor.leadXml), tocXml: swap(donor.tocXml) };
+      const swap = (xml: string) => adaptDonor(xml, names.nameKr);
+      const swapText = (xml: string) => xml.split(DONOR.nameKr).join(names.nameKr);
+      tpl = { ...donor, header: swapText(donor.header), frontXml: swap(donor.frontXml), leadXml: swap(donor.leadXml), tocXml: swapText(donor.tocXml) };
     }
   }
   cache.set(key, tpl);
   return tpl;
+}
+
+/** 공통 견본에만 있는 작성 안내(표지의 말풍선·주석, 머리말의 "해당 장절 번호 제목") */
+const DONOR_GUIDE = /국방규격서 작성관리기관명|해당 장절 번호 제목|작성자 및 검토자1는/;
+
+/** 공통 견본을 이 문서의 것으로 바꾼다: 문서 이름(글자 서식이 달라 둘로 나뉜 것도)을 바꾸고 작성 안내를 지운다. */
+function adaptDonor(xml: string, nameKr: string): string {
+  const doc = parse(xml);
+  const root = rootOf(doc);
+  for (const rect of descendants(root, HP + "rect")) {
+    if (DONOR_GUIDE.test(descendants(rect, HP + "p").map(textOf).join(""))) rect.parentNode?.removeChild(rect);
+  }
+  for (const p of allParagraphs(root)) {
+    const text = textOf(p);
+    if (/^\s*\* 규격화시/.test(text)) setText(p, "");
+    if (!text.includes(DONOR.nameKr)) continue;
+    const nodes = ownTextNodes(p);
+    if (nodes.some((n) => (n.nodeValue ?? "").includes(DONOR.nameKr))) {
+      for (const n of nodes) n.nodeValue = (n.nodeValue ?? "").split(DONOR.nameKr).join(nameKr);
+    } else {
+      // 표지 제목은 "소"와 "프트웨어설계기술서"로 나뉘어 있다: 제목의 글자 서식을 가진 뒤쪽에 모은다.
+      nodes.forEach((n, i) => (n.nodeValue = i === nodes.length - 1 ? text.split(DONOR.nameKr).join(nameKr) : ""));
+    }
+  }
+  return serialize(doc);
 }
 
 // ───────────────────────────── DOM 도우미 ─────────────────────────────
@@ -182,6 +208,8 @@ function rootNs(xml: string): string {
 
 export interface TemplateContext {
   system: string;
+  /** 표지의 장비명·구성품명 칸(CSCI별 문서면 CSCI 이름) */
+  device?: string;
   nameKr: string;
   nameEn: string;
   versionNo: string;
@@ -204,10 +232,11 @@ export function replacePlaceholders(text: string, c: TemplateContext): string {
   t = t.replace(/AAA체계(\s*\(\s*AAC-601K\s*\)|\s+AAC-601K)?([ \t]*)(?=(\S?))/g, (_m, model: string | undefined, ws: string, next: string) =>
     next && (model || ws) ? `${c.system} ` : c.system + ws
   );
+  t = t.replace("적용 장비명 또는 구성품명 기록(CSCI별)", () => c.device ?? c.system);
   t = t.replace("장비명 또는 구성품명", () => c.system);
   t = t.replace("소프트웨어 기술문서명(DID 영문약칭)", () => `${c.nameKr}(${c.vShort})`);
   t = t.replace(/\(v\d+(?:\.\d+)*\)/g, () => `(${c.vShort})`);
-  t = t.replace(/\(Ver\s*\d+(?:\.\d+)*\)/g, () => `(${c.versionNo})`);
+  t = t.replace(/\(Ver\s*[\dx]+(?:\.[\dx]+)*\)/g, () => `(${c.versionNo})`);
   t = t.replace(/^\s*\([A-Za-z][A-Za-z ,\-:&]*\)\s*$/, () => `(${c.nameEn})`);
   t = t.replace(/(제정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.firstDate);
   t = t.replace(/(개정일자\s*:\s*)YYYY\.MM\.DD/, (_m, a: string) => a + c.revisionDate);

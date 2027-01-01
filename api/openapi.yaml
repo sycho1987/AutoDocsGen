@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AutoDocsGen API
-  version: "0.17.0"
+  version: "0.17.1"
   description: |
     산출문서 자동생성·버전관리 시스템 API.
     데이터 모델: db/schema.sql (ERD: https://claude.ai/artifact/PYPKZWwinUPa39kXapomVM)
@@ -300,7 +300,7 @@ components:
 
     DocumentSection:
       type: "object"
-      required: ["id", "projectDocumentId", "templateSectionId", "parentSectionId", "titleOverride", "orderIndex", "chapterNo", "title", "requirementLevel", "naAllowed", "contentFlexible", "ruleNote", "notApplicable", "blocks"]
+      required: ["id", "projectDocumentId", "templateSectionId", "parentSectionId", "titleOverride", "orderIndex", "chapterNo", "title", "requirementLevel", "titleEditable", "naAllowed", "contentFlexible", "ruleNote", "notApplicable", "blocks"]
       properties:
         id: {"type": "string"}
         projectDocumentId: {"type": "string"}
@@ -313,6 +313,7 @@ components:
         guidance: {"type": "string", "nullable": true}
         locked: {"type": "boolean"}
         requirementLevel: {"allOf": [{"$ref": "#/components/schemas/RequirementLevel"}], "nullable": true}
+        titleEditable: {"type": "boolean", "description": "서식의 제목이 자리표시자(ooo 운용절차 등)라 제목만 고칠 수 있는 절"}
         naAllowed: {"type": "boolean"}
         contentFlexible: {"type": "boolean"}
         contentLock: {"$ref": "#/components/schemas/ContentLock"}

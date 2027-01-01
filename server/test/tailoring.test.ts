@@ -282,4 +282,27 @@ describe("복제와 프로젝트 정보", () => {
     expect(after).not.toMatch(/D-KS9\(Korea/);
     expect(await progress()).toBe(before);
   });
+
+  it("프로젝트 정보를 다시 고치면 양식에서 온 글의 옛 값도 바뀌고, 직접 쓴 문장과 식별자는 그대로다", async () => {
+    const project = await newProject();
+    await api.patch(`/projects/${project.id}`, { name: uniq("처음이름"), modelNo: "K-9", deviceAbbr: "KS9", systemVersion: "1.0" }).expect(200);
+    await putDocs(project.id, [{ documentTypeCode: "SDD", status: "PLANNED" }]).expect(200);
+    const doc = ((await api.get(`/projects/${project.id}/documents`).expect(200)).body as { id: string; documentTypeCode: string }[]).find((x) => x.documentTypeCode === "SDD")!;
+    const blocks = async () =>
+      (await detailOf(project.id, doc.id)).sections.flatMap((x) => x.blocks.map((b) => ({ no: x.chapterNo, lock: (x as { contentLock?: string }).contentLock, id: b.id, payload: b.latestRevision?.payload as Record<string, unknown> })));
+    // 사람이 고친 글: 양식에서 온 줄은 바뀌고, 직접 쓴 줄은 그대로
+    const edited = (await blocks()).find((b) => (b.lock ?? "NONE") === "NONE" && typeof b.payload?.markdown === "string" && (b.payload.markdown as string).includes("(K-9)") && !b.payload.generator)!;
+    await api.post(`/blocks/${edited.id}/revisions`, { payload: { markdown: `${edited.payload.markdown as string}\nK-9 체계는 1.0부터 쓴다` } }).expect(201);
+    const name = uniq("나중이름");
+    await api.patch(`/projects/${project.id}`, { name, modelNo: "K-10", systemVersion: "2.0" }).expect(200);
+    const now = await blocks();
+    expect(now.find((b) => b.no === "1.1")!.payload.rows).toEqual(expect.arrayContaining([["모델번호", "K-10"], ["버전번호", "2.0"], ["장비약어", "KS9"]]));
+    const text = now.find((b) => b.id === edited.id)!.payload.markdown as string;
+    expect(text).toContain(`${name}(K-10)`);
+    expect(text).toContain("K-9 체계는 1.0부터 쓴다");
+    expect(now.filter((b) => JSON.stringify(b.payload).includes("처음이름")).map((b) => [b.no, b.payload])).toEqual([]);
+    // 값을 비우면 양식의 자리표시자로 돌아간다
+    await api.patch(`/projects/${project.id}`, { modelNo: "" }).expect(200);
+    expect(JSON.stringify((await blocks()).find((b) => b.no === "1.1")!.payload)).toContain("[모델번호]");
+  });
 });

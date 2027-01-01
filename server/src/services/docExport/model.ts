@@ -275,7 +275,7 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
   const first = data.history[0];
   const upToCurrent = data.history.slice(0, data.history.findIndex((v) => v.id === version.id) + 1);
   const modelNo = version.modelNo ? ` ${version.modelNo}` : "";
-  const safe = `${version.projectName}_${version.documentTypeCode}_Ver${version.versionNo}${version.changeSummary === DRAFT_SUMMARY ? "_작성중" : ""}`.replace(/[\\/:*?"<>|\s]+/g, "_");
+  const safe = `${version.projectName}_${version.documentTypeCode}_Ver${shortVersion(version.versionNo, "v").slice(1)}${version.changeSummary === DRAFT_SUMMARY ? "_작성중" : ""}`.replace(/[\\/:*?"<>|\s]+/g, "_");
   const publish = publishDate(data);
   return {
     meta: {
@@ -297,7 +297,7 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
     cover: {
       lines: [`문서번호 : ${version.documentTypeCode}`, `제정일자 : ${first ? fmtDate(first.revisionDate) : "-"}`, `개정일자 : ${fmtDate(version.revisionDate)}`],
       system: `${version.projectName}${modelNo}`,
-      device: version.deviceName ?? "적용 장비명 또는 구성품명 기록(CSCI별)",
+      device: version.deviceName ?? version.projectName,
       title: version.nameKr,
       titleEn: `(${version.nameEn})`,
       version: `(${version.versionNo})`,
