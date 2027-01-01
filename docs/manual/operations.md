@@ -147,6 +147,6 @@ macOS는 launchd(`KeepAlive`), Windows는 서비스 등록 도구나 작업 스�
 3. `server/report-form/`이 생기면 화면을 새로 고칩니다(서버를 다시 켤 필요가 없습니다).
 
 - 다른 컴퓨터에는 만들어진 `report-form` 폴더를 통째로 `server/` 아래에 복사합니다.
-- Windows 설치판은 설치 폴더의 `server\report-form`에 복사합니다.
+- Windows 설치판은 시작 메뉴의 데이터 폴더 열기로 나오는 폴더(`%LOCALAPPDATA%\AutoDocsGen`)에 `report-form` 폴더로 복사합니다(설치 폴더는 업데이트할 때 지워집니다).
 - 다른 위치에 두려면 환경 변수 `REPORT_FORM_DIR`에 폴더를 적습니다.
 - 규정이 바뀌면 새 파일로 2번을 다시 합니다. 서식의 구성이 달라 뽑지 못하면 무엇이 없는지 알려 주고 멈춥니다.
