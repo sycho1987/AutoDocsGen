@@ -76,7 +76,7 @@
 - 매뉴얼 캡처(`web/scripts/manual-screenshots.mjs`)는 임시 PostgreSQL DB를 쓴다.
   설치된 Google Chrome을 사용하며, 없으면 `npx playwright install chromium` 후 `PW_CHANNEL=`(빈 값)으로 실행한다.
 - lint는 서버·웹 모두 oxlint이고 경고도 실패로 본다(`npm run lint`, 서버 설정 `server/.oxlintrc.json`에 끈 규칙과 이유).
-- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·API 타입 최신·lint·KRDS·웹 단위 시험·서버 시험(PostgreSQL 17·SQLite, 나란히), e2e는 Run workflow나 매주 한 번(비공개 저장소의 Actions 시간 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
+- CI(`.github/workflows/ci.yml`): main 푸시·PR에서 타입 검사·API 타입 최신·lint·KRDS·웹 단위 시험·서버 시험(PostgreSQL 17·SQLite, 나란히), e2e는 Run workflow나 매주 한 번(오래 걸리기 때문). CI에는 `reference/`가 없어 그 자료를 쓰는 시험은 건너뛴다.
 
 ## 테일러링 규칙 (필수/선택 · 엄격/유연)
 - 현황(문서·절 단위 규칙, 작성 규칙 점검), 문서별 검토 결과, 확인이 필요한 판단, 남은 작업은 `docs/rules/tailoring-rules.md` 참고.
