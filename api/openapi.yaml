@@ -874,6 +874,31 @@ components:
         counts: {"$ref": "#/components/schemas/ProgressCounts"}
         sections: {"type": "array", "items": {"type": "object", "required": ["sectionId", "chapterNo", "title", "state"], "properties": {"sectionId": {"type": "string"}, "chapterNo": {"type": "string"}, "title": {"type": "string"}, "state": {"$ref": "#/components/schemas/SectionProgressState"}}}}
 
+    ReportFormStatus:
+      type: object
+      required: [available, blanks]
+      properties:
+        available: { type: boolean }
+        blanks: { type: array, items: { type: string }, description: 내려받은 뒤 한글에서 채울 항목 }
+    ReportCheck:
+      type: object
+      required: [changed, review, reviewTotal]
+      properties:
+        changed:
+          type: array
+          description: 이 문서를 가리키는 것이 분명해 새 번호로 바꾸는 곳
+          items:
+            type: object
+            required: [section, from, to]
+            properties: { section: { type: string }, from: { type: string }, to: { type: string } }
+        review:
+          type: array
+          description: 그대로 두어 사람이 확인할 번호(최대 300)
+          items:
+            type: object
+            required: [section, found, context]
+            properties: { section: { type: string }, found: { type: string }, context: { type: string } }
+        reviewTotal: { type: integer }
     ProjectProgress:
       type: "object"
       required: ["percent", "documents", "documentCount", "confirmedCount"]
@@ -1213,6 +1238,12 @@ paths:
         "409": { description: 자기 계정(초기화하면 지금 로그인도 끊겨 임시 비밀번호를 받지 못한다) }
 
   # ================= 접근 통제 · 감사 로그 =================
+  /report-form:
+    get:
+      tags: [Export]
+      summary: 이 서버에 일반보고서 서식이 있는지와 한글에서 채울 빈칸 목록
+      responses: { "200": { description: OK, content: { application/json: { schema: {"$ref": "#/components/schemas/ReportFormStatus"} } } } }
+
   /permissions:
     get:
       tags: [Users]
@@ -1961,6 +1992,24 @@ paths:
         "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /documents/{documentId}/report-hwpx:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "작성 중인 내용을 일반보고서(보고서 작성요령 별지 제1호) 형식의 한글(.hwpx)로 내려받기. 보고서 번호·요약문 등은 빈칸"
+      responses:
+        "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
+        "404": { description: 문서가 없거나 이 서버에 일반보고서 서식이 없음 }
+
+  /documents/{documentId}/report-check:
+    parameters: [{ $ref: "#/components/parameters/documentId" }]
+    get:
+      tags: [Export]
+      summary: "일반보고서로 만들 때 바뀌는 장절번호와 사람이 확인할 번호"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReportCheck" } } } }
+        "404": { description: 문서가 없거나 이 서버에 일반보고서 서식이 없음 }
+
   /documents/{documentId}/exports:
     parameters: [{ $ref: "#/components/parameters/documentId" }]
     post:
@@ -2000,6 +2049,24 @@ paths:
           description: OK
           content: { "application/hwp+zip": { schema: { type: string, format: binary } } }
         "404": { description: 버전 없음 }
+
+  /document-versions/{versionId}/report-hwpx:
+    parameters: [{ $ref: "#/components/parameters/versionId" }]
+    get:
+      tags: [Export]
+      summary: "확정한 버전을 일반보고서(보고서 작성요령 별지 제1호) 형식의 한글(.hwpx)로 내려받기. 보고서 번호·요약문 등은 빈칸"
+      responses:
+        "200": { description: OK, content: { application/hwp+zip: { schema: { type: string, format: binary } } } }
+        "404": { description: 문서가 없거나 이 서버에 일반보고서 서식이 없음 }
+
+  /document-versions/{versionId}/report-check:
+    parameters: [{ $ref: "#/components/parameters/versionId" }]
+    get:
+      tags: [Export]
+      summary: "일반보고서로 만들 때 바뀌는 장절번호와 사람이 확인할 번호"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReportCheck" } } } }
+        "404": { description: 문서가 없거나 이 서버에 일반보고서 서식이 없음 }
 
   # ================= Review =================
   /document-versions/{versionId}/signers:
@@ -2732,11 +2799,11 @@ paths:
   /projects/{projectId}/documents-export:
     parameters:
       - { $ref: "#/components/parameters/projectId" }
-      - { name: format, in: query, required: false, schema: { type: string, enum: [hwpx, docx], default: hwpx } }
+      - { name: format, in: query, required: false, schema: { type: string, enum: [hwpx, docx, report], default: hwpx } }
     get:
       tags: [Export]
-      summary: 작성 대상 문서를 모두 한글 또는 Word로 만들어 zip 하나로(작성 중인 내용, 내보내기 한도 1회, 사용자마다 한 번에 하나)
-      responses: { "200": { description: zip }, "422": { description: format이 잘못됨 }, "429": { description: 한도 초과 또는 이미 만드는 중 } }
+      summary: 작성 대상 문서를 모두 한글·Word·일반보고서(report, 서식이 있는 서버만)로 만들어 zip 하나로(작성 중인 내용, 내보내기 한도 1회, 사용자마다 한 번에 하나)
+      responses: { "200": { description: zip }, "404": { description: 프로젝트가 없거나 일반보고서 서식이 없음 }, "422": { description: format이 잘못됨 }, "429": { description: 한도 초과 또는 이미 만드는 중 } }
 
   /projects/{projectId}/requirement-sync:
     parameters: [{ $ref: "#/components/parameters/projectId" }]

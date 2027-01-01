@@ -242,6 +242,18 @@ await shot("34-preview-draft");
 await page.locator(".modal-overlay").last().getByRole("button", { name: "닫기" }).click();
 await page.locator(".modal-panel").getByRole("button", { name: "닫기" }).click();
 
+// 일반보고서 창(서식은 저장소에 없다: server/report-form이 있는 컴퓨터에서만 다시 찍는다)
+if (fs.existsSync(path.join(serverDir, "report-form", "form.json"))) {
+  await open(docOf("SRS"), "1.1");
+  await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+  await page.getByRole("button", { name: "일반보고서(HWPX) 내보내기" }).click();
+  const reportDialog = page.getByRole("dialog", { name: "일반보고서로 내보내기" });
+  await reportDialog.getByText(/확인할 곳 \d+곳/).waitFor();
+  await reportDialog.screenshot({ path: path.join(outDir, "51-report-export.png") });
+  console.log("shot 51-report-export");
+  await reportDialog.getByRole("button", { name: "닫기" }).click();
+}
+
 // 요구사항 화면: 추적표 탭(전체 매트릭스), 이어서 관리 탭(식별자 규칙·식별자 목록)
 await page.goto(`${BASE}/projects/${P}/requirements?tab=trace`);
 await page.getByRole("heading", { name: "추적표", exact: true }).waitFor();

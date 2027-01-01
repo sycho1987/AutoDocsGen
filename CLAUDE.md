@@ -249,6 +249,9 @@
   문서 모델은 `server/src/services/docExport/model.ts`, 출력은 `docx.ts`·`hwpx.ts`, 문서 모두 내려받기(zip)는 `bulk.ts`(`GET /projects/:id/documents-export?format=`, 한도 1회).
   HWPX 앞부분은 샘플 서식 조각(`server/assets/hwpx/<코드>/`, 2022-6호는 `2022/<코드>/`, `hwpxTemplate.ts`가 채움)이고, 조각은 `reference/format/<판>/*.hwpx`에서 `python3 -I server/scripts/build_hwpx_templates.py`로 다시 만든다.
   서식이 바뀌면 `reference/format/`의 .hwpx를 갱신한 뒤 재생성한다.
+- 일반보고서(기관 보고서 작성요령 별지 제1호, `reportHwpx.ts`·`reportNumbers.ts`·`reportForm.ts`): 서식은 내부 규정이라 저장소에 올리지 않는다(`server/report-form/`, `reference/format/report/`에서 `python3 -I server/scripts/build_report_form.py`로 만든다, 둘 다 `.gitignore`).
+  서식이 없으면 메뉴를 숨기고 404다. 보고서 고유 값은 빈칸(`REPORT_BLANKS`), 본문 번호는 "본 문서의 N"만 바꾸고 나머지는 `checkReport`로 알린다.
+  시험·e2e는 시험용 서식(`server/test/reportForm.ts`)을 쓴다.
 
 ## 데모 프로젝트 "해안감시체계 시연(2024-6호)"·"(2022-6호)"
 - 검토회의 흐름대로 진행된 가상의 사업(착수 → SRR → SFR → SSR → PDR 완료, CDR 준비 중)을 적용 규정마다 하나씩 만든다: 서버를 띄운 뒤 `cd server && npm run seed:demo`.

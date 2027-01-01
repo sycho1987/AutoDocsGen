@@ -54,6 +54,12 @@ test("접근성(axe): 문서 편집기·요구사항", async () => {
   await expect(page.getByRole("dialog", { name: "이전 내용" }).getByRole("button", { name: "이 내용으로 되돌리기" })).toBeEnabled();
   await expectNoViolations(page, "이전 내용 창");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "미리보기 · 내보내기" }).click();
+  await page.getByRole("button", { name: "일반보고서(HWPX) 내보내기" }).click();
+  await expect(page.getByRole("dialog", { name: "일반보고서로 내보내기" }).getByText(/확인할 곳 \d+곳/)).toBeVisible();
+  await expectNoViolations(page, "일반보고서 창");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
   await openProject(page);
   await openTab(page, "구성·요구사항");

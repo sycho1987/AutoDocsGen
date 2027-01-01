@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { downloadFile } from "../../api/client";
+import { downloadFile, errorText } from "../../api/client";
 import type { DocumentVersion, ExportJob } from "../../api/types";
+import { useReportForm } from "../../lib/useReportForm";
+import { ReportExportModal } from "./ReportExportModal";
 
 // 미리보기·내보내기는 확정 없이도 쓸 수 있다. 기본 대상은 "지금 작성 중인 내용"이고,
 // 확정한 버전이 있으면 그 버전(저장 당시 내용)을 고를 수 있다.
@@ -13,7 +15,7 @@ export function ExportPanel({
   busy,
   onPreview,
   onExport,
-  onSlidesError,
+  onError,
 }: {
   documentId: string;
   latestVersion: DocumentVersion | null;
@@ -21,10 +23,12 @@ export function ExportPanel({
   busy: boolean;
   onPreview: (base: string) => void;
   onExport: (base: string) => void;
-  onSlidesError: (message: string) => void;
+  onError: (message: string) => void;
 }) {
   const [target, setTarget] = useState(DRAFT);
   const [officeBusy, setOfficeBusy] = useState<"docx" | "hwpx" | null>(null);
+  const reportForm = useReportForm();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const useVersion = target !== DRAFT && latestVersion !== null;
   const base = useVersion ? `/document-versions/${latestVersion.id}` : `/documents/${documentId}`;
@@ -65,7 +69,7 @@ export function ExportPanel({
               try {
                 await downloadFile(`${base}/${ext}`, `${fileBase}.${ext}`);
               } catch (err) {
-                onSlidesError(err instanceof Error ? err.message : "문서를 만들지 못했습니다.");
+                onError(errorText(err, "문서를 만들지 못했습니다."));
               } finally {
                 setOfficeBusy(null);
               }
@@ -74,14 +78,20 @@ export function ExportPanel({
             {officeBusy === ext ? "만드는 중..." : text}
           </button>
         ))}
+        {reportForm && (
+          <button type="button" className="btn btn-tertiary" disabled={busy || officeBusy !== null} onClick={() => setReportOpen(true)}>
+            일반보고서(HWPX) 내보내기
+          </button>
+        )}
       </div>
+      {reportForm && reportOpen && <ReportExportModal base={base} blanks={reportForm.blanks} onClose={() => setReportOpen(false)} />}
       <span className="hint">한글·Word에서 열 때 다시 조판되므로 쪽 나눔과 목차 쪽번호는 PDF와 다를 수 있습니다. 그림·도식은 이미지로 들어갑니다.</span>
       {exportJob && (
         <div className="row mt-2">
           {exportJob.status === "DONE" && exportJob.downloadUrl ? (
             <button
               className="btn btn-primary"
-              onClick={() => downloadFile(exportJob.downloadUrl!, `${fileBase}.pdf`).catch((err) => onSlidesError(err instanceof Error ? err.message : "PDF를 내려받지 못했습니다."))}
+              onClick={() => downloadFile(exportJob.downloadUrl!, `${fileBase}.pdf`).catch((err) => onError(errorText(err, "PDF를 내려받지 못했습니다.")))}
             >
               PDF 다운로드
             </button>

@@ -339,7 +339,7 @@ export function DocumentEditorPage() {
             busy={busy}
             onPreview={v.openPreview}
             onExport={v.exportPdf}
-            onSlidesError={(message) => setNotice(`발표자료 생성 실패: ${message}`)}
+            onError={(message) => setNotice(`내보내기 실패: ${message}`)}
           />
         </Modal>
       )}

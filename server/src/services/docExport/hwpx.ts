@@ -26,7 +26,7 @@ const INVALID_XML_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/
 
 const XML_DECL = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`;
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   String(s)
     .replace(INVALID_XML_CHARS, "")
     .replace(/&/g, "&amp;")
@@ -40,7 +40,7 @@ const PAGE_W = 59528;
 const M_SIDE = 7087;
 const M_GUTTER = 1417;
 const TEXT_W = PAGE_W - M_SIDE * 2 - M_GUTTER;
-const HWP_PER_PX = 75; // 96dpi 화면 픽셀 → HWPUNIT
+export const HWP_PER_PX = 75; // 96dpi 화면 픽셀 → HWPUNIT
 const MAX_IMG_W = TEXT_W - 400;
 const MAX_IMG_H = 52000;
 
@@ -190,7 +190,7 @@ class Styles {
   }
 }
 
-interface BinItem {
+export interface BinItem {
   id: string;
   file: string;
   mime: string;
@@ -373,10 +373,15 @@ export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
   const leadRun = filled.bodyLeadRun.replace(/outlineShapeIDRef="\d+"/, `outlineShapeIDRef="${styles.outlineId}"`);
   body = body.replace(/^(<hp:p [^>]*>)/, `$1${leadRun}`);
 
-  const sectionXml = (inner: string) => `${XML_DECL}<hs:sec ${filled.nsDecl}>${inner.replace(INVALID_XML_CHARS, "")}</hs:sec>`;
   const sections = [...filled.frontSections.map((x) => x.replace(/^<hs:sec [^>]*>|<\/hs:sec>$/g, "")), body];
   tpl.bins.forEach((b) => bins.push({ id: b.id, file: `BinData/${b.file}`, mime: b.mime, data: b.data }));
+  return packHwpx({ title: doc.title, nsDecl: filled.nsDecl, header: styles.headerXml(sections.length), sections, bins });
+}
 
+/** HWPX 묶음(zip)을 만든다. sections는 구역마다 <hs:sec> 안쪽 XML이다. */
+export async function packHwpx(pkg: { title: string; nsDecl: string; header: string; sections: string[]; bins: BinItem[] }): Promise<Buffer> {
+  const { title, nsDecl, header, sections, bins } = pkg;
+  const sectionXml = (inner: string) => `${XML_DECL}<hs:sec ${nsDecl}>${inner.replace(INVALID_XML_CHARS, "")}</hs:sec>`;
   const zip = new JSZip();
   const put = (name: string, data: string | Buffer, compression: "STORE" | "DEFLATE" = "DEFLATE") => zip.file(name, data, { compression, createFolders: false });
   // mimetype은 첫 항목이며 압축하지 않는다(한글이 형식을 알아보는 표지).
@@ -395,10 +400,10 @@ export async function buildHwpx(doc: ExportDoc): Promise<Buffer> {
   put(
     "Contents/content.hpf",
     `${XML_DECL}<opf:package ${nsAttrs(["ha", "hp", "hs", "hc", "hh", "hhs", "hm", "opf", "dc"])} version="" unique-identifier="" id="">` +
-      `<opf:metadata><opf:title>${esc(doc.title)}</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">AutoDocsGen</opf:meta></opf:metadata>` +
+      `<opf:metadata><opf:title>${esc(title)}</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">AutoDocsGen</opf:meta></opf:metadata>` +
       `<opf:manifest>${items}</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/>${sections.map((_, i) => `<opf:itemref idref="section${i}" linear="yes"/>`).join("")}</opf:spine></opf:package>`
   );
-  put("Contents/header.xml", styles.headerXml(sections.length));
+  put("Contents/header.xml", header);
   sections.forEach((inner, i) => put(`Contents/section${i}.xml`, sectionXml(inner)));
   for (const b of bins) put(b.file, b.data, "STORE");
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });

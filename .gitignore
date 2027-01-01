@@ -48,3 +48,6 @@ __pycache__/
 
 # 외부 도구(rhwp CLI 등, 내려받은 바이너리)
 server/tools/
+
+# 일반보고서 서식(기관 내부 규정에서 뽑은 것, server/scripts/build_report_form.py가 만든다)
+/server/report-form/
