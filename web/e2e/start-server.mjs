@@ -32,6 +32,8 @@ if (!fs.existsSync(path.join(webDist, "index.html"))) {
 }
 
 must("node", ["scripts/test_db.js", "sweep"]); // Playwright는 서버를 강제 종료하므로 이전 실행의 임시 DB는 여기서 정리한다
+// 일반보고서 서식은 저장소에 없으므로 시험용 서식을 쓴다(실제 서식이 있는 컴퓨터와 CI가 같은 화면을 본다).
+const reportFormDir = must("npx", ["tsx", "-e", 'import { makeReportForm } from "./test/reportForm"; console.log(makeReportForm())']).trim();
 const dbEnv = JSON.parse(must("node", ["scripts/test_db.js", "create", kind, dbName]));
 const dropDb = () => spawnSync("node", ["scripts/test_db.js", "drop", kind, dbName], { cwd: serverDir });
 
@@ -42,6 +44,7 @@ const child = spawn("node", ["dist/app.js"], {
     ...process.env,
     ...dbEnv,
     UPLOAD_DIR: uploadDir,
+    REPORT_FORM_DIR: reportFormDir,
     WEB_DIST_DIR: webDist,
     PORT: port,
     JWT_SECRET: "e2e-secret",
@@ -52,6 +55,7 @@ const child = spawn("node", ["dist/app.js"], {
 function shutdown() {
   child.kill("SIGTERM");
   dropDb();
+  try { fs.rmSync(reportFormDir, { recursive: true, force: true }); } catch {}
   try { fs.rmSync(uploadDir, { recursive: true, force: true }); } catch {}
 }
 process.on("SIGTERM", () => { shutdown(); process.exit(0); });

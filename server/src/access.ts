@@ -66,6 +66,7 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: /^\/(diagram-types|excel-template)$/, need: "NONE" },
   { methods: ["GET"], re: /^\/llm-status$/, need: "NONE" }, // 어느 LLM을 쓰는지(모델·전송 여부) 안내용, 주소의 호스트와 모델 이름만
   { methods: ["PUT"], re: /^\/llm-status\/features$/, need: "NONE" }, // 본인의 AI 기능 켜고 끄기
+  { methods: ["GET"], re: /^\/report-form$/, need: "NONE" }, // 일반보고서 서식이 이 서버에 있는지(메뉴를 보일지)와 빈칸 목록
   { methods: ["GET"], re: /^\/permissions$/, need: "NONE" }, // 역할별 권한표(화면 안내용)
   { methods: ["GET"], re: /^\/assets\/[^/]+$/, need: "NONE" }, // 이미지: 라우트가 참여 프로젝트를 확인한다
   { methods: ["GET"], re: /^\/exports\/[^/]+(\/file)?$/, need: "NONE" }, // 내보내기 작업·파일: 라우트가 요청한 본인(또는 관리자)만 허용
@@ -92,10 +93,10 @@ export const RULES: readonly Rule[] = [
   { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/signers$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/signers$`), need: "EDIT", from: "document" },
   { methods: ["PATCH", "DELETE"], re: new RegExp(`^/document-signers/${SEG}$`), need: "EDIT", from: "signer" },
-  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|signers))?$`), need: "READ", from: "version" },
+  { methods: ["GET"], re: new RegExp(`^/document-versions/${SEG}(/(checks|preview|docx|hwpx|report-hwpx|report-check|signers))?$`), need: "READ", from: "version" },
   { methods: ["POST"], re: new RegExp(`^/document-versions/${SEG}/exports$`), need: "READ", from: "version" }, // PDF 만들기(읽기성 작업)
   // 작성 중인 문서의 미리보기·내보내기(확정 없이, 읽기 권한)
-  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx)$`), need: "READ", from: "document" },
+  { methods: ["GET"], re: new RegExp(`^/documents/${SEG}/(preview|docx|hwpx|report-hwpx|report-check)$`), need: "READ", from: "document" },
   { methods: ["POST"], re: new RegExp(`^/documents/${SEG}/exports$`), need: "READ", from: "document" },
   // ---- 블록 · 절 · 구성 ----
   { methods: ["GET"], re: new RegExp(`^/blocks/${SEG}/(revisions(/[^/]+)?|history|diagram-image)$`), need: "READ", from: "block" },

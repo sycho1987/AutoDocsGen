@@ -78,6 +78,9 @@ try {
       const r = await fetch(`${base}/`);
       assert(r.ok && (await r.text()).includes("<div id=\"root\""), "index.html 아님");
     });
+    await check("일반보고서 서식(내부 자료)이 설치 파일에 들어 있지 않다", async () => {
+      assert(!fs.existsSync(path.join(appDir, "server", "report-form")) && !fs.existsSync(path.join(appDir, "server", "assets", "report-form")), "서식이 들어 있음");
+    });
     let hwpx = null;
     for (const ext of ["hwpx", "docx"]) {
       await check(`작성 중 문서 내보내기: ${ext}`, async () => {

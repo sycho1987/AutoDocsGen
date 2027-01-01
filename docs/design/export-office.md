@@ -15,6 +15,8 @@
 | `server/scripts/build_hwpx_templates.py` | `reference/format/*.hwpx`(별첨1-3~1-16)에서 위 조각을 다시 만든다 |
 | 라우트 | `routes/exportRoutes.ts`, 접근 규칙은 `access.ts`의 `document-versions/:id/(docx|hwpx)`(읽기 권한) |
 
+일반보고서(기관의 보고서 작성요령 별지 제1호)는 같은 문서 모델을 다른 서식으로 그린 한글 파일이다(6장).
+
 ## 2. HWPX를 만드는 방식
 
 1. 앞부분(표지 → 경고 → 계약요구 자료목록 → 제·개정 이력서 → 목차)은 샘플 그대로 가져와 채운다.
@@ -76,3 +78,21 @@
 `reference/format/`의 `.hwpx` 샘플을 갱신한 뒤 `python3 -I server/scripts/build_hwpx_templates.py`를 실행하고 `cd server && npm test`로 확인한다.
 조각은 저장소에 들어 있어 서버 실행에는 `reference/format/`이 필요 없다.
 새 문서 종류를 추가하면 `scripts/build_hwpx_templates.py`의 `FILES` 표와 `hwpxTemplate.ts`의 코드 목록에 넣는다.
+
+## 6. 일반보고서(HWPX)
+
+| 파일 | 역할 |
+|---|---|
+| `server/scripts/build_report_form.py` | 규정 한글 파일(`.hwp`는 rhwp로 변환)에서 별지 제1호 서식을 뽑아 `server/report-form/`에 둔다. 작성 안내(빨간 글자)·견본 이름·승급논문·비밀 보고서 부분은 뺀다. 견본 글이나 그림이 남으면 실패한다 |
+| `services/docExport/reportForm.ts` | 서식을 읽고 검사한다. 위치는 `REPORT_FORM_DIR`로 바꿀 수 있다 |
+| `services/docExport/reportHwpx.ts` | 표지·작성 및 확인사항 / 주의·차례 / 본문·참고문헌 / 부록 / 서지사항을 만든다. 묶기는 `hwpx.ts`의 `packHwpx`를 함께 쓴다 |
+| `services/docExport/reportNumbers.ts` | 보고서 번호 세기, 본문 번호 바꾸기, 확인할 번호 찾기 |
+| 라우트 | `GET /report-form`(서식이 있는지), 문서·버전마다 `/report-hwpx`·`/report-check`, `documents-export?format=report` |
+
+- 서식은 기관 내부 규정이라 저장소와 Windows 설치 파일에 넣지 않는다. 서식이 없으면 화면에 메뉴가 없고 라우트는 404다.
+- 보고서 번호·작성자·요약문·초록처럼 사람이 정하는 값은 묻지 않고 빈칸으로 둔다(`REPORT_BLANKS`).
+- 제목 번호는 한글이 개요 문단에 붙인다. 서버는 같은 규칙으로 세어 차례 사본과 본문 참조에 쓴다.
+- "본 문서의"·"이 문서의" 뒤의 번호만 바꾼다. 한 단계 번호는 장·절·항이 붙은 것만 바꾼다("3가지", "1부"는 수량). 문서 약어·"장/절/항"이 붙은 번호와 이 문서에 있는 여러 단계 번호는 확인할 곳으로 알린다(목록은 300곳까지, 건수는 모두 센다).
+- 제목 차례는 5단계까지이고, 200항목을 넘으면 낮은 단계부터 뺀다.
+- 표는 서식대로 "글자처럼 취급"하되, 한 쪽의 3분의 1쯤을 넘을 것 같은 표는 쪽 경계에서 나뉘게 끈다(켜면 넘친 부분이 잘린다).
+- 확인: `test/reportExport.test.ts`(저장소에 서식이 없어 시험용 서식을 쓰고, 실제 서식이 있으면 함께 본다). 한컴 한글에서의 모습은 미확인이다. 항목 기호 "하" 다음(거, 너, 더)은 rhwp가 숫자로 그려 확인하지 못했다.

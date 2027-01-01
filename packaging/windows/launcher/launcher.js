@@ -21,6 +21,8 @@ const DATA_DIR =
   (IS_WIN ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "AutoDocsGen") : path.join(os.homedir(), ".local", "share", "AutoDocsGen"));
 const DB_FILE = path.join(DATA_DIR, "autodocsgen.sqlite3");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+// 일반보고서 서식(내부 규정이라 설치 파일에 없다). 업데이트 때 설치 폴더는 지워지므로 데이터 폴더에서 읽는다.
+const REPORT_FORM_DIR = path.join(DATA_DIR, "report-form");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PID_FILE = path.join(DATA_DIR, "server.pid");
 const LOG_DIR = path.join(DATA_DIR, "logs");
@@ -164,6 +166,7 @@ async function start() {
       DB_DRIVER: "sqlite",
       SQLITE_PATH: DB_FILE,
       UPLOAD_DIR,
+      REPORT_FORM_DIR,
       WEB_DIST_DIR: path.join(APP_DIR, "web", "dist"),
       PORT: String(cfg.port),
       HOST: "127.0.0.1", // 이 PC에서만 접속(다른 PC에 열지 않는다)

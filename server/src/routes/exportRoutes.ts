@@ -9,7 +9,10 @@ import { renderVersionPdf } from "../services/pdfExport";
 import { buildDocx } from "../services/docExport/docx";
 import { buildHwpx } from "../services/docExport/hwpx";
 import { loadExportDoc } from "../services/docExport/model";
-import { buildDocumentsZip } from "../services/docExport/bulk";
+import { buildDocumentsZip, isBulkFormat } from "../services/docExport/bulk";
+import { hasReportForm, loadReportForm, ReportForm } from "../services/docExport/reportForm";
+import { buildReportHwpx, REPORT_BLANKS } from "../services/docExport/reportHwpx";
+import { checkReport } from "../services/docExport/reportNumbers";
 import { pool } from "../db";
 import { audit } from "../services/audit";
 import { cleanupExports, EXPORT_DIR } from "../services/uploads";
@@ -126,13 +129,44 @@ for (const [ext, format] of Object.entries(OFFICE_FORMATS)) {
   }
 }
 
+// 일반보고서(기관의 보고서 작성요령 별지 제1호) 형식의 한글 파일. 서식은 운영자가 따로 넣어야 하고(services/docExport/reportForm.ts), 없으면 404다.
+const requireReportForm = (): ReportForm => {
+  const form = loadReportForm();
+  if (!form) throw new HttpError(404, "이 서버에는 일반보고서 서식이 없습니다. 관리자에게 서식 설치를 요청하세요.");
+  return form;
+};
+
+exportRouter.get("/report-form", (_req, res) => {
+  res.json({ available: hasReportForm(), blanks: REPORT_BLANKS });
+});
+
+for (const base of BASES) {
+  exportRouter.get(`${base}/report-hwpx`, heavyLimiter, asyncHandler(async (req, res) => {
+    const form = requireReportForm();
+    const doc = await loadExportDoc(refOf(req));
+    if (!doc) throw notFound();
+    const file = await buildReportHwpx(doc, form);
+    res.setHeader("Content-Type", OFFICE_FORMATS.hwpx.mime);
+    res.setHeader("Content-Disposition", attachment(`${doc.filenameBase}_일반보고서.hwpx`));
+    res.send(file);
+  }));
+  // 장절번호 체계가 바뀌므로 본문에서 번호를 가리키는 곳을 미리 알린다. 그림은 만들지 않아 빠르다.
+  exportRouter.get(`${base}/report-check`, asyncHandler(async (req, res) => {
+    if (!hasReportForm()) requireReportForm();
+    const doc = await loadExportDoc(refOf(req), { images: false });
+    if (!doc) throw notFound();
+    res.json(checkReport(doc));
+  }));
+}
+
 // 프로젝트의 작성 대상 문서를 한글 또는 Word로 모두 만들어 zip 하나로 내려받는다(작성 중인 내용 기준).
 // 한도는 한 번으로 센다. 사용자마다 한 번에 하나만, 연결이 끊기면 남은 문서는 만들지 않는다.
 const oneDocumentsZipPerUser = createExclusive(() => new HttpError(429, "이미 만들고 있는 문서 묶음이 있습니다. 끝난 뒤에 다시 시도해 주세요."));
 
 exportRouter.get("/projects/:projectId/documents-export", heavyLimiter, asyncHandler(async (req, res) => {
   const format = req.query.format ?? "hwpx";
-  if (format !== "hwpx" && format !== "docx") throw unprocessable("format은 hwpx 또는 docx입니다.");
+  if (!isBulkFormat(format)) throw unprocessable("format은 hwpx, docx, report 가운데 하나입니다.");
+  if (format === "report") requireReportForm();
   const projectId = req.params.projectId;
   const project = (await pool.query(`SELECT name FROM projects WHERE id = $1`, [projectId])).rows[0] as { name: string } | undefined;
   if (!project) throw notFound();

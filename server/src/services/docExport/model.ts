@@ -216,7 +216,14 @@ function publishDate(data: VersionData): string {
   return fmtDate(data.version.revisionDate);
 }
 
-export async function buildExportDoc(data: VersionData, enabledCodes: string[] = []): Promise<ExportDoc> {
+/** images를 끄면 그림을 만들지 않고 자리만 둔다(글만 살필 때 — Chrome을 쓰지 않아 빠르다). */
+export interface BuildOptions {
+  images?: boolean;
+}
+export const NO_IMAGE: ExportImage = { ext: "png", png: Buffer.alloc(0), width: 1, height: 1 };
+
+export async function buildExportDoc(data: VersionData, enabledCodes: string[] = [], opts: BuildOptions = {}): Promise<ExportDoc> {
+  const withImages = opts.images ?? true;
   const { version } = data;
   const counters = { table: 0, figure: 0 };
   const snapshotByNo = new Map<string, { title: string; blocks: DocBlock[] }>();
@@ -242,11 +249,11 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
       });
     } else if (typeof p.assetUrl === "string") {
       counters.figure++;
-      const image = await assetImage(p.assetUrl);
+      const image = withImages ? await assetImage(p.assetUrl) : NO_IMAGE;
       entry.blocks.push(image ? { kind: "image", caption: label("그림", counters.figure), capNo: counters.figure, capTitle: caption, image } : { kind: "note", text: "(이미지를 불러올 수 없습니다)" });
     } else if (typeof p.mermaidSource === "string") {
       counters.figure++;
-      const image = typeof p.svg === "string" && p.svg ? await svgImage(p.svg) : null;
+      const image = !withImages ? NO_IMAGE : typeof p.svg === "string" && p.svg ? await svgImage(p.svg) : null;
       entry.blocks.push(image ? { kind: "image", caption: label("그림", counters.figure), capNo: counters.figure, capTitle: caption, image } : { kind: "note", text: p.mermaidSource });
     }
   }
@@ -303,7 +310,7 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
       version: `(${version.versionNo})`,
       date: publish,
       org: version.managingOrg ?? "",
-      image: data.conceptImageUrl ? await assetImage(data.conceptImageUrl) : null,
+      image: data.conceptImageUrl && withImages ? await assetImage(data.conceptImageUrl) : null,
     },
     signerLines: signerLines(data.signers),
     history: upToCurrent.map((v) => [fmtDate(v.revisionDate), shortVersion(v.versionNo, "V"), v.changeSummary ?? "", v.relatedBasis ?? ""]),
@@ -314,12 +321,12 @@ export async function buildExportDoc(data: VersionData, enabledCodes: string[] =
   };
 }
 
-export async function loadExportDoc(ref: DocRef): Promise<ExportDoc | null> {
-  const data = await loadVersionData(ref);
+export async function loadExportDoc(ref: DocRef, opts: BuildOptions = {}): Promise<ExportDoc | null> {
+  const data = await loadVersionData(ref, { diagrams: opts.images });
   if (!data) return null;
   const docs = await pool.query(
     `SELECT document_type_code AS code FROM project_documents WHERE project_id = $1 AND status <> 'TAILORED_OUT'`,
     [data.version.projectId]
   );
-  return buildExportDoc(data, [...new Set(docs.rows.map((r: { code: string }) => r.code))]);
+  return buildExportDoc(data, [...new Set(docs.rows.map((r: { code: string }) => r.code))], opts);
 }

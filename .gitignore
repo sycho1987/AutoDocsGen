@@ -51,3 +51,6 @@ server/tools/
 
 # Windows 설치판 빌드 결과(packaging/windows/build.mjs)
 /packaging/windows/out/
+
+# 일반보고서 서식(기관 내부 규정에서 뽑은 것, server/scripts/build_report_form.py가 만든다)
+/server/report-form/

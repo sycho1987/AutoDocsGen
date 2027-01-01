@@ -136,3 +136,17 @@ macOS는 launchd(`KeepAlive`), Windows는 서비스 등록 도구나 작업 스�
 
 비밀번호·토큰·API 키는 필드 이름으로 가려(`[redacted]`) 로그에 남지 않는다.
 
+## 7. 일반보고서 서식 넣기 (선택)
+일반보고서 내보내기(매뉴얼 8.4)는 「보고서 작성 및 관리요령」의 별지 제1호 서식이 서버에 있어야 쓸 수 있습니다.
+서식은 기관 내부 자료이므로 저장소에 올리거나 밖으로 보내지 않습니다.
+
+1. 규정 한글 파일을 `reference/format/report/`에 둡니다(저장소에 올라가지 않는 폴더).
+2. `python3 -I server/scripts/build_report_form.py`를 실행합니다.
+   Python의 Pillow가 있으면 로고를 PNG로 바꿔 넣습니다.
+   `.hwp`는 rhwp가 있어야 읽습니다(`server/scripts/install_rhwp.sh`). 없으면 한글에서 `.hwpx`로 저장한 파일을 둡니다.
+3. `server/report-form/`이 생기면 화면을 새로 고칩니다(서버를 다시 켤 필요가 없습니다).
+
+- 다른 컴퓨터에는 만들어진 `report-form` 폴더를 통째로 `server/` 아래에 복사합니다.
+- Windows 설치판은 시작 메뉴의 데이터 폴더 열기로 나오는 폴더(`%LOCALAPPDATA%\AutoDocsGen`)에 `report-form` 폴더로 복사합니다(설치 폴더는 업데이트할 때 지워집니다).
+- 다른 위치에 두려면 환경 변수 `REPORT_FORM_DIR`에 폴더를 적습니다.
+- 규정이 바뀌면 새 파일로 2번을 다시 합니다. 서식의 구성이 달라 뽑지 못하면 무엇이 없는지 알려 주고 멈춥니다.

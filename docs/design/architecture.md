@@ -59,7 +59,7 @@ AI 설정은 서버 전체에 한 줄(`llm_settings`, API 키는 암호화)이�
 | 파일 업로드·이미지 읽기 | `services/uploads.ts` | 라우트·렌더·발표자료가 같은 함수를 쓴다 |
 | 자동 생성 표·도식 | `services/generators.ts`(규칙 등록) + `structureDiagrams.ts`·`hardwareDiagrams.ts`·`tableDiagrams.ts`·`scheduleDiagrams.ts` | 보호 규칙은 `services/generatedBlocks.ts` |
 | 절 내용 제한 | `services/sectionGuards.ts` | 블록 편집 라우트가 409로 거부 |
-| 문서 내보내기 모델 | `services/docExport/model.ts` → `docx.ts`·`hwpx.ts` | `export-office.md` |
+| 문서 내보내기 모델 | `services/docExport/model.ts` → `docx.ts`·`hwpx.ts`·`reportHwpx.ts`(일반보고서) | `export-office.md` |
 | 적용 규정(매뉴얼 판) | `services/manualVersions.ts`(규정별 문서 종류·장절번호 변환) + `seed-data/format-sections-2022.json`·`manual-2022-map.json`(`scripts/build_manual_2022.py`가 만든다) | 자동 생성 규칙은 2024 서식 번호로 적고 2022 프로젝트에서 바꿔 넣는다(`rules/manual-versions.md`) |
 | 식별자 규칙 | `services/identifiers.ts`(규칙·번호·점검·재부여) + `services/idRuleTables.ts`(문서 표) | 요구사항·설계·시험 항목의 생성·식별자 변경은 이 서비스를 거친다(`identifier-rules.md`) |
 | 프로젝트 이전 | `services/projectPackage/`(`spec.ts` 표 목록 + `export.ts` + `import.ts`) | 프로젝트에 속한 새 테이블은 `SPECS`에 넣는다(`project-transfer.md`) |

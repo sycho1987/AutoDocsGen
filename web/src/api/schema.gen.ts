@@ -721,6 +721,28 @@ export interface DocumentProgress {
   }[];
 }
 
+export interface ReportFormStatus {
+  available: boolean;
+  /** 내려받은 뒤 한글에서 채울 항목 */
+  blanks: string[];
+}
+
+export interface ReportCheck {
+  /** 이 문서를 가리키는 것이 분명해 새 번호로 바꾸는 곳 */
+  changed: {
+    section: string;
+    from: string;
+    to: string;
+  }[];
+  /** 그대로 두어 사람이 확인할 번호(최대 300) */
+  review: {
+    section: string;
+    found: string;
+    context: string;
+  }[];
+  reviewTotal: number;
+}
+
 export interface ProjectProgress {
   percent: number;
   documents: DocumentProgress[];

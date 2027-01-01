@@ -25,6 +25,8 @@ export type {
   DocumentVersion,
   DocumentVersionSigner,
   ExportJob,
+  ReportCheck,
+  ReportFormStatus,
   HwpImportPlan,
   ImportMode,
   ImportPolicy,

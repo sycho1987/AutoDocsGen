@@ -416,6 +416,15 @@ test("확정 전에도 작성 중인 문서를 미리보기·PDF·한글로 내�
   expect(pdf.suggestedFilename()).toMatch(/작성중\.pdf$/);
   const [hwpx] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "한글(HWPX) 내보내기" }).click()]);
   expect(hwpx.suggestedFilename()).toMatch(/작성중\.hwpx$/);
+
+  // 일반보고서: 채울 빈칸과 확인할 번호를 먼저 보여 주고 내려받는다.
+  await dialog.getByRole("button", { name: "일반보고서(HWPX) 내보내기" }).click();
+  const reportDialog = page.getByRole("dialog", { name: "일반보고서로 내보내기" });
+  await expect(reportDialog.getByText("보고서 번호", { exact: true })).toBeVisible();
+  await expect(reportDialog.getByText(/새 번호로 바꾸는 곳 \d+곳, 확인할 곳 \d+곳/)).toBeVisible();
+  const [report] = await Promise.all([page.waitForEvent("download"), reportDialog.getByRole("button", { name: "일반보고서 내려받기" }).click()]);
+  expect(report.suggestedFilename()).toMatch(/_일반보고서\.hwpx$/);
+  await reportDialog.getByRole("button", { name: "닫기" }).click();
   await dialog.getByRole("button", { name: "닫기" }).click();
 });
 

@@ -117,7 +117,8 @@ async function loadMeta(ref: DocRef): Promise<VersionMeta | null> {
 
 export const DRAFT_SUMMARY = "작성 중(미확정)";
 
-export async function loadVersionData(ref: DocRef): Promise<VersionData | null> {
+/** diagrams를 끄면 저장된 그림이 없는 도식을 그리지 않는다(글만 살필 때). */
+export async function loadVersionData(ref: DocRef, opts: { diagrams?: boolean } = {}): Promise<VersionData | null> {
   const version = await loadMeta(ref);
   if (!version) return null;
   const draft = typeof ref !== "string";
@@ -177,7 +178,7 @@ export async function loadVersionData(ref: DocRef): Promise<VersionData | null> 
     [version.projectDocumentId]
   );
 
-  await fillMissingDiagramSvgs(snapshot.rows);
+  if (opts.diagrams ?? true) await fillMissingDiagramSvgs(snapshot.rows);
 
   return {
     version,

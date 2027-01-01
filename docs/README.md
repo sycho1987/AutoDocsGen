@@ -45,7 +45,7 @@
 | [design/architecture.md](design/architecture.md) | 화면 흐름도, 데이터 구조(ERD), 코드 경계(그림은 `design/architecture/`) |
 | [design/diagrams-guide.md](design/diagrams-guide.md) | 문서별 필요 도식, 만드는 방식(자동 생성·AI 초안), 구현, 한계 |
 | [design/ai-assist.md](design/ai-assist.md) | AI 도우미(선택 기능): 공통 원칙, 기능별 설계, 평가, 한계 |
-| [design/export-office.md](design/export-office.md) | 한글(HWPX)·Word(DOCX) 내보내기 구조, 검증 상태, 미확인 가정 |
+| [design/export-office.md](design/export-office.md) | 한글(HWPX)·Word(DOCX)·일반보고서 내보내기 구조, 검증 상태, 미확인 가정 |
 | [design/project-transfer.md](design/project-transfer.md) | 프로젝트 이전(내보내기·가져오기·합치기): 파일 형식, 합치기 규칙, 한계 |
 | [design/rhwp.md](design/rhwp.md) | 한글 문서 읽기(rhwp): 설치, 한글 문서에서 구성·식별자 가져오기 규칙, 한계, 보안 |
 | [design/windows-installer.md](design/windows-installer.md) | Windows 설치판: 방식, 구성(설치·데이터 폴더), 빌드(GitHub Actions)와 설치 방법, 남은 일과 한계 |

@@ -33,7 +33,7 @@
 | 위치 | 내용 |
 |---|---|
 | `%LOCALAPPDATA%\Programs\AutoDocsGen` | 프로그램: `node\`(번들 Node v24.22.1), `server\`(dist·assets·운영 의존성·`tools\rhwp-v0.8.7\rhwp\rhwp.exe`), `web\dist`, `launcher\`, `demo\`(설치 때 데모 데이터), `db\schema.sqlite.sql`(업데이트 때 스키마 자동 보강 기준), `VERSION` |
-| `%LOCALAPPDATA%\AutoDocsGen` | 데이터: `autodocsgen.sqlite3`, `uploads\`, `config.json`(포트·JWT 비밀키), `logs\server.log`, `server.pid`, `backup-날짜\`(되돌리기 전 데이터). 제거·업데이트해도 남는다 |
+| `%LOCALAPPDATA%\AutoDocsGen` | 데이터: `autodocsgen.sqlite3`, `uploads\`, `report-form\`(일반보고서 서식, 사용자가 넣음), `config.json`(포트·JWT 비밀키), `logs\server.log`, `server.pid`, `backup-날짜\`(되돌리기 전 데이터). 제거·업데이트해도 남는다 |
 
 런처가 서버에 주는 설정: `NODE_ENV=production`, 설치마다 임의로 만든 `JWT_SECRET`(설치 파일에는 없다), `DB_DRIVER=sqlite`, `HOST=127.0.0.1`(이 PC에서만 접속, 방화벽 확인 창 없음), `PORT`(기본 3001, `config.json`에서 바꿈).
 포트를 다른 프로그램이 쓰고 있으면 로그에 안내를 남기고 메모장으로 연다.
