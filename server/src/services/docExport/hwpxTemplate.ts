@@ -89,7 +89,7 @@ function adaptDonor(xml: string, nameKr: string): string {
   }
   for (const p of allParagraphs(root)) {
     const text = textOf(p);
-    if (/^\s*\* 규격화시/.test(text)) setText(p, "");
+    if (/^\s*(\* 규격화시|<\s*장비형상 표시\s*>)/.test(text)) setText(p, ""); // 그림 칸은 비워 두어야 개념도가 들어간다
     if (!text.includes(DONOR.nameKr)) continue;
     const nodes = ownTextNodes(p);
     if (nodes.some((n) => (n.nodeValue ?? "").includes(DONOR.nameKr))) {
