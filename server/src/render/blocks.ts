@@ -33,8 +33,15 @@ export const LONG_TABLE_ROWS = 12;
 // 하이픈이 들어간 식별자(FUNC-001, R-AAA-SFR-001 등)는 하이픈에서 줄바꿈되면 읽기 어려우므로 한 덩어리로 유지한다.
 // 너무 긴 토큰(24자 초과)은 표 밖으로 넘칠 수 있어 줄바꿈을 허용한다.
 const IDENTIFIER = /[A-Za-z0-9_.]+(?:[-–][A-Za-z0-9_.]+)+/g;
+// 해시값·긴 함수 이름처럼 줄을 바꿀 자리(공백·하이픈·빗금)가 없는 글자가 길면 표가 종이 밖으로 밀린다. 그런 글자에만 줄바꿈 자리를 넣는다.
+const UNBREAKABLE = /[^\s\-–/]{33,}/gu;
+const BREAK_EVERY = /.{16}(?=.)/gu;
+const BREAK_MARK = "\u0001";
 export function cellHtml(text: string): string {
-  return escapeHtml(text).replace(IDENTIFIER, (m) => (m.length <= 24 ? `<span class="nowrap">${m}</span>` : m));
+  const marked = text.replace(UNBREAKABLE, (run) => run.replace(BREAK_EVERY, (part) => part + BREAK_MARK));
+  return escapeHtml(marked)
+    .replace(IDENTIFIER, (m) => (m.length <= 24 ? `<span class="nowrap">${m}</span>` : m))
+    .replaceAll(BREAK_MARK, "<wbr>");
 }
 
 export interface CaptionCounters {
