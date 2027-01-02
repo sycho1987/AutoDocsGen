@@ -50,7 +50,16 @@ export function timeOf(v: unknown): number {
 export function assetNamesIn(payload: unknown): string[] {
   const out = new Set<string>();
   const re = /"\/(?:assets|uploads)\/([^"/?#\\]+)"/g;
-  const text = JSON.stringify(payload ?? null);
+  // 글자로 된 payload(JSON 문자열)는 풀어서 본다. 그대로 두면 따옴표가 \\"로 바뀌어 이름을 찾지 못한다.
+  let value = payload;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      // 올바르지 않은 내용은 prepareImportedPayload가 거절한다
+    }
+  }
+  const text = JSON.stringify(value ?? null);
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) out.add(m[1]);
   return [...out];

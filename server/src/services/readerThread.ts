@@ -15,11 +15,12 @@ const BOOT = `
 const { parentPort, workerData } = require("worker_threads");
 if (workerData.ts) require("tsx/cjs");
 const { READER_TASKS } = require(workerData.module);
-parentPort.postMessage(READER_TASKS[workerData.task](...workerData.args));
+// 실패(거절된 약속)는 스레드의 error 이벤트가 된다
+(async () => parentPort.postMessage(await READER_TASKS[workerData.task](...workerData.args)))();
 `;
 
 /** 시간·메모리를 넘기거나 실패하면 message로 422 */
-export function runReader<K extends keyof ReaderTasks>(task: K, message: string, ...args: Parameters<ReaderTasks[K]>): Promise<ReturnType<ReaderTasks[K]>> {
+export function runReader<K extends keyof ReaderTasks>(task: K, message: string, ...args: Parameters<ReaderTasks[K]>): Promise<Awaited<ReturnType<ReaderTasks[K]>>> {
   return slots(
     () =>
       new Promise((resolve, reject) => {

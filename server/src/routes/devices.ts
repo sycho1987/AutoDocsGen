@@ -82,7 +82,7 @@ devicesRouter.post("/projects/:projectId/devices", asyncHandler(async (req, res)
 }));
 
 // device_id로 장비를 가리키는 테이블들(식별자 변경 시 함께 옮긴다). 새 테이블이 장비를 참조하면 여기에 추가한다.
-const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "external_library_devices", "artifact_files", "traceability_links", "requirement_items", "design_items", "test_cases"];
+const DEVICE_REFERENCES = ["project_documents", "software_units", "external_libraries", "external_library_devices", "artifact_files", "traceability_links", "requirement_items", "use_cases", "design_items", "test_cases"];
 
 devicesRouter.patch("/projects/:projectId/devices/:deviceId", asyncHandler(async (req, res) => {
   const { projectId, deviceId } = req.params;

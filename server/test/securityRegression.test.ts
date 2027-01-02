@@ -5,7 +5,10 @@
 //  - 남의 이름으로 등록하지 못한다, 다른 프로젝트의 것을 참조로 걸지 못한다, 모양이 틀린 블록은 저장되지 않는다(22~24번)
 //  - 추가 점검(27번): 경로를 바꾸는 식별자, 서명 후 서명자 수정, API 응답 캐시, 감사 기록 보강
 //  - 낮음 항목(26번): 계정 존재 노출, 비밀번호 변경 시도 제한, 엑셀 양식·장비 중복의 500, 남의 이미지 이름 재사용, 본인 역할 변경
+//  - 2027-01-02 점검: 이전 파일의 교차 프로젝트 참조·이미지 가로채기, 작은 파일로 서버 메모리 고갈, 동시 로그인으로 잠금 우회
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import request from "supertest";
@@ -14,6 +17,7 @@ import { pool } from "../src/db";
 import { API_ROUTERS } from "../src/routes";
 import { authRouter } from "../src/routes/auth";
 import { CHROME_PATH } from "../src/services/chrome";
+import { readAsset, UPLOAD_DIR } from "../src/services/uploads";
 import { PNG_1X1 } from "./fixtures";
 import { Api, createProjectWithDoc, getDocumentDetail, loginClient, uniq } from "./helpers";
 import { testServer } from "./server";
@@ -352,5 +356,122 @@ describe("추가 점검(2026-11-15)", () => {
   it("API 응답은 저장하지 않도록(no-store) 내려간다", async () => {
     const res = await admin.get("/projects").expect(200);
     expect(res.headers["cache-control"]).toBe("no-store");
+  });
+});
+
+describe("조작한 이전 파일(2027-01-02)", () => {
+  type Tables = Record<string, Record<string, unknown>[]>;
+  const id = () => crypto.randomUUID();
+
+  async function pack(data: Buffer, assets: Record<string, Buffer> = {}): Promise<Buffer> {
+    const zip = new JSZip();
+    const files: Record<string, { sha256: string; bytes: number }> = {};
+    const all: Record<string, Buffer> = { "data.json": data, ...Object.fromEntries(Object.entries(assets).map(([n, b]) => [`assets/${n}`, b])) };
+    for (const [name, bytes] of Object.entries(all)) {
+      zip.file(name, bytes);
+      files[name] = { sha256: crypto.createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length };
+    }
+    zip.file("manifest.json", JSON.stringify({ format: "autodocsgen-project", formatVersion: 1, files }));
+    return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  }
+  const dataOf = (tables: Tables) => Buffer.from(JSON.stringify({ project: { id: id(), name: "x" }, users: [], organizations: [], tables }));
+  const importAs = (token: string, pkg: Buffer) =>
+    request(testServer).post("/api/v1/project-imports").set("Authorization", `Bearer ${token}`).attach("package", pkg, { filename: "p.zip", contentType: "application/zip" }).field("mode", "new").field("newName", uniq("IMP"));
+
+  it("파일에 없는 요구사항·설계·시험을 가리키면 연결하지 않는다(다른 프로젝트의 내용을 읽거나 연결을 만들 수 없다)", async () => {
+    const victim = await createProjectWithDoc(admin, "SDD");
+    const [reqV, designV, mine] = [uniq("R-V"), uniq("D-V"), uniq("R-A")];
+    await admin.post(`/projects/${victim.project.id}/requirements`, { id: reqV, category: "SFR" }).expect(201);
+    await pool.query(`INSERT INTO design_items (id, project_id, type, description) VALUES ($1,$2,'STRUCTURE',$3)`, [designV, victim.project.id, "비밀 설계"]);
+    const attacker = await person(admin, "AUTHOR");
+    const res = await importAs(attacker.token, await pack(dataOf({
+      requirement_items: [{ id: mine, category: "SFR", description: "내 것", parent_requirement_id: reqV }],
+      requirement_parents: [{ id: id(), requirement_id: reqV, parent_requirement_id: mine }, { id: id(), requirement_id: mine, parent_requirement_id: reqV }],
+      traceability_links: [{ id: id(), requirement_id: mine, design_id: designV }, { id: id(), requirement_id: reqV }],
+    }))).expect(201);
+    const matrix = (await attacker.call("get", `/projects/${res.body.report.project.id}/traceability-matrix`).expect(200)).body;
+    expect(matrix).toHaveLength(1);
+    expect(matrix[0].requirement.parentRequirementIds).toEqual([]);
+    expect(matrix[0].requirement.parentRequirementId).toBeNull();
+    expect(JSON.stringify(matrix)).not.toContain("비밀 설계");
+    for (const sql of [`SELECT 1 FROM traceability_links WHERE requirement_id = $1`, `SELECT 1 FROM requirement_parents WHERE requirement_id = $1 OR parent_requirement_id = $1`]) expect((await pool.query(sql, [reqV])).rows).toEqual([]);
+
+    // 이미 그런 연결이 있어도 추적표는 이 프로젝트의 것만 보인다
+    await pool.query(`INSERT INTO traceability_links (requirement_id, design_id) VALUES ($1,$2)`, [mine, designV]);
+    const again = (await attacker.call("get", `/projects/${res.body.report.project.id}/traceability-matrix`).expect(200)).body;
+    expect(again[0].designs).toEqual([]);
+  });
+
+  it("내용을 JSON 글자로 감싸도 다른 프로젝트의 이미지 이름을 쓸 수 없다", async () => {
+    const victim = await createProjectWithDoc(admin, "SDD");
+    const secs = (await getDocumentDetail(admin, victim.project.id, victim.doc.id)).sections;
+    const sec = secs.find((s) => !s.locked && s.blocks.length === 0) ?? secs[secs.length - 1];
+    const blk = (await admin.post(`/sections/${sec.id}/blocks`, { blockType: "IMAGE", scope: "LOCAL", orderIndex: 60 }).expect(201)).body as { id: string };
+    const assetUrl = (await request(testServer).post(`/api/v1/blocks/${blk.id}/revisions/image`).set("Authorization", `Bearer ${admin.token}`).attach("file", PNG_1X1, "a.png").expect(201)).body.payload.assetUrl as string;
+    const attacker = await person(admin, "AUTHOR");
+    const [doc, section, block] = [id(), id(), id()];
+    await importAs(attacker.token, await pack(dataOf({
+      project_documents: [{ id: doc, document_type_code: "SDD", status: "DRAFTING" }],
+      document_sections: [{ id: section, project_document_id: doc, chapter_no: "1", title: "개요", order_index: 1 }],
+      content_blocks: [{ id: block, scope: "LOCAL", block_type: "IMAGE", owner_section_id: section }],
+      content_block_revisions: [{ id: id(), block_id: block, revision_no: 1, payload: JSON.stringify({ assetUrl }) }],
+    }))).expect(422);
+    await attacker.call("get", assetUrl).expect(404);
+  });
+
+  it("예전 이미지(업로드 폴더 바로 아래)와 같은 이름의 파일로 그 이미지를 가릴 수 없다", async () => {
+    const name = crypto.randomBytes(16).toString("hex");
+    fs.writeFileSync(path.join(UPLOAD_DIR, name), PNG_1X1);
+    const attacker = await person(admin, "AUTHOR");
+    await importAs(attacker.token, await pack(dataOf({}), { [name]: Buffer.concat([PNG_1X1, Buffer.from("바꿈")]) })).expect(201);
+    expect(readAsset(name)!.data.equals(PNG_1X1)).toBe(true);
+  });
+
+  it("작은 객체를 수없이 넣은 파일은 서버를 멈추지 않고 422로 거절한다", async () => {
+    const attacker = await person(admin, "AUTHOR");
+    const data = Buffer.from(`{"project":{"id":"a","name":"x"},"tables":{"devices":[${"{},".repeat(40_000_000)}{}]}}`);
+    await importAs(attacker.token, await pack(data)).expect(422);
+    await admin.get("/projects").expect(200);
+  });
+});
+
+describe("조작한 엑셀(2027-01-02)", () => {
+  /** 행마다 한 칸만 채운 시트. ref는 행 번호 → 칸 주소 */
+  async function sparse(rowNumbers: number[], column: string): Promise<Buffer> {
+    const zip = await JSZip.loadAsync(await xlsx([["a"]]));
+    const name = "xl/worksheets/sheet1.xml";
+    const xml = await zip.file(name)!.async("string");
+    const rows = rowNumbers.map((n) => `<row r="${n}"><c r="${column}${n}"><v>1</v></c></row>`).join("");
+    zip.file(name, xml.replace(/<dimension[^>]*>/, "").replace(/<sheetData>[\s\S]*<\/sheetData>/, `<sheetData>${rows}</sheetData>`));
+    return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  }
+
+  it("끝 열·끝 행만 채운 파일은 서버 메모리를 쓰지 않고 422로 거절한다", async () => {
+    const { project } = await createProjectWithDoc(admin, "SDD");
+    const wide = await sparse(Array.from({ length: 40_000 }, (_, i) => i + 1), "XFD");
+    expect(wide.length).toBeLessThan(1_000_000);
+    const deep = await sparse([1, 1_048_576], "A");
+    for (const [file, detail] of [[wide, /열이 너무 많|너무 크거나/], [deep, /행이 너무 많/]] as const)
+      for (const url of [`/projects/${project.id}/devices/import`, `/projects/${project.id}/requirements-excel/import`]) {
+        const res = await upload(url, admin.token, file).expect(422);
+        expect(res.body.detail).toMatch(detail);
+      }
+  });
+
+  it("사이의 빈 행은 그대로 세어 행 번호가 엑셀과 같다", async () => {
+    const { project } = await createProjectWithDoc(admin, "SDD");
+    const res = await upload(`/projects/${project.id}/devices/import`, admin.token, await xlsx([["식별자", "디바이스명"], [uniq("XL"), "장비"], [], ["이름없음"]])).expect(200);
+    expect(res.body.importedCount).toBe(1);
+    expect(res.body.skippedRows.map((r: { row: number }) => r.row)).toEqual([3, 4]);
+  });
+});
+
+describe("동시 로그인(2027-01-02)", () => {
+  it("한꺼번에 보내도 5번까지만 비밀번호를 비교하고 잠근다", async () => {
+    const email = `${uniq("race")}@example.com`;
+    await admin.post("/users", { name: "경합", email, role: "AUTHOR", password: PW }).expect(201);
+    const results = await Promise.all(Array.from({ length: 20 }, () => request(testServer).post("/api/v1/auth/login").send({ email, password: "wrong-password" })));
+    expect(results.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(15);
   });
 });

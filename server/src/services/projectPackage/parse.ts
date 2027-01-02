@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import JSZip from "jszip";
 import { unprocessable } from "../../http";
+import { runReader } from "../readerThread";
 import { sniffImage } from "../uploads";
 import { FORMAT_NAME, FORMAT_VERSION, LIMITS, PROJECT_TEXT_LIMITS, Row } from "./spec";
 import type { ParsedPackage } from "./types";
@@ -64,13 +65,9 @@ export async function parsePackage(buffer: Buffer): Promise<ParsedPackage> {
 
   const dataBuf = await text("data.json");
   if (sha256(dataBuf) !== manifest.files["data.json"].sha256) throw bad("data.json이 손상되었습니다(SHA-256 불일치).");
-  let data: ParsedPackage["data"];
-  try {
-    data = JSON.parse(dataBuf.toString("utf8"));
-  } catch {
-    throw bad("data.json이 올바르지 않습니다.");
-  }
-  if (!isObj(data) || !isObj(data.project) || typeof data.project.id !== "string" || !data.project.id || data.project.id.length > LIMITS.maxIdLength) throw bad("프로젝트 정보가 올바르지 않습니다.");
+  // 작은 객체를 수없이 넣으면 압축은 작아도 해석할 때 서버 메모리를 다 쓰므로, 한도가 있는 스레드에서 읽는다.
+  const data = (await runReader("parseJson", "이전 파일을 읽을 수 없습니다: 데이터가 너무 큽니다.", dataBuf)) as ParsedPackage["data"];
+  if (!isObj(data) || !isObj(data.project) || typeof data.project.id !== "string" || !data.project.id || data.project.id.length > LIMITS.maxIdLength) throw bad("data.json이 올바르지 않습니다(프로젝트 정보 없음).");
   for (const [col, max] of Object.entries(PROJECT_TEXT_LIMITS)) {
     const v = data.project[col];
     if (v != null && (typeof v !== "string" || v.length > max)) throw bad(`프로젝트 정보(${col})가 글자가 아니거나 ${max}자를 넘습니다.`);

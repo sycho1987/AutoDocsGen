@@ -1,10 +1,10 @@
-import ExcelJS from "exceljs";
 import { Router } from "express";
 import { asyncHandler, attachment, unprocessable, withTransaction } from "../http";
 import { MILESTONES } from "../services/milestoneReadiness";
 import { pool } from "../db";
 import { auditReq } from "../services/audit";
 import { refreshRequirementDocs } from "../services/requirementDocs";
+import { readSheets } from "../services/excel";
 import { assigningIds } from "../services/identifiers";
 import { applyRequirementWorkbook, buildRequirementWorkbook, ExcelImportReport } from "../services/requirementExcel";
 import { sheetUpload, withSpreadsheet } from "../services/uploads";
@@ -37,13 +37,12 @@ requirementExcelRouter.post("/projects/:projectId/requirements-excel/import", sh
   const projectId = req.params.projectId;
   const dryRun = req.query.dryRun === "true";
   const report = await withSpreadsheet(req.file, async (filePath) => {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(filePath);
+    const sheets = await readSheets(filePath);
     try {
       // 식별자가 빈 행에 번호를 매기므로 다른 생성 요청과 겹치지 않게 한다
       return await assigningIds(projectId, null, () =>
         withTransaction(async (client) => {
-          const r = await applyRequirementWorkbook(client, projectId, workbook);
+          const r = await applyRequirementWorkbook(client, projectId, sheets);
           if (dryRun) throw new DryRun(r);
           return r;
         })
