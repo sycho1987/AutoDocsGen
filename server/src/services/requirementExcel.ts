@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import type { SheetData } from "./workbookReader";
 import { QueryableClient } from "../db";
 import { HttpError, unprocessable } from "../http";
 import { isSafeId } from "../schemas";
@@ -199,41 +200,23 @@ export async function buildRequirementWorkbook(db: Db, projectId: string, filled
 
 // ───────────── 올리기 ─────────────
 
-function cellText(v: ExcelJS.CellValue): string {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "object") {
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
-    const o = v as { richText?: { text: string }[]; text?: unknown; result?: unknown };
-    if (Array.isArray(o.richText)) return o.richText.map((t) => t.text).join("");
-    if (o.text !== undefined) return String(o.text);
-    if (o.result !== undefined) return String(o.result ?? "");
-    return "";
-  }
-  return String(v);
-}
-
 interface SheetRow {
   number: number;
   get(col: string): string;
 }
 /** 머리글(1행)의 이름으로 칸을 찾는다. 열 순서가 달라도 되고 모르는 열은 무시한다. */
-function readSheet(wb: ExcelJS.Workbook, name: string, known: string[]): SheetRow[] {
-  const ws = wb.getWorksheet(name);
-  if (!ws) return [];
-  if (ws.rowCount - 1 > MAX_ROWS) throw unprocessable(`'${name}' 시트의 행이 너무 많습니다(최대 ${MAX_ROWS}행).`);
-  const header = (ws.getRow(1).values as ExcelJS.CellValue[]).map((v) => cellText(v).trim());
+function readSheet(wb: SheetData[], name: string, known: string[]): SheetRow[] {
+  const sheet = wb.find((s) => s.name === name);
+  if (!sheet) return [];
+  const [header = [], ...rows] = sheet.rows;
+  if (rows.length > MAX_ROWS) throw unprocessable(`'${name}' 시트의 행이 너무 많습니다(최대 ${MAX_ROWS}행).`);
   const index = new Map<string, number>();
-  header.forEach((h, i) => {
+  header.map((h) => h.trim()).forEach((h, i) => {
     if (known.includes(h) && !index.has(h)) index.set(h, i);
   });
-  const out: SheetRow[] = [];
-  for (const row of ws.getRows(2, Math.max(ws.rowCount - 1, 0)) ?? []) {
-    const values = row.values as ExcelJS.CellValue[];
-    const get = (col: string) => (index.has(col) ? cellText(values[index.get(col)!]).trim() : "");
-    if (known.every((c) => !get(c))) continue; // 빈 행
-    out.push({ number: row.number, get });
-  }
-  return out;
+  return rows
+    .map((cells, i) => ({ number: i + 2, get: (col: string) => (index.has(col) ? (cells[index.get(col)!] ?? "").trim() : "") }))
+    .filter((row) => known.some((c) => row.get(c))); // 빈 행은 뺀다
 }
 
 interface Counts {
@@ -255,10 +238,11 @@ const list = (v: string) => [...new Set(v.split(/[,\n;]/).map((s) => s.trim()).f
 const counts = (): Counts => ({ added: 0, updated: 0, unchanged: 0 });
 
 /** 엑셀의 내용을 프로젝트에 반영한다. 호출한 쪽이 트랜잭션을 연다(미리보기는 되돌린다). */
-export async function applyRequirementWorkbook(db: Db, projectId: string, wb: ExcelJS.Workbook): Promise<ExcelImportReport> {
+export async function applyRequirementWorkbook(db: Db, projectId: string, wb: SheetData[]): Promise<ExcelImportReport> {
   const readable = [SHEETS.system, SHEETS.software, SHEETS.design, SHEETS.test, SHEETS.step, SHEETS.fixed, SHEETS.uc];
-  if (!readable.some((s) => wb.getWorksheet(s))) {
-    throw unprocessable(wb.getWorksheet("요구사항") ? "예전(0.8) 양식입니다. 이 화면에서 새 양식을 내려받아 옮겨 적으세요." : `읽을 시트가 없습니다(${readable.join(", ")}). 이 화면에서 내려받은 양식을 쓰세요.`);
+  const has = (name: string) => wb.some((s) => s.name === name);
+  if (!readable.some(has)) {
+    throw unprocessable(has("요구사항") ? "예전(0.8) 양식입니다. 이 화면에서 새 양식을 내려받아 옮겨 적으세요." : `읽을 시트가 없습니다(${readable.join(", ")}). 이 화면에서 내려받은 양식을 쓰세요.`);
   }
   const report: ExcelImportReport = { requirements: counts(), design: counts(), tests: counts(), links: { added: 0 }, useCases: counts(), skipped: [] };
   const skip = (sheet: string, row: number, reason: string) => {

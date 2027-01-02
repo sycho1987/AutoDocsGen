@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import { pool } from "./db";
 import { log } from "./logger";
 
-// 운영(NODE_ENV=production)에서는 반드시 JWT_SECRET을 지정해야 한다. 기본값으로 발급한 토큰은 누구나 위조할 수 있기 때문이다.
+// 운영(NODE_ENV=production)에서는 반드시 JWT_SECRET을 지정해야 한다(없으면 실행할 때마다 바뀐다).
 export const MIN_PRODUCTION_SECRET_LENGTH = 32;
 
 /** 비밀키를 정한다. 운영에서는 지정이 필수이고 너무 짧으면(32자 미만) 시작하지 않는다. */
@@ -17,10 +17,11 @@ export function resolveJwtSecret(env: { JWT_SECRET?: string; NODE_ENV?: string }
     return env.JWT_SECRET;
   }
   if (production) {
-    throw new Error("JWT_SECRET 환경변수가 필요합니다(운영 환경에서는 기본값을 쓸 수 없습니다).");
+    throw new Error("JWT_SECRET 환경변수가 필요합니다(운영 환경).");
   }
-  log.warn("[auth] JWT_SECRET이 없어 개발용 기본 시크릿을 사용합니다. 운영 환경에서는 반드시 지정하세요.");
-  return "dev-only-secret-change-me";
+  // 저장소에 적힌 고정값을 쓰면 누구나 토큰을 위조할 수 있다. 실행할 때마다 새로 만든다.
+  log.warn("[auth] JWT_SECRET이 없어 이번 실행에만 쓰는 비밀키를 만들었습니다. 다시 시작하면 로그인이 풀리고 저장한 LLM API 키를 읽을 수 없습니다.");
+  return crypto.randomBytes(32).toString("hex");
 }
 
 const JWT_SECRET = resolveJwtSecret();

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { Router } from "express";
+import { Request, Response, Router } from "express";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { pool } from "../db";
@@ -8,6 +8,7 @@ import { asyncHandler, notFound, parseBody, unprocessable, updateSet } from "../
 import { orNull, passwordSchema, profileFields } from "../schemas";
 import { createRateLimiter, loginLimiter } from "../loginRateLimit";
 import { audit, auditReq } from "../services/audit";
+import { createSerial } from "../services/concurrency";
 
 export const authRouter = Router({ caseSensitive: true });
 
@@ -18,7 +19,7 @@ const DEFAULT_DEV_PASSWORD = "dev1234";
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
 
-const lockedResponse = (res: import("express").Response, until: number) => {
+const lockedResponse = (res: Response, until: number) => {
   const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
   return res.status(429).json({ title: "Too Many Requests", status: 429, detail: `로그인 실패가 반복되어 계정이 잠겼습니다. ${minutes}분 뒤에 다시 시도하거나 관리자에게 문의하세요.` });
 };
@@ -70,8 +71,15 @@ async function mustChangePassword(user: { mustChangePassword: unknown; passwordH
 // 존재하지 않는 이메일에도 같은 시간만큼 해시 비교를 해서, 응답 시간으로 계정 존재 여부를 알아내지 못하게 한다.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
+// 같은 계정의 로그인은 차례로 처리한다. 동시에 보내면 모두 잠기기 전의 상태를 읽어 잠금 횟수보다 많이 대입해 볼 수 있다.
+const loginTurn = createSerial();
+
 authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   const { email, password } = parseBody(LoginRequest, req.body);
+  await loginTurn(unknownKey(email), () => login(req, res, email, password));
+}));
+
+async function login(req: Request, res: Response, email: string, password: string) {
   const { rows } = await pool.query(
     `SELECT id, name, email, password_hash AS "passwordHash", role, active, must_change_password AS "mustChangePassword",
             failed_login_count AS "failedCount", locked_until AS "lockedUntil", token_version AS tv FROM users WHERE email = $1`,
@@ -113,7 +121,7 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (req, res) => {
     accessToken,
     user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: await mustChangePassword(user) },
   });
-}));
+}
 
 authRouter.get("/me", requireAuth, asyncHandler(async (req, res) => {
   const { rows } = await pool.query(

@@ -1,5 +1,6 @@
 import { AuthImage } from "../../../components/AuthImage";
 import { DiagramDownloadButtons } from "../../../components/DiagramDownloadButtons";
+import { PlainTable } from "../../../components/PlainTable";
 import type { AiDraftMeta, ContentBlock } from "../../../api/types";
 import { sourceOf } from "./generatorSource";
 
@@ -23,26 +24,7 @@ export function BlockView({ block, downloads = true }: { block: ContentBlock; do
           <span className="hint">(표 내용 없음)</span>
         ) : (
           <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  {columns.map((c, i) => (
-                    <th key={i} scope="col">
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={i}>
-                    {row.map((cell, j) => (
-                      <td key={j}>{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <PlainTable columns={columns} rows={rows} />
           </div>
         )}
       </div>

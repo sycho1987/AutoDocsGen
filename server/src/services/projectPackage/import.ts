@@ -4,7 +4,7 @@ import path from "path";
 import { pool, QueryableClient } from "../../db";
 import { conflict, notFound, unprocessable } from "../../http";
 import { USER_ROLES } from "../../permissions";
-import { ASSET_DIR } from "../uploads";
+import { ASSET_DIR, assetPathOf } from "../uploads";
 import { projectsUsingAsset } from "../blocks";
 import { DiagramCache, prepareImportedPayload } from "../revisionPayload";
 import { chapterNoSchema, isSafeId } from "../../schemas";
@@ -78,6 +78,13 @@ class Importer {
   private rows(table: string): Row[] {
     return this.pkg.data.tables[table] ?? [];
   }
+  private readonly packageIdCache = new Map<string, Set<string>>();
+  /** 파일의 이 표에 든 행의 id */
+  private packageIds(table: string): Set<string> {
+    let ids = this.packageIdCache.get(table);
+    if (!ids) this.packageIdCache.set(table, (ids = new Set(this.rows(table).map((r) => String(r.id ?? "")))));
+    return ids;
+  }
   private q(sql: string, params: unknown[] = []) {
     return this.db.query(sql, params).then((r) => r.rows as Row[]);
   }
@@ -87,9 +94,13 @@ class Importer {
     if (ref === "user") return this.userMap.get(gid) ?? null;
     if (ref === "org") return this.orgMap.get(gid) ?? null;
     if (ref === "project") return this.projectId;
-    // 사람이 정한 식별자: 겹쳐서 바꾼 것(textMap), 이전에 바꿔 두고 기억한 것(origins), 아니면 그대로
-    if (isPortableRef(ref)) return this.textMap.get(`${ref}:${gid}`) ?? this.originRev.get(`${REF_TABLE[ref]}:${gid}`) ?? gid;
     const table = REF_TABLE[ref];
+    // 사람이 정한 식별자: 겹쳐서 바꾼 것(textMap), 이전에 바꿔 두고 기억한 것(origins), 아니면 그대로.
+    // 파일에 든 항목이거나 이 프로젝트에 이미 있는 것만 받는다 — 서버 전체에서 유일한 식별자라, 그대로 믿으면 다른 프로젝트의 항목에 연결된다.
+    if (isPortableRef(ref)) {
+      const id = this.textMap.get(`${ref}:${gid}`) ?? this.originRev.get(`${table}:${gid}`) ?? gid;
+      return this.packageIds(table).has(gid) || this.localIds.get(table)?.has(id) ? id : null;
+    }
     return this.maps.get(`${table}:${gid}`) ?? this.originRev.get(`${table}:${gid}`) ?? (this.localIds.get(table)?.has(gid) ? gid : null);
   }
 
@@ -293,7 +304,9 @@ class Importer {
         const v = row[c] ?? null;
         if (rt && v != null) {
           const local = this.resolve(rt, String(v));
-          if (local == null && rt !== "user" && rt !== "org") skip = `${c}가 가리키는 행(${String(v)})을 찾을 수 없음`;
+          // 요구사항의 상위 열은 없어도 되는 값이라 요구사항을 버리지 않고 비운다(사용자·기관도 같다)
+          const optional = rt === "user" || rt === "org" || (spec.table === "requirement_items" && c === "parent_requirement_id");
+          if (local == null && !optional) skip = `${c}가 가리키는 행(${String(v)})을 찾을 수 없음`;
           vals[c] = local;
         } else vals[c] = v;
       }
@@ -630,8 +643,8 @@ class Importer {
    */
   private async assertAssetsOwned() {
     for (const n of this.usedAssetNames()) {
-      const file = path.join(ASSET_DIR, n);
-      if (!fs.existsSync(file)) continue;
+      const file = assetPathOf(n); // 예전 이미지(업로드 폴더 바로 아래)도 본다
+      if (!file) continue;
       const bytes = this.pkg.assets.get(n);
       const same = bytes ? bytes.equals(fs.readFileSync(file)) : (await projectsUsingAsset(n, this.db)).includes(this.projectId);
       if (!same) throw unprocessable(`이전 파일을 읽을 수 없습니다: 이미지 ${n}이 이 서버의 다른 이미지와 이름이 겹칩니다.`);
@@ -647,7 +660,7 @@ class Importer {
   private checkAssets() {
     const used = this.usedAssetNames();
     for (const n of used) {
-      const onDisk = fs.existsSync(path.join(ASSET_DIR, n));
+      const onDisk = assetPathOf(n) !== null;
       if (this.pkg.assets.has(n)) {
         if (onDisk) this.report.assets.existing++;
         else this.report.assets.added++;
@@ -707,8 +720,7 @@ export async function runImport(pkg: ParsedPackage, opts: ImportOptions, dryRun:
     // 이미지는 데이터가 확정된 뒤에 저장한다(같은 이름의 파일이 있으면 그대로 둔다).
     fs.mkdirSync(ASSET_DIR, { recursive: true });
     for (const [name, bytes] of pkg.assets) {
-      const file = path.join(ASSET_DIR, name);
-      if (!fs.existsSync(file)) fs.writeFileSync(file, bytes, { mode: 0o640 });
+      if (!assetPathOf(name)) fs.writeFileSync(path.join(ASSET_DIR, name), bytes, { mode: 0o640 });
     }
   }
   return report;

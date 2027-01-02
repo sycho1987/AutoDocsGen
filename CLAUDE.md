@@ -86,6 +86,7 @@
   자동 생성 절의 새 자리를 만들면 `autoParentChapters`에도 넣는다. 바뀐 번호·제목은 `npm run seed`·가져오기가 서식대로 되돌린다(`restoreStandardSections`).
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
+  시드 JSON은 `server/scripts/seed_json.py`의 형식으로 쓴다(생성 스크립트가 쓰고, 손으로 고친 `section-rules.json`은 `python3 -I server/scripts/seed_json.py <파일>`로 맞춘다).
 - 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
 
 ## 적용 규정 (매뉴얼 2024-6호 · 2022-6호)
@@ -320,6 +321,7 @@
   5xx 응답에는 원문 오류를 싣지 않는다.
   서버 로그는 `console.*` 대신 `logger.ts`의 `log`(JSON 한 줄, 요청 id `X-Request-Id`, 비밀 이름의 필드는 가림)를 쓰고, 오류는 `errField(err)`로 넣는다. 명령줄 도구는 `setLogFormat("text")`.
   올린 글·코드를 훑는 일은 `services/readerThread.ts`의 `runReader`(시간·메모리 제한 스레드)로, 외부 프로그램은 `services/toolProcess.ts`의 `runTool`로 한다(서버 프로세스에서 하면 조작한 입력 하나로 전체가 멈춘다). 스레드에서 돌 함수는 `readerTasks.ts`에 넣고 DB·HTTP 모듈을 부르지 않는다.
+  엑셀은 `services/excel.ts`(`readDataRows`·`readTable`·`readSheets`, 읽기 스레드)로만 읽는다(라우트에서 ExcelJS로 직접 열지 않는다).
   multer에는 `uploadLimits`를 쓰고, 큰 파일은 사용자별 동시 실행 확인(`createExclusive`) 안에서 `receive`로 받는다(`services/uploads.ts`).
   동적 SQL에는 사용자 입력을 문자열로 붙이지 않고 파라미터를 쓴다.
   문서 HTML에는 스크립트·외부 자원을 넣지 않는다(CSP 메타).

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { testServer } from "./server";
 import { Api, loginClient, uniq } from "./helpers";
 import { parseFileTable, summaryBucket } from "../src/services/installedSoftware";
-import { cellToString } from "../src/services/excel";
+import { cellToString } from "../src/services/excelCells";
 
 // 탑재 SW 목록(services/installedSoftware.ts, routes/artifacts.ts): 외부 라이브러리·산출 파일 → SPS 2·2.1~2.3, SCS 4장, 별첨1-17 엑셀.
 let api: Api;

@@ -3,6 +3,7 @@ import { api, downloadFile } from "../../api/client";
 import type { ContentBlock } from "../../api/types";
 import { EditFooter } from "../../components/EditCard";
 import { FileUploadButton } from "../../components/FileUploadButton";
+import { PlainTable } from "../../components/PlainTable";
 import { GlossaryAi } from "./GlossaryAi";
 import { useUnsavedChanges } from "../../lib/unsavedChanges";
 
@@ -106,26 +107,7 @@ export function GlossaryEditor({
         {rows.length === 0 ? (
           <div className="empty-state">등록된 용어가 없습니다. 오른쪽 위 [편집]에서 추가하세요.</div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                {columns.map((c, i) => (
-                  <th key={i} scope="col">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={i}>
-                  {row.map((cell, j) => (
-                    <td key={j}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <PlainTable columns={columns} rows={rows} />
         )}
       </div>
     );
@@ -138,7 +120,9 @@ export function GlossaryEditor({
           <thead>
             <tr>
               {columns.map((c, i) => (
-                <th key={i}>{c}</th>
+                <th key={i} scope="col">
+                  {c}
+                </th>
               ))}
               <th scope="col"></th>
             </tr>

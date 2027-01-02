@@ -62,10 +62,10 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   const testIds = [...new Set(links.map((l) => l.testId).filter(Boolean))];
 
   const designs = designIds.length
-    ? (await pool.query(`SELECT id, project_id AS "projectId", type, category, description FROM design_items WHERE id = ANY($1)`, [designIds])).rows
+    ? (await pool.query(`SELECT id, project_id AS "projectId", type, category, description FROM design_items WHERE id = ANY($1) AND project_id = $2`, [designIds, req.params.projectId])).rows
     : [];
   const tests = testIds.length
-    ? (await pool.query(`SELECT id, project_id AS "projectId", description FROM test_cases WHERE id = ANY($1)`, [testIds])).rows
+    ? (await pool.query(`SELECT id, project_id AS "projectId", description FROM test_cases WHERE id = ANY($1) AND project_id = $2`, [testIds, req.params.projectId])).rows
     : [];
   const designById = new Map(designs.map((d) => [d.id, d]));
   const testById = new Map(tests.map((t) => [t.id, t]));
@@ -78,8 +78,8 @@ traceabilityRouter.get("/projects/:projectId/traceability-matrix", asyncHandler(
   let rows = requirements.rows.map((r) => {
     const requirement = { ...r, verificationMethods: parseMethods(r.verificationMethods), parentRequirementIds: parents.get(r.id) ?? [], allocatedTo: (children.get(r.id) ?? []).sort() };
     const myLinks = links.filter((l) => l.requirementId === requirement.id);
-    const rowDesigns = [...new Set(myLinks.map((l) => l.designId).filter(Boolean))].map((id) => designById.get(id));
-    const rowTests = [...new Set(myLinks.map((l) => l.testId).filter(Boolean))].map((id) => testById.get(id));
+    const rowDesigns = [...new Set(myLinks.map((l) => l.designId).filter(Boolean))].map((id) => designById.get(id)).filter(Boolean);
+    const rowTests = [...new Set(myLinks.map((l) => l.testId).filter(Boolean))].map((id) => testById.get(id)).filter(Boolean);
     return {
       requirement,
       designs: rowDesigns,

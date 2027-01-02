@@ -1,640 +1,132 @@
 {
  "_comment": "절별 내용 제한(자동 생성: python3 -I server/scripts/section_classification.py). 시드(npm run seed)가 section_templates.content_lock에 넣는다. NO_CONTENT=구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록 첨삭만 허용.",
  "sections": [
-  {
-   "doc": "SDP",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "4.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "4.2.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "5.13.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "6.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDP",
-   "chapterNo": "8",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.2.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.2.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.2.3.1",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "1.2.3.1.1",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "2.10",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SRS",
-   "chapterNo": "4",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.1",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.1.1",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.3",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "1.2.3.3.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "2.6",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "3.3.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "3.3.1.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "3.3.1.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "3.3.1.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SDD",
-   "chapterNo": "6",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "1.2.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "1.2.3",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "3.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "3.1.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "3.1.1.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "3.1.1.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "3.1.1.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "IDD",
-   "chapterNo": "5",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.2.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.3.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.3.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.4",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.4.1.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.4.1.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.4.3.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.5",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.5.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.5.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.7",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.8",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.9",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.9.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "2.9.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "4.1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "DBDD",
-   "chapterNo": "6",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.2.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.2.3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.2.3.1",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "1.2.3.1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "4",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "6",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "STD",
-   "chapterNo": "10",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SIP",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SIP",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIP",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIP",
-   "chapterNo": "4",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "1.2.3",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "1.2.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIG",
-   "chapterNo": "3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "1.2.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SVD",
-   "chapterNo": "3",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "1.2.3",
-   "lock": "EDIT_ONLY"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "1.2.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SPS",
-   "chapterNo": "5",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "1",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "1.3.2",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "4.2",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SCS",
-   "chapterNo": "5",
-   "lock": "NO_CONTENT"
-  },
-  {
-   "doc": "SSRS",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SSRS",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SSDD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SSDD",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "ICD",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "ICD",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SUM",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SUM",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SCOM",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SCOM",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STrP",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "STrP",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "OTESP",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "OTESP",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "OTESR",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "OTESR",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIR",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "SIR",
-   "chapterNo": "1.2.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "COM",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "COM",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "CPM",
-   "chapterNo": "1.1",
-   "lock": "FIXED"
-  },
-  {
-   "doc": "CPM",
-   "chapterNo": "1.3.1",
-   "lock": "FIXED"
-  }
+  {"doc": "SDP", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SDP", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SDP", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SDP", "chapterNo": "4.2", "lock": "NO_CONTENT"},
+  {"doc": "SDP", "chapterNo": "4.2.3", "lock": "NO_CONTENT"},
+  {"doc": "SDP", "chapterNo": "5.13.2", "lock": "NO_CONTENT"},
+  {"doc": "SDP", "chapterNo": "6.2", "lock": "NO_CONTENT"},
+  {"doc": "SDP", "chapterNo": "8", "lock": "NO_CONTENT"},
+  {"doc": "SRS", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SRS", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SRS", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SRS", "chapterNo": "1.2.2", "lock": "FIXED"},
+  {"doc": "SRS", "chapterNo": "1.2.3", "lock": "NO_CONTENT"},
+  {"doc": "SRS", "chapterNo": "1.2.3.1", "lock": "EDIT_ONLY"},
+  {"doc": "SRS", "chapterNo": "1.2.3.1.1", "lock": "EDIT_ONLY"},
+  {"doc": "SRS", "chapterNo": "2.10", "lock": "NO_CONTENT"},
+  {"doc": "SRS", "chapterNo": "4", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "1.2.3", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "1.2.3.1", "lock": "EDIT_ONLY"},
+  {"doc": "SDD", "chapterNo": "1.2.3.1.1", "lock": "EDIT_ONLY"},
+  {"doc": "SDD", "chapterNo": "1.2.3.2", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "1.2.3.3", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "1.2.3.3.1", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "1.2.3.3.2", "lock": "FIXED"},
+  {"doc": "SDD", "chapterNo": "2.6", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "3.3.1", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "3.3.1.1", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "3.3.1.2", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "3.3.1.3", "lock": "NO_CONTENT"},
+  {"doc": "SDD", "chapterNo": "6", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "IDD", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "IDD", "chapterNo": "1.2.2", "lock": "FIXED"},
+  {"doc": "IDD", "chapterNo": "1.2.3", "lock": "EDIT_ONLY"},
+  {"doc": "IDD", "chapterNo": "3.1", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "3.1.1", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "3.1.1.1", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "3.1.1.2", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "3.1.1.3", "lock": "NO_CONTENT"},
+  {"doc": "IDD", "chapterNo": "5", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "DBDD", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "DBDD", "chapterNo": "2.2", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.2.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.3", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.3.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.3.2", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.4", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.4.1.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.4.1.2", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.4.3.3", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.5", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.5.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.5.2", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.7", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.8", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.9", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.9.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "2.9.3", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "4.1", "lock": "NO_CONTENT"},
+  {"doc": "DBDD", "chapterNo": "6", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "STD", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "STD", "chapterNo": "1.2.2", "lock": "FIXED"},
+  {"doc": "STD", "chapterNo": "1.2.3", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "1.2.3.1", "lock": "EDIT_ONLY"},
+  {"doc": "STD", "chapterNo": "1.2.3.1.1", "lock": "FIXED"},
+  {"doc": "STD", "chapterNo": "2", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "4", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "6", "lock": "NO_CONTENT"},
+  {"doc": "STD", "chapterNo": "10", "lock": "NO_CONTENT"},
+  {"doc": "SIP", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SIP", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SIP", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SIP", "chapterNo": "4", "lock": "NO_CONTENT"},
+  {"doc": "SIG", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SIG", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SIG", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SIG", "chapterNo": "1.2.3", "lock": "EDIT_ONLY"},
+  {"doc": "SIG", "chapterNo": "1.2.3.1", "lock": "FIXED"},
+  {"doc": "SIG", "chapterNo": "3", "lock": "NO_CONTENT"},
+  {"doc": "SVD", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SVD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SVD", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SVD", "chapterNo": "1.2.2", "lock": "FIXED"},
+  {"doc": "SVD", "chapterNo": "2", "lock": "NO_CONTENT"},
+  {"doc": "SVD", "chapterNo": "3", "lock": "NO_CONTENT"},
+  {"doc": "SPS", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SPS", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SPS", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "SPS", "chapterNo": "1.2.3", "lock": "EDIT_ONLY"},
+  {"doc": "SPS", "chapterNo": "1.2.3.1", "lock": "FIXED"},
+  {"doc": "SPS", "chapterNo": "5", "lock": "NO_CONTENT"},
+  {"doc": "SCS", "chapterNo": "1", "lock": "NO_CONTENT"},
+  {"doc": "SCS", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SCS", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SCS", "chapterNo": "1.3.2", "lock": "FIXED"},
+  {"doc": "SCS", "chapterNo": "4.2", "lock": "NO_CONTENT"},
+  {"doc": "SCS", "chapterNo": "5", "lock": "NO_CONTENT"},
+  {"doc": "SSRS", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SSRS", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SSDD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SSDD", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "ICD", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "ICD", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SUM", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SUM", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SCOM", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SCOM", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "STrP", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "STrP", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "OTESP", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "OTESP", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "OTESR", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "OTESR", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "SIR", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "SIR", "chapterNo": "1.2.1", "lock": "FIXED"},
+  {"doc": "COM", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "COM", "chapterNo": "1.3.1", "lock": "FIXED"},
+  {"doc": "CPM", "chapterNo": "1.1", "lock": "FIXED"},
+  {"doc": "CPM", "chapterNo": "1.3.1", "lock": "FIXED"}
  ]
 }

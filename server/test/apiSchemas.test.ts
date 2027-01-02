@@ -1,10 +1,16 @@
 import fs from "fs";
 import path from "path";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { Api, createProjectWithDoc, loginClient, uniq } from "./helpers";
+import { makeReportForm } from "./reportForm";
 import { testServer } from "./server";
+
+// 일반보고서 경로는 서식이 있어야 응답한다. 실제 서식은 저장소에 없으므로 시험용 서식을 쓴다.
+const formDir = makeReportForm();
+process.env.REPORT_FORM_DIR = formDir;
+afterAll(() => fs.rmSync(formDir, { recursive: true }));
 
 // api/openapi.yaml의 응답 스키마가 실제 응답과 맞는지 본다. 화면의 API 타입(web/src/api/schema.gen.ts)이 이 스키마에서 만들어지므로,
 // 서버가 칸 이름·형식을 바꾸고 명세를 고치지 않으면 여기서 실패한다.

@@ -237,3 +237,16 @@ needsChrome("구조도 자동 생성·갱신 (API)", () => {
     expect((await diagramsIn(project.id, scs.id, "3")).length).toBe(0);
   });
 });
+
+describe("장비 식별자 변경", () => {
+  it("Use Case의 담당 CSCI도 새 식별자로 옮긴다", async () => {
+    const admin = await loginClient();
+    const { project } = await createProjectWithDoc(admin, "SDD");
+    const [before, after] = [uniq("UCA"), uniq("UCB")];
+    await admin.post(`/projects/${project.id}/devices`, { id: before, name: "장비" }).expect(201);
+    await admin.post(`/projects/${project.id}/use-cases`, { name: "감시", category: "SFR", deviceId: before }).expect(201);
+    await admin.patch(`/projects/${project.id}/devices/${before}`, { id: after }).expect(200);
+    const list = (await admin.get(`/projects/${project.id}/use-cases`).expect(200)).body as { deviceId: string | null }[];
+    expect(list.map((u) => u.deviceId)).toEqual([after]);
+  });
+});

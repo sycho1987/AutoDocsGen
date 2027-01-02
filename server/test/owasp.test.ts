@@ -11,7 +11,7 @@ import { testServer } from "./server";
 // 점검표와 결과는 docs/security/owasp-review.md.
 
 const PW = "pw12345678";
-const SECRET = process.env.JWT_SECRET ?? "dev-only-secret-change-me";
+const SECRET = process.env.JWT_SECRET!; // vitest.config.mts가 정한다
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const ZERO = "00000000-0000-4000-8000-000000000000";
 
@@ -353,6 +353,9 @@ describe("조치한 통제의 확인", () => {
     expect(() => resolveJwtSecret({ NODE_ENV: "production", JWT_SECRET: "short" })).toThrow(/짧/);
     expect(resolveJwtSecret({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32) })).toHaveLength(32);
     expect(resolveJwtSecret({ NODE_ENV: "development", JWT_SECRET: "short" })).toBe("short"); // 개발은 제한하지 않는다
+    // 지정하지 않으면 실행할 때마다 다른 값(저장소에 적힌 고정값을 쓰지 않는다)
+    expect(resolveJwtSecret({})).toMatch(/^[0-9a-f]{64}$/);
+    expect(resolveJwtSecret({})).not.toBe(resolveJwtSecret({}));
   });
 
   it("HTTPS 요청에만 HSTS가 붙고, HTTP(개발)에는 붙지 않는다", async () => {
