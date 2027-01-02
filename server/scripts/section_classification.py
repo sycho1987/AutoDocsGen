@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """절 분류표 생성: format-sections.json(목차 템플릿) + section-rules.json(규칙) + 자동 생성 대상 → docs/rules/section-classification.csv(같은 폴더의 .md는 사람이 쓴 해설).
 실행: python3 -I server/scripts/section_classification.py"""
-import csv, json, re, collections, pathlib
+import csv, json, re, sys, collections, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # python3 -I는 스크립트 폴더를 넣지 않는다
+import seed_json
 root = pathlib.Path(__file__).resolve().parents[2]
 seed = root / "server/src/seed-data"
 tpl = {d["code"]: d["sections"] for d in json.load(open(seed / "format-sections.json"))}
@@ -71,8 +73,7 @@ with open(root / "docs/rules/section-classification.csv", "w", newline="", encod
     w = csv.writer(f); w.writerow(["문서","절","제목","분류","보조 표시","근거","내용 제한"])
     for r in rows: w.writerow([r["doc"], r["no"], r["title"], r["cls"], r["flags"], r["why"], r["lim"]])
 locks = [dict(doc=r["doc"], chapterNo=r["no"], lock=r["lock"]) for r in rows if r["lock"] != "NONE"]
-json.dump({"_comment": "절별 내용 제한(자동 생성: python3 -I server/scripts/section_classification.py). 시드(npm run seed)가 section_templates.content_lock에 넣는다. NO_CONTENT=구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록 첨삭만 허용.", "sections": locks},
-          open(seed / "section-locks.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+seed_json.write(seed / "section-locks.json", {"_comment": "절별 내용 제한(자동 생성: python3 -I server/scripts/section_classification.py). 시드(npm run seed)가 section_templates.content_lock에 넣는다. NO_CONTENT=구분용(내용 삽입 금지), FIXED=표준 문안·고정 형식(수정·추가·삭제 금지), EDIT_ONLY=기존 블록 첨삭만 허용.", "sections": locks})
 cnt = collections.defaultdict(collections.Counter)
 for r in rows: cnt[r["doc"]][r["cls"]] += 1
 classes = ["필수","필수(본문+하위 절)","필수(도식·표 자동)","조건부","선택","구분용","하위 절 자동 생성"]

@@ -15,7 +15,6 @@ import { parseMethods, VERIFICATION_CODES, VERIFICATION_METHODS } from "./verifi
 //  - 후보는 짧은 기호(P1, U1…)로 주고 서버가 식별자로 되돌린다. 후보에 없는 것, 원문에 없는 인용, 원문에 없던 수치가 든 고침은 버린다.
 
 export const ASPECTS = ["quality", "trace"] as const;
-export type Aspect = (typeof ASPECTS)[number];
 
 export const ISSUE_LABELS = { AMBIGUOUS: "모호한 표현", UNTESTABLE: "확인할 수 없는 문장", COMPOUND: "여러 요구가 섞임", INCOMPLETE: "빠진 조건" } as const;
 type IssueKind = keyof typeof ISSUE_LABELS;

@@ -312,12 +312,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding-left: calc(var(--control-padding-x) - 0.1rem);
   color: var(--color-text);
 }
-.input.has-error, .select.has-error, .textarea.has-error,
 .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] {
   border: 0.2rem solid var(--color-input-border-error);
   padding-left: calc(var(--control-padding-x) - 0.1rem);
 }
-.input.has-error:focus, .select.has-error:focus, .textarea.has-error:focus,
 .input[aria-invalid="true"]:focus, .select[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus { border-color: var(--color-input-border-active); }
 .input:disabled, .select:disabled, .textarea:disabled,
 .input[readonly], .textarea[readonly] {
@@ -574,7 +572,6 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 .progress-ring-track { stroke: var(--color-element-gray-light); }
 .progress-ring-fill { stroke: var(--color-element-primary); }
 .progress-ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: var(--font-body-medium-bold); }
-.progress-big { font: var(--font-display-small); }
 .section-mark { display: inline-block; margin-left: .6rem; }
 .section-mark.done { color: var(--color-text-success); }
 .section-mark.progress { color: var(--color-text-warning); }
@@ -656,7 +653,6 @@ td > .select { min-width: 15rem; } /* 긴 항목이 잘리지 않게 */
 @media (max-width: 1023px) {
   .header-container { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
   .main-menu { padding: 0 var(--space-4); }
-  .gnb-main-trigger { padding: 0 var(--krds-padding-3); }
   .app-main { padding: var(--space-5) var(--space-4); }
 }
 @media (max-width: 767px) {

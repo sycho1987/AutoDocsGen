@@ -17,6 +17,9 @@ from pathlib import Path
 
 import fitz  # PyMuPDF
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I는 스크립트 폴더를 넣지 않는다
+import seed_json  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 PDF = ROOT / "reference" / "format" / "2024-6" / "별첨1-2. 기술문서 작성서식.pdf"
 SECTIONS = ROOT / "server" / "src" / "seed-data" / "format-sections.json"
@@ -225,9 +228,7 @@ def main():
             c["chapterNo"] = no
             add_after("4.2" if k == "1" else f"4.2.{int(k) - 1}", [c])
 
-    # 원본이 CRLF(줄바꿈 \r\n)이고 끝에 줄바꿈이 있다 — 그대로 보존해 diff가 바뀐 절만 보이게 한다
-    with open(SECTIONS, "w", encoding="utf-8", newline="") as fh:
-        fh.write(json.dumps(data, ensure_ascii=False, indent=2).replace("\n", "\r\n") + "\r\n")
+    seed_json.write(SECTIONS, data)
 
     # ── 3) 대조 보고 ───────────────────────────────────────
     report += ["## 1. 기술문서 목록(별첨1-2 \"5. 기술문서 목록\") 대비", "",

@@ -19,8 +19,12 @@
 import copy
 import json
 import re
+import sys
 import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I는 스크립트 폴더를 넣지 않는다
+import seed_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = ROOT / "server" / "src" / "seed-data"
@@ -430,8 +434,8 @@ def main():
             mine = {(s["chapterNo"], norm(s["title"])) for s in sections}
             mine_titles = {norm(s["title"]) for s in sections}
             mine_chapters = {s["chapterNo"] for s in sections}
-            missing = sorted({(c, t) for c, t in heads if c.count(".") <= 3 and norm(t) not in mine_titles and c not in mine_chapters}, key=lambda x: chapter_key(x[0]))
-            renamed = sorted({(c, t) for c, t in heads if c in mine_chapters and c.count(".") <= 2 and (c, norm(t)) not in mine}, key=lambda x: chapter_key(x[0]))
+            missing = sorted({(c, t) for c, t in heads if c.count(".") <= 3 and norm(t) not in mine_titles and c not in mine_chapters}, key=lambda x: (chapter_key(x[0]), x[1]))
+            renamed = sorted({(c, t) for c, t in heads if c in mine_chapters and c.count(".") <= 2 and (c, norm(t)) not in mine}, key=lambda x: (chapter_key(x[0]), x[1]))
             if missing:
                 report.append("- 원본에 있으나 템플릿에 없는 절(예시 항목 포함): " + ", ".join(f"{c} {t}" for c, t in missing))
             if renamed:
@@ -445,8 +449,8 @@ def main():
             src = f"{s['source']['doc']} {s['source']['chapterNo']}" if s.get("source") else "2022 전용"
             report.append(f"| {s['chapterNo']} | {s['title']} | {src} |")
         report.append("")
-    OUT.write_text(json.dumps(built, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    MAP_OUT.write_text(json.dumps(mapping, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    seed_json.write(OUT, built)
+    seed_json.write(MAP_OUT, mapping)
     REPORT.write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"{OUT.relative_to(ROOT)}: {len(built)}종, 절 {sum(len(d['sections']) for d in built)}개")
     print(f"{MAP_OUT.relative_to(ROOT)}, {REPORT.relative_to(ROOT)}")

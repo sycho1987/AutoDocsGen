@@ -84,6 +84,7 @@
   자동 생성 절의 새 자리를 만들면 `autoParentChapters`에도 넣는다. 바뀐 번호·제목은 `npm run seed`·가져오기가 서식대로 되돌린다(`restoreStandardSections`).
 - 규칙 데이터: `server/src/seed-data/section-rules.json`(절), `server/src/services/manualVersions.ts`(문서, 적용 규정별).
   수정 후 `cd server && npm run seed`.
+  시드 JSON은 `server/scripts/seed_json.py`의 형식으로 쓴다(생성 스크립트가 쓰고, 손으로 고친 `section-rules.json`은 `python3 -I server/scripts/seed_json.py <파일>`로 맞춘다).
 - 기존 PostgreSQL DB에는 `cd server && npm run migrate`로 남은 마이그레이션(`db/migrations/`)을 적용한다.
 
 ## 적용 규정 (매뉴얼 2024-6호 · 2022-6호)
